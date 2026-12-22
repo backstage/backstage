@@ -10,9 +10,11 @@ CLI module that provides API, CLI and SQL report generation commands for the Bac
 
 ## CLI reports
 
-CLI reports discover commands through `--help`. Compatible Backstage CLIs
-can return multiple help pages in one process. Set
-`BACKSTAGE_CLI_REPORTS_GENERIC=1` to run a fresh process for each page.
+For packages with the `cli-module` role and a single string `bin`, the reporter
+loads the default CLI module export in a child process to collect help pages.
+Other CLIs and conditional commands use the binary's `--help` output.
+Set `BACKSTAGE_CLI_REPORTS_GENERIC=1` to always use the binary, for example
+if its wrapper customizes the commands.
 
 ## Documentation
 

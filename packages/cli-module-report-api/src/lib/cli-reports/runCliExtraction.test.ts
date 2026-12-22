@@ -47,60 +47,85 @@ FLAGS:
 
 describe('CLI help discovery', () => {
   const dir = createMockDirectory();
+  const pkg = { name: 'example', version: '1.0.0', main: 'index.js' };
 
-  async function explore(messages: unknown[]) {
-    const payload = JSON.stringify(messages);
+  beforeEach(() => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      BACKSTAGE_CLI_REPORTS_GENERIC: '',
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('loads the default module and leaves conditional paths to the binary', async () => {
+    const cliNode = JSON.stringify(require.resolve('@backstage/cli-node'));
     dir.setContent({
-      'cli.js': `
-        if (process.send && process.env.BACKSTAGE_CLI_HELP_IPC === '1') {
-          for (const message of ${payload}) process.send(message);
-          console.log('Usage: stdout');
-        } else {
-          console.log('Usage: generic ' + process.argv.slice(2).join(' '));
-        }
+      'package.json': JSON.stringify(pkg),
+      'index.js': `
+        const { createCliModule } = require(${cliNode});
+        exports.default = createCliModule({
+          packageJson: require('./package.json'),
+          init(reg) {
+            reg.addCommand({
+              path: ['repo', 'check'],
+              description: 'Check the repo',
+              execute({ info }) {
+                console.log('Usage: ' + info.usage);
+                process.exit(0);
+              },
+            });
+            reg.addPackageCommand({
+              path: ['test'],
+              description: 'Test',
+              execute: { loader: async () => ({ default() {
+                console.log('Usage: ' + process.argv.slice(2).join(' '));
+              } }) },
+            });
+            for (const condition of [undefined, () => true]) {
+              reg.addPackageCommand({
+                path: ['lint'], description: 'Lint', if: condition,
+                execute() { throw new Error('Must use the binary'); },
+              });
+            }
+          },
+        });
       `,
+      'cli.js': `console.log('Usage: binary ' + process.argv.slice(2).join(' '));`,
     });
     const pages = await exploreCliHelpPages(
       dir.path,
-      dir.resolve('cli.js'),
+      'cli.js',
       pLimit(2),
+      true,
     );
-    return pages.map(page => page.usage);
-  }
+    expect(pages.map(page => page.usage)).toEqual([
+      'example [flags...]',
+      'example package [flags...]',
+      'binary package lint --help',
+      'package test --help',
+      'example repo [flags...]',
+      'example repo check',
+    ]);
 
-  const header = { type: 'backstage.cli.help', version: 1 };
-  const root = {
-    ...header,
-    kind: 'page',
-    path: [],
-    help: 'Usage: example\nCommands:\n  check  Check\n  test  Test\n',
-  };
-  const done = { ...header, kind: 'done' };
-
-  it('uses root stdout when the CLI does not implement the protocol', async () => {
-    await expect(explore([])).resolves.toEqual(['stdout']);
-  });
-
-  it('ignores unrelated output and fills missing pages using --help', async () => {
+    process.env.BACKSTAGE_CLI_REPORTS_GENERIC = '1';
     await expect(
-      explore([
-        { type: 'other' },
-        root,
-        { ...root, path: ['check'], help: 'Usage: \x1b[1mcheck\x1b[0m' },
-        done,
-      ]),
-    ).resolves.toEqual(['example', 'check', 'generic test --help']);
+      exploreCliHelpPages(dir.path, 'cli.js', pLimit(2), true),
+    ).resolves.toEqual([expect.objectContaining({ usage: 'binary --help' })]);
   });
 
-  it.each([
-    { reason: 'incomplete', messages: [root] },
-    {
-      reason: 'unsupported completion',
-      messages: [root, { ...done, version: 2 }],
-    },
-    { reason: 'unsupported', messages: [{ ...root, version: 2 }, done] },
-    { reason: 'malformed', messages: [root, { ...root, path: [42] }, done] },
-  ])('retries ordinary help for an $reason batch', async ({ messages }) => {
-    await expect(explore(messages)).resolves.toEqual(['generic --help']);
+  it('uses the binary for generic CLIs and unsupported module exports', async () => {
+    dir.setContent({
+      'package.json': JSON.stringify(pkg),
+      'index.js': 'exports.default = {};',
+      'cli.js': "console.log('Usage: generic');",
+    });
+    for (const isModule of [false, true]) {
+      await expect(
+        exploreCliHelpPages(dir.path, 'cli.js', pLimit(2), isModule),
+      ).resolves.toEqual([expect.objectContaining({ usage: 'generic' })]);
+    }
   });
 });

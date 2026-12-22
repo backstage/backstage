@@ -19,10 +19,10 @@ import {
   resolve as resolvePath,
   relative as relativePath,
 } from 'node:path';
-import { stripVTControlCharacters } from 'node:util';
 import os from 'node:os';
 import fs from 'fs-extra';
 import pLimit from 'p-limit';
+import { probeHelpPages } from './moduleHelp';
 import { createBinRunner } from '../util';
 import { CliHelpPage, CliModel } from './types';
 import { targetPaths } from '@backstage/cli-common';
@@ -94,59 +94,18 @@ export function parseHelpPage(helpPageContent: string) {
   };
 }
 
-async function probeHelpPages(cwd: string, bin: string) {
-  const messages: Record<string, unknown>[] = [];
-  const probe = createBinRunner(cwd, bin, {
-    env: { BACKSTAGE_CLI_HELP_IPC: '1' },
-    onMessage(message) {
-      if (
-        message &&
-        typeof message === 'object' &&
-        'type' in message &&
-        message.type === 'backstage.cli.help'
-      ) {
-        messages.push(message);
-      }
-    },
-  });
-  const output = await probe('--help').catch(() => undefined);
-  if (output === undefined) return undefined;
-
-  // Generic CLIs return the ordinary root help. Reuse it for discovery.
-  const done = messages.pop();
-  if (!done) return output.trim() ? new Map([['[]', output]]) : undefined;
-  if (done.version !== 1 || done.kind !== 'done') return undefined;
-
-  // Discard the whole batch if any page uses an unsupported format.
-  const pages = new Map<string, string>();
-  for (const { version, kind, path, help } of messages) {
-    if (
-      version !== 1 ||
-      kind !== 'page' ||
-      !Array.isArray(path) ||
-      !path.every(part => typeof part === 'string') ||
-      typeof help !== 'string'
-    ) {
-      return undefined;
-    }
-    const content = stripVTControlCharacters(help);
-    if (content.trim()) {
-      pages.set(JSON.stringify(path), content);
-    }
-  }
-  return pages.has('[]') ? pages : undefined;
-}
-
 export async function exploreCliHelpPages(
   cwd: string,
   bin: string,
   limit: ReturnType<typeof pLimit>,
+  isModule = false,
 ): Promise<CliHelpPage[]> {
   const run = createBinRunner(cwd, bin);
   const helpPages = new Array<CliHelpPage>();
-  const cache = process.env.BACKSTAGE_CLI_REPORTS_GENERIC
-    ? undefined
-    : await limit(() => probeHelpPages(cwd, bin));
+  const cache =
+    !isModule || process.env.BACKSTAGE_CLI_REPORTS_GENERIC
+      ? undefined
+      : await limit(() => probeHelpPages(cwd, bin));
 
   async function exploreHelpPage(...path: string[]) {
     const content =
@@ -206,6 +165,7 @@ export async function runCliExtraction({
           fullDir,
           pkgJson.bin,
           limit,
+          pkgJson.backstage?.role === 'cli-module',
         );
         models.push({ name: basename(pkgJson.bin), helpPages });
       } else {

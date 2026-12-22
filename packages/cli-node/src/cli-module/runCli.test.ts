@@ -40,61 +40,6 @@ describe('runCli', () => {
     jest.restoreAllMocks();
   });
 
-  it('continues batching help pages after a command exits', async () => {
-    const argv = ['node', 'cli', '--help'];
-    process.argv = argv;
-    const write = process.stdout.write;
-    const messages: unknown[] = [];
-    const send = process.send;
-    process.send = (message, callback) => {
-      messages.push(message);
-      if (typeof callback === 'function') callback(null);
-      return true;
-    };
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-
-    const commands = createCliModule({
-      packageJson: { name: '@example/commands' },
-      init: async reg => {
-        reg.addCommand({
-          path: ['repo', 'check'],
-          description: 'Check the repo',
-          execute: async ({ args }) => {
-            expect(args).toEqual(['--help']);
-            expect(process.argv.slice(2)).toEqual(['repo', 'check', '--help']);
-            process.stdout.write('Check ');
-            process.stdout.write(Buffer.from('✓'));
-            process.exit(0);
-          },
-        });
-        reg.addCommand({
-          path: ['repo', 'test'],
-          description: 'Test the repo',
-          execute: async () => {
-            process.stdout.write('Test');
-          },
-        });
-      },
-    });
-    process.env.BACKSTAGE_CLI_HELP_IPC = '1';
-    try {
-      await runCli({ modules: [commands], name: 'example-cli' });
-    } finally {
-      process.send = send;
-      delete process.env.BACKSTAGE_CLI_HELP_IPC;
-    }
-    expect(process.argv).toBe(argv);
-    expect(process.stdout.write).toBe(write);
-    const header = { type: 'backstage.cli.help', version: 1 };
-    expect(messages).toEqual([
-      { ...header, kind: 'page', path: [], help: expect.any(String) },
-      { ...header, kind: 'page', path: ['repo'], help: expect.any(String) },
-      { ...header, kind: 'page', path: ['repo', 'check'], help: 'Check ✓' },
-      { ...header, kind: 'page', path: ['repo', 'test'], help: 'Test' },
-      { ...header, kind: 'done' },
-    ]);
-  });
-
   it('runs commands from a collection of modules', async () => {
     expect.assertions(4);
     process.argv = ['node', 'cli', 'repo', 'test', 'src', '--verbose'];
