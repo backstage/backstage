@@ -37,7 +37,7 @@ export async function createDeclarations(
   const declaration = (source: string) =>
     resolve(
       outDir,
-      relative(root, source).replace(/\.([cm]?)tsx?$/, '.d.$1ts'),
+      relative(root, source).replace(/(?:\.d)?\.([cm]?)tsx?$/, '.d.$1ts'),
     );
   const sources = packages.flatMap(p => p.entries.map(e => e.source));
   let fileSystem;
@@ -120,12 +120,26 @@ export async function createDeclarations(
         }
       }
     }
-    fileSystem = createFileSystemLayer(
+    const files = new Map<string, string>(
       Array.from(
         result.outputFiles,
         ([file, output]) => [file, output.text] as const,
       ),
     );
+    // TypeScript doesn't emit handwritten declaration files. Mirror local
+    // inputs so relative imports and declaration-only entry points resolve.
+    for (const file of await program.getSourceFileNames()) {
+      if (!/\.d\.[cm]?ts$/.test(file) || /[/\\]node_modules[/\\]/.test(file)) {
+        continue;
+      }
+      const path = resolve(file);
+      if (!workspace.some(p => path.startsWith(p.dir + sep))) continue;
+      const dest = declaration(path);
+      if (files.has(dest)) continue;
+      const input = await program.getSourceFile(file);
+      if (input) files.set(dest, input.text);
+    }
+    fileSystem = createFileSystemLayer([...files]);
   } finally {
     await program.dispose();
   }

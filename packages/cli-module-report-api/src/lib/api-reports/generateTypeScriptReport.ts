@@ -367,9 +367,13 @@ export async function generateTypeScriptReport(
         continue;
       }
 
+      let parent = ref.parent;
+      while (ts.isQualifiedName(parent)) {
+        parent = parent.parent;
+      }
       if (
-        ts.isImportTypeNode(ref.parent) &&
-        !ref.parent.argument.getText().slice(1).startsWith('.')
+        ts.isImportTypeNode(parent) &&
+        !parent.argument.getText().slice(1).startsWith('.')
       ) {
         const actual =
           target.flags & SymbolFlags.Alias
@@ -380,9 +384,9 @@ export async function generateTypeScriptReport(
         );
         if (local) {
           edits.push({
-            start: ref.parent.getStart(),
+            start: parent.getStart(),
             end: ref.end,
-            text: (ref.parent.isTypeOf ? 'typeof ' : '') + local,
+            text: (parent.isTypeOf ? 'typeof ' : '') + local,
           });
         }
         continue;
@@ -402,17 +406,17 @@ export async function generateTypeScriptReport(
         resolved.declarations[0]?.kind === ts.SyntaxKind.SourceFile &&
         !names.has(resolved.id)
       ) {
-        const parent = ref.parent;
+        const access = ref.parent;
         let member;
-        if (ts.isQualifiedName(parent)) {
-          member = parent.right;
-        } else if (ts.isPropertyAccessExpression(parent)) {
-          member = parent.name;
+        if (ts.isQualifiedName(access)) {
+          member = access.right;
+        } else if (ts.isPropertyAccessExpression(access)) {
+          member = access.name;
         }
         if (member) {
           const symbolAtMember = await checker.getSymbolAtLocation(member);
           if (!symbolAtMember) {
-            throw new Error(`Unresolved ${parent.getText()}`);
+            throw new Error(`Unresolved ${access.getText()}`);
           }
           ({ imported, target: resolved } = await resolveAlias(symbolAtMember));
           end = member.end;
@@ -452,7 +456,7 @@ export async function generateTypeScriptReport(
         }
         replacement = include(resolved, false);
       }
-      const parent = moduleImport ?? ref.parent;
+      parent = moduleImport ?? parent;
       if (
         ts.isExportSpecifier(parent) &&
         !parent.propertyName &&

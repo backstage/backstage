@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { createMockDirectory } from '@backstage/backend-test-utils';
+import { createDeclarations } from './declarations';
 import { resolve } from 'node:path';
 import { API } from 'typescript/async';
 import { createFileSystemLayer } from 'typescript/fs';
@@ -199,6 +201,54 @@ describe('generateTypeScriptReport', () => {
         expect(text).toContain('local_item: 42');
         expect(text).toContain('typeof other');
         expect(text).toContain('other_read(): string');
+      } finally {
+        await snapshot.dispose();
+      }
+    } finally {
+      await api.close();
+    }
+  });
+
+  const project = createMockDirectory();
+  it('retains handwritten declaration entries and qualified local import types', async () => {
+    project.setContent({
+      'src/index.d.ts': `
+        export interface Models {}
+        export type Item = import('./helper').Models.Item;
+        export type Get = typeof import('./helper').Models.get;
+      `,
+      'src/helper.d.ts': `
+        export namespace Models {
+          interface Item { id: string }
+          function get(): Item;
+        }
+      `,
+    });
+    const api = new API();
+    try {
+      jest
+        .spyOn(api, 'parseConfigFile')
+        .mockResolvedValue(await api.parseCommandLine(['--noLib']));
+      const source = project.resolve('src/index.d.ts');
+      const packages = [{ dir: project.path, entries: [{ source }] }];
+      const { snapshot, declaration, outDir } = await createDeclarations(
+        api,
+        project.path,
+        packages,
+        packages,
+      );
+      try {
+        const { text } = await generateTypeScriptReport(
+          snapshot.operation.createdPrograms[0],
+          declaration(source),
+          outDir,
+          'example',
+          'index',
+        );
+        expect(text).toContain('namespace Models_2');
+        expect(text).toContain('type Item = Models_2.Item');
+        expect(text).toContain('type Get = typeof Models_2.get');
+        expect(text).not.toContain('./helper');
       } finally {
         await snapshot.dispose();
       }
