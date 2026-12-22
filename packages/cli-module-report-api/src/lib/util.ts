@@ -19,7 +19,9 @@ import { randomUUID } from 'node:crypto';
 import { openSync, closeSync, readFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stripVTControlCharacters } from 'node:util';
+
+// Matches ANSI SGR escape sequences (e.g. bold, color, reset)
+const ansiPattern = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, 'g');
 
 /**
  * Redirect stdout to a temp file so that output is captured reliably even when
@@ -28,14 +30,7 @@ import { stripVTControlCharacters } from 'node:util';
  * Uses async spawn so that multiple invocations can run concurrently when
  * combined with a concurrency limiter.
  */
-export function createBinRunner(
-  cwd: string,
-  path: string,
-  options: {
-    env?: Record<string, string>;
-    onMessage?: (message: unknown) => void;
-  } = {},
-) {
+export function createBinRunner(cwd: string, path: string) {
   return (...command: string[]) => {
     return new Promise<string>((resolve, reject) => {
       const args = path ? [path, ...command] : command;
@@ -47,14 +42,9 @@ export function createBinRunner(
       const { FORCE_COLOR: _, ...env } = process.env;
       const child = spawn('node', args, {
         cwd,
-        env: { ...env, ...options.env, NO_COLOR: '1' },
-        stdio: options.onMessage
-          ? ['ignore', outFd, 'pipe', 'ipc']
-          : ['ignore', outFd, 'pipe'],
+        env: { ...env, NO_COLOR: '1' },
+        stdio: ['ignore', outFd, 'pipe'],
       });
-      if (options.onMessage) {
-        child.on('message', options.onMessage);
-      }
 
       // The fd is duplicated by the OS for the child process, so we can
       // close our copy immediately after spawn.
@@ -74,9 +64,7 @@ export function createBinRunner(
 
       child.on('close', (code, signal) => {
         try {
-          const stdout = stripVTControlCharacters(
-            readFileSync(outPath, 'utf8'),
-          );
+          const stdout = readFileSync(outPath, 'utf8').replace(ansiPattern, '');
           const stderr = Buffer.concat(stderrChunks).toString();
 
           if (signal) {

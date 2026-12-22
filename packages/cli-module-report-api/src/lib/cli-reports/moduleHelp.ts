@@ -14,75 +14,79 @@
  * limitations under the License.
  */
 
+import { parentPort, Worker, workerData } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 import { Writable } from 'node:stream';
-import { stripVTControlCharacters } from 'node:util';
+import { stripVTControlCharacters, types } from 'node:util';
 import { resolve } from 'node:path';
 import { runCli, type CliCommandContext } from '@backstage/cli-node';
 import { OpaqueCliModule, unwrapCliCommand } from '@internal/cli';
-import { createBinRunner } from '../util';
 
 type Handler = (ctx: CliCommandContext) => Promise<void>;
 
-export async function probeHelpPages(cwd: string, bin: string) {
-  const messages: Record<string, unknown>[] = [];
-  const probe = createBinRunner(cwd, '', {
-    env: { BACKSTAGE_CLI_MODULE_HELP: '1' },
-    onMessage(message) {
-      if (
-        message &&
-        typeof message === 'object' &&
-        'type' in message &&
-        message.type === 'backstage.cli.help'
-      ) {
-        messages.push(message);
-      }
-    },
-  });
-  const output = await probe(
-    '-r',
-    require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
-    __filename,
-    bin,
-  ).catch(() => undefined);
-  if (output === undefined) return undefined;
+type ModuleInput = { dir: string; bin: string };
+type ModulePages = Map<string, Map<string, string>>;
 
-  const done = messages.pop();
-  if (done?.version !== 1 || done.kind !== 'done') return undefined;
+const protocol = { type: 'backstage.cli.help', version: 1 };
 
-  // Discard the whole batch if any page uses an unsupported format.
-  const pages = new Map<string, string>();
-  for (const { version, kind, path, help } of messages) {
-    if (
-      version !== 1 ||
-      kind !== 'page' ||
-      !Array.isArray(path) ||
-      !path.every(part => typeof part === 'string') ||
-      typeof help !== 'string'
-    ) {
-      return undefined;
-    }
-    const content = stripVTControlCharacters(help);
-    if (content.trim()) {
-      pages.set(JSON.stringify(path), content);
-    }
+// Load all modules on one thread. Imports are synchronous and handlers can
+// change process.env, write to stdout or exit after printing help.
+export async function collectModulePages(
+  modules: ModuleInput[],
+): Promise<ModulePages> {
+  if (!modules.length || process.env.BACKSTAGE_CLI_REPORTS_GENERIC) {
+    return new Map();
   }
-  return pages.has('[]') ? pages : undefined;
+  const { FORCE_COLOR: _, ...env } = process.env;
+  const worker = new Worker(__filename, {
+    execArgv: [
+      '-r',
+      require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
+    ],
+    workerData: { ...protocol, modules },
+    env: { ...env, NO_COLOR: '1' },
+  });
+  const result: ModulePages = new Map();
+  await new Promise<void>(finish => {
+    worker.on('message', message => {
+      if (
+        message?.type === protocol.type &&
+        message.version === protocol.version &&
+        types.isMap(message.pages)
+      ) {
+        result.set(message.dir, message.pages);
+      }
+    });
+    // A failed worker leaves the remaining pages to normal --help discovery.
+    worker.once('error', () => finish());
+    worker.once('exit', () => finish());
+  });
+  return result;
 }
 
-function send(
-  message: { kind: 'page'; path: string[]; help: string } | { kind: 'done' },
+async function runWorker(modules: ModuleInput[]) {
+  for (const { dir, bin } of modules) {
+    try {
+      const pages = await collectModuleHelp(dir, bin);
+      if (pages) parentPort!.postMessage({ ...protocol, dir, pages });
+    } catch {
+      // Unsupported modules fall back to their binary.
+    } finally {
+      process.exitCode = 0;
+    }
+  }
+}
+
+if (
+  parentPort &&
+  workerData?.type === protocol.type &&
+  workerData.version === protocol.version
 ) {
-  return new Promise<void>((success, reject) => {
-    process.send!(
-      { type: 'backstage.cli.help', version: 1, ...message },
-      (error: Error | null) => (error ? reject(error) : success()),
-    );
-  });
+  runWorker(workerData.modules).then(() => process.exit(0));
 }
 
 // Command parsers write to stdout and often exit after printing help.
-// Only intercept those calls in the dedicated module subprocess.
+// Only intercept those calls on the worker thread.
 async function capture(render: () => Promise<void>) {
   const exit = process.exit;
   const write = process.stdout.write;
@@ -97,7 +101,7 @@ async function capture(render: () => Promise<void>) {
   process.stdout.write = output.write.bind(output);
   process.exit = ((code?: number | string | null) => {
     if (Number(code ?? 0) === 0) throw done;
-    return exit(code);
+    throw new Error(`Help exited with code ${code}`);
   }) as typeof process.exit;
   try {
     await render();
@@ -107,7 +111,7 @@ async function capture(render: () => Promise<void>) {
     process.stdout.write = write;
     process.exit = exit;
   }
-  return Buffer.concat(chunks).toString();
+  return stripVTControlCharacters(Buffer.concat(chunks).toString());
 }
 
 // Dynamic imports of transpiled CommonJS handlers may wrap the default twice.
@@ -115,25 +119,27 @@ function unwrapHandler(value: Handler | { default: Handler }) {
   return typeof value === 'function' ? value : value.default;
 }
 
-async function collectModuleHelp(bin: string) {
-  const dir = process.cwd();
+async function collectModuleHelp(dir: string, bin: string) {
+  const pages = new Map<string, string>();
   const argv = [process.execPath, resolve(dir, bin)];
   process.argv = [...argv, '--help'];
   const load = createRequire(resolve(dir, 'package.json'));
-  const { name, version } = load('./package.json');
+  const packageJson = load('./package.json');
+  const { name, version } = packageJson;
   const cliModule = load('.').default;
-  if (!OpaqueCliModule.isType(cliModule)) return;
+  if (!OpaqueCliModule.isType(cliModule)) return undefined;
   const { commands } = OpaqueCliModule.toInternal(cliModule);
   const groups = new Map<string, string[]>([['', []]]);
   const entries = (await commands).map(unwrapCliCommand);
-  // A conditional variant may override an unconditional registration at the
-  // same path. Leave the entire path to normal CLI dispatch in that case.
-  const conditional = new Set(
-    entries
-      .filter(entry => entry.if)
-      .map(entry => entry.command.path.join(' ')),
-  );
+  // Leave selection between multiple implementations to the real binary.
+  const paths = new Set<string>();
+  const variants = new Set<string>();
   for (const { command } of entries) {
+    const key = command.path.join(' ');
+    if (paths.has(key)) variants.add(key);
+    paths.add(key);
+  }
+  for (const { command, if: condition } of entries) {
     const { path, execute } = command;
     if (command.deprecated || command.experimental || path.includes('help')) {
       continue;
@@ -142,7 +148,8 @@ async function collectModuleHelp(bin: string) {
       const group = path.slice(0, i);
       groups.set(group.join(' '), group);
     }
-    if (conditional.has(path.join(' '))) continue;
+    if (variants.has(path.join(' '))) continue;
+    if (condition && !(await condition({ dir, packageJson }))) continue;
     process.argv = [...argv, ...path, '--help'];
     const help = await capture(async () => {
       const handler = unwrapHandler(
@@ -155,7 +162,7 @@ async function collectModuleHelp(bin: string) {
         info: { name: path.join(' '), usage: [name, ...path].join(' ') },
       });
     });
-    await send({ kind: 'page', path, help });
+    if (help.trim()) pages.set(JSON.stringify(path), help);
   }
   // With no further arguments runCli renders the group's own help.
   for (const path of groups.values()) {
@@ -163,22 +170,7 @@ async function collectModuleHelp(bin: string) {
     const help = await capture(() =>
       runCli({ modules: [cliModule], name, version }),
     );
-    await send({ kind: 'page', path, help });
+    if (help.trim()) pages.set(JSON.stringify(path), help);
   }
-  await send({ kind: 'done' });
-}
-
-if (
-  require.main === module &&
-  process.send &&
-  process.env.BACKSTAGE_CLI_MODULE_HELP === '1'
-) {
-  delete process.env.BACKSTAGE_CLI_MODULE_HELP;
-  collectModuleHelp(process.argv[2]).then(
-    () => process.exit(0),
-    e => {
-      console.error(e);
-      process.exit(1);
-    },
-  );
+  return pages;
 }

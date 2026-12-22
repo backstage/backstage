@@ -22,7 +22,7 @@ import {
 import os from 'node:os';
 import fs from 'fs-extra';
 import pLimit from 'p-limit';
-import { probeHelpPages } from './moduleHelp';
+import { collectModulePages } from './moduleHelp';
 import { createBinRunner } from '../util';
 import { CliHelpPage, CliModel } from './types';
 import { targetPaths } from '@backstage/cli-common';
@@ -98,15 +98,10 @@ export async function exploreCliHelpPages(
   cwd: string,
   bin: string,
   limit: ReturnType<typeof pLimit>,
-  isModule = false,
+  cache?: Map<string, string>,
 ): Promise<CliHelpPage[]> {
   const run = createBinRunner(cwd, bin);
   const helpPages = new Array<CliHelpPage>();
-  const cache =
-    !isModule || process.env.BACKSTAGE_CLI_REPORTS_GENERIC
-      ? undefined
-      : await limit(() => probeHelpPages(cwd, bin));
-
   async function exploreHelpPage(...path: string[]) {
     const content =
       cache?.get(JSON.stringify(path)) ??
@@ -144,12 +139,26 @@ export async function runCliExtraction({
   // multiple help-page invocations in parallel without exhausting resources.
   const limit = pLimit(os.cpus().length);
 
-  await Promise.all(
+  const packages = await Promise.all(
     packageDirs.map(async packageDir => {
       console.log(`## Processing ${packageDir}`);
       const fullDir = targetPaths.resolveInstallationRoot(packageDir);
       const pkgJson = await fs.readJson(resolvePath(fullDir, 'package.json'));
 
+      return { packageDir, fullDir, pkgJson };
+    }),
+  );
+  const modulePages = collectModulePages(
+    packages.flatMap(({ fullDir, pkgJson }) =>
+      pkgJson.backstage?.role === 'cli-module' &&
+      typeof pkgJson.bin === 'string'
+        ? [{ dir: fullDir, bin: pkgJson.bin }]
+        : [],
+    ),
+  );
+
+  await Promise.all(
+    packages.map(async ({ packageDir, fullDir, pkgJson }) => {
       if (!pkgJson.bin) {
         if (pkgJson.backstage?.role === 'cli') {
           throw new Error(
@@ -165,7 +174,9 @@ export async function runCliExtraction({
           fullDir,
           pkgJson.bin,
           limit,
-          pkgJson.backstage?.role === 'cli-module',
+          pkgJson.backstage?.role === 'cli-module'
+            ? (await modulePages).get(fullDir)
+            : undefined,
         );
         models.push({ name: basename(pkgJson.bin), helpPages });
       } else {

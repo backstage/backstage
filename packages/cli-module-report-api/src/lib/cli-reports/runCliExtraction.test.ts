@@ -15,6 +15,7 @@
  */
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import { collectModulePages } from './moduleHelp';
 import pLimit from 'p-limit';
 import { exploreCliHelpPages, parseHelpPage } from './runCliExtraction';
 
@@ -60,7 +61,40 @@ describe('CLI help discovery', () => {
     jest.restoreAllMocks();
   });
 
-  it('loads the default module and leaves conditional paths to the binary', async () => {
+  it('shares one thread across packages and isolates the reporter', async () => {
+    const cliNode = JSON.stringify(require.resolve('@backstage/cli-node'));
+    const fixture = {
+      'package.json': JSON.stringify(pkg),
+      'index.js': `
+        const { threadId } = require('node:worker_threads');
+        const { createCliModule } = require(${cliNode});
+        exports.default = createCliModule({
+          packageJson: require('./package.json'),
+          init(reg) {
+            reg.addCommand({
+              path: ['check'], description: 'Check',
+              execute() {
+                console.log(process.pid + ':' + threadId);
+              },
+            });
+          },
+        });
+      `,
+    };
+    dir.setContent({ a: fixture, b: fixture });
+    const inputs = ['a', 'b'].map(name => ({
+      dir: dir.resolve(name),
+      bin: 'cli.js',
+    }));
+    const cache = await collectModulePages(inputs);
+    const ids = inputs.map(({ dir: path }) =>
+      cache.get(path)?.get('["check"]')?.trim(),
+    );
+    expect(ids[0]).toMatch(new RegExp(`^${process.pid}:[1-9][0-9]*$`));
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  it('loads the default export and leaves variants to the binary', async () => {
     const cliNode = JSON.stringify(require.resolve('@backstage/cli-node'));
     dir.setContent({
       'package.json': JSON.stringify(pkg),
@@ -80,6 +114,7 @@ describe('CLI help discovery', () => {
             reg.addPackageCommand({
               path: ['test'],
               description: 'Test',
+              if: ({dir, packageJson}) => require('node:fs').realpathSync(dir) === __dirname && packageJson.name === 'example',
               execute: { loader: async () => ({ default() {
                 console.log('Usage: ' + process.argv.slice(2).join(' '));
               } }) },
@@ -95,11 +130,13 @@ describe('CLI help discovery', () => {
       `,
       'cli.js': `console.log('Usage: binary ' + process.argv.slice(2).join(' '));`,
     });
+    const input = [{ dir: dir.path, bin: 'cli.js' }];
+    const cache = await collectModulePages(input);
     const pages = await exploreCliHelpPages(
       dir.path,
       'cli.js',
       pLimit(2),
-      true,
+      cache.get(dir.path),
     );
     expect(pages.map(page => page.usage)).toEqual([
       'example [flags...]',
@@ -111,9 +148,7 @@ describe('CLI help discovery', () => {
     ]);
 
     process.env.BACKSTAGE_CLI_REPORTS_GENERIC = '1';
-    await expect(
-      exploreCliHelpPages(dir.path, 'cli.js', pLimit(2), true),
-    ).resolves.toEqual([expect.objectContaining({ usage: 'binary --help' })]);
+    expect((await collectModulePages(input)).size).toBe(0);
   });
 
   it('uses the binary for generic CLIs and unsupported module exports', async () => {
@@ -122,10 +157,10 @@ describe('CLI help discovery', () => {
       'index.js': 'exports.default = {};',
       'cli.js': "console.log('Usage: generic');",
     });
-    for (const isModule of [false, true]) {
-      await expect(
-        exploreCliHelpPages(dir.path, 'cli.js', pLimit(2), isModule),
-      ).resolves.toEqual([expect.objectContaining({ usage: 'generic' })]);
-    }
+    const cache = await collectModulePages([{ dir: dir.path, bin: 'cli.js' }]);
+    expect(cache.size).toBe(0);
+    await expect(
+      exploreCliHelpPages(dir.path, 'cli.js', pLimit(2), cache.get(dir.path)),
+    ).resolves.toEqual([expect.objectContaining({ usage: 'generic' })]);
   });
 });

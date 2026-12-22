@@ -11,8 +11,8 @@ CLI module that provides API, CLI and SQL report generation commands for the Bac
 ## CLI reports
 
 For packages with the `cli-module` role and a single string `bin`, the reporter
-loads the default CLI module export in a child process to collect help pages.
-Other CLIs and conditional commands use the binary's `--help` output.
+loads the default exports together on one worker thread. Other CLIs and
+commands with multiple implementations use the binary's `--help` output.
 Set `BACKSTAGE_CLI_REPORTS_GENERIC=1` to always use the binary, for example
 if its wrapper customizes the commands.
 
