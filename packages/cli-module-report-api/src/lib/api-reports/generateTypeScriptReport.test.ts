@@ -102,4 +102,72 @@ describe('generateTypeScriptReport', () => {
       await api.close();
     }
   });
+
+  it('follows wildcard barrels and retains type-only and referenced namespaces', async () => {
+    const api = new API();
+    const dir = resolve(__dirname, 'fixtures/pkg');
+    const file = resolve(dir, 'index.d.ts');
+    try {
+      const snapshot = await api.createSnapshot({
+        fileSystem: createFileSystemLayer([
+          [
+            file,
+            `
+            export type * from 'types';
+            export * from './barrel';
+            export interface Override { local: true }
+            export type * as Models from './models';
+            export * as Values from './values';
+            import * as local from './local';
+            export type Local = typeof local;
+            export type Other = typeof import('./other');
+          `,
+          ],
+          [
+            resolve(dir, 'barrel.d.ts'),
+            "export * from 'library'; export * from './index';",
+          ],
+          [
+            resolve(dir, '../node_modules/types/index.d.ts'),
+            'export interface External {}',
+          ],
+          [
+            resolve(dir, '../node_modules/library/index.d.ts'),
+            'export interface Override { external: true } export const x: number;',
+          ],
+          [resolve(dir, 'models.d.ts'), 'export class Model {}'],
+          [resolve(dir, 'values.d.ts'), 'export class Value {}'],
+          [resolve(dir, 'local.d.ts'), 'export const item: 42;'],
+          [resolve(dir, 'other.d.ts'), 'export function read(): string;'],
+        ]),
+        createPrograms: [
+          { rootFiles: [file], compilerOptions: { types: [], noLib: true } },
+        ],
+      });
+      try {
+        const { text } = await generateTypeScriptReport(
+          snapshot.operation.createdPrograms[0],
+          file,
+          dir,
+          'example',
+          'index',
+        );
+        expect(text).toContain("export type * from 'types'");
+        expect(text).toContain("export * from 'library'");
+        expect(text).toContain('local: true');
+        expect(text).not.toContain('external: true');
+        expect(text).toContain('export type { Models }');
+        expect(text).not.toContain('export namespace Models');
+        expect(text).toContain('export namespace Values');
+        expect(text).toContain('namespace local');
+        expect(text).toContain('local_item: 42');
+        expect(text).toContain('typeof other');
+        expect(text).toContain('other_read(): string');
+      } finally {
+        await snapshot.dispose();
+      }
+    } finally {
+      await api.close();
+    }
+  });
 });

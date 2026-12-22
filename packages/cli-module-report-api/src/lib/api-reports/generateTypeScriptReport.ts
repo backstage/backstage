@@ -118,19 +118,54 @@ export async function generateTypeScriptReport(
     declarations.set(symbol.id, { symbol, name, exported });
     return name;
   }
-  for (const stmt of source.statements) {
-    if (
-      ts.isExportDeclaration(stmt) &&
-      !stmt.exportClause &&
-      stmt.moduleSpecifier &&
-      !stmt.moduleSpecifier.getText().slice(1).startsWith('.')
-    ) {
-      lines.push(stmt.getText());
+  // The checker flattens wildcard exports. Follow just the local wildcard
+  // edges to recover the original package specifiers and type-only boundaries.
+  const stars = new Map<string, boolean>();
+  const externalMembers = new Set<number>();
+  const visitedBarrels = new Set<string>();
+  async function collectStars(barrel: ts.SourceFile, typesOnly: boolean) {
+    const key = `${barrel.fileName}:${typesOnly}`;
+    if (visitedBarrels.has(key)) return;
+    visitedBarrels.add(key);
+    for (const stmt of barrel.statements) {
+      if (
+        !ts.isExportDeclaration(stmt) ||
+        stmt.exportClause ||
+        !stmt.moduleSpecifier ||
+        !ts.isStringLiteral(stmt.moduleSpecifier)
+      )
+        continue;
+      const spec = stmt.moduleSpecifier;
+      const typeOnly = typesOnly || stmt.isTypeOnly;
+      const module = await checker.getSymbolAtLocation(spec);
+      if (spec.text.startsWith('.')) {
+        const child = await module?.declarations[0]?.resolve();
+        if (
+          child &&
+          ts.isSourceFile(child) &&
+          program.getCanonicalFileName(child.fileName).startsWith(localRoot)
+        ) {
+          await collectStars(child, typeOnly);
+        }
+      } else {
+        stars.set(spec.text, typeOnly && stars.get(spec.text) !== false);
+        if (module) {
+          for (const member of await checker.getExportsOfModule(module)) {
+            externalMembers.add(member.id);
+          }
+        }
+      }
     }
   }
-  const sorted = [...symbols].sort((a, b) =>
-    a.name.localeCompare(b.name, 'en'),
-  );
+  await collectStars(source, false);
+  for (const [from, typeOnly] of stars) {
+    lines.push(
+      `export${typeOnly ? ' type' : ''} * from ${JSON.stringify(from)};`,
+    );
+  }
+  const sorted = symbols
+    .filter(s => !externalMembers.has(s.id))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en'));
   // Follow local barrels one hop at a time, stopping at the package boundary.
   async function resolveAlias(symbol: ApiSymbol) {
     let target = symbol;
@@ -157,6 +192,27 @@ export async function generateTypeScriptReport(
     }
     return { symbol, target, typeOnly, imported: undefined };
   }
+  async function includeNamespace(
+    target: ApiSymbol,
+    name: string,
+    exported: boolean,
+  ) {
+    names.set(target.id, name);
+    const items = [];
+    for (const member of await checker.getExportsOfModule(target)) {
+      const actual =
+        member.flags & SymbolFlags.Alias
+          ? await checker.getAliasedSymbol(member)
+          : member;
+      const local = include(actual, true, `${name}_${member.name}`);
+      items.push(alias(local, member.name));
+    }
+    lines.push(
+      `${
+        exported ? 'export' : 'declare'
+      } namespace ${name} { export { ${items.join(', ')} }; }`,
+    );
+  }
   const exports = await Promise.all(sorted.map(resolveAlias));
   for (const { symbol, target, typeOnly } of exports) {
     if (symbol.name === target.name && symbol.name !== 'default') {
@@ -180,26 +236,11 @@ export async function generateTypeScriptReport(
       continue;
     }
     if (!target.declarations.some(d => d.path.startsWith(localRoot))) {
-      if (lines.some(l => l.startsWith('export *'))) {
-        continue;
-      }
       throw new Error(`Unresolved export ${symbol.name} in ${file}`);
     }
     if (target.declarations[0]?.kind === ts.SyntaxKind.SourceFile) {
-      names.set(target.id, symbol.name);
-      const members = await checker.getExportsOfModule(target);
-      const items = [];
-      for (const member of members) {
-        const actual =
-          member.flags & SymbolFlags.Alias
-            ? await checker.getAliasedSymbol(member)
-            : member;
-        const local = include(actual, true, `${symbol.name}_${member.name}`);
-        items.push(alias(local, member.name));
-      }
-      lines.push(
-        `export namespace ${symbol.name} { export { ${items.join(', ')} }; }`,
-      );
+      await includeNamespace(target, symbol.name, !typeOnly);
+      if (typeOnly) aliases.push(`export type { ${symbol.name} };`);
       continue;
     }
     const name = include(target, true);
@@ -220,7 +261,10 @@ export async function generateTypeScriptReport(
       localExports.set(`${origin.path}#${symbol.name}`, name);
     }
   }
-  async function rewriteReferences(refs: ts.Identifier[], edits: Edit[]) {
+  async function rewriteReferences(
+    refs: (ts.Identifier | ts.StringLiteral)[],
+    edits: Edit[],
+  ) {
     const targets = refs.length ? await checker.getSymbolAtLocation(refs) : [];
     for (const [i, ref] of refs.entries()) {
       const target = targets[i];
@@ -248,7 +292,13 @@ export async function generateTypeScriptReport(
         }
         continue;
       }
-      let end = ref.end;
+      const moduleImport =
+        ts.isStringLiteral(ref) &&
+        ts.isLiteralTypeNode(ref.parent) &&
+        ts.isImportTypeNode(ref.parent.parent)
+          ? ref.parent.parent
+          : undefined;
+      let end = moduleImport?.end ?? ref.end;
       let { imported, target: resolved } = await resolveAlias(target);
       // Flatten references like localNamespace.Options, retaining any
       // qualification inside Options itself.
@@ -297,11 +347,14 @@ export async function generateTypeScriptReport(
           continue;
         }
         if (ts.isSourceFile(local) && !names.has(resolved.id)) {
-          continue;
+          const base = moduleImport
+            ? ref.text.split('/').pop()!.replace(/\W/g, '_')
+            : ref.text;
+          await includeNamespace(resolved, allocate(base), false);
         }
         replacement = include(resolved, false);
       }
-      const parent = ref.parent;
+      const parent = moduleImport ?? ref.parent;
       if (
         ts.isExportSpecifier(parent) &&
         !parent.propertyName &&
