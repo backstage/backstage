@@ -1,6 +1,6 @@
 {
   "name": "@backstage/repo-tools-defaults",
-  "version": "0.0.0",
+  "version": "0.0.1-next.0",
   "description": "Default set of CLI modules for the Backstage repo tools CLI",
   "backstage": {
     "role": "cli-module"

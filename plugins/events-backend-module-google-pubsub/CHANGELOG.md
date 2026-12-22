@@ -1,5 +1,13 @@
 # @backstage/plugin-events-backend-module-google-pubsub
 
+## 0.2.11-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 0.2.10
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @backstage/plugin-kubernetes-react
 
+## 0.7.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+
 ## 0.7.0
 
 ### Minor Changes

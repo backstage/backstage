@@ -1,5 +1,27 @@
 # @backstage/backend-test-utils
 
+## 1.14.0-next.0
+
+### Minor Changes
+
+- 5d64e02: The alpha Actions Registry and its test utilities now accept schemas directly in `register` if they support Standard Schema validation and Standard JSON Schema conversion to draft-07. Upgrade the backend registry before deploying plugins that pass schemas directly. Zod v3 callbacks are deprecated.
+
+  **BREAKING ALPHA**: If you supply explicit type arguments to `register`, remove them so TypeScript can infer the schema types. The types `ActionsRegistryActionOptions`, `ActionsRegistryActionContext`, and `ActionsRegistryActionExample` now take one type argument for the entire `schema` object. Existing calls with inferred Zod callbacks continue to work.
+
+  The registry validates input and secrets before the handler runs and validates the handler's output before returning it. Each step applies any transformations defined by the schema. Discovery schemas and examples describe the values callers send and receive.
+
+  **BREAKING PRODUCERS**: Custom implementations and mocks of `ActionsRegistryService` must support both forms of `register`. Check for `~standard` on the input schema before treating it as a callback. Some Standard Schema implementations are functions.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-common@0.4.1-next.0
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/backend-defaults@0.20.1-next.0
+  - @backstage/backend-app-api@1.9.2-next.0
+  - @backstage/plugin-auth-node@0.8.1-next.0
+
 ## 1.13.0
 
 ### Minor Changes

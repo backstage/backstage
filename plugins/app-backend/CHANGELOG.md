@@ -1,5 +1,15 @@
 # @backstage/plugin-app-backend
 
+## 0.5.22-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/config-loader@1.11.7-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-app-node@0.1.53-next.0
+  - @backstage/plugin-auth-node@0.8.1-next.0
+
 ## 0.5.21
 
 ### Patch Changes

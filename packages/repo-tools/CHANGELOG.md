@@ -1,5 +1,20 @@
 # @backstage/repo-tools
 
+## 0.20.1-next.0
+
+### Patch Changes
+
+- 2114da9: The `backstage-repo-tools` CLI now runs through the standard Backstage CLI module system. All commands and options are invoked in the same way as before, but the help output for the top-level command and command groups now uses the same format as the Backstage CLI. Commands that have moved to CLI modules may now exit with a code other than 1 for some failures, for example 74 for invalid input, so scripts that check for an exit code of exactly 1 should check for any non-zero code instead.
+- 6c3a20a: `package-docs` no longer fails outside the Backstage repository, and it now finds the root `tsconfig.json` from a package at any depth below the root, where it used to assume two levels. The OpenAPI `diff` commands now find the specs at the base ref when the project is in a subdirectory of the git repository. Commands also find the root of a pnpm workspace. In a Backstage installation in a subdirectory of a larger workspace, they work on the packages and files of the installation, and find the tools that the package manager installed in a parent directory.
+- 0dbd6a4: The commands that need TypeScript, Prettier or TypeDoc now always use the versions installed in your project root. If a command needs TypeScript or TypeDoc and it isn't installed there, it now fails with an error that tells you to add it to your root `package.json`. Prettier is still optional, and formatting is skipped when it isn't installed. A warning is printed if the installed version is outside the supported range, which is `>=5.0.0` for TypeScript, `^2.8.1 || ^3.8.1` for Prettier and `^0.28.0` for TypeDoc. The `@microsoft/api-extractor-model`, `@microsoft/tsdoc` and `@microsoft/tsdoc-config` packages are no longer peer dependencies and are installed with the package.
+- 40f0884: The OpenAPI schema commands and `generate-patch` now run external tools without going through a shell, so paths containing spaces or special characters are handled correctly, and a failing command now reports a proper error with its exit code.
+- Updated dependencies
+  - @backstage/repo-tools-defaults@0.0.1-next.0
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/cli-common@0.4.1-next.0
+  - @backstage/config-loader@1.11.7-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 0.20.0
 
 ### Minor Changes

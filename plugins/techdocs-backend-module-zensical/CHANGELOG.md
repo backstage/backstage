@@ -1,5 +1,13 @@
 # @backstage/plugin-techdocs-backend-module-zensical
 
+## 0.1.4-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-techdocs-node@2.4.1-next.0
+
 ## 0.1.3
 
 ### Patch Changes
