@@ -50,6 +50,7 @@ export async function createDeclarations(
     {
       ...config.options,
       rootDir: root,
+      declarationDir: outDir,
       outDir,
       incremental: false,
       noEmit: false,
