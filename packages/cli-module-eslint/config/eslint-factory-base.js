@@ -31,6 +31,7 @@
 require('./eslint-resolve-plugins')(module);
 
 module.exports = {
+  // Keep in sync with createBaseConfigs in ./flat-factory.js
   extends: [
     require.resolve('./eslint-config-base'),
     require.resolve('./eslint-config-typescript'),
