@@ -180,21 +180,30 @@ export const MyGroupsPicker = (props: MyGroupsPickerProps) => {
         disabled={isDisabled}
         errors={errors}
       >
-        <BuiAutocomplete
-          id={idSchema?.$id}
-          label={title}
-          isRequired={required}
-          isDisabled={isDisabled || isAutoSelected}
-          value={selectedOption?.value ?? null}
-          inputValue={inputValue}
-          onInputChange={setInputValue}
-          onChange={handleSelectionChange}
-          onBlur={handleBlur}
-          isLoading={loading}
-          options={buiOptions}
-          allowsCustomValue={false}
-          isInvalid={rawErrors && rawErrors.length > 0}
-        />
+        <div
+          onKeyDownCapture={event => {
+            // React Aria handles Escape on its input before it bubbles.
+            if (event.key === 'Escape') {
+              setInputValue(selectedLabel);
+            }
+          }}
+        >
+          <BuiAutocomplete
+            id={idSchema?.$id}
+            label={title}
+            isRequired={required}
+            isDisabled={isDisabled || isAutoSelected}
+            value={selectedOption?.value ?? null}
+            inputValue={inputValue}
+            onInputChange={setInputValue}
+            onChange={handleSelectionChange}
+            onBlur={handleBlur}
+            isLoading={loading}
+            options={buiOptions}
+            allowsCustomValue={false}
+            isInvalid={rawErrors && rawErrors.length > 0}
+          />
+        </div>
       </ScaffolderField>
     );
   }

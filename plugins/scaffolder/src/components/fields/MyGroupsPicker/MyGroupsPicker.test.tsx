@@ -402,6 +402,28 @@ describe('<MyGroupsPicker />', () => {
       expect(onChange).toHaveBeenCalledWith('');
     });
 
+    it('cancels clearing with Escape and commits clearing with Tab', async () => {
+      await renderPicker();
+
+      const input = await screen.findByDisplayValue('group1');
+      const nextField = screen.getByRole('button', { name: 'Next field' });
+      await userEvent.clear(input);
+      await userEvent.keyboard('{Escape}');
+      await userEvent.tab();
+
+      expect(nextField).toHaveFocus();
+      expect(input).toHaveValue('group1');
+      expect(onChange).not.toHaveBeenCalled();
+
+      await userEvent.clear(input);
+      await userEvent.tab();
+
+      expect(nextField).toHaveFocus();
+      expect(input).toHaveValue('');
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith('');
+    });
+
     it('preserves the preselected group when focus leaves before groups load', async () => {
       let finishLoading!: () => void;
       const loading = new Promise<void>(resolve => {
