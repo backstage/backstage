@@ -2077,6 +2077,7 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       location('aaaaaaaa-0000-0000-0000-000000000003', target.toUpperCase()),
       location('aaaaaaaa-0000-0000-0000-000000000005', target, 'URL'),
       location('aaaaaaaa-0000-0000-0000-000000000006', accented),
+      location('aaaaaaaa-0000-0000-0000-000000000007', target, 'url '),
     ]);
 
     await migrateUpOnce(knex);
@@ -2109,6 +2110,7 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
         type: 'url',
         target: accented,
       },
+      { id: 'aaaaaaaa-0000-0000-0000-000000000007', type: 'url ', target },
     ]);
 
     // The hash is over UTF-8, and lookups hash their input the same way

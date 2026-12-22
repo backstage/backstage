@@ -67,14 +67,14 @@ async function removeDuplicates(knex) {
  * it's generated, instances that run older code during a rollout keep working
  * and are still held to the constraint. SQLite has no such limit, and no md5
  * function, so it indexes the target directly. MySQL compares types
- * case-insensitively by default, so the type column is made exact there, like
- * on the other databases, and the hash is taken over the target as UTF-8
-whatever the column's character set.
+ * case-insensitively and ignoring trailing spaces by default, so the type
+ * column is made exact there, like on the other databases. The hash is taken
+ * over the target as UTF-8, whatever the column's character set.
  *
  * Duplicates that were registered concurrently before this keep the row with
  * the lowest ID. Their entity refs were all derived from the type and target,
  * so the Location entity stays the same. Postgres runs this in a transaction
- * that blocks writes to locations until the index exists. MySQL commits each
+ * that locks the locations table until the index exists. MySQL commits each
  * schema change, so it instead removes duplicates again and retries if older
  * instances register one in between, and skips the steps that already ran.
  *
@@ -84,7 +84,7 @@ exports.up = async function up(knex) {
   const client = knex.client.config.client;
 
   if (client.includes('pg')) {
-    await knex.raw('LOCK TABLE locations IN SHARE ROW EXCLUSIVE MODE');
+    await knex.raw('LOCK TABLE locations IN ACCESS EXCLUSIVE MODE');
     await knex.raw(
       'ALTER TABLE locations ADD COLUMN target_hash text GENERATED ALWAYS AS (md5(target)) STORED',
     );
@@ -93,7 +93,7 @@ exports.up = async function up(knex) {
     );
   } else if (client.includes('mysql')) {
     await knex.raw(
-      'ALTER TABLE locations MODIFY type varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL',
+      'ALTER TABLE locations MODIFY type varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL',
     );
     if (!(await knex.schema.hasColumn('locations', 'target_hash'))) {
       await knex.raw(
