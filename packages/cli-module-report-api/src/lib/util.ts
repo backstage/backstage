@@ -30,11 +30,7 @@ const ansiPattern = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, 'g');
  * Uses async spawn so that multiple invocations can run concurrently when
  * combined with a concurrency limiter.
  */
-export function createBinRunner(
-  cwd: string,
-  path: string,
-  onMessage?: (message: unknown) => void,
-) {
+export function createBinRunner(cwd: string, path: string) {
   return (...command: string[]) => {
     return new Promise<string>((resolve, reject) => {
       const args = path ? [path, ...command] : command;
@@ -46,16 +42,9 @@ export function createBinRunner(
       const { FORCE_COLOR: _, ...env } = process.env;
       const child = spawn('node', args, {
         cwd,
-        env: {
-          ...env,
-          NO_COLOR: '1',
-          ...(onMessage && { BACKSTAGE_CLI_DISCOVERY: '1' }),
-        },
-        stdio: onMessage
-          ? ['ignore', outFd, 'pipe', 'ipc']
-          : ['ignore', outFd, 'pipe'],
+        env: { ...env, NO_COLOR: '1' },
+        stdio: ['ignore', outFd, 'pipe'],
       });
-      if (onMessage) child.on('message', onMessage);
 
       // The fd is duplicated by the OS for the child process, so we can
       // close our copy immediately after spawn.
