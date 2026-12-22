@@ -69,6 +69,14 @@ function scan(stmt: ts.Node) {
     }
     if (ts.isImportTypeNode(node) && node.qualifier) {
       refs.push(node.qualifier);
+    } else if (
+      ts.isImportTypeNode(node) &&
+      node.isTypeOf &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteral(node.argument.literal) &&
+      node.argument.literal.text.startsWith('.')
+    ) {
+      refs.push(node.argument.literal);
     }
     node.forEachChild(visit);
   };
@@ -82,7 +90,11 @@ function scan(stmt: ts.Node) {
         }
         return ref;
       })
-      .filter(ts.isIdentifier),
+      .filter(
+        (ref): ref is ts.Identifier | ts.StringLiteral =>
+          ts.isIdentifier(ref) ||
+          (ts.isStringLiteral(ref) && ts.isLiteralTypeNode(ref.parent)),
+      ),
     edits,
   };
 }
