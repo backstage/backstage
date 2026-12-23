@@ -54,12 +54,20 @@ const createHeadingRenderer =
     return createElement(`h${level}`, { id: slug }, children);
   };
 
+// Lets code elements know whether they are a block (inside a pre) or inline
+const InPreContext = createContext(false);
+
 const components: Components = {
-  // Fenced code blocks carry a language class, inline code does not
-  code: ({ node, className, children, ...props }) => {
+  pre: ({ node, ...props }) => (
+    <InPreContext.Provider value>
+      <pre {...props} />
+    </InPreContext.Provider>
+  ),
+  code: function MarkdownCode({ node, className, children, ...props }) {
+    const inPre = useContext(InPreContext);
     const text = String(children).replace(/\n+$/, '');
     const match = /language-(\w+)/.exec(className || '');
-    return match ? (
+    return inPre && match ? (
       <CodeSnippet language={match[1]} text={text} />
     ) : (
       <code className={className} {...props}>
@@ -120,6 +128,11 @@ function createUrlTransform(
     } else if (key === 'src' && node.tagName === 'img' && transformImageUri) {
       result = transformImageUri(url);
     }
+    // Phone links are safe and common in support information, but not
+    // allowed by the default transform
+    if (key === 'href' && /^tel:/i.test(result)) {
+      return result;
+    }
     // Always apply the default transform last, so that a custom transform
     // can never produce a dangerous URL such as `javascript:`
     return defaultUrlTransform(result);
@@ -137,8 +150,12 @@ const gfmRehypePlugins: Options['rehypePlugins'] = [
     rehypeSanitize,
     {
       ...defaultSchema,
+      tagNames: [...(defaultSchema.tagNames ?? []), 'caption'],
       attributes: {
         ...defaultSchema.attributes,
+        // Lets authors control whether links open in a new tab; the link
+        // component still adds opener protection for new windows
+        a: [...(defaultSchema.attributes?.a ?? []), 'target'],
         code: [
           ...(defaultSchema.attributes?.code ?? []),
           // for syntax highlighting classes in code blocks
