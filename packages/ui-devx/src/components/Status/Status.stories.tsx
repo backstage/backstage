@@ -20,7 +20,7 @@ import { Status } from '.';
 import { Flex, BUIProvider } from '@backstage/ui';
 
 const meta = preview.meta({
-  title: 'Backstage UI DX/Status',
+  title: 'Backstage UI DevX/Status',
   component: Status,
   args: { status: 'success' },
   decorators: [

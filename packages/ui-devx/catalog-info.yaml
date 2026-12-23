@@ -1,8 +1,8 @@
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: backstage-ui-dx
-  title: '@backstage/ui-dx'
+  name: backstage-ui-devx
+  title: '@backstage/ui-devx'
 spec:
   lifecycle: experimental
   type: backstage-web-library

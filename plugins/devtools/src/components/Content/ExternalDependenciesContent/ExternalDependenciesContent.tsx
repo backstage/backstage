@@ -16,7 +16,7 @@
 
 import { ExternalDependency } from '@backstage/plugin-devtools-common';
 
-import { Status } from '@backstage/ui-dx';
+import { Status } from '@backstage/ui-devx';
 import {
   Table,
   useTable,

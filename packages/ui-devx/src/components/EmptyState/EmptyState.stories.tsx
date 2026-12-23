@@ -21,7 +21,7 @@ import { Box, Button, Card } from '@backstage/ui';
 import { EmptyState } from './EmptyState';
 
 const meta = preview.meta({
-  title: 'Backstage UI DX/EmptyState',
+  title: 'Backstage UI DevX/EmptyState',
   component: EmptyState,
 });
 

@@ -15,7 +15,7 @@
  */
 
 export const defaultSnippet = `import { Button } from '@backstage/ui';
-import { EmptyState } from '@backstage/ui-dx';
+import { EmptyState } from '@backstage/ui-devx';
 import { RiSearchLine } from '@remixicon/react';
 
 <EmptyState

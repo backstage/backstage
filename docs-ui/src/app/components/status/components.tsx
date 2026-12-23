@@ -16,7 +16,7 @@
 
 'use client';
 
-import { Status } from '../../../../../packages/ui-dx/src/components/Status/Status';
+import { Status } from '../../../../../packages/ui-devx/src/components/Status/Status';
 import { Flex } from '../../../../../packages/ui/src/components/Flex/Flex';
 
 export const Default = () => (

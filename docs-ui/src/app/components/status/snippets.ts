@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-export const usage = `import { Status } from '@backstage/ui-dx';
+export const usage = `import { Status } from '@backstage/ui-devx';
 
 <Status status="success">Healthy</Status>`;
 

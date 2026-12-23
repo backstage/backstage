@@ -21,7 +21,7 @@ import { EmptyStateImage } from './EmptyStateImage';
 
 /**
  * @public
- * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui-dx` instead.
+ * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui-devx` instead.
  * See https://ui.backstage.io/components/empty-state
  */
 export type EmptyStateClassKey = 'root' | 'action' | 'imageContainer';
@@ -53,7 +53,7 @@ type Props = {
  * Various placeholder views for empty state pages
  *
  * @public
- * @deprecated Use `EmptyState` from `@backstage/ui-dx` instead. It uses a compact
+ * @deprecated Use `EmptyState` from `@backstage/ui-devx` instead. It uses a compact
  * layout in narrow containers and centers the content in wide ones.
  * Render any full-page illustration separately.
  * Keep `title`, `description` and `action`. Remove `missing` and optionally

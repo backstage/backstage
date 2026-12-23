@@ -1,7 +1,7 @@
 interface Page {
   title: string;
   slug: string;
-  packageName?: '@backstage/ui' | '@backstage/ui-dx';
+  packageName?: '@backstage/ui' | '@backstage/ui-devx';
   status?: 'alpha' | 'beta' | 'stable' | 'deprecated' | 'inProgress' | 'new';
 }
 
@@ -74,7 +74,7 @@ export const components: Page[] = [
   {
     title: 'EmptyState',
     slug: 'empty-state',
-    packageName: '@backstage/ui-dx',
+    packageName: '@backstage/ui-devx',
     status: 'new',
   },
   {
@@ -149,7 +149,7 @@ export const components: Page[] = [
   {
     title: 'Status',
     slug: 'status',
-    packageName: '@backstage/ui-dx',
+    packageName: '@backstage/ui-devx',
     status: 'new',
   },
   {

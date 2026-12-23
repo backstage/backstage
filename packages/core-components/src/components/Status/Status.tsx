@@ -27,7 +27,7 @@ import { AbortedIcon } from './icons/AbortedIcon';
 
 /**
  * @public
- * @deprecated Use the `bui-Status` and `bui-StatusIcon` classes in `@backstage/ui-dx` instead.
+ * @deprecated Use the `bui-Status` and `bui-StatusIcon` classes in `@backstage/ui-devx` instead.
  * See https://ui.backstage.io/components/status
  */
 export type StatusClassKey =
@@ -84,7 +84,7 @@ const useStyles = makeStyles(
 
 /**
  * @public
- * @deprecated Use `<Status status="success" />` from `@backstage/ui-dx` instead.
+ * @deprecated Use `<Status status="success" />` from `@backstage/ui-devx` instead.
  * See https://ui.backstage.io/components/status
  */
 export function StatusOK(props: PropsWithChildren<{}>) {
@@ -113,7 +113,7 @@ export function StatusOK(props: PropsWithChildren<{}>) {
 
 /**
  * @public
- * @deprecated Use `<Status status="warning" />` from `@backstage/ui-dx` instead.
+ * @deprecated Use `<Status status="warning" />` from `@backstage/ui-devx` instead.
  * See https://ui.backstage.io/components/status
  */
 export function StatusWarning(props: PropsWithChildren<{}>) {
@@ -142,7 +142,7 @@ export function StatusWarning(props: PropsWithChildren<{}>) {
 
 /**
  * @public
- * @deprecated Use `<Status status="danger" />` from `@backstage/ui-dx` instead.
+ * @deprecated Use `<Status status="danger" />` from `@backstage/ui-devx` instead.
  * See https://ui.backstage.io/components/status
  */
 export function StatusError(props: PropsWithChildren<{}>) {
@@ -171,7 +171,7 @@ export function StatusError(props: PropsWithChildren<{}>) {
 
 /**
  * @public
- * @deprecated Use `<Status status="pending" />` from `@backstage/ui-dx` instead.
+ * @deprecated Use `<Status status="pending" />` from `@backstage/ui-devx` instead.
  * See https://ui.backstage.io/components/status
  */
 export function StatusPending(props: PropsWithChildren<{}>) {
@@ -200,7 +200,7 @@ export function StatusPending(props: PropsWithChildren<{}>) {
 
 /**
  * @public
- * @deprecated Use `<Status status="running" />` from `@backstage/ui-dx` instead.
+ * @deprecated Use `<Status status="running" />` from `@backstage/ui-devx` instead.
  * See https://ui.backstage.io/components/status
  */
 export function StatusRunning(props: PropsWithChildren<{}>) {
@@ -229,7 +229,7 @@ export function StatusRunning(props: PropsWithChildren<{}>) {
 
 /**
  * @public
- * @deprecated Use `<Status status="aborted" />` from `@backstage/ui-dx` instead.
+ * @deprecated Use `<Status status="aborted" />` from `@backstage/ui-devx` instead.
  * See https://ui.backstage.io/components/status
  */
 export function StatusAborted(props: PropsWithChildren<{}>) {
