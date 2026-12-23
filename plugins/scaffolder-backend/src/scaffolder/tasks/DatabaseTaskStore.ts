@@ -199,7 +199,11 @@ export class DatabaseTaskStore implements TaskStore {
     recoverTasksEnabled: boolean,
   ) {
     this.db = client;
-    this.suspensions = new TaskSuspensionStore(client, recoverTasksEnabled);
+    this.suspensions = new TaskSuspensionStore(
+      client,
+      recoverTasksEnabled,
+      events,
+    );
     this.events = events;
     this.recoverTasksEnabled = recoverTasksEnabled;
   }
@@ -754,7 +758,7 @@ export class DatabaseTaskStore implements TaskStore {
   ): Promise<void> {
     const { taskId, body } = options;
     const serializedBody = JSON.stringify(body);
-    const ret = await this.db.transaction(async tx => {
+    const { event: ret, wait } = await this.db.transaction(async tx => {
       await tx<RawDbTaskRow>('tasks')
         .where({ id: taskId })
         .update({ secrets: null });
@@ -770,7 +774,12 @@ export class DatabaseTaskStore implements TaskStore {
         })
         .returning('id');
 
+      let cancelledWait;
       if (parked) {
+        cancelledWait = await tx('task_suspensions')
+          .where({ task_id: taskId })
+          .whereNull('consumed_at')
+          .first();
         await this.finishSuspensions(tx, taskId, 'cancelled');
         await tx('task_events').insert({
           task_id: taskId,
@@ -779,7 +788,7 @@ export class DatabaseTaskStore implements TaskStore {
         });
       }
 
-      return event;
+      return { event, wait: cancelledWait };
     });
 
     this.events?.publish({
@@ -791,6 +800,21 @@ export class DatabaseTaskStore implements TaskStore {
         body,
       },
     });
+    if (wait) {
+      this.events?.publish({
+        topic: 'scaffolder.task.wait-cancelled',
+        eventPayload: {
+          taskId,
+          attempt: wait.attempt,
+          key: wait.key,
+          stepId: wait.step_id,
+          reason: wait.reason ?? undefined,
+          policyContext: wait.policy_context
+            ? JSON.parse(wait.policy_context)
+            : undefined,
+        },
+      });
+    }
   }
 
   async retryTask(options: {
