@@ -744,6 +744,182 @@ Request body is JSON, on the form
 }
 ```
 
+## Entity changes
+
+:::caution[Experimental]
+These endpoints are experimental and may change.
+:::
+
+These endpoints let a consumer follow changes to the catalog instead of
+reading the whole catalog over and over. They return the refs of entities that
+may have changed, in the order the changes were committed, including
+deletions. The feed only covers changes since the catalog started tracking
+them. Entities that haven't changed since then, and deletions made by
+instances that didn't track them yet, for example during a rolling upgrade,
+aren't in the feed.
+
+A change is a hint, not a diff. Read the current state of each returned ref
+through [`POST /entities/by-refs`](#post-entitiesby-refs). A ref of an entity
+that has been deleted, or that you aren't allowed to see, comes back as
+`null`. The same ref can be returned again without any visible change, so
+consumers must be idempotent.
+
+A typical consumer starts like this:
+
+1. Get a starting position: read `POST /entities/changes` from `end`, and keep
+   the returned cursor.
+2. Read the entities it needs through
+   [`GET /entities/by-query`](#get-entitiesby-query), following the returned
+   cursors.
+3. Read changes from the starting position, and apply them. To read them
+   through a subscription, create it from the cursor of step 1.
+
+Anything that changes during step 2 is delivered again in step 3, so nothing
+is missed. Always do the full read in step 2, rather than reading the feed
+from `start`, since the feed doesn't include entities that haven't changed
+since the catalog started tracking changes. Don't use offsets or custom sort fields in step 2: when an entity
+is deleted between pages, an offset can skip a different entity that never
+changes, and so never shows up in the feed either.
+
+You can limit the changes to a list of entity refs. The feed only keeps the
+latest change for each ref, so changes that happen between two of your reads
+show up as one. For example, if an entity is deleted and another one is
+created with the same ref, you may only see the ref once, and reading it back
+gives you the new entity. Check `metadata.uid` in the entities you read back
+if you need to notice that it was replaced. To follow other subsets of the
+catalog, read all changes and filter on the entities you read back.
+
+If your access to the catalog depends on permission conditions, the results
+are filtered for you and marked with `filtered: true`. Deletions are left out
+of filtered results, since a deleted entity can't be checked against the
+conditions any more, and you won't be told when you lose access to an entity.
+A consumer that keeps a copy of the catalog should therefore read it in full
+again now and then.
+
+### `POST /entities/changes`
+
+Reads changed refs after a position. The request body is JSON, on the form
+
+```json
+{
+  "from": "end",
+  "entityRefs": ["user:default/jane", "group:default/team"],
+  "limit": 100,
+  "block": true
+}
+```
+
+- `from`: where to read from. Either `start` to read every change in the
+  feed, `end` to only read changes from now on, or a cursor from an earlier
+  response. Required.
+- `entityRefs`: only read changes to these entity refs, at most 100.
+- `limit`: the maximum number of refs to return, 100 by default and at most 1000.
+- `block`: if `true` and nothing new is available, the response has status
+  `202` and is held open until there may be new changes, or for about ten
+  seconds. Read again from the cursor in its body when it ends.
+
+The response is JSON, on the form
+
+```json
+{
+  "items": [{ "entityRef": "component:default/foo" }],
+  "pageInfo": { "cursor": "eyJ2IjoxLCJn..." }
+}
+```
+
+The list of items can be empty while there are more changes to read. Always
+continue from the returned cursor. A cursor is only a position in the feed,
+which is the same for every reader, so pass the other fields again with every
+request. You can change them between requests, for example to block only once
+you have caught up.
+
+A cursor stays valid for as long as the catalog database does. If the database
+is restored from a backup, start over from a full read. Reading from a cursor
+that is beyond the latest change responds with `400`.
+
+### `POST /entities/changes/subscriptions`
+
+Creates a subscription, or marks an existing one as active. A subscription
+keeps track of a consumer's position on the server, and several replicas of
+the same consumer can share it. Call this every time a consumer starts.
+
+A subscription belongs to the user or service that created it, and its ID is
+scoped to that caller. All replicas of a backend plugin share the plugin's
+identity, so they share its subscriptions. A different caller that uses the
+same ID gets a separate subscription with its own position, so callers with
+different identities can't share a subscription, and a caller whose identity
+changes, for example a plugin that is renamed, starts a new one. Callers
+without an identity can't use subscriptions; they can still use
+`POST /entities/changes`.
+
+External services that call with tokens from a JWKS issuer are identified by
+the subject of their tokens. If you configure more than one JWKS issuer, give
+each of them a distinct `subjectPrefix`, as described in
+[Service-to-Service Auth](../../auth/service-to-service-auth.md). Otherwise
+services from different issuers that use the same subject are treated as the
+same caller, and share each other's subscriptions.
+
+The request body is JSON, on the form
+
+```json
+{
+  "subscriptionId": "my-service",
+  "from": "end",
+  "entityRefs": ["user:default/jane", "group:default/team"]
+}
+```
+
+All fields are optional. Without a `subscriptionId`, a random one is created.
+`from` takes the same values as for `POST /entities/changes`, including a
+cursor from it, and is `end` by default. Where the subscription starts and its
+entity refs are set when it is created and can't change later. Asking for
+different entity refs responds with `409`.
+Subscriptions are deleted after about 30 days without use.
+
+### `POST /entities/changes/subscriptions/<subscriptionId>/read`
+
+Reads a batch of changed refs from a subscription. The optional request body
+takes the same `limit` and `block` fields as `POST /entities/changes`, for
+example `{ "limit": 100, "block": true }`. The response is JSON, on the form
+
+```json
+{
+  "items": [{ "entityRef": "component:default/foo" }],
+  "ackId": "2a9d7e4c-..."
+}
+```
+
+The response is marked with `filtered: true` when the results are filtered by
+permission conditions. A response with no `ackId` and no items means that
+there was nothing to send yet. With `block` set, read again right away, since
+the subscription may have moved past changes that you aren't allowed to see.
+
+When the response has an `ackId`, handle the batch and then acknowledge it.
+Until then, reads of the same subscription return nothing. A batch that isn't
+acknowledged within about 30 seconds is sent again, and acknowledging it after
+that responds with `404`. Choose a `limit` that lets a batch be handled well
+within that time, and release a batch you won't finish, for example when
+shutting down.
+
+### `POST /entities/changes/subscriptions/<subscriptionId>/ack/<ackId>`
+
+Acknowledges a batch, so that the subscription moves past it. Responds with
+`204`, or `404` if the batch has already been sent again or the subscription
+doesn't exist for the caller.
+
+### `POST /entities/changes/subscriptions/<subscriptionId>/nack/<ackId>`
+
+Releases a batch without acknowledging it, so that it can be read again right
+away, for example when a consumer is shutting down. Don't use it for errors
+that will happen again, since the subscription then can't move on. Responds
+with `204`, or `404` like for acknowledging.
+
+### `DELETE /entities/changes/subscriptions/<subscriptionId>`
+
+Deletes a subscription. Use it when a consumer is retired, rather than waiting
+for the subscription to expire. Responds with `204`, or `404` if the
+subscription doesn't exist for the caller.
+
 ## Locations
 
 ### `GET /locations`

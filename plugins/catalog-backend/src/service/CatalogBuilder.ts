@@ -35,6 +35,7 @@ import {
   AuthService,
   DatabaseService,
   HttpAuthService,
+  LifecycleService,
   LoggerService,
   PermissionsRegistryService,
   PermissionsService,
@@ -88,6 +89,9 @@ import {
 import { ConfigLocationEntityProvider } from '../providers/ConfigLocationEntityProvider';
 import { DefaultLocationStore } from '../providers/DefaultLocationStore';
 import { DefaultStitcher } from '../stitching/DefaultStitcher';
+import { EntityChangeListener } from './changes/EntityChangeListener';
+import { EntityChangesService } from './changes/EntityChangesService';
+import { cleanUpEntityChangeSubscriptions } from '../database/operations/changes/subscriptions';
 import { defaultEntityDataParser } from '../util/parse';
 import { AuthorizedEntitiesCatalog } from './AuthorizedEntitiesCatalog';
 import { AuthorizedLocationAnalyzer } from './AuthorizedLocationAnalyzer';
@@ -118,6 +122,7 @@ export type CatalogEnvironment = {
   permissions: PermissionsService;
   permissionsRegistry: PermissionsRegistryService;
   scheduler: SchedulerService;
+  lifecycle: LifecycleService;
   auth: AuthService;
   httpAuth: HttpAuthService;
   auditor: AuditorService;
@@ -385,6 +390,7 @@ export class CatalogBuilder {
       logger,
       permissions,
       scheduler,
+      lifecycle,
       permissionsRegistry,
       auditor,
       auth,
@@ -404,10 +410,17 @@ export class CatalogBuilder {
       await applyDatabaseMigrations(dbClient);
     }
 
+    const entityChangeListener = new EntityChangeListener({
+      knex: dbClient,
+      logger,
+      lifecycle,
+    });
+
     const stitcher = DefaultStitcher.fromConfig(config, {
       knex: dbClient,
       logger,
       metrics,
+      onPublished: () => entityChangeListener.notify(),
     });
 
     const processingDatabase = new DefaultProcessingDatabase({
@@ -443,15 +456,24 @@ export class CatalogBuilder {
       allowedLocationTypes: this.allowedLocationType,
     });
 
+    const entityPermissionRuleset = permissionsRegistry.getPermissionRuleset(
+      catalogEntityPermissionResourceRef,
+    );
+    const transformConditions = createConditionTransformer(
+      entityPermissionRuleset,
+    );
     const entitiesCatalog = new AuthorizedEntitiesCatalog(
       unauthorizedEntitiesCatalog,
       permissions,
-      createConditionTransformer(
-        permissionsRegistry.getPermissionRuleset(
-          catalogEntityPermissionResourceRef,
-        ),
-      ),
+      transformConditions,
     );
+
+    const entityChanges = new EntityChangesService({
+      knex: dbClient,
+      permissions,
+      transformConditions,
+      listener: entityChangeListener,
+    });
 
     const getResources = async (resourceRefs: string[]) => {
       const { items } = await unauthorizedEntitiesCatalog.entitiesBatch({
@@ -547,6 +569,7 @@ export class CatalogBuilder {
       httpAuth,
       permissionsService: permissions,
       auditor,
+      entityChanges,
     });
 
     await connectEntityProviders(providerDatabase, enabledProviderEntries);
@@ -566,6 +589,18 @@ export class CatalogBuilder {
           }
           await processingEngine.start();
           await stitcher.start();
+          // Only on instances that run processing, since others may be
+          // attached to read-only database replicas
+          await scheduler.scheduleTask({
+            id: 'catalog-entity-change-subscriptions-cleanup',
+            frequency: { minutes: 10 },
+            timeout: { minutes: 5 },
+            initialDelay: { minutes: 1 },
+            fn: () =>
+              cleanUpEntityChangeSubscriptions(dbClient, {
+                retentionAfterInactive: { days: 30 },
+              }),
+          });
         },
         async stop() {
           await processingEngine.stop();

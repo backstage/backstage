@@ -169,6 +169,30 @@ export type DbFinalEntitiesRow = {
 };
 
 /**
+ * Represents the entity_change_subscriptions table.
+ */
+export type DbEntityChangeSubscriptionsRow = {
+  subscription_id: string;
+  /** Changes if the subscription is deleted and created again. */
+  instance_id: string;
+  /** The principal that created the subscription, and may use it. */
+  owner: string;
+  created_at: string | number | Date;
+  active_at: string | number | Date;
+  state: 'idle' | 'waiting';
+  ack_id: string | null;
+  ack_timeout_at: string | number | Date | null;
+  last_sent_generation: string | number;
+  /** Set if the batch that was last sent ended within a generation. */
+  last_sent_entity_ref: string | null;
+  last_acknowledged_generation: string | number;
+  /** Set if the acknowledged position is within a generation. */
+  last_acknowledged_entity_ref: string | null;
+  /** JSON array of entity refs to limit reads to, or null for all. */
+  entity_refs: string | null;
+};
+
+/**
  * Represents the stitch_queue table.
  *
  * @remarks
