@@ -273,6 +273,15 @@ describe('Yarn', () => {
       new NotFoundError(`No package information found for package my-package`),
     );
 
+    // A signal wins over a 404 that was printed before it
+    const interrupted = Object.assign(new SignalError('SIGINT', 'yarn npm'), {
+      stdout: 'bla bla bla Response Code: 404 bla bla',
+    });
+    mockRunOutput.mockRejectedValueOnce(interrupted);
+    await expect(berry.fetchPackageInfo('my-package')).rejects.toBe(
+      interrupted,
+    );
+
     mockRunOutput.mockRejectedValueOnce(new Error('Command failed'));
     await expect(berry.fetchPackageInfo('my-package')).rejects.toThrow(
       'Command failed',
