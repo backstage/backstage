@@ -346,15 +346,36 @@ The [MCP Actions Backend](https://backstage.io/docs/ai/mcp-actions.md) plugin ex
 
 The MCP server uses the Streamable HTTP transport and supports OAuth authentication through [Client ID Metadata Documents (CIMD)](https://backstage.io/docs/ai/mcp-actions.md#client-id-metadata-documents). See the [well-known actions](https://backstage.io/docs/ai/well-known-actions.md) page for a reference of the actions that ship with Backstage.
 
-### Agent discovery
-
-The documentation site publishes agent-facing entry points. [`/llms.txt`](https://backstage.io/llms.txt) indexes every documentation page. [`/llms-full.txt`](https://backstage.io/llms-full.txt) holds the full documentation in one document. Appending `.md` to any documentation page URL returns that page as markdown. Every HTML page carries a visually-hidden directive near the top of the body pointing agents at `/llms.txt`, so agents can start at `/llms.txt` and read the documentation without parsing the site's navigation markup.
-
 ### Published skills
 
 [Published skills](https://backstage.io/docs/ai/skills.md) are self-contained guidance files that teach AI coding assistants how to perform common Backstage engineering tasks. Skills are published to a [well-known endpoint](https://backstage.io/.well-known/skills/) on `backstage.io` and can be installed into any repository with the [`skills.sh`](https://skills.sh/) tool.
 
 Skills cover tasks such as migrating apps and plugins to the new frontend system, instrumenting analytics events, and migrating from Material UI (MUI) to Backstage UI (BUI). See the [well-known skills](https://backstage.io/docs/ai/well-known-skills.md) page for the full list.
+
+### Using the documentation with AI tools
+
+AI coding assistants can read the Backstage documentation through entry points on the documentation site, or search it through a hosted MCP server.
+
+#### Agent discovery
+
+The documentation site has entry points for agents. [`/llms.txt`](https://backstage.io/llms.txt) indexes every documentation page. [`/llms-full.txt`](https://backstage.io/llms-full.txt) holds the full documentation in one document. Appending `.md` to any documentation page URL returns that page as markdown. Every HTML page carries a visually hidden directive near the top of the body pointing agents at `/llms.txt`, so agents can start at `/llms.txt` and read the documentation without parsing the site's navigation markup.
+
+#### Documentation MCP server
+
+A hosted MCP server at `https://backstage.mcp.kapa.ai` lets your AI coding assistant search the Backstage documentation, so its answers come from the current docs rather than its training data. Add it to your MCP client's configuration:
+
+```json
+{
+  "mcpServers": {
+    "backstage-kapa": {
+      "type": "http",
+      "url": "https://backstage.mcp.kapa.ai"
+    }
+  }
+}
+```
+
+See your client's documentation for where its MCP configuration file lives.
 
 ---
 
@@ -22891,7 +22912,7 @@ We'd love to have you as part of the community.
 
 ## Audit Events
 
-The Kubernetes backend emits audit events for various operations. Events are grouped logically by `eventId`, with `queryType` providing further distinction within an operation group.
+The [Kubernetes backend](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin) emits audit events for various operations. Events are grouped logically by `eventId`, with `queryType` providing further distinction within an operation group.
 
 ### Cluster Events
 
@@ -22922,13 +22943,14 @@ The Kubernetes backend emits audit events for various operations. Events are gro
 
 ## Kubernetes Authentication
 
-The authentication process in Kubernetes relies on `KubernetesAuthProviders` --
+The [authentication](https://backstage.io/docs/references/glossary.md#authentication) process in Kubernetes relies on `KubernetesAuthProviders` --
 which are not the same as the application's auth providers. the default
 providers are defined in
 `plugins/kubernetes-react/src/kubernetes-auth-provider/KubernetesAuthProviders.ts`;
 you can add custom providers there if needed.
 
-These providers are configured so your Kubernetes plugin can locate and access
+These providers are configured so your [Kubernetes plugin](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin)
+can locate and access
 the clusters you have access to, some of them have special requirements in the
 third party in question, like Microsoft Entra ID (formerly Azure Active
 Directory) subscription or Azure RBAC support active on the cluster.
@@ -23306,7 +23328,7 @@ The providers available as client side are:
 
 ## Kubernetes Auth Strategies
 
-A Kubernetes Auth Strategy specifies the authentication steps executed on the **server side** to authenticate against a Kubernetes cluster,
+A Kubernetes Auth Strategy specifies the [authentication](https://backstage.io/docs/references/glossary.md#authentication) steps executed on the **server side** to authenticate against a Kubernetes cluster,
 it also defines what authentication metadata about a Kubernetes cluster is returned to the front-end in case a
 **client side auth provider** requires it.
 
@@ -23609,10 +23631,11 @@ export default async function createPlugin(
 
 ## Configuring Kubernetes integration
 
-Configuring the Backstage Kubernetes integration involves two steps:
+Configuring the [Backstage Kubernetes integration](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin)
+involves two steps:
 
 1. Enabling the backend to collect objects from your Kubernetes cluster(s).
-2. Surfacing your Kubernetes objects in catalog entities
+2. Surfacing your Kubernetes objects in catalog [entities](https://backstage.io/docs/references/glossary.md#entity)
 
 ### Configuring Kubernetes Clusters
 
@@ -24513,7 +24536,7 @@ If you do not specify the annotation, by default Backstage fetches from all defi
 
 ## Kubernetes
 
-Kubernetes in Backstage is a tool that's designed around the needs of service
+[Kubernetes in Backstage](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin) is a tool that's designed around the needs of service
 owners, not cluster admins. Now developers can easily check the health of their
 services no matter how or where those services are deployed — whether it's on a
 local host for testing or in production on dozens of clusters around the world.
@@ -24543,8 +24566,8 @@ and then [configure them](https://backstage.io/docs/features/kubernetes/configur
 
 ## Installation
 
-The Kubernetes feature is a plugin to Backstage, and it is exposed as a tab when
-viewing entities in the software catalog.
+The [Kubernetes feature](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin) is a plugin to Backstage, and it is exposed as a tab when
+viewing [entities](https://backstage.io/docs/references/glossary.md#entity) in the [Software Catalog](https://backstage.io/docs/references/glossary.md#software-catalog).
 
 If you haven't set up Backstage already, read the [Getting Started](https://backstage.io/docs/getting-started.md) guide.
 
@@ -24699,7 +24722,8 @@ showing up, you'll need to [troubleshoot it](https://backstage.io/docs/features/
 
 ## Permissions
 
-The Kubernetes plugin integrates with the permission framework. Administrators can define PermissionPolicies
+The [Kubernetes plugin](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin) integrates with the permission framework.
+[Administrators](https://backstage.io/docs/references/glossary.md#administrator) can define PermissionPolicies
 to restrict access to the `/clusters`, `/services/:serviceId`, `/resources` and `/proxy` endpoints.
 
 This feature assumes your Backstage instance has enabled the [permissions framework](https://backstage.io/docs/permissions/getting-started).
@@ -24716,10 +24740,10 @@ This feature assumes your Backstage instance has enabled the [permissions framew
 
 ## Kubernetes Backend Proxy Endpoint
 
-[Contributors](https://backstage.io/docs/references/glossary#contributor) wanting to
-create developer portal experiences based on data from Kubernetes (e.g. for
+[Contributors](https://backstage.io/docs/references/glossary.md#contributor) wanting to
+create [developer portal](https://backstage.io/docs/references/glossary.md#developer-portal) experiences based on data from Kubernetes (e.g. for
 interacting with [Custom Resources](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/)
-beyond the default behaviors of the existing Kubernetes plugin) can leverage the
+beyond the default behaviors of the existing [Kubernetes plugin](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin)) can leverage the
 Kubernetes backend plugin's proxy endpoint to allow them to make arbitrary
 requests to the [REST API](https://kubernetes.io/docs/reference/using-api/api-concepts/).
 
@@ -24823,7 +24847,7 @@ has a known bug:
 
 ### Kubernetes is not showing up on Service Entities
 
-This can be debugged by checking whether your Kubernetes cluster are connected
+If resources are missing from a service [entity](https://backstage.io/docs/references/glossary.md#entity), check whether your Kubernetes clusters are connected
 to Backstage as follows:
 
 ```bash
@@ -24918,7 +24942,7 @@ annotations:
 
 ## Watching Kubernetes Resources
 
-The Kubernetes backend plugin provides a `watchResource()` method on the
+The [Kubernetes backend plugin](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin) provides a `watchResource()` method on the
 `KubernetesWatcher` interface that lets plugin authors stream resource changes
 from the Kubernetes API in real time. This is the watch counterpart to the
 existing `get` and `list` operations and follows the same error handling
@@ -36365,6 +36389,11 @@ Orphaning can occur in several different scenarios.
 > inability to find or read a distinct remote, are marked as such on the entity
 > to inform the owner that something is wrong. But processing and other
 > behaviors continue as usual.
+
+When you move an entity between two registered locations, the new location
+may find it while the old entry is still orphaned. With the default cleanup
+strategy, the entity can briefly disappear from the catalog. The next refresh
+of the new location after cleanup imports it again, even if the file is unchanged.
 
 The default behavior of the catalog is to automatically remove orphaned
 entities. However, if you want to keep them instead, you can disable the

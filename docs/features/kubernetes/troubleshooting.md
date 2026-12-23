@@ -6,7 +6,7 @@
 
 ## Kubernetes is not showing up on Service Entities
 
-This can be debugged by checking whether your Kubernetes cluster are connected
+If resources are missing from a service [entity](https://backstage.io/docs/references/glossary.md#entity), check whether your Kubernetes clusters are connected
 to Backstage as follows:
 
 ```bash

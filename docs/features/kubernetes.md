@@ -4,7 +4,7 @@
 
 > Monitoring Kubernetes based services with the software catalog
 
-Kubernetes in Backstage is a tool that's designed around the needs of service
+[Kubernetes in Backstage](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin) is a tool that's designed around the needs of service
 owners, not cluster admins. Now developers can easily check the health of their
 services no matter how or where those services are deployed — whether it's on a
 local host for testing or in production on dozens of clusters around the world.

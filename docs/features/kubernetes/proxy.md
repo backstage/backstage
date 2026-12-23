@@ -4,10 +4,10 @@
 
 > Interacting with the Kubernetes API in Backstage plugins
 
-[Contributors](https://backstage.io/docs/references/glossary#contributor) wanting to
-create developer portal experiences based on data from Kubernetes (e.g. for
+[Contributors](https://backstage.io/docs/references/glossary.md#contributor) wanting to
+create [developer portal](https://backstage.io/docs/references/glossary.md#developer-portal) experiences based on data from Kubernetes (e.g. for
 interacting with [Custom Resources](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/)
-beyond the default behaviors of the existing Kubernetes plugin) can leverage the
+beyond the default behaviors of the existing [Kubernetes plugin](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin)) can leverage the
 Kubernetes backend plugin's proxy endpoint to allow them to make arbitrary
 requests to the [REST API](https://kubernetes.io/docs/reference/using-api/api-concepts/).
 

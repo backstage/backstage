@@ -4,7 +4,7 @@
 
 > Tracking access to your Kubernetes clusters and resources.
 
-The Kubernetes backend emits audit events for various operations. Events are grouped logically by `eventId`, with `queryType` providing further distinction within an operation group.
+The [Kubernetes backend](https://backstage.io/docs/references/glossary.md#kubernetes-backstage-plugin) emits audit events for various operations. Events are grouped logically by `eventId`, with `queryType` providing further distinction within an operation group.
 
 ## Cluster Events
 
