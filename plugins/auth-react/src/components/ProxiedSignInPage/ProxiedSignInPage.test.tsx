@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { StrictMode } from 'react';
-import { screen, waitFor } from '@testing-library/react';
+import { StrictMode, useState } from 'react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
@@ -62,25 +62,89 @@ describe('ProxiedSignInPage', () => {
     () => HttpResponse.json({}, { status: 401 }),
   );
 
+  const session = {
+    profile: {
+      email: 'e',
+      displayName: 'd',
+      picture: 'p',
+    },
+    backstageIdentity: {
+      token: 'a.e30.c',
+      identity: {
+        type: 'user',
+        userEntityRef: 'k:ns/ue',
+        ownershipEntityRefs: ['k:ns/oe'],
+      },
+    },
+  };
+
+  it('uses the latest headers and callback without restarting sign-in', async () => {
+    const providers: (string | null)[] = [];
+    const initial = jest.fn();
+    const latest = jest.fn();
+    let finishDiscovery: () => void;
+    const discovery = new Promise<string>(resolve => {
+      finishDiscovery = () => resolve('http://example.com/api/auth');
+    });
+    const getBaseUrl = jest.fn().mockReturnValue(discovery);
+    worker.use(
+      http.get('http://example.com/api/auth/test/refresh', ({ request }) => {
+        providers.push(request.headers.get('X-Provider'));
+        // Return an expired token so the next credential lookup refreshes it.
+        return HttpResponse.json({
+          ...session,
+          backstageIdentity: {
+            ...session.backstageIdentity,
+            token: `a.${btoa(JSON.stringify({ exp: 0 }))}.c`,
+          },
+        });
+      }),
+    );
+
+    function Page() {
+      const [providerHeader, setProviderHeader] = useState('initial');
+      return (
+        <>
+          <button
+            onClick={() =>
+              setProviderHeader(
+                providerHeader === 'initial' ? 'updated' : 'refreshed',
+              )
+            }
+          >
+            Change header
+          </button>
+          <ProxiedSignInPage
+            provider="test"
+            headers={{ 'X-Provider': providerHeader }}
+            onSignInSuccess={providerHeader === 'initial' ? initial : latest}
+          />
+        </>
+      );
+    }
+
+    renderInTestApp(<Page />, { apis: [[coreApis.discovery, { getBaseUrl }]] });
+    const changeHeader = await screen.findByRole('button', {
+      name: 'Change header',
+    });
+    expect(getBaseUrl).toHaveBeenCalledTimes(1);
+    fireEvent.click(changeHeader);
+    finishDiscovery!();
+    await waitFor(() => expect(latest).toHaveBeenCalledTimes(1));
+    expect(initial).not.toHaveBeenCalled();
+    expect(getBaseUrl).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(changeHeader);
+    await latest.mock.calls[0][0].getCredentials();
+    expect(providers).toEqual(['updated', 'refreshed']);
+    expect(latest).toHaveBeenCalledTimes(1);
+  });
+
   it('should sign in a user', async () => {
     worker.use(
       http.get('http://example.com/api/auth/test/refresh', ({ request }) => {
         expect(request.headers.get('X-Provider')).toBe('example');
-        return HttpResponse.json({
-          profile: {
-            email: 'e',
-            displayName: 'd',
-            picture: 'p',
-          },
-          backstageIdentity: {
-            token: 'a.e30.c',
-            identity: {
-              type: 'user',
-              userEntityRef: 'k:ns/ue',
-              ownershipEntityRefs: ['k:ns/oe'],
-            },
-          },
-        });
+        return HttpResponse.json(session);
       }),
     );
 

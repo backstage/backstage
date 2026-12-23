@@ -7,6 +7,15 @@ import { ComponentType } from 'react';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { ReactNode } from 'react';
 import type { SignInPageProps } from '@backstage/plugin-app-react';
+import { TranslationRef } from '@backstage/frontend-plugin-api';
+
+// @public
+export const authReactTranslationRef: TranslationRef<
+  'auth-react',
+  {
+    readonly 'proxiedSignInPage.title': 'You do not appear to be signed in. Please try reloading the browser page.';
+  }
+>;
 
 // @public
 export function CookieAuthRedirect(): JSX_2.Element | null;

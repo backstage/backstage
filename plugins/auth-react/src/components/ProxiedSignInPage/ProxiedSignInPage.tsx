@@ -20,11 +20,11 @@ import {
   useApi,
   useTranslationRef,
 } from '@backstage/frontend-plugin-api';
-import { ComponentType, useEffect, useState } from 'react';
+import { ComponentType, useEffect, useRef, useState } from 'react';
 import type { SignInPageProps } from '@backstage/plugin-app-react';
 import { ProxiedSignInIdentity } from './ProxiedSignInIdentity';
 import { Alert } from '@backstage/ui';
-import { coreComponentsTranslationRef } from '@backstage/core-components/alpha';
+import { authReactTranslationRef } from '../../translation';
 
 /**
  * Props for {@link ProxiedSignInPage}.
@@ -68,17 +68,26 @@ export type ProxiedSignInPageProps = SignInPageProps & {
  */
 export function ProxiedSignInPage(props: ProxiedSignInPageProps) {
   const discoveryApi = useApi(coreApis.discovery);
-  const { t } = useTranslationRef(coreComponentsTranslationRef);
+  const { t } = useTranslationRef(authReactTranslationRef);
 
   const { provider, headers, onSignInSuccess } = props;
   const [error, setError] = useState<Error>();
   const [loading, setLoading] = useState(true);
 
+  const headersRef = useRef(headers);
+  const onSignInSuccessRef = useRef(onSignInSuccess);
+  useEffect(() => {
+    headersRef.current = headers;
+    onSignInSuccessRef.current = onSignInSuccess;
+  }, [headers, onSignInSuccess]);
+
   useEffect(() => {
     const identity = new ProxiedSignInIdentity({
       provider,
       discoveryApi,
-      headers,
+      get headers() {
+        return headersRef.current;
+      },
     });
     let pending = true;
     setLoading(true);
@@ -90,7 +99,7 @@ export function ProxiedSignInPage(props: ProxiedSignInPageProps) {
           // The app owns the identity once sign-in succeeds.
           pending = false;
           setLoading(false);
-          onSignInSuccess(identity);
+          onSignInSuccessRef.current(identity);
         }
       },
       err => {
@@ -107,7 +116,7 @@ export function ProxiedSignInPage(props: ProxiedSignInPageProps) {
         void identity.signOut();
       }
     };
-  }, [provider, discoveryApi, headers, onSignInSuccess]);
+  }, [provider, discoveryApi]);
 
   if (loading) {
     return <Progress />;
