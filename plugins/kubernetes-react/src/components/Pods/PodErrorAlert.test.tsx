@@ -35,6 +35,11 @@ it('honors previously dismissed banners and persists new dismissals by ID', asyn
   );
   expect(screen.queryByText('Events failed')).not.toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Logs failed');
+  // UserSettingsStorage only provides loaded values through its observable.
+  jest.spyOn(notifications, 'snapshot').mockReturnValueOnce({
+    key: 'dismissedBanners',
+    presence: 'unknown',
+  });
   fireEvent.click(
     screen.getByRole('button', { name: 'Permanently dismiss this message' }),
   );

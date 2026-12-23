@@ -34,7 +34,9 @@ function useBannerDismissal(id: string) {
   return {
     visible: dismissed.presence !== 'unknown' && !ids.includes(id),
     dismiss: () => {
-      const current = store.snapshot<string[]>('dismissedBanners').value ?? [];
+      const snapshot = store.snapshot<string[]>('dismissedBanners');
+      const current =
+        snapshot.presence === 'unknown' ? ids : snapshot.value ?? [];
       if (!current.includes(id)) {
         void store.set('dismissedBanners', [...current, id]);
       }
