@@ -47,7 +47,21 @@ describe('Status', () => {
     );
     expect(screen.getByRole('img', { name: 'Degraded' })).toBeInTheDocument();
 
-    rerender(<Status status="success">{0}</Status>);
+    rerender(<Status status="pending">{[]}</Status>);
+    expect(screen.getByRole('img', { name: 'pending' })).toBeInTheDocument();
+
+    rerender(
+      <Status status="pending">
+        <>{[false, null, [' ']]}</>
+      </Status>,
+    );
+    expect(screen.getByRole('img', { name: 'pending' })).toBeInTheDocument();
+
+    rerender(
+      <Status status="success">
+        <>{[false, 0]}</>
+      </Status>,
+    );
     expect(screen.getByText('0')).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });

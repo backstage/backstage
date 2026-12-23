@@ -15,7 +15,7 @@
  */
 
 import type { StatusProps } from './types';
-import { forwardRef } from 'react';
+import { Fragment, forwardRef, isValidElement, type ReactNode } from 'react';
 import {
   RiAlertLine,
   RiCheckboxCircleLine,
@@ -40,6 +40,24 @@ const icons = {
   aborted: RiForbidLine,
 };
 
+function isEmptyLabel(children: ReactNode): boolean {
+  if (Array.isArray(children)) {
+    return children.every(isEmptyLabel);
+  }
+  if (
+    isValidElement<{ children?: ReactNode }>(children) &&
+    children.type === Fragment
+  ) {
+    return isEmptyLabel(children.props.children);
+  }
+  return (
+    children === undefined ||
+    children === null ||
+    typeof children === 'boolean' ||
+    (typeof children === 'string' && !children.trim())
+  );
+}
+
 /**
  * An inline status icon with an optional label. Use `aria-hidden` when
  * adjacent text already conveys the same status.
@@ -50,11 +68,7 @@ export const Status = forwardRef<HTMLSpanElement, StatusProps>((props, ref) => {
   const { children, status, className, ...restProps } = props;
   const { bg } = useBgConsumer();
   const Icon = icons[status];
-  const iconOnly =
-    children === undefined ||
-    children === null ||
-    typeof children === 'boolean' ||
-    (typeof children === 'string' && !children.trim());
+  const iconOnly = isEmptyLabel(children);
 
   return (
     <span
