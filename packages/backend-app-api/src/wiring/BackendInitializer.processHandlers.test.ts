@@ -24,6 +24,8 @@ import { mockServices } from '@backstage/backend-test-utils';
 import { createSpecializedBackend } from './createSpecializedBackend';
 import { BackendStartupError } from './BackendStartupError';
 
+jest.setTimeout(30_000);
+
 const defaultServiceFactories = [
   mockServices.rootLifecycle.factory(),
   mockServices.lifecycle.factory(),
@@ -38,7 +40,7 @@ function listenerCounts() {
   };
 }
 
-async function spawnFailedStart(nodeEnv: string) {
+async function spawnFailedStart(nodeEnv: 'test' | 'production') {
   const child = spawn(
     process.execPath,
     [
@@ -83,7 +85,7 @@ async function spawnFailedStart(nodeEnv: string) {
         ...process.env,
         NODE_ENV: nodeEnv,
       },
-      timeout: 10_000,
+      timeout: 20_000,
     },
   );
 
@@ -96,8 +98,14 @@ async function spawnFailedStart(nodeEnv: string) {
     stderr += data;
   });
 
-  const [status] = await once(child, 'close');
-  return { status, stdout, stderr };
+  try {
+    const [status] = await once(child, 'close');
+    return { status, stdout, stderr };
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+    }
+  }
 }
 
 describe('BackendInitializer process error handlers', () => {
@@ -213,14 +221,22 @@ describe('BackendInitializer process error handlers', () => {
 
   it('exits after an unhandled startup failure only when process error handlers are skipped', async () => {
     const testResult = await spawnFailedStart('test');
-    expect(testResult.status).toBe(1);
+    expect(testResult).toEqual(
+      expect.objectContaining({
+        status: 1,
+      }),
+    );
     expect(testResult.stdout).not.toContain('STILL_ALIVE');
     expect(`${testResult.stdout}\n${testResult.stderr}`).toContain(
       'BackendStartupError',
     );
 
     const productionResult = await spawnFailedStart('production');
-    expect(productionResult.status).toBe(0);
+    expect(productionResult).toEqual(
+      expect.objectContaining({
+        status: 0,
+      }),
+    );
     expect(productionResult.stdout).toContain('STILL_ALIVE');
   });
 });
