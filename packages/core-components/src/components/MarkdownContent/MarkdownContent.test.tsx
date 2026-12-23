@@ -263,7 +263,9 @@ describe('<MarkdownContent />', () => {
 
   it('render MarkdownContent component with a link target function', async () => {
     const linkTarget = jest.fn((href: string) =>
-      href.startsWith('https://example.com') ? '_blank' : undefined,
+      new URL(href, 'http://localhost').hostname === 'example.com'
+        ? '_blank'
+        : undefined,
     );
     await renderInTestApp(
       <MarkdownContent
