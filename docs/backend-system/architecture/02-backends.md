@@ -41,25 +41,25 @@ As mentioned previously there's also the ability to create multiple of these bac
 
 ### Backend Startup Result
 
-The `Backend.start()` method returns a `BackendStartupResult` with detailed success/failure status and timing information for all plugins and modules. When startup fails, a `BackendStartupError` is thrown that includes the complete startup results, making it easier to diagnose which plugins or modules failed.
+The `Backend.start()` method returns a Promise that resolves to `{ result }`, where `result` is a `BackendStartupResult` with detailed success or failure status and timing information for all plugins and modules. When startup fails, the Promise rejects with a `BackendStartupError` that includes the complete startup results, making it easier to diagnose which plugins or modules failed.
 
 ```ts
-backend.start(
-  ({ result }) => {
-    console.log(`Backend startup result: ${JSON.stringify(result, null, 2)}`);
-  },
-  error => {
-    if (error instanceof BackendStartupError) {
-      console.error(
-        `Backend startup failed: ${JSON.stringify(error.result, null, 2)}`,
-      );
-    } else {
-      console.error(
-        `Unexpected error during backend startup: ${error.message}`,
-      );
-    }
-  },
-);
+import { BackendStartupError } from '@backstage/backend-app-api';
+
+try {
+  const { result } = await backend.start();
+  console.log(`Backend startup result: ${JSON.stringify(result, null, 2)}`);
+} catch (error) {
+  if (error instanceof BackendStartupError) {
+    console.error(
+      `Backend startup failed: ${JSON.stringify(error.result, null, 2)}`,
+    );
+  } else if (error instanceof Error) {
+    console.error(`Unexpected error during backend startup: ${error.message}`);
+  } else {
+    throw error;
+  }
+}
 ```
 
 This information is mostly useful if you want to add additional monitoring or debugging tools to your backend. The information is a structured representation of what is already logged during startup.
