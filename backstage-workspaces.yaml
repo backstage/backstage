@@ -1,0 +1,294 @@
+# Proposed release groups for BEP 0015. This map only drives the report.
+# Run node scripts/analyze-package-groups.js [group] to inspect dependencies.
+# localDependencies lists groups that private packages may link from source.
+groups:
+  api-docs:
+    packages:
+      - plugins/api-docs
+      - plugins/api-docs-module-protoc-gen-doc
+  auth:
+    packages:
+      - plugins/auth
+      - plugins/auth-backend
+      - plugins/auth-backend-module-atlassian-provider
+      - plugins/auth-backend-module-auth0-provider
+      - plugins/auth-backend-module-aws-alb-provider
+      - plugins/auth-backend-module-azure-easyauth-provider
+      - plugins/auth-backend-module-bitbucket-provider
+      - plugins/auth-backend-module-bitbucket-server-provider
+      - plugins/auth-backend-module-cloudflare-access-provider
+      - plugins/auth-backend-module-gcp-iap-provider
+      - plugins/auth-backend-module-github-provider
+      - plugins/auth-backend-module-gitlab-provider
+      - plugins/auth-backend-module-google-provider
+      - plugins/auth-backend-module-guest-provider
+      - plugins/auth-backend-module-microsoft-provider
+      - plugins/auth-backend-module-oauth2-provider
+      - plugins/auth-backend-module-oauth2-proxy-provider
+      - plugins/auth-backend-module-oidc-provider
+      - plugins/auth-backend-module-okta-provider
+      - plugins/auth-backend-module-onelogin-provider
+      - plugins/auth-backend-module-openshift-provider
+      - plugins/auth-backend-module-pinniped-provider
+      - plugins/auth-backend-module-vmware-cloud-provider
+      - plugins/auth-node
+      - plugins/auth-react
+  catalog:
+    packages:
+      - packages/catalog-client
+      - packages/catalog-model
+      - plugins/catalog
+      - plugins/catalog-backend
+      - plugins/catalog-backend-module-ai-model
+      - plugins/catalog-backend-module-aws
+      - plugins/catalog-backend-module-azure
+      - plugins/catalog-backend-module-backstage-openapi
+      - plugins/catalog-backend-module-bitbucket-cloud
+      - plugins/catalog-backend-module-bitbucket-server
+      - plugins/catalog-backend-module-gcp
+      - plugins/catalog-backend-module-gerrit
+      - plugins/catalog-backend-module-gitea
+      - plugins/catalog-backend-module-github
+      - plugins/catalog-backend-module-github-org
+      - plugins/catalog-backend-module-gitlab
+      - plugins/catalog-backend-module-gitlab-org
+      - plugins/catalog-backend-module-incremental-ingestion
+      - plugins/catalog-backend-module-ldap
+      - plugins/catalog-backend-module-logs
+      - plugins/catalog-backend-module-msgraph
+      - plugins/catalog-backend-module-msgraph-incremental
+      - plugins/catalog-backend-module-openapi
+      - plugins/catalog-backend-module-puppetdb
+      - plugins/catalog-backend-module-scaffolder-entity-model
+      - plugins/catalog-backend-module-unprocessed
+      - plugins/catalog-common
+      - plugins/catalog-graph
+      - plugins/catalog-import
+      - plugins/catalog-node
+      - plugins/catalog-react
+      - plugins/catalog-unprocessed-entities
+      - plugins/catalog-unprocessed-entities-common
+  cli:
+    packages:
+      - packages/cli
+      - packages/cli-common
+      - packages/cli-defaults
+      - packages/cli-internal
+      - packages/cli-module-actions
+      - packages/cli-module-ai
+      - packages/cli-module-auth
+      - packages/cli-module-build
+      - packages/cli-module-catalog
+      - packages/cli-module-config
+      - packages/cli-module-eslint
+      - packages/cli-module-github
+      - packages/cli-module-info
+      - packages/cli-module-lint
+      - packages/cli-module-maintenance
+      - packages/cli-module-migrate
+      - packages/cli-module-new
+      - packages/cli-module-oxlint
+      - packages/cli-module-package-manager-yarn
+      - packages/cli-module-plugin-analyzer
+      - packages/cli-module-scaffolder
+      - packages/cli-module-search
+      - packages/cli-module-test-jest
+      - packages/cli-module-translations
+      - packages/cli-node
+      - packages/create-app
+      - packages/dev-utils
+      - packages/eslint-plugin
+      - packages/repo-tools
+      - packages/yarn-plugin
+  demo:
+    packages:
+      - packages/app
+      - packages/app-example-plugin
+      - packages/app-legacy
+      - packages/backend
+      - plugins/connections-example-backend
+      - plugins/connections-example-backend-module-gitlab
+      - plugins/example-todo-list
+      - plugins/example-todo-list-backend
+      - plugins/example-todo-list-common
+    localDependencies: ['*']
+  devtools:
+    packages:
+      - plugins/config-schema
+      - plugins/devtools
+      - plugins/devtools-backend
+      - plugins/devtools-common
+      - plugins/devtools-react
+  events:
+    packages:
+      - plugins/events-backend
+      - plugins/events-backend-module-aws-sqs
+      - plugins/events-backend-module-azure
+      - plugins/events-backend-module-bitbucket-cloud
+      - plugins/events-backend-module-bitbucket-server
+      - plugins/events-backend-module-gerrit
+      - plugins/events-backend-module-github
+      - plugins/events-backend-module-gitlab
+      - plugins/events-backend-module-google-pubsub
+      - plugins/events-backend-module-kafka
+      - plugins/events-backend-test-utils
+      - plugins/events-node
+  framework:
+    packages:
+      - packages/app-defaults
+      - packages/backend-app-api
+      - packages/backend-defaults
+      - packages/backend-dev-utils
+      - packages/backend-dynamic-feature-service
+      - packages/backend-internal
+      - packages/backend-openapi-test-utils
+      - packages/backend-openapi-utils
+      - packages/backend-plugin-api
+      - packages/backend-test-utils
+      - packages/config
+      - packages/config-loader
+      - packages/connections
+      - packages/connections-node
+      - packages/core-app-api
+      - packages/core-compat-api
+      - packages/core-components
+      - packages/core-plugin-api
+      - packages/e2e-test
+      - packages/e2e-test-utils
+      - packages/embedded-postgres-internal
+      - packages/errors
+      - packages/filter-predicates
+      - packages/frontend-adapter-react-router-v6
+      - packages/frontend-adapter-react-router-v7
+      - packages/frontend-adapter-tanstack-router
+      - packages/frontend-app-api
+      - packages/frontend-defaults
+      - packages/frontend-dev-utils
+      - packages/frontend-dynamic-feature-loader
+      - packages/frontend-internal
+      - packages/frontend-plugin-api
+      - packages/frontend-test-utils
+      - packages/integration
+      - packages/integration-aws-node
+      - packages/integration-react
+      - packages/module-federation-common
+      - packages/opaque-internal
+      - packages/release-manifests
+      - packages/secrets-node-internal
+      - packages/test-utils
+      - packages/theme
+      - packages/types
+      - packages/version-bridge
+      - plugins/app
+      - plugins/app-backend
+      - plugins/app-module-user-settings
+      - plugins/app-node
+      - plugins/app-react
+      - plugins/app-visualizer
+      - plugins/bitbucket-cloud-common
+      - plugins/gateway-backend
+      - plugins/permission-backend
+      - plugins/permission-backend-module-policy-allow-all
+      - plugins/permission-common
+      - plugins/permission-node
+      - plugins/permission-react
+  home:
+    packages:
+      - plugins/home
+      - plugins/home-react
+  kubernetes:
+    packages:
+      - plugins/kubernetes
+      - plugins/kubernetes-backend
+      - plugins/kubernetes-cluster
+      - plugins/kubernetes-common
+      - plugins/kubernetes-node
+      - plugins/kubernetes-react
+  mcp:
+    packages:
+      - plugins/mcp-actions-backend
+  microsite:
+    packages:
+      - microsite
+    localDependencies: ['ui']
+  notifications:
+    packages:
+      - plugins/notifications
+      - plugins/notifications-backend
+      - plugins/notifications-backend-module-email
+      - plugins/notifications-backend-module-slack
+      - plugins/notifications-common
+      - plugins/notifications-node
+      - plugins/signals
+      - plugins/signals-backend
+      - plugins/signals-node
+      - plugins/signals-react
+  org:
+    packages:
+      - plugins/org
+      - plugins/org-react
+  proxy:
+    packages:
+      - plugins/proxy-backend
+      - plugins/proxy-node
+  scaffolder:
+    packages:
+      - packages/rjsf-validator-internal
+      - packages/scaffolder-internal
+      - plugins/scaffolder
+      - plugins/scaffolder-backend
+      - plugins/scaffolder-backend-module-azure
+      - plugins/scaffolder-backend-module-bitbucket-cloud
+      - plugins/scaffolder-backend-module-bitbucket-server
+      - plugins/scaffolder-backend-module-confluence-to-markdown
+      - plugins/scaffolder-backend-module-cookiecutter
+      - plugins/scaffolder-backend-module-gcp
+      - plugins/scaffolder-backend-module-gerrit
+      - plugins/scaffolder-backend-module-gitea
+      - plugins/scaffolder-backend-module-github
+      - plugins/scaffolder-backend-module-gitlab
+      - plugins/scaffolder-backend-module-notifications
+      - plugins/scaffolder-backend-module-rails
+      - plugins/scaffolder-backend-module-sentry
+      - plugins/scaffolder-backend-module-workspace-database
+      - plugins/scaffolder-backend-module-yeoman
+      - plugins/scaffolder-common
+      - plugins/scaffolder-node
+      - plugins/scaffolder-node-test-utils
+      - plugins/scaffolder-react
+  search:
+    packages:
+      - plugins/search
+      - plugins/search-backend
+      - plugins/search-backend-module-catalog
+      - plugins/search-backend-module-elasticsearch
+      - plugins/search-backend-module-explore
+      - plugins/search-backend-module-pg
+      - plugins/search-backend-module-stack-overflow-collator
+      - plugins/search-backend-module-techdocs
+      - plugins/search-backend-node
+      - plugins/search-common
+      - plugins/search-react
+  techdocs:
+    packages:
+      - packages/techdocs-cli
+      - packages/techdocs-cli-embedded-app
+      - plugins/techdocs
+      - plugins/techdocs-addons-test-utils
+      - plugins/techdocs-backend
+      - plugins/techdocs-backend-module-zensical
+      - plugins/techdocs-common
+      - plugins/techdocs-module-addons-contrib
+      - plugins/techdocs-node
+      - plugins/techdocs-react
+      - plugins/techdocs-zensical-internal
+  ui:
+    packages:
+      - docs-ui
+      - packages/ui
+      - plugins/mui-to-bui
+  user-settings:
+    packages:
+      - plugins/user-settings
+      - plugins/user-settings-backend
+      - plugins/user-settings-common
