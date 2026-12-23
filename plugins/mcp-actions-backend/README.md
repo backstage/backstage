@@ -27,6 +27,7 @@ For full documentation on configuring and using this plugin, see the [MCP Action
 - Server name, description, and instructions
 - Namespaced tool names
 - Multiple MCP servers with filter rules
+- Tool call approval
 - Authentication (CIMD, static tokens)
 - Configuring MCP clients
 - Metrics and tracing

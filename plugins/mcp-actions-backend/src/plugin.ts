@@ -27,7 +27,10 @@ import {
   metricsServiceRef,
   tracingServiceRef,
 } from '@backstage/backend-plugin-api/alpha';
-import { parseServerConfigs } from './config';
+import { parseActionFilter, parseServerConfigs } from './config';
+import { ApprovalStore } from './approvals/ApprovalStore';
+import { ToolApprovals } from './approvals/ToolApprovals';
+import { createApprovalRouter } from './approvals/createApprovalRouter';
 
 /**
  * mcpPlugin backend plugin
@@ -51,9 +54,12 @@ export const mcpPlugin = createBackendPlugin({
         metrics: metricsServiceRef,
         tracing: tracingServiceRef,
         auditor: coreServices.auditor,
+        database: coreServices.database,
       },
       async init({
         actions,
+        auth,
+        database,
         logger,
         httpRouter,
         httpAuth,
@@ -72,6 +78,25 @@ export const mcpPlugin = createBackendPlugin({
           config.getOptionalBoolean('mcpActions.tracing.capture.toolPayload') ??
           false;
 
+        const router = Router();
+        router.use(json());
+
+        let approvals: ToolApprovals | undefined;
+        if (config.has('mcpActions.approvals')) {
+          const appBaseUrl = config.getString('app.baseUrl');
+          const store = await ApprovalStore.create(database);
+          approvals = new ToolApprovals({
+            filter: parseActionFilter(config.getConfig('mcpActions.approvals')),
+            store,
+            auth,
+            appBaseUrl,
+          });
+          router.use(
+            '/approvals',
+            createApprovalRouter({ store, httpAuth, auditor, appBaseUrl }),
+          );
+        }
+
         const mcpService = await McpService.create({
           actions,
           metrics,
@@ -80,10 +105,8 @@ export const mcpPlugin = createBackendPlugin({
           namespacedToolNames,
           tracingService: tracing,
           captureToolPayloads,
+          approvals,
         });
-
-        const router = Router();
-        router.use(json());
 
         if (serverConfigs && serverConfigs.size > 0) {
           for (const [key, serverConfig] of serverConfigs) {

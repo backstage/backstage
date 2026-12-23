@@ -72,9 +72,9 @@ function describeError(err: unknown): string {
  * errors into user-friendly messages, instead of failing the request
  * generically with a 500.
  */
-export async function handleErrors(
-  fn: () => Promise<CallToolResult>,
-): Promise<CallToolResult> {
+export async function handleErrors<T>(
+  fn: () => Promise<T>,
+): Promise<T | CallToolResult> {
   try {
     return await fn();
   } catch (err) {

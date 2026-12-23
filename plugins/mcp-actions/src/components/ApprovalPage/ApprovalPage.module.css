@@ -1,0 +1,48 @@
+.content {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.details,
+.arguments {
+  margin: 0;
+  font-size: var(--bui-font-size-3);
+}
+
+.details,
+.arguments > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--bui-space-2) var(--bui-space-4);
+}
+
+.details dt,
+.arguments dt {
+  color: var(--bui-fg-secondary);
+  overflow-wrap: anywhere;
+}
+
+.details dd,
+.arguments dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.arguments {
+  font-family: var(--bui-font-monospace);
+  border: 1px solid var(--bui-border-1);
+  border-radius: var(--bui-radius-2);
+}
+
+.arguments > div {
+  padding: var(--bui-space-3);
+}
+
+.arguments > div + div {
+  border-top: 1px solid var(--bui-border-1);
+}
+
+.arguments dd {
+  white-space: pre-wrap;
+}
