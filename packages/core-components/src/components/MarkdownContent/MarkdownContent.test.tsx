@@ -288,4 +288,40 @@ describe('<MarkdownContent />', () => {
       'Example',
     );
   });
+
+  it('keeps link targets, captions and inline code in GFM', async () => {
+    const { container } = await renderInTestApp(
+      <MarkdownContent
+        content={
+          '<a href="https://example.com" target="_self">same tab</a>\n\n' +
+          'Run <code class="language-bash">yarn test</code> first.\n\n' +
+          '<table><caption>Owners</caption><tr><td>team-a</td></tr></table>'
+        }
+        dialect="gfm"
+      />,
+    );
+
+    expect(
+      (await screen.findByText('same tab', { selector: 'a' })).getAttribute(
+        'target',
+      ),
+    ).toBe('_self');
+    expect(screen.getByText('yarn test').tagName).toBe('CODE');
+    expect(screen.getByText('yarn test').closest('p')).not.toBeNull();
+    expect(container.querySelector('caption')).toHaveTextContent('Owners');
+  });
+
+  it('keeps phone links in common mark', async () => {
+    await renderInTestApp(
+      <MarkdownContent
+        content="[Call support](tel:+15551234567)"
+        dialect="common-mark"
+      />,
+    );
+    expect(
+      (await screen.findByText('Call support', { selector: 'a' })).getAttribute(
+        'href',
+      ),
+    ).toBe('tel:+15551234567');
+  });
 });
