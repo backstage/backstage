@@ -294,6 +294,7 @@ describe('<MarkdownContent />', () => {
       <MarkdownContent
         content={
           '<a href="https://example.com" target="_self">same tab</a>\n\n' +
+          '<a href="//example.com" target="docs" rel="noopener opener">named</a>\n\n' +
           'Run <code class="language-bash">yarn test</code> first.\n\n' +
           '<table><caption>Owners</caption><tr><td>team-a</td></tr></table>'
         }
@@ -306,6 +307,9 @@ describe('<MarkdownContent />', () => {
         'target',
       ),
     ).toBe('_self');
+    expect(
+      screen.getByText('named', { selector: 'a' }).getAttribute('rel'),
+    ).toBe('noopener');
     expect(screen.getByText('yarn test').tagName).toBe('CODE');
     expect(screen.getByText('yarn test').closest('p')).not.toBeNull();
     expect(container.querySelector('caption')).toHaveTextContent('Owners');
