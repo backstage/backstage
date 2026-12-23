@@ -428,6 +428,7 @@ export interface HttpRouterServiceWebSocketContext {
   request: import('node:http').IncomingMessage;
   socket: import('node:stream').Duplex;
   head: Buffer;
+  params: Record<string, string>;
   credentials: BackstageCredentials;
   authProtocol?: string;
 }
@@ -635,6 +636,7 @@ export interface RootHttpRouterServiceWebSocketHandler {
     request: import('node:http').IncomingMessage;
     socket: import('node:stream').Duplex;
     head: Buffer;
+    params: Record<string, string>;
   }): void | Promise<void>;
 }
 
