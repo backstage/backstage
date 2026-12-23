@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-import { Extractor, ExtractorMessage } from '@microsoft/api-extractor';
+import { ExtractorMessage } from '@microsoft/api-extractor';
 import { AstDeclaration } from '@microsoft/api-extractor/lib/analyzer/AstDeclaration';
-import fs from 'fs-extra';
-import { resolve as resolvePath } from 'node:path';
 import type { Program } from 'typescript';
 
 let applied = false;
@@ -158,31 +156,14 @@ export function patchApiReportGeneration() {
   /**
    * API Extractor normally compares each report with the committed one and
    * copies it into place. Reports are instead formatted all at once after
-   * extraction, and then compared by repo-tools, so this override only writes
-   * the report to the temporary report folder.
+   * extraction, and then compared by repo-tools, so this override makes the
+   * comparison consider the reports to always be up to date. That leaves the
+   * writing of the temporary report file as the only remaining side effect.
    */
-  if (typeof (Extractor as any)._writeApiReport !== 'function') {
+  if (typeof ApiReportGenerator.areEquivalentApiFileContents !== 'function') {
     throw new Error(
-      'Unable to patch API Extractor, Extractor._writeApiReport was not found. The installed version of @microsoft/api-extractor is not supported.',
+      'Unable to patch API Extractor, ApiReportGenerator.areEquivalentApiFileContents was not found. The installed version of @microsoft/api-extractor is not supported.',
     );
   }
-  (Extractor as any)._writeApiReport = function writeApiReportToTempFolder(
-    collector: unknown,
-    _extractorConfig: unknown,
-    _messageRouter: unknown,
-    reportTempDirectoryPath: string,
-    _reportDirectoryPath: string,
-    reportConfig: { fileName: string; variant: string },
-  ): boolean {
-    const content: string = ApiReportGenerator.generateReviewFileContent(
-      collector,
-      reportConfig.variant,
-    );
-    fs.outputFileSync(
-      resolvePath(reportTempDirectoryPath, reportConfig.fileName),
-      content.replace(/\r\n?/g, '\n'),
-    );
-    // Whether the report changed is determined by repo-tools instead
-    return false;
-  };
+  ApiReportGenerator.areEquivalentApiFileContents = () => true;
 }

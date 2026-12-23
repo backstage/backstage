@@ -57,7 +57,7 @@ export class IndexBuilder {
   addCollator(options: RegisterCollatorParameters): void;
   addDecorator(options: RegisterDecoratorParameters): void;
   build(): Promise<{
-    scheduler: Scheduler;
+    scheduler: Scheduler_2;
   }>;
   getDocumentTypes(): Record<string, DocumentTypeInfo>;
   getSearchEngine(): SearchEngine;
@@ -165,12 +165,13 @@ export interface RegisterDecoratorParameters {
 }
 
 // @public
-export class Scheduler {
+class Scheduler_2 {
   constructor(options: { logger: LoggerService });
   addToSchedule(options: ScheduleTaskParameters): void;
   start(): void;
   stop(): void;
 }
+export { Scheduler_2 as Scheduler };
 
 // @public
 export type ScheduleTaskParameters = {
