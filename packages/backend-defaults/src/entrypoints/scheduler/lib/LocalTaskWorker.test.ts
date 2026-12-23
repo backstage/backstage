@@ -111,6 +111,86 @@ describe('LocalTaskWorker', () => {
     controller.abort();
   });
 
+  describe('manual tasks', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('only runs a manual task when it is triggered', async () => {
+      const taskLogger = mockServices.logger.mock();
+      const fn = jest.fn();
+      const controller = new AbortController();
+
+      const worker = new LocalTaskWorker('a', fn, taskLogger);
+      worker.start(
+        {
+          version: 2,
+          cadence: 'manual',
+          timeoutAfterDuration: 'PT1S',
+        },
+        { signal: controller.signal },
+      );
+
+      // Longer than the one second retry delay after an unexpected failure
+      await jest.advanceTimersByTimeAsync(1300);
+      expect(fn).toHaveBeenCalledTimes(0);
+      expect(worker.taskState()).toEqual({ status: 'idle' });
+      expect(taskLogger.warn).not.toHaveBeenCalled();
+
+      worker.trigger();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(fn).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1300);
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(taskLogger.warn).not.toHaveBeenCalled();
+
+      worker.trigger();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(fn).toHaveBeenCalledTimes(2);
+
+      controller.abort();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(() => worker.trigger()).toThrow(ConflictError);
+    });
+
+    it('runs a manual task once after the initial delay, then waits for a trigger', async () => {
+      const taskLogger = mockServices.logger.mock();
+      const fn = jest.fn();
+      const controller = new AbortController();
+
+      const worker = new LocalTaskWorker('a', fn, taskLogger);
+      worker.start(
+        {
+          version: 2,
+          initialDelayDuration: 'PT2S',
+          cadence: 'manual',
+          timeoutAfterDuration: 'PT1S',
+        },
+        { signal: controller.signal },
+      );
+
+      await jest.advanceTimersByTimeAsync(1900);
+      expect(fn).toHaveBeenCalledTimes(0);
+      await jest.advanceTimersByTimeAsync(200);
+      expect(fn).toHaveBeenCalledTimes(1);
+
+      // Longer than the one second retry delay after an unexpected failure
+      await jest.advanceTimersByTimeAsync(1300);
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(taskLogger.warn).not.toHaveBeenCalled();
+
+      worker.trigger();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(fn).toHaveBeenCalledTimes(2);
+
+      controller.abort();
+    });
+  });
+
   it('can cancel a running task', async () => {
     let receivedSignal: AbortSignal | undefined;
     const fn = jest.fn(async (signal: AbortSignal) => {
