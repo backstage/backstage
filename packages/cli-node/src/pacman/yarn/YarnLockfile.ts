@@ -92,6 +92,8 @@ const SPECIAL_OBJECT_KEYS = [
  * format.
  *
  * @public
+ * @deprecated Use `detectPackageManager` from `@backstage/cli-node/alpha`
+ * instead, and read the lockfile with `loadLockfile` or `parseLockfile`.
  */
 export class YarnLockfile {
   /**

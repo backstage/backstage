@@ -289,7 +289,7 @@ This is the first change to make, because every other change depends on it, and 
 
 `@backstage/cli-node` exports a `Lockfile` class today, together with the `LockfileQueryEntry`, `LockfileDiff`, and `LockfileDiffEntry` types. The class parses `yarn.lock` and is used by the CLI modules and by `@backstage/repo-tools`. The package manager API needs a lockfile interface of its own, which can't be exported under the name `Lockfile` while the class has it.
 
-The interface is exported from the `alpha` entry point as `PackageManagerLockfile`, with `LockfileEntry` as its entry type, so that its name doesn't clash with the class. The class is called `YarnLockfile` inside the package, but it is only exported under its old name, `Lockfile`, so that new code reads lockfiles through the package manager API rather than through the class for one package manager. Nothing changes for anyone who imports the class.
+The interface is exported from the `alpha` entry point as `PackageManagerLockfile`, with `LockfileEntry` as its entry type, so that its name doesn't clash with the class. The class is called `YarnLockfile` inside the package, but it is only exported under its old name, `Lockfile`, so that new code reads lockfiles through the package manager API rather than through the class for one package manager. `Lockfile` is deprecated in favor of that API, but keeps working for anyone who imports it.
 
 ### The pnpm Lockfile
 
@@ -393,6 +393,7 @@ Non-breaking changes, shipped as `patch` bumps:
 
 - `PackageManager`, the `PackageManagerLockfile` interface, `detectPackageManager()`, and the two implementations are exported from `@backstage/cli-node` as `@alpha`.
 - `targetPaths` in `@backstage/cli-common` gains `workspaceRootDir`, `installationRootDir`, and `backstageJsonPath`. `rootDir` keeps its value and is deprecated.
+- The `Lockfile` class stays, but is deprecated in favor of reading lockfiles through the `PackageManager` API.
 - `hasBackstageYarnPlugin()` stays. It is deprecated when the `PackageManager` API leaves `@alpha`.
 - The `--alwaysYarnPack` alias of `build-workspace` stays.
 - `versions:bump` gains `--catalog` and `--dry-run --json`, and no longer fails when the lockfile cannot be read.

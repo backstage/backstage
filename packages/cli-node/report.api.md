@@ -214,7 +214,7 @@ export function hasBackstageYarnPlugin(workspaceDir?: string): Promise<boolean>;
 // @public
 export function isMonoRepo(): Promise<boolean>;
 
-// @public
+// @public @deprecated
 export class Lockfile {
   createSimplifiedDependencyGraph(): Map<string, Set<string>>;
   diff(otherLockfile: Lockfile): LockfileDiff;
