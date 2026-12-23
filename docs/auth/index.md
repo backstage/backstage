@@ -64,7 +64,15 @@ Using an authentication provider for sign-in is something you need to configure 
 
 Sign-in is configured by providing a custom `SignInPage` app component. It will be rendered before any other routes in the app and is responsible for providing the identity of the current user. The `SignInPage` can render any number of pages and components, or just blank space with logic running in the background. In the end, however, it must provide a valid Backstage user identity through the `onSignInSuccess` callback prop, at which point the rest of the app is rendered.
 
-If you want to, you can use the `SignInPage` component that is provided by `@backstage/core-components`, which takes either a `provider` or `providers` (array) prop of `SignInProviderConfig` definitions.
+To use the Backstage UI sign-in page, add `@backstage/plugin-auth-react` to your app.
+
+```sh
+yarn --cwd packages/app add @backstage/plugin-auth-react
+```
+
+Pass a `SignInProviderConfig` to `provider` to check for an existing session on every visit. Set `auto` to start sign-in automatically if there's no session. With `providers`, the page checks the last selected provider before showing the available options.
+
+If you're migrating from `@backstage/core-components`, change the imports for `SignInPage`, `SignInProviderConfig`, and `IdentityProviders` to `@backstage/plugin-auth-react`. Keep your provider IDs stable to preserve the user's selection. Move any `signIn.*` translation overrides to the `auth-react` namespace using `authReactTranslationRef`. Material UI class overrides don't apply to the Backstage UI page.
 
 The following example for GitHub shows the additions needed to `packages/app/src/App.tsx`, and can be adapted to any of the built-in providers:
 
@@ -74,10 +82,12 @@ import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import { navModule } from './modules/nav';
 
 /* highlight-add-start */
-import { githubAuthApiRef } from '@backstage/core-plugin-api';
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { SignInPage } from '@backstage/plugin-auth-react';
+import {
+  createFrontendModule,
+  githubAuthApiRef,
+} from '@backstage/frontend-plugin-api';
 
 const signInPage = SignInPageBlueprint.make({
   params: {
@@ -122,10 +132,12 @@ You can configure sign-in to use a redirect flow with no pop-up by adding `enabl
 You can also use the `providers` prop to enable multiple sign-in methods, for example to allow guest access:
 
 ```tsx title="packages/app/src/App.tsx"
-import { githubAuthApiRef } from '@backstage/core-plugin-api';
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { SignInPage } from '@backstage/plugin-auth-react';
+import {
+  createFrontendModule,
+  githubAuthApiRef,
+} from '@backstage/frontend-plugin-api';
 
 const signInPage = SignInPageBlueprint.make({
   params: {
@@ -168,20 +180,20 @@ export default createApp({
 In the above example, you have both Guest and GitHub sign-in options; this is helpful for non-production, but in Production you will most likely not want to offer Guest access. You can easily use information from your config to help conditionally render the provider:
 
 ```tsx title="packages/app/src/App.tsx"
+import { SignInPageBlueprint } from '@backstage/plugin-app-react';
+import { SignInPage } from '@backstage/plugin-auth-react';
 import {
-  configApiRef,
+  coreApis,
+  createFrontendModule,
   githubAuthApiRef,
   useApi,
-} from '@backstage/core-plugin-api';
-import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+} from '@backstage/frontend-plugin-api';
 
 const signInPage = SignInPageBlueprint.make({
   params: {
     /* highlight-add-start */
     loader: async () => props => {
-      const configApi = useApi(configApiRef);
+      const configApi = useApi(coreApis.config);
       if (configApi.getString('auth.environment') === 'development') {
         return (
           <SignInPage
@@ -299,8 +311,7 @@ A downside of this method is that it can be cumbersome to set up for local devel
 
 ```tsx title="packages/app/src/App.tsx"
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { ProxiedSignInPage } from '@backstage/plugin-auth-react';
-import { SignInPage } from '@backstage/core-components';
+import { ProxiedSignInPage, SignInPage } from '@backstage/plugin-auth-react';
 import {
   coreApis,
   createFrontendModule,

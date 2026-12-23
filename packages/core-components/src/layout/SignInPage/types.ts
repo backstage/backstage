@@ -25,6 +25,10 @@ import {
   IdentityApi,
 } from '@backstage/core-plugin-api';
 
+/**
+ * @public
+ * @deprecated For the new frontend system, import from `@backstage/plugin-auth-react` instead.
+ */
 export type SignInProviderConfig = {
   id: string;
   title: string;
@@ -32,7 +36,10 @@ export type SignInProviderConfig = {
   apiRef: ApiRef<ProfileInfoApi & BackstageIdentityApi & SessionApi>;
 };
 
-/** @public */
+/**
+ * @public
+ * @deprecated For the new frontend system, import from `@backstage/plugin-auth-react` instead.
+ */
 export type IdentityProviders = ('guest' | 'custom' | SignInProviderConfig)[];
 
 export type ProviderComponent = ComponentType<

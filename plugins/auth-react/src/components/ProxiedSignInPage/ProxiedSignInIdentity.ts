@@ -36,7 +36,7 @@ export const DEFAULTS = {
 // (RFC 7515), which substitutes '-' and '_' for '+' and '/' and omits padding.
 // `window.atob` only accepts standard base64, so translate back to that alphabet
 // and restore the padding before decoding.
-function decodeBase64Url(value: string): string {
+export function decodeBase64Url(value: string): string {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
   const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
   return window.atob(padded);

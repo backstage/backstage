@@ -20,3 +20,4 @@
 export * from './CookieAuthRedirect';
 export * from './CookieAuthRefreshProvider';
 export * from './ProxiedSignInPage/ProxiedSignInPage';
+export * from './SignInPage/SignInPage';

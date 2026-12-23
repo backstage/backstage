@@ -297,7 +297,7 @@ export type CreateButtonProps = {
   title: string;
 } & Partial<Pick<LinkProps_3, 'to'>>;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type CustomProviderClassKey = 'form' | 'button';
 
 // @public @deprecated (undocumented)
@@ -742,7 +742,7 @@ export type IconLinkVerticalProps = {
   title?: string;
 };
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type IdentityProviders = ('guest' | 'custom' | SignInProviderConfig)[];
 
 // Warning: (ae-forgotten-export) The symbol "Props_14" needs to be exported by the entry point index.d.ts
@@ -1286,19 +1286,14 @@ export type SidebarSubmenuProps = {
 };
 
 // Warning: (ae-forgotten-export) The symbol "Props_16" needs to be exported by the entry point index.d.ts
-// Warning: (ae-missing-release-tag) "SignInPage" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function SignInPage(props: Props_16): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "SignInPageClassKey" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type SignInPageClassKey = 'container' | 'item';
 
-// Warning: (ae-missing-release-tag) "SignInProviderConfig" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type SignInProviderConfig = {
   id: string;
   title: string;
