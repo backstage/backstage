@@ -130,6 +130,52 @@ mcpActions:
               destructive: true
 ```
 
+## Tool Call Approval
+
+You can require that a user approves a tool call before it runs. The MCP client shows a link to a page in Backstage. The page shows the tool, the MCP client, and the exact arguments. The user approves the call there with a passkey, or declines it.
+
+Tool call approval has the following requirements:
+
+- You must use the [New Frontend System](../frontend-system/architecture/00-index.md).
+- MCP clients must sign in with [OAuth](#oauth-authentication). Calls with a static token are rejected if they need approval, because no user can approve them.
+- `app.baseUrl` must use HTTPS, or `localhost` for local development. Browsers do not allow passkeys on other origins.
+
+Install the `@backstage/plugin-mcp-actions` frontend plugin:
+
+```bash title="From your root directory"
+yarn --cwd packages/app add @backstage/plugin-mcp-actions
+```
+
+If you do not use [feature discovery](../frontend-system/architecture/10-app.md#feature-discovery), also add the plugin to the `features` of your app.
+
+Then choose the tool calls that need approval:
+
+```yaml title="app-config.yaml"
+mcpActions:
+  approvals:
+    include:
+      - attributes:
+          destructive: true
+    exclude:
+      - id: 'catalog:refresh-*'
+```
+
+The rules use the same format as the [filter rules](#filter-rules) of a server, and apply to all servers. Without `include` rules, every tool call needs approval. To require approval for every tool call, set `approvals: {}`, because an empty `approvals:` key turns approval off.
+
+An approval is valid for one run in the next 5 minutes. It is valid only for the same user, MCP client, action, and arguments. A request that nobody answers expires after 15 minutes.
+
+MCP clients that use protocol version `2026-07-28` and support URL elicitation open the approval page for the user. Other clients receive a tool error with the link, and must call the tool again after the user approves.
+
+The links use the default `/mcp-actions` path of the frontend plugin. If you change the path of the page, the links do not work.
+
+### Passkeys
+
+Users register a passkey when they approve their first tool call. Each user has one passkey, which is valid only for tool call approval. To reset a lost passkey, delete the row of the user from the `passkeys` table in the `mcp-actions` plugin database.
+
+:::warning
+Approval applies only to calls through the MCP server. It does not replace permissions. A program that has the Backstage token of a user can still call actions and other backend APIs directly.
+:::
+
 ## Authentication Configuration
 
 By default, the Backstage backend requires authentication for all requests.

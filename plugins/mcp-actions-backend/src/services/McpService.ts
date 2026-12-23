@@ -19,7 +19,12 @@ import {
   AuditorService,
 } from '@backstage/backend-plugin-api';
 import type { Request } from 'express';
-import { Server as McpServer, Tool } from '@modelcontextprotocol/server';
+import {
+  CallToolResult,
+  InputRequiredResult,
+  Server as McpServer,
+  Tool,
+} from '@modelcontextprotocol/server';
 import { ToolSchema } from '@modelcontextprotocol/core';
 import { JsonObject } from '@backstage/types';
 import {
@@ -35,7 +40,8 @@ import { performance } from 'node:perf_hooks';
 
 import { handleErrors } from './handleErrors';
 import { bucketBoundaries, McpServerOperationAttributes } from '../metrics';
-import { FilterRule, McpServerConfig } from '../config';
+import { ActionFilter, FilterRule, McpServerConfig } from '../config';
+import { BlockedCall, ToolApprovals } from '../approvals/ToolApprovals';
 
 function safeStringify(value: unknown): string {
   try {
@@ -83,6 +89,7 @@ export class McpService {
   private readonly namespacedToolNames: boolean;
   private readonly tracingService: TracingService;
   private readonly captureToolPayloads: boolean;
+  private readonly approvals: ToolApprovals | undefined;
   private readonly operationDuration: MetricsServiceHistogram<McpServerOperationAttributes>;
   private readonly warnedSkippedActionIds = new Set<string>();
 
@@ -94,6 +101,7 @@ export class McpService {
     auditor: AuditorService,
     namespacedToolNames?: boolean,
     captureToolPayloads?: boolean,
+    approvals?: ToolApprovals,
   ) {
     this.actions = actions;
     this.logger = logger;
@@ -101,6 +109,7 @@ export class McpService {
     this.namespacedToolNames = namespacedToolNames ?? true;
     this.tracingService = tracingService;
     this.captureToolPayloads = captureToolPayloads ?? false;
+    this.approvals = approvals;
     this.operationDuration =
       metrics.createHistogram<McpServerOperationAttributes>(
         'mcp.server.operation.duration',
@@ -120,6 +129,7 @@ export class McpService {
     auditor,
     namespacedToolNames,
     captureToolPayloads,
+    approvals,
   }: {
     actions: ActionsService;
     metrics: MetricsService;
@@ -128,6 +138,7 @@ export class McpService {
     auditor: AuditorService;
     namespacedToolNames?: boolean;
     captureToolPayloads?: boolean;
+    approvals?: ToolApprovals;
   }) {
     return new McpService(
       actions,
@@ -137,6 +148,7 @@ export class McpService {
       auditor,
       namespacedToolNames,
       captureToolPayloads,
+      approvals,
     );
   }
 
@@ -233,7 +245,7 @@ export class McpService {
       }
     });
 
-    server.setRequestHandler('tools/call', async ({ params }) => {
+    server.setRequestHandler('tools/call', async ({ params }, ctx) => {
       const startTime = performance.now();
       let errorType: string | undefined;
       let isError = false;
@@ -262,7 +274,10 @@ export class McpService {
             },
           },
           async span => {
-            const result = await handleErrors(async () => {
+            let approval: BlockedCall['approval'] | undefined;
+            const result = await handleErrors<
+              CallToolResult | InputRequiredResult
+            >(async () => {
               const { actions: allActions } = await this.actions.list({
                 credentials,
               });
@@ -285,6 +300,25 @@ export class McpService {
               // resolving the action via `actions.list`, so the reattribution
               // is unavoidable.
               span.setAttribute('backstage.plugin.id', action.pluginId);
+
+              if (
+                this.approvals &&
+                this.filterActions([action], this.approvals.filter).length > 0
+              ) {
+                const blocked = await this.approvals.check({
+                  credentials,
+                  req,
+                  serverName: serverConfig?.name ?? 'backstage',
+                  actionId: action.id,
+                  toolName: params.name,
+                  input: (params.arguments ?? {}) as JsonObject,
+                  ctx,
+                });
+                if (blocked) {
+                  approval = blocked.approval;
+                  return blocked.result;
+                }
+              }
 
               const { output } = await this.actions.invoke({
                 id: action.id,
@@ -321,6 +355,14 @@ export class McpService {
 
               await auditorEvent.fail({
                 error: new Error(errorDescription),
+                ...(approval && { meta: { approval } }),
+              });
+            } else if (approval) {
+              // The client was asked to open the approval page, so the tool
+              // has not run
+              await auditorEvent.fail({
+                error: new Error(`Tool "${params.name}" needs approval`),
+                meta: { approval },
               });
             } else {
               await auditorEvent.success();
@@ -362,9 +404,8 @@ export class McpService {
 
   private filterActions(
     actions: ActionsServiceAction[],
-    serverConfig: McpServerConfig,
+    { includeRules, excludeRules }: ActionFilter,
   ): ActionsServiceAction[] {
-    const { includeRules, excludeRules } = serverConfig;
     if (includeRules.length === 0 && excludeRules.length === 0) {
       return actions;
     }

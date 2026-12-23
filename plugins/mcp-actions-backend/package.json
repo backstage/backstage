@@ -5,6 +5,7 @@
     "role": "backend-plugin",
     "pluginId": "mcp-actions",
     "pluginPackages": [
+      "@backstage/plugin-mcp-actions",
       "@backstage/plugin-mcp-actions-backend"
     ]
   },
@@ -23,7 +24,8 @@
   "types": "src/index.ts",
   "files": [
     "dist",
-    "config.d.ts"
+    "config.d.ts",
+    "migrations"
   ],
   "scripts": {
     "build": "backstage-cli package build",
@@ -39,13 +41,18 @@
     "@backstage/catalog-client": "workspace:^",
     "@backstage/config": "workspace:^",
     "@backstage/errors": "workspace:^",
+    "@backstage/plugin-auth-node": "workspace:^",
     "@backstage/plugin-catalog-node": "workspace:^",
     "@backstage/types": "workspace:^",
     "@modelcontextprotocol/core": "^2.5.0",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.5.0",
+    "@simplewebauthn/server": "^14.2.1",
     "express": "^4.22.0",
     "express-promise-router": "^4.1.0",
+    "fast-json-stable-stringify": "^2.1.0",
+    "jose": "^6.1.0",
+    "knex": "^3.0.0",
     "minimatch": "^11.0.1"
   },
   "devDependencies": {
