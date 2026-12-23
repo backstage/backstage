@@ -5875,15 +5875,17 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@backstage/plugin-catalog-node": "workspace:^"
     "@backstage/types": "workspace:^"
-    "@cfworker/json-schema": "npm:^4.1.1"
-    "@modelcontextprotocol/sdk": "npm:^1.25.2"
+    "@modelcontextprotocol/client": "npm:^2.5.0"
+    "@modelcontextprotocol/core": "npm:^2.5.0"
+    "@modelcontextprotocol/node": "npm:^2.1.2"
+    "@modelcontextprotocol/sdk": "npm:1.32.2"
+    "@modelcontextprotocol/server": "npm:^2.5.0"
     "@types/express": "npm:^4.17.6"
     "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
     minimatch: "npm:^11.0.1"
     supertest: "npm:^7.0.0"
-    zod: "npm:^3.25.76 || ^4.0.0"
   languageName: unknown
   linkType: soft
 
@@ -7852,7 +7854,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@cfworker/json-schema@npm:^4.1.1, @cfworker/json-schema@npm:^4.1.7":
+"@cfworker/json-schema@npm:^4.1.7":
   version: 4.1.8
   resolution: "@cfworker/json-schema@npm:4.1.8"
   checksum: 10/e09e29a4edacd989cc5c6cad88814e025fc86b0c814a2100d0b91ccd979305ef43fac6d4b8e4fa3439773111db8313d80701161947c3987a2c38e533d4e4cef9
@@ -9721,6 +9723,15 @@ __metadata:
   peerDependencies:
     hono: ^4 || ^5.0.0-0
   checksum: 10/78b2b83352bd79880c5bc58bdcec3309037463ea637ac069399d255693752e7178cc1844981f07b25ef149384b5b089d6786ea0c89da36767958894ffe5a2d79
+  languageName: node
+  linkType: hard
+
+"@hono/node-server@npm:^1.19.9 || ^2.1.3":
+  version: 2.2.0
+  resolution: "@hono/node-server@npm:2.2.0"
+  peerDependencies:
+    hono: ^4 || ^5.0.0-0
+  checksum: 10/e2351729e89847bae87c682a93175d8b94a41a2e44eff2a743d61025610c888c21d661a7a83d3bc781db3538128e1834929ac72a309ad7061d25940cb5809cc8
   languageName: node
   linkType: hard
 
@@ -11623,9 +11634,46 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@modelcontextprotocol/sdk@npm:^1.25.2":
-  version: 1.32.3
-  resolution: "@modelcontextprotocol/sdk@npm:1.32.3"
+"@modelcontextprotocol/client@npm:^2.5.0":
+  version: 2.6.0
+  resolution: "@modelcontextprotocol/client@npm:2.6.0"
+  dependencies:
+    "@modelcontextprotocol/core": "npm:2.6.0"
+    "@opentelemetry/api": "npm:~1.9.0"
+    cross-spawn: "npm:^7.0.5"
+    eventsource: "npm:^3.0.2"
+    eventsource-parser: "npm:^3.0.8"
+    jose: "npm:^6.1.3"
+    pkce-challenge: "npm:^5.0.0"
+    zod: "npm:^4.2.0"
+  checksum: 10/b8a33dd1cb732fdf0c2dcec31bf45460bc0eae69487b15c37dcb6ee1acab9c3ccbbd76800c521ef33c494e91331206e538e18fc9e171df58a3deaa60a5954d07
+  languageName: node
+  linkType: hard
+
+"@modelcontextprotocol/core@npm:2.6.0, @modelcontextprotocol/core@npm:^2.5.0":
+  version: 2.6.0
+  resolution: "@modelcontextprotocol/core@npm:2.6.0"
+  dependencies:
+    zod: "npm:^4.2.0"
+  checksum: 10/656baebeaf446281c55c5edab5a97307d9450ce745d69ddb3cc4338d9b684fb0f8921060ab6622badd4109e7acdc8b3e1f262199ae3cc7114c1c67415971e7e5
+  languageName: node
+  linkType: hard
+
+"@modelcontextprotocol/node@npm:^2.1.2":
+  version: 2.1.3
+  resolution: "@modelcontextprotocol/node@npm:2.1.3"
+  dependencies:
+    "@hono/node-server": "npm:^1.19.9 || ^2.1.3"
+    hono: "npm:^4.11.4"
+  peerDependencies:
+    "@modelcontextprotocol/server": ^2.6.0
+  checksum: 10/e2af9ddd696fd33a934a53b1437a223ef8f91c7d94211820fb439524adfdf2b1723d4ca6484b99bb129b7bd8dff01730a426577ce2ba43f88a231725ce97fb18
+  languageName: node
+  linkType: hard
+
+"@modelcontextprotocol/sdk@npm:1.32.2":
+  version: 1.32.2
+  resolution: "@modelcontextprotocol/sdk@npm:1.32.2"
   dependencies:
     "@hono/node-server": "npm:^1.19.9 || ^2.0.5"
     ajv: "npm:^8.17.1"
@@ -11652,7 +11700,18 @@ __metadata:
       optional: true
     zod:
       optional: false
-  checksum: 10/7675e898287b9a3d0fbbc9c13b46f14efb4f1d6d1bcf4ae31135ce310b4fe2ec97214dee8f3819be640811d00b5e63973bea21afbad548bc7cfbeee8d4fdb32b
+  checksum: 10/94f3dcadc817ed7e8c58fed0a7a0d921cebe31f38b936abffcb13106204a6afea9f7526eee18650299e0d9df0c90e5c2d30f0990fa4048652d3bb7859f1a7234
+  languageName: node
+  linkType: hard
+
+"@modelcontextprotocol/server@npm:^2.5.0":
+  version: 2.6.0
+  resolution: "@modelcontextprotocol/server@npm:2.6.0"
+  dependencies:
+    "@modelcontextprotocol/core": "npm:2.6.0"
+    "@opentelemetry/api": "npm:~1.9.0"
+    zod: "npm:^4.2.0"
+  checksum: 10/a9a3ce9c3740eb305fab1f3aeb808acb16a86f67951909650ed571b27c11ae3ce118ae556dfee6d026d1fc570434fde72bf84883ee016cdc4cbd48ae263f5e3f
   languageName: node
   linkType: hard
 
@@ -27854,6 +27913,13 @@ __metadata:
   version: 3.0.6
   resolution: "eventsource-parser@npm:3.0.6"
   checksum: 10/febf7058b9c2168ecbb33e92711a1646e06bd1568f60b6eb6a01a8bf9f8fcd29cc8320d57247059cacf657a296280159f21306d2e3ff33309a9552b2ef889387
+  languageName: node
+  linkType: hard
+
+"eventsource-parser@npm:^3.0.8":
+  version: 3.1.2
+  resolution: "eventsource-parser@npm:3.1.2"
+  checksum: 10/f865154fe977112899278af43c7fee670f1ac090aad0cbd607246ef9ff24619adea8fd877ab34804b3558c63f821be2f575307a4a42330cbb9c9675fc429f673
   languageName: node
   linkType: hard
 
