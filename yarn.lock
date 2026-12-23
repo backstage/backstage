@@ -3724,6 +3724,7 @@ __metadata:
     "@backstage/theme": "workspace:^"
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
+    "@backstage/ui-dx": "workspace:^"
     "@backstage/version-bridge": "workspace:^"
     "@material-ui/core": "npm:^4.9.13"
     "@material-ui/icons": "npm:^4.9.1"
@@ -7672,6 +7673,7 @@ __metadata:
   resolution: "@backstage/ui-dx@workspace:packages/ui-dx"
   dependencies:
     "@backstage/cli": "workspace:^"
+    "@backstage/errors": "workspace:^"
     "@backstage/ui": "workspace:^"
     "@remixicon/react": "npm:>=4.6.0 <4.9.0"
     "@storybook/react-vite": "npm:^10.4.0"

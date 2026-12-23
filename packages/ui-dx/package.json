@@ -45,6 +45,7 @@
     "test": "backstage-cli package test"
   },
   "dependencies": {
+    "@backstage/errors": "workspace:^",
     "@backstage/ui": "workspace:^",
     "@remixicon/react": ">=4.6.0 <4.9.0",
     "clsx": "^2.1.1"

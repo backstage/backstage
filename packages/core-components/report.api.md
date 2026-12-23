@@ -526,15 +526,15 @@ export function ErrorPage(props: IErrorPageProps): JSX_2.Element;
 // @public (undocumented)
 export type ErrorPageClassKey = 'container' | 'title' | 'subtitle';
 
-// @public
+// @public @deprecated
 export function ErrorPanel(
   props: PropsWithChildren<ErrorPanelProps>,
 ): JSX_2.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type ErrorPanelClassKey = 'text' | 'divider';
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type ErrorPanelProps = {
   error: Error;
   defaultExpanded?: boolean;
@@ -1005,12 +1005,12 @@ export type ProxiedSignInPageProps = SignInPageProps & {
 
 // Warning: (ae-missing-release-tag) "ResponseErrorPanel" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
-// @public
+// @public @deprecated
 export function ResponseErrorPanel(props: ErrorPanelProps): JSX_2.Element;
 
 // Warning: (ae-missing-release-tag) "ResponseErrorPanelClassKey" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type ResponseErrorPanelClassKey = 'text' | 'divider';
 
 // @public @deprecated

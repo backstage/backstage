@@ -1,0 +1,55 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@layer tokens, base, components, theme, utilities;
+
+@layer components {
+  .bui-ErrorPanel {
+    min-width: 0;
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .bui-ErrorPanelSummary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--bui-space-2);
+    color: var(--bui-fg-danger-on-bg);
+    text-align: start;
+  }
+
+  .bui-ErrorPanelDetails {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--bui-space-3);
+    margin-top: var(--bui-space-2);
+    padding-top: var(--bui-space-2);
+    border-top: 1px solid var(--bui-border-1);
+  }
+
+  .bui-ErrorPanelValue {
+    margin: 0;
+    font-family: var(--bui-font-monospace);
+    font-size: var(--bui-font-size-2);
+    color: var(--bui-fg-primary);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    max-height: 18lh;
+    overflow: auto;
+  }
+}

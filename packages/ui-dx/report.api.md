@@ -25,6 +25,21 @@ export interface EmptyStateProps
 }
 
 // @public
+export const ErrorPanel: ForwardRefExoticComponent<
+  ErrorPanelProps & RefAttributes<HTMLDivElement>
+>;
+
+// @public
+export interface ErrorPanelProps
+  extends MarginProps,
+    React.ComponentPropsWithoutRef<'div'> {
+  children?: React.ReactNode;
+  defaultExpanded?: boolean;
+  error: Error;
+  title?: string;
+}
+
+// @public
 export const Status: ForwardRefExoticComponent<
   StatusProps & RefAttributes<HTMLSpanElement>
 >;

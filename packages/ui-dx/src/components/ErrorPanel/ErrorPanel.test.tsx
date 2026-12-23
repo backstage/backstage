@@ -1,0 +1,127 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { ResponseError } from '@backstage/errors';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { ErrorPanel } from './ErrorPanel';
+
+describe('ErrorPanel', () => {
+  const writeText = jest.fn();
+  const clipboard = window.navigator.clipboard;
+
+  beforeAll(() => {
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+  });
+
+  afterAll(() => {
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: clipboard,
+    });
+  });
+
+  it('toggles details, keeps caller actions and handles clipboard failures', async () => {
+    const error = { name: 'ResponseError', message: 'Connection lost' };
+    const retry = jest.fn();
+    render(
+      <ErrorPanel error={error}>
+        <button onClick={retry}>Retry</button>
+      </ErrorPanel>,
+    );
+    const trigger = screen.getByRole('button', { name: error.message });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    expect(screen.getByText(error.name)).toBeVisible();
+    expect(screen.queryByText('Stack trace')).not.toBeInTheDocument();
+    writeText.mockRejectedValueOnce(new Error('Denied'));
+    const copy = screen.getByRole('button', { name: 'Copy message' });
+    fireEvent.click(copy);
+    expect(await screen.findByText('Copy failed')).toBeVisible();
+    fireEvent.click(copy);
+    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith(error.message);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('still shows a server error when optional diagnostics are malformed', () => {
+    const body = { request: { method: 'GET', url: {} } };
+    Object.assign(body, { circular: body });
+    const error = Object.assign(new Error('Request failed'), {
+      name: 'ResponseError',
+      statusCode: 500,
+      statusText: 'Internal Server Error',
+      response: {},
+      body,
+      cause: { name: 'Error', message: 'Unavailable', stack: {} },
+    });
+    render(<ErrorPanel error={error} defaultExpanded />);
+    expect(screen.getByText('Unavailable')).toBeVisible();
+    expect(screen.queryByText('Request')).not.toBeInTheDocument();
+    expect(screen.queryByText('Full error as JSON')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stack trace')).not.toBeInTheDocument();
+  });
+
+  it('shows server diagnostics and copies the request and original JSON', async () => {
+    const body = {
+      error: {
+        name: 'NotFoundError',
+        message: 'Missing\\ncomponent',
+        stack: 'NotFoundError\\n  at getEntity',
+      },
+      request: { method: 'GET', url: '/entities/example' },
+      response: { statusCode: 404 },
+    };
+    const error = await ResponseError.fromResponse(
+      new Response(JSON.stringify(body), {
+        status: 404,
+        statusText: 'Not Found',
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    render(
+      <ErrorPanel
+        error={error}
+        title="Could not load component"
+        defaultExpanded
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Could not load component' }),
+    ).toHaveAttribute('aria-live', 'assertive');
+    expect(screen.getByText('404: NotFoundError')).toBeVisible();
+    expect(screen.getByText('Missing component').textContent).toBe(
+      'Missing\ncomponent',
+    );
+    expect(screen.getByText('NotFoundError at getEntity').textContent).toBe(
+      'NotFoundError\n  at getEntity',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Copy request' }));
+    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith('GET /entities/example');
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy full error as json' }),
+      );
+    });
+    expect(writeText).toHaveBeenCalledWith(JSON.stringify(body, undefined, 2));
+  });
+});

@@ -78,6 +78,12 @@ export const components: Page[] = [
     status: 'new',
   },
   {
+    title: 'ErrorPanel',
+    slug: 'error-panel',
+    packageName: '@backstage/ui-dx',
+    status: 'new',
+  },
+  {
     title: 'Flex',
     slug: 'flex',
   },

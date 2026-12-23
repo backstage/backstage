@@ -1,0 +1,40 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { CodeBlock } from '@/components/CodeBlock';
+import { PageTitle } from '@/components/PageTitle';
+import { Theming } from '@/components/Theming';
+import { ErrorPanelDefinition } from '../../../utils/definitions';
+import { errorPanelPropDefs } from './props-definition';
+import { defaultSnippet, retrySnippet } from './snippets';
+import { Default } from './components';
+
+<PageTitle
+  title="ErrorPanel"
+  description="Show an error summary with expandable details that people can copy when reporting a problem."
+/>
+
+<Snippet preview={<Default />} code={defaultSnippet} />
+
+## Usage
+
+Pass the original error to preserve its stack trace. For a `ResponseError` from
+`@backstage/errors`, the panel shows the HTTP status, server error, request
+method and URL when available, and the full JSON error body. Only pass details
+that are safe for the current user to see and share.
+
+Use `defaultExpanded` to make a recovery action visible immediately.
+
+<CodeBlock code={retrySnippet} />
+
+## Migrating from `@backstage/core-components`
+
+Replace both `ErrorPanel` and `ResponseErrorPanel` with `ErrorPanel` from
+`@backstage/ui-dx`. Keep `error`, `defaultExpanded`, and any children.
+Use a plain text `title` without `titleFormat`. The panel displays the title
+as supplied, without adding an error prefix.
+
+## API reference
+
+<PropsTable data={errorPanelPropDefs} />
+
+<Theming definition={ErrorPanelDefinition} />
