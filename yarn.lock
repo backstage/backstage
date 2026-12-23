@@ -2471,7 +2471,6 @@ __metadata:
     "@backstage/cli-node": "workspace:^"
     "@backstage/eslint-plugin": "workspace:^"
     cleye: "npm:^2.7.0"
-    eslint-plugin-notice: "npm:^1.0.0"
     oxlint: "npm:^1.97.0"
     oxlint-tsgolint: "npm:^7.0.2009"
   peerDependencies:
@@ -27427,19 +27426,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-notice@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "eslint-plugin-notice@npm:1.0.0"
-  dependencies:
-    find-root: "npm:^1.1.0"
-    lodash: "npm:^4.17.21"
-    metric-lcs: "npm:^0.1.2"
-  peerDependencies:
-    eslint: ">=3.0.0"
-  checksum: 10/97ae40f9af09a1604ea97c74100e953d21f7af2cd7c10d1c3d57b25e48defef14569d747df411144647e64c8b02c45b8332c8f687443299a265c3240dab4959b
-  languageName: node
-  linkType: hard
-
 "eslint-plugin-react-hooks@npm:^7.1.1":
   version: 7.1.1
   resolution: "eslint-plugin-react-hooks@npm:7.1.1"
@@ -34701,13 +34687,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"metric-lcs@npm:^0.1.2":
-  version: 0.1.2
-  resolution: "metric-lcs@npm:0.1.2"
-  checksum: 10/b1e4d2668f97c4fccea91081ae4b40c18cf2eabb49019bfd5e528689869940d29571cce34c4dc822f12689324b0ea7510f3620a9bdb35055f336783a065d69ca
-  languageName: node
-  linkType: hard
-
 "micromark-core-commonmark@npm:^1.0.0, micromark-core-commonmark@npm:^1.0.1":
   version: 1.1.0
   resolution: "micromark-core-commonmark@npm:1.1.0"
@@ -41337,7 +41316,6 @@ __metadata:
     embedded-postgres: "npm:18.3.0-beta.17"
     eslint: "npm:^8.57.1"
     eslint-plugin-node-import: "npm:^1.0.5"
-    eslint-plugin-notice: "npm:^1.0.0"
     eslint-plugin-react: "npm:^7.28.0"
     eslint-plugin-testing-library: "npm:^7.0.0"
     fs-extra: "npm:^11.2.0"

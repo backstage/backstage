@@ -1,5 +1,3 @@
-import { CheckpointStateValue } from '../alpha';
-
 /*
  * Copyright 2024 The Backstage Authors
  *
@@ -15,6 +13,9 @@ import { CheckpointStateValue } from '../alpha';
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import { CheckpointStateValue } from '../alpha';
+
 export * from './serializer';
 
 /**

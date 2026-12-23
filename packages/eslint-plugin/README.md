@@ -74,3 +74,4 @@ The following rules are provided by this plugin:
 | [@backstage/no-top-level-material-ui-4-imports](./docs/rules/no-top-level-material-ui-4-imports.md) | Forbid top level import from Material UI v4 packages.                                                                    |
 | [@backstage/no-mixed-plugin-imports](./docs/rules/no-mixed-plugin-imports.md)                       | Disallow mixed plugin imports.                                                                                           |
 | [@backstage/no-ui-css-imports-in-non-frontend](./docs/rules/no-ui-css-imports-in-non-frontend.md)   | Ensure that only packages with the `frontend` role can import CSS files from `@backstage/ui`.                            |
+| [@backstage/require-copyright-header](./docs/rules/require-copyright-header.md)                     | Require a copyright header at the top of each file. Not part of the recommended configuration.                           |

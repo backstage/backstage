@@ -263,11 +263,10 @@ JavaScript plugin, so rules, fixes, and diagnostics behave as they do under
 ESLint; ESLint itself is never loaded. The plugin host is in alpha, so rule
 behavior may drift from ESLint until both sides stabilize.
 
-The factory also loads `eslint-plugin-notice` as the `notice` plugin, off by
-default. Enable the Apache 2.0 copyright header check in each package's
-`.oxlintrc.js` with `notice/notice`, for example with
-`{ mustMatch: 'Copyright \\d{4} The Backstage Authors', templateFile: 'scripts/templates/copyright-header.txt', onNonMatchingHeader: 'replace' }`;
-with `--fix` the rule inserts the header from the template.
+To require a copyright header in each file, enable the
+`backstage/require-copyright-header` rule in each package's `.oxlintrc.js`, for
+example with `{ header: '// Copyright {{year}} The Example Authors' }`. The rule
+is off by default. With `--fix`, it adds a missing header.
 
 `package lint` accepts `--fix` and `--max-warnings`. Reports stream straight
 from Oxlint in its
