@@ -15,9 +15,16 @@
  */
 
 import {
+  configApiRef,
   featureFlagsApiRef,
+  type ConfigApi,
   type FeatureFlagsApi,
 } from '@backstage/frontend-plugin-api';
+import { ConfigReader } from '@backstage/config';
+import {
+  evaluateFilterPredicate,
+  type FilterPredicate,
+} from '@backstage/filter-predicates';
 import type {
   EvaluatePermissionRequest,
   EvaluatePermissionResponse,
@@ -67,11 +74,13 @@ function responseError(status: number) {
 function makeApiHolder(
   featureFlagsApi?: FeatureFlagsApi,
   permissionApi?: MinimalPermissionApi,
+  configApi?: ConfigApi,
 ) {
   return {
     get(ref: { id: string }) {
       if (ref.id === featureFlagsApiRef.id) return featureFlagsApi as any;
       if (ref.id === localPermissionApiRef.id) return permissionApi as any;
+      if (ref.id === configApiRef.id) return configApi as any;
       return undefined;
     },
   };
@@ -83,7 +92,11 @@ describe('collectPredicateReferences', () => {
       { spec: {} },
       { spec: { if: undefined } },
     ]);
-    expect(result).toEqual({ featureFlags: [], permissions: [] });
+    expect(result).toEqual({
+      featureFlags: [],
+      permissions: [],
+      config: [],
+    });
   });
 
   it('collects feature flag names from $contains expressions', () => {
@@ -111,6 +124,36 @@ describe('collectPredicateReferences', () => {
       },
     ]);
     expect(result.permissions).toEqual(['catalog.entity.read#read']);
+  });
+
+  it('collects config paths from config.* keys', () => {
+    const result = collectPredicateReferences([
+      { spec: { if: { 'config.app.title': 'Backstage' } } },
+      {
+        spec: {
+          if: {
+            $all: [
+              { 'config.myPlugin.enabled': true },
+              { $not: { 'config.myPlugin.legacy': { $exists: true } } },
+              {
+                $any: [
+                  { 'config.app.title': 'Other' },
+                  { featureFlags: { $contains: 'my-flag' } },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      // Neither of these names a config path
+      { spec: { if: { config: true, 'config.': true } as any } },
+    ]);
+    expect(result.config).toEqual([
+      'app.title',
+      'myPlugin.enabled',
+      'myPlugin.legacy',
+    ]);
+    expect(result.featureFlags).toEqual(['my-flag']);
   });
 
   it('deduplicates names across multiple nodes', () => {
@@ -199,12 +242,14 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: ['active-flag', 'inactive-flag'],
           permissions: [],
+          config: [],
         },
       });
 
       expect(loader.getImmediate()).toEqual({
         featureFlags: ['active-flag'],
         permissions: [],
+        config: {},
       });
     });
 
@@ -214,12 +259,14 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: [],
           permissions: ['some.permission'],
+          config: [],
         },
       });
 
       expect(loader.getImmediate()).toEqual({
         featureFlags: [],
         permissions: [],
+        config: {},
       });
     });
 
@@ -229,6 +276,7 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: [],
           permissions: ['some.permission'],
+          config: [],
         },
       });
 
@@ -238,13 +286,154 @@ describe('createPredicateContextLoader', () => {
     it('returns context synchronously when no feature flags API is available', () => {
       const loader = createPredicateContextLoader({
         apis: makeApiHolder(undefined, undefined),
-        predicateReferences: { featureFlags: ['flag'], permissions: [] },
+        predicateReferences: {
+          featureFlags: ['flag'],
+          permissions: [],
+          config: [],
+        },
       });
 
       expect(loader.getImmediate()).toEqual({
         featureFlags: [],
         permissions: [],
+        config: {},
       });
+    });
+  });
+
+  describe('config', () => {
+    const configApi = new ConfigReader({
+      myPlugin: { enabled: true, disabled: false, mode: 'beta' },
+    });
+
+    function contextFor(config: string[], activeFlags: string[] = []) {
+      return createPredicateContextLoader({
+        apis: makeApiHolder(
+          makeFeatureFlagsApi(activeFlags),
+          undefined,
+          configApi,
+        ),
+        predicateReferences: {
+          featureFlags: activeFlags,
+          permissions: [],
+          config,
+        },
+      }).getImmediate()!;
+    }
+
+    it('reads only referenced config paths, synchronously', () => {
+      expect(
+        contextFor(['myPlugin.enabled', 'myPlugin.disabled', 'missing.key']),
+      ).toEqual({
+        featureFlags: [],
+        permissions: [],
+        config: { 'myPlugin.enabled': true, 'myPlugin.disabled': false },
+      });
+    });
+
+    it('returns no config values without a config API', () => {
+      const loader = createPredicateContextLoader({
+        apis: makeApiHolder(makeFeatureFlagsApi()),
+        predicateReferences: {
+          featureFlags: [],
+          permissions: [],
+          config: ['myPlugin.enabled'],
+        },
+      });
+      expect(loader.getImmediate()?.config).toEqual({});
+    });
+
+    it('includes config values in the loaded context', async () => {
+      const loader = createPredicateContextLoader({
+        apis: makeApiHolder(
+          makeFeatureFlagsApi(),
+          makeAllowPermissionApi(['allowed.permission']),
+          configApi,
+        ),
+        predicateReferences: {
+          featureFlags: [],
+          permissions: ['allowed.permission'],
+          config: ['myPlugin.mode'],
+        },
+      });
+      await expect(loader.load()).resolves.toEqual({
+        featureFlags: [],
+        permissions: ['allowed.permission'],
+        config: { 'myPlugin.mode': 'beta' },
+      });
+    });
+
+    it.each<[FilterPredicate, boolean]>([
+      [{ 'config.myPlugin.enabled': true }, true],
+      [{ 'config.myPlugin.enabled': false }, false],
+      [{ 'config.myPlugin.disabled': true }, false],
+      [{ 'config.myPlugin.disabled': false }, true],
+      [{ 'config.myPlugin.missing': true }, false],
+      [{ 'config.myPlugin.missing': false }, false],
+      [{ $not: { 'config.myPlugin.missing': true } }, true],
+      [{ 'config.myPlugin.enabled': { $exists: true } }, true],
+      [{ 'config.myPlugin.missing': { $exists: true } }, false],
+      [{ 'config.myPlugin.missing': { $exists: false } }, true],
+      [{ 'config.myPlugin.mode': 'beta' }, true],
+      [{ 'config.myPlugin.mode': { $in: ['alpha', 'beta'] } }, true],
+      [
+        {
+          $any: [
+            { 'config.myPlugin.missing': true },
+            { 'config.myPlugin.enabled': true },
+          ],
+        },
+        true,
+      ],
+      [
+        {
+          $any: [
+            { 'config.myPlugin.missing': true },
+            { 'config.myPlugin.disabled': true },
+          ],
+        },
+        false,
+      ],
+    ])('evaluates %j to %s', (predicate, expected) => {
+      const references = collectPredicateReferences([
+        { spec: { if: predicate } },
+      ]);
+      expect(
+        evaluateFilterPredicate(predicate, contextFor(references.config)),
+      ).toBe(expected);
+    });
+
+    it('combines config with feature flags and permissions', async () => {
+      const predicate: FilterPredicate = {
+        $all: [
+          { 'config.myPlugin.enabled': true },
+          { featureFlags: { $contains: 'active-flag' } },
+          { permissions: { $contains: 'allowed.permission' } },
+        ],
+      };
+      const loaderFor = (allowed: string[], flags: string[]) =>
+        createPredicateContextLoader({
+          apis: makeApiHolder(
+            makeFeatureFlagsApi(flags),
+            makeAllowPermissionApi(allowed),
+            configApi,
+          ),
+          predicateReferences: collectPredicateReferences([
+            { spec: { if: predicate } },
+          ]),
+        });
+
+      const allowed = await loaderFor(
+        ['allowed.permission'],
+        ['active-flag'],
+      ).load();
+      expect(evaluateFilterPredicate(predicate, allowed)).toBe(true);
+
+      const noFlag = await loaderFor(['allowed.permission'], []).load();
+      expect(evaluateFilterPredicate(predicate, noFlag)).toBe(false);
+
+      const denied = await loaderFor([], ['active-flag']).load();
+      expect(evaluateFilterPredicate(predicate, denied)).toBe(false);
     });
   });
 
@@ -255,12 +444,14 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: ['enabled', 'disabled'],
           permissions: [],
+          config: [],
         },
       });
 
       await expect(loader.load()).resolves.toEqual({
         featureFlags: ['enabled'],
         permissions: [],
+        config: {},
       });
     });
 
@@ -273,6 +464,7 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: [],
           permissions: ['catalog.entity.read', 'catalog.entity.delete'],
+          config: [],
         },
       });
 
@@ -292,6 +484,7 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: [],
           permissions: ['catalog.entity.read#read'],
+          config: [],
         },
       });
 
@@ -317,6 +510,7 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: [],
           permissions: ['catalog.entity.read'],
+          config: [],
         },
       });
 
@@ -338,6 +532,7 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: [],
           permissions: ['catalog.entity.read#read'],
+          config: [],
         },
       });
 
@@ -355,6 +550,7 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: [],
           permissions: ['any.permission'],
+          config: [],
         },
       });
 
@@ -378,6 +574,7 @@ describe('createPredicateContextLoader', () => {
           predicateReferences: {
             featureFlags: [],
             permissions: ['any.permission'],
+            config: [],
           },
         });
       }
@@ -394,6 +591,7 @@ describe('createPredicateContextLoader', () => {
         await expect(result).resolves.toEqual({
           featureFlags: [],
           permissions: ['any.permission'],
+          config: {},
         });
         expect(authorize).toHaveBeenCalledTimes(2);
       });
@@ -411,6 +609,7 @@ describe('createPredicateContextLoader', () => {
         await expect(result).resolves.toEqual({
           featureFlags: [],
           permissions: [],
+          config: {},
         });
         expect(authorize).toHaveBeenCalledTimes(3);
       });
@@ -464,6 +663,7 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: [],
           permissions: ['catalog.entity.read#read#extra'],
+          config: [],
         },
       });
 
@@ -478,12 +678,14 @@ describe('createPredicateContextLoader', () => {
         predicateReferences: {
           featureFlags: ['active'],
           permissions: ['some.permission'],
+          config: [],
         },
       });
 
       await expect(loader.load()).resolves.toEqual({
         featureFlags: ['active'],
         permissions: [],
+        config: {},
       });
     });
   });

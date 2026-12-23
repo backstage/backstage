@@ -16,10 +16,12 @@
 
 import {
   ApiHolder,
+  configApiRef,
   createApiRef,
   featureFlagsApiRef,
 } from '@backstage/frontend-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
+import { JsonValue } from '@backstage/types';
 import type {
   EvaluatePermissionRequest,
   EvaluatePermissionResponse,
@@ -29,12 +31,31 @@ import { ForwardedError, isError } from '@backstage/errors';
 export type ExtensionPredicateContext = {
   featureFlags: string[];
   permissions: string[];
+  /**
+   * Config values referenced by predicates, keyed by their full dot-separated
+   * path, for example `{ 'app.title': 'Backstage' }`. A predicate key
+   * `config.app.title` resolves to this value.
+   */
+  config: { [path: string]: JsonValue };
+};
+
+/**
+ * The feature flags, permissions and config paths that are referenced by
+ * extension predicates in the app.
+ */
+export type ExtensionPredicateReferences = {
+  featureFlags: string[];
+  permissions: string[];
+  config: string[];
 };
 
 export const EMPTY_PREDICATE_CONTEXT: ExtensionPredicateContext = {
   featureFlags: [],
   permissions: [],
+  config: {},
 };
+
+const CONFIG_KEY_PREFIX = 'config.';
 
 // Minimal local permission API interface to avoid a dependency on @backstage/plugin-permission-react
 type MinimalPermissionApi = {
@@ -114,7 +135,7 @@ export const localPermissionApiRef = createApiRef<MinimalPermissionApi>({
 
 export function createPredicateContextLoader(options: {
   apis: ApiHolder;
-  predicateReferences: ExtensionPredicateContext;
+  predicateReferences: ExtensionPredicateReferences;
 }) {
   function getActiveFeatureFlags() {
     const featureFlagsApi = options.apis.get(featureFlagsApiRef);
@@ -125,6 +146,23 @@ export function createPredicateContextLoader(options: {
     return options.predicateReferences.featureFlags.filter(name =>
       featureFlagsApi.isActive(name),
     );
+  }
+
+  // Config is static and read synchronously, so it never delays the
+  // immediate predicate context. Only paths referenced by predicates are read.
+  function getConfigValues() {
+    const values: { [path: string]: JsonValue } = {};
+    const configApi = options.apis.get(configApiRef);
+    if (!configApi) {
+      return values;
+    }
+    for (const path of options.predicateReferences.config) {
+      const value = configApi.getOptional(path);
+      if (value !== undefined) {
+        values[path] = value;
+      }
+    }
+    return values;
   }
 
   function getImmediate(): ExtensionPredicateContext | undefined {
@@ -138,6 +176,7 @@ export function createPredicateContextLoader(options: {
     return {
       featureFlags: getActiveFeatureFlags(),
       permissions: [],
+      config: getConfigValues(),
     };
   }
 
@@ -183,6 +222,7 @@ export function createPredicateContextLoader(options: {
     return {
       featureFlags: getActiveFeatureFlags(),
       permissions: allowedPermissions,
+      config: getConfigValues(),
     };
   }
 
@@ -194,9 +234,10 @@ export function createPredicateContextLoader(options: {
 
 export function collectPredicateReferences(
   nodes: Iterable<{ spec: { if?: FilterPredicate } }>,
-): ExtensionPredicateContext {
+): ExtensionPredicateReferences {
   const featureFlags = new Set<string>();
   const permissions = new Set<string>();
+  const config = new Set<string>();
 
   for (const node of nodes) {
     if (node.spec.if === undefined) {
@@ -209,12 +250,45 @@ export function collectPredicateReferences(
     for (const name of extractPermissionNames(node.spec.if)) {
       permissions.add(name);
     }
+    for (const path of extractConfigPaths(node.spec.if)) {
+      config.add(path);
+    }
   }
 
   return {
     featureFlags: Array.from(featureFlags),
     permissions: Array.from(permissions),
+    config: Array.from(config),
   };
+}
+
+/**
+ * Recursively walks a FilterPredicate and returns the config paths referenced
+ * by `'config.<path>'` keys, for example `app.title` for
+ * `{ 'config.app.title': 'Backstage' }`. Only these paths are read from the
+ * config API.
+ */
+function extractConfigPaths(predicate: FilterPredicate): string[] {
+  if (typeof predicate !== 'object' || predicate === null) {
+    return [];
+  }
+  const obj = predicate as Record<string, unknown>;
+  if (Array.isArray(obj.$all)) {
+    return (obj.$all as FilterPredicate[]).flatMap(extractConfigPaths);
+  }
+  if (Array.isArray(obj.$any)) {
+    return (obj.$any as FilterPredicate[]).flatMap(extractConfigPaths);
+  }
+  if (obj.$not !== undefined) {
+    return extractConfigPaths(obj.$not as FilterPredicate);
+  }
+  return Object.keys(obj)
+    .filter(
+      key =>
+        key.startsWith(CONFIG_KEY_PREFIX) &&
+        key.length > CONFIG_KEY_PREFIX.length,
+    )
+    .map(key => key.slice(CONFIG_KEY_PREFIX.length));
 }
 
 /**
