@@ -61,6 +61,11 @@ describe('DefaultRootHttpRouter', () => {
       ).toThrow('absolute pathname');
     }
     expect(server.listenerCount('upgrade')).toBe(0);
+    for (const path of ['/rooms/:', '/:123', '/:room-id', '/:id*']) {
+      expect(() => router.addWebSocketHandler({ path, handler })).toThrow(
+        'Invalid WebSocket parameter',
+      );
+    }
     const legacy = jest.fn();
     server.on('upgrade', legacy);
     router.addWebSocketHandler({ path: '/events', handler });

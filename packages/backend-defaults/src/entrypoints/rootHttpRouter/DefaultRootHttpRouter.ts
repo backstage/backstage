@@ -157,7 +157,9 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
    * Multiple listeners produce a warning. Prefer registered routes over
    * Express routes for new upgrade handlers.
    */
-  addWebSocketHandler(input: RootHttpRouterServiceWebSocketHandler): void {
+  addWebSocketHandler<Path extends string>(
+    input: RootHttpRouterServiceWebSocketHandler<Path>,
+  ): void {
     const { path, handler } = input;
     if (
       !path.startsWith('/') ||
@@ -175,8 +177,11 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
     const pattern = path
       .split('/')
       .map(segment => {
-        if (!/^:[a-zA-Z_]\w*$/.test(segment)) {
+        if (!segment.startsWith(':')) {
           return escapeRegExp(segment);
+        }
+        if (!/^:[a-zA-Z_]\w*$/.test(segment)) {
+          throw new Error(`Invalid WebSocket parameter ${segment} in ${path}`);
         }
         const name = segment.slice(1);
         if (names.includes(name)) {

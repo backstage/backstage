@@ -167,7 +167,10 @@ describe('httpRouterFactory', () => {
                   path: '/:roomId/events/:eventId',
                   authPolicy: 'unauthenticated',
                   handler({ params, request: req, socket }) {
-                    handler(params, req.url);
+                    const { roomId, eventId } = params;
+                    // @ts-expect-error The route has no userId parameter.
+                    expect(params.userId).toBeUndefined();
+                    handler({ roomId, eventId }, req.url);
                     socket.write(
                       'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
                     );

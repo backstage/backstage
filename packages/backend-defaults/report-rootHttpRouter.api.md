@@ -25,8 +25,8 @@ export class DefaultRootHttpRouter
   static create(options?: DefaultRootHttpRouterOptions): DefaultRootHttpRouter;
   private constructor();
   use(path: string, handler: import('express').Handler): void;
-  addWebSocketHandler(
-    input: import('@backstage/backend-plugin-api').RootHttpRouterServiceWebSocketHandler,
+  addWebSocketHandler<Path extends string>(
+    input: import('@backstage/backend-plugin-api').RootHttpRouterServiceWebSocketHandler<Path>,
   ): void;
   handler(): import('express').Handler;
 }

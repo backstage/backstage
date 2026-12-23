@@ -41,6 +41,7 @@ export type {
   HttpRouterServiceAuthPolicy,
   HttpRouterServiceWebSocketHandler,
   HttpRouterServiceWebSocketContext,
+  WebSocketPathParamNames,
 } from './HttpRouterService';
 export type {
   LifecycleService,

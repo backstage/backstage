@@ -75,7 +75,11 @@ The path is relative to `/api/<plugin-id>`. Use `/` to register at the plugin ba
 URL itself. Matching is case-sensitive and ignores the query string.
 Trailing slashes are significant. The first request can be a WebSocket upgrade.
 
-Use `:name` to capture a non-empty path segment. For example, a handler at
+Use `:name` to capture a non-empty path segment. Parameter names must start
+with an ASCII letter or underscore and contain only ASCII letters, digits, or
+underscores. The router rejects other segments that start with `:`.
+
+TypeScript infers the keys of `params` from the path. For example, a handler at
 `/rooms/:roomId/events` receives `params.roomId` set to `'team one'` for
 `/rooms/team%20one/events`. The router decodes each value once and leaves
 `request.url` unchanged. Literal paths take precedence and receive an empty
