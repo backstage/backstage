@@ -1,5 +1,14 @@
 # @backstage/config-loader
 
+## 1.11.7-next.0
+
+### Patch Changes
+
+- 10ba906: When no root directory is given, the default configuration sources now read the configuration files from the root of the Backstage installation rather than the root of the workspace. The two differ in a pnpm workspace with the Backstage installation in a subdirectory. In a Yarn workspace both are the same directory, so nothing changes.
+- f700742: Fixed a potential mismatch between the TypeScript version used to create the compiler program and the one used by `ts-json-schema-generator` when collecting config schemas. Both now always use the same TypeScript instance, the one provided by `ts-json-schema-generator`, and the direct `typescript` dependency of `@backstage/config-loader` was removed.
+- Updated dependencies
+  - @backstage/cli-common@0.4.1-next.0
+
 ## 1.11.6
 
 ### Patch Changes

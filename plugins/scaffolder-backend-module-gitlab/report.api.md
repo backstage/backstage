@@ -93,14 +93,13 @@ export const createGitlabProjectAccessTokenAction: (options: {
     accessLevel?: number | undefined;
     scopes?: string[] | undefined;
     expiresAt?: string | undefined;
-    variableKey?: string | undefined;
+    variableKey: string;
     variableProtected?: boolean | undefined;
     maskedAndHidden?: boolean | undefined;
     environmentScope?: string | undefined;
   },
   {
-    access_token?: string | undefined;
-    variableKey?: string | undefined;
+    variableKey: string;
   },
   'v2'
 >;
@@ -117,15 +116,14 @@ export const createGitlabProjectDeployTokenAction: (options: {
     name: string;
     username?: string | undefined;
     scopes: string[];
-    variableKey?: string | undefined;
+    variableKey: string;
     variableProtected?: boolean | undefined;
     maskedAndHidden?: boolean | undefined;
     environmentScope?: string | undefined;
   },
   {
-    deploy_token?: string | undefined;
     user: string;
-    variableKey?: string | undefined;
+    variableKey: string;
   },
   'v2'
 >;

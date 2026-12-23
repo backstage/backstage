@@ -19,7 +19,7 @@ import Typography from '@material-ui/core/Typography';
 import { UserSettingsSignInAvatar } from './UserSettingsSignInAvatar';
 import { UserSettingsMenu } from './UserSettingsMenu';
 import { useUserProfile } from '../useUserProfileInfo';
-import { InfoCard } from '@backstage/core-components';
+import { Card, CardBody, CardHeader, Text } from '@backstage/ui';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { userSettingsTranslationRef } from '../../translation';
 
@@ -29,29 +29,36 @@ export const UserSettingsProfileCard = () => {
   const { t } = useTranslationRef(userSettingsTranslationRef);
 
   return (
-    <InfoCard title={t('profileCard.title')} variant="gridItem">
-      <Grid container spacing={6}>
-        <Grid item>
-          <UserSettingsSignInAvatar size={96} />
-        </Grid>
-        <Grid item xs={12} sm container>
-          <Grid item xs container direction="column" spacing={2}>
-            <Grid item xs>
-              <Typography variant="subtitle1" gutterBottom>
-                {displayName}
-              </Typography>
-              {profile.email && (
-                <Typography variant="body2" color="textSecondary">
-                  {profile.email}
+    <Card style={{ height: '100%' }}>
+      <CardHeader>
+        <Text as="h2" variant="title-small" weight="bold">
+          {t('profileCard.title')}
+        </Text>
+      </CardHeader>
+      <CardBody>
+        <Grid container style={{ gap: 'var(--bui-space-6)' }}>
+          <Grid item>
+            <UserSettingsSignInAvatar size={96} />
+          </Grid>
+          <Grid item xs={12} sm container>
+            <Grid item xs container direction="column" spacing={2}>
+              <Grid item xs>
+                <Typography variant="subtitle1" gutterBottom>
+                  {displayName}
                 </Typography>
-              )}
+                {profile.email && (
+                  <Typography variant="body2" color="textSecondary">
+                    {profile.email}
+                  </Typography>
+                )}
+              </Grid>
+            </Grid>
+            <Grid item>
+              <UserSettingsMenu />
             </Grid>
           </Grid>
-          <Grid item>
-            <UserSettingsMenu />
-          </Grid>
         </Grid>
-      </Grid>
-    </InfoCard>
+      </CardBody>
+    </Card>
   );
 };

@@ -1,5 +1,14 @@
 # @backstage/plugin-auth-backend-module-gitlab-provider
 
+## 0.4.11-next.0
+
+### Patch Changes
+
+- eaeb51c: Fixed additional GitLab scopes being lost on a page reload or in a new tab, which made the login popup appear again. The scopes granted to a session are now persisted and requested again on every token refresh.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-auth-node@0.8.1-next.0
+
 ## 0.4.10
 
 ### Patch Changes

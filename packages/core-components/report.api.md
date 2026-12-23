@@ -115,7 +115,7 @@ export const Button: (props: LinkButtonProps) => JSX.Element;
 // @public @deprecated
 export type ButtonProps = LinkButtonProps;
 
-// @public
+// @public @deprecated
 export type CardActionsTopRightClassKey = 'root';
 
 // @public @deprecated
@@ -711,10 +711,10 @@ export type IconLinkVerticalProps = {
 // @public
 export type IdentityProviders = ('guest' | 'custom' | SignInProviderConfig)[];
 
-// @public
+// @public @deprecated
 export function InfoCard(props: Props_10): JSX.Element;
 
-// @public
+// @public @deprecated
 export type InfoCardClassKey =
   | 'noPadding'
   | 'header'
@@ -724,7 +724,7 @@ export type InfoCardClassKey =
   | 'headerAction'
   | 'headerContent';
 
-// @public
+// @public @deprecated
 export type InfoCardVariants = 'flex' | 'fullHeight' | 'gridItem';
 
 // Missing release tag @deprecated

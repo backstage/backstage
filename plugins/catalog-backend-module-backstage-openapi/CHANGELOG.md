@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-backend-module-backstage-openapi
 
+## 0.5.22-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/backend-openapi-utils@0.8.1-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+
 ## 0.5.21
 
 ### Patch Changes
