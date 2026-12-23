@@ -194,6 +194,67 @@ it('keeps the timestamp until a failed session check succeeds', async () => {
   expect(useIdleTimer).not.toHaveBeenCalled();
 });
 
+it.each(['startup', 'idle'])(
+  'retries failed %s logout without extending the session',
+  async source => {
+    jest.useFakeTimers();
+    const signOut = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValue(undefined);
+    const identity = {
+      getCredentials: async () => ({ token: 'test-token' }),
+      signOut,
+    };
+    if (source === 'startup') {
+      localStorage.setItem(lastSeenKey, new Date(0).toJSON());
+    }
+    renderAutoLogout(identity);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+    const lastSeen = localStorage.getItem(lastSeenKey);
+    if (source === 'idle') {
+      const { onIdle, onAction } = (useIdleTimer as jest.Mock).mock.calls[0][0];
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(31000);
+        onIdle();
+        onAction();
+        onIdle();
+      });
+    }
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(lastSeen).toBeTruthy();
+    expect(localStorage.getItem(lastSeenKey)).toBe(lastSeen);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(signOut).toHaveBeenCalledTimes(2);
+    expect(signOut.mock.calls[1]).toEqual(
+      source === 'startup' ? [{ preserveLocation: true }] : [],
+    );
+    expect(localStorage.getItem(lastSeenKey)).toBeNull();
+  },
+);
+
+it('cancels pending logout retries on unmount', async () => {
+  jest.useFakeTimers();
+  const signOut = jest.fn().mockRejectedValue(new Error('Offline'));
+  const lastSeen = new Date(0).toJSON();
+  localStorage.setItem(lastSeenKey, lastSeen);
+  const { unmount } = renderAutoLogout({
+    getCredentials: async () => ({ token: 'test-token' }),
+    signOut,
+  });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(1000);
+  });
+  unmount();
+  await jest.advanceTimersByTimeAsync(10000);
+  expect(signOut).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem(lastSeenKey)).toBe(lastSeen);
+});
+
 it('cancels the next session check on unmount', async () => {
   jest.useFakeTimers();
   const getCredentials = jest.fn().mockRejectedValue(new Error('Offline'));

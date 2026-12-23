@@ -69,13 +69,36 @@ export function AutoLogout(props: {
     logoutIfDisconnected,
   } = props;
   const identity = useApi(coreApis.identity);
-  const [signedIn, setSignedIn] = useState(false);
+  const [session, setSession] = useState<{
+    onIdle: () => void;
+    onAction?: () => void;
+  }>();
   const timeout = idleTimeoutMinutes * 60_000;
   const promptBeforeIdle = promptBeforeIdleSeconds * 1000;
 
   useEffect(() => {
+    setSession(undefined);
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout>;
+    let expired = false;
+
+    async function signOut(preserveLocation: boolean) {
+      try {
+        if (preserveLocation) {
+          await identity.signOut({ preserveLocation: true });
+        } else {
+          await identity.signOut();
+        }
+        if (!cancelled) {
+          clearActivity();
+        }
+      } catch {
+        if (!cancelled) {
+          retry = setTimeout(() => signOut(preserveLocation), 5000);
+        }
+      }
+    }
+
     async function checkSession() {
       let credentials;
       try {
@@ -96,13 +119,29 @@ export function AutoLogout(props: {
       } else {
         const lastSeen = readActivity();
         if (lastSeen && Date.now() - Date.parse(lastSeen) > timeout) {
-          clearActivity();
-          await identity.signOut({ preserveLocation: true });
+          await signOut(true);
           return;
         }
         recordActivity();
       }
-      setSignedIn(Boolean(credentials.token));
+      if (credentials.token) {
+        setSession({
+          onIdle() {
+            if (!cancelled && !expired) {
+              expired = true;
+              setSession(undefined);
+              void signOut(false);
+            }
+          },
+          onAction: logoutIfDisconnected
+            ? () => {
+                if (!cancelled && !expired) {
+                  recordActivity();
+                }
+              }
+            : undefined,
+        });
+      }
     }
     checkSession();
     return () => {
@@ -111,7 +150,7 @@ export function AutoLogout(props: {
     };
   }, [identity, logoutIfDisconnected, timeout]);
 
-  if (!signedIn) {
+  if (!session) {
     return null;
   }
 
@@ -120,7 +159,7 @@ export function AutoLogout(props: {
       timeout={timeout}
       promptBeforeIdle={promptBeforeIdle}
       useWorkerTimers={useWorkerTimers}
-      logoutIfDisconnected={logoutIfDisconnected}
+      {...session}
     />
   );
 }
@@ -129,11 +168,11 @@ function IdleTimer(props: {
   timeout: number;
   promptBeforeIdle: number;
   useWorkerTimers: boolean;
-  logoutIfDisconnected: boolean;
+  onIdle: () => void;
+  onAction?: () => void;
 }) {
-  const { timeout, promptBeforeIdle, useWorkerTimers, logoutIfDisconnected } =
+  const { timeout, promptBeforeIdle, useWorkerTimers, onIdle, onAction } =
     props;
-  const identity = useApi(coreApis.identity);
   const [remaining, setRemaining] = useState<number>();
   const open = remaining !== undefined;
 
@@ -150,12 +189,8 @@ function IdleTimer(props: {
     name: 'autologout-timer',
     timers: useWorkerTimers ? workerTimers : undefined,
     syncTimers: 1000,
-    onAction: logoutIfDisconnected ? recordActivity : undefined,
-    onIdle() {
-      setRemaining(undefined);
-      clearActivity();
-      identity.signOut();
-    },
+    onAction,
+    onIdle,
     onActive: () => setRemaining(undefined),
     onPrompt: promptBeforeIdle
       ? () => setRemaining(promptBeforeIdle)
