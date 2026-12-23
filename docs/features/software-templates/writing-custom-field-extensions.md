@@ -218,6 +218,178 @@ const CustomFieldExtension = FormFieldBlueprint.make({
 });
 ```
 
+## Loading Options from an API
+
+A common use for a custom field extension is a picker whose options come
+from an API, for example a backend plugin or a third-party service reached
+through the [proxy](../../plugins/proxying.md). The component below fetches
+the options when it mounts, renders them in a select, and writes the chosen
+value back with `onChange`, just like the static examples above.
+
+The template passes the endpoint to call through `ui:options`, so the same
+field can be reused against different endpoints. The `path` is appended to
+the proxy base URL, so it should start with the proxy route you configured
+in `app-config.yaml`:
+
+```yaml
+proxy:
+  '/my-service': https://api.example.com/v1
+```
+
+```tsx
+// packages/app/src/scaffolder/ApiPicker/ApiPickerExtension.tsx
+import {
+  discoveryApiRef,
+  fetchApiRef,
+  useApi,
+} from '@backstage/frontend-plugin-api';
+import { makeFieldSchema } from '@backstage/plugin-scaffolder-react';
+import FormControl from '@material-ui/core/FormControl';
+import FormHelperText from '@material-ui/core/FormHelperText';
+import InputLabel from '@material-ui/core/InputLabel';
+import MenuItem from '@material-ui/core/MenuItem';
+import Select from '@material-ui/core/Select';
+import useAsync from 'react-use/esm/useAsync';
+
+type ApiPickerOption = {
+  value: string;
+  label: string;
+};
+
+export const ApiPickerFieldSchema = makeFieldSchema({
+  output: z => z.string(),
+  uiOptions: z =>
+    z.object({
+      path: z
+        .string()
+        .optional()
+        .describe('Path to fetch options from, relative to the proxy'),
+    }),
+});
+
+type ApiPickerProps = typeof ApiPickerFieldSchema.TProps;
+
+export const ApiPicker = ({
+  onChange,
+  rawErrors,
+  required,
+  formData,
+  uiSchema,
+}: ApiPickerProps) => {
+  const fetchApi = useApi(fetchApiRef);
+  const discoveryApi = useApi(discoveryApiRef);
+  const path = uiSchema['ui:options']?.path ?? '/my-service/options';
+
+  const {
+    value: options,
+    loading,
+    error,
+  } = useAsync(async () => {
+    const baseUrl = await discoveryApi.getBaseUrl('proxy');
+    const response = await fetchApi.fetch(`${baseUrl}${path}`);
+    if (!response.ok) {
+      throw new Error(
+        `Failed to load options: ${response.status} ${response.statusText}`,
+      );
+    }
+    // Adapt this to the shape your API returns.
+    return (await response.json()) as ApiPickerOption[];
+  }, [path]);
+
+  const helperText = error
+    ? 'Could not load options, please try again later'
+    : loading
+      ? 'Loading options...'
+      : options?.length === 0
+        ? 'No options available'
+        : undefined;
+
+  return (
+    <FormControl
+      margin="normal"
+      required={required}
+      error={Boolean(error) || (rawErrors?.length > 0 && !formData)}
+      disabled={loading || Boolean(error)}
+    >
+      <InputLabel id="api-picker-label">Option</InputLabel>
+      <Select
+        labelId="api-picker-label"
+        id="api-picker"
+        value={formData ?? ''}
+        onChange={e => onChange(e.target.value as string)}
+      >
+        {(options ?? []).map(option => (
+          <MenuItem key={option.value} value={option.value}>
+            {option.label}
+          </MenuItem>
+        ))}
+      </Select>
+      {helperText && <FormHelperText>{helperText}</FormHelperText>}
+    </FormControl>
+  );
+};
+```
+
+Using `fetchApiRef` rather than the browser `fetch` means the request
+carries the user's Backstage credentials, and `discoveryApiRef` resolves
+the backend base URL for your deployment instead of hard-coding a host. To
+call one of your own backend plugins instead of the proxy, pass that
+plugin's ID to `getBaseUrl`, for example
+`discoveryApi.getBaseUrl('my-plugin')`, and set `path` to a route on that
+plugin.
+
+Register the field the same way as the earlier examples, including the
+schema so it also shows up in the Custom Field Explorer:
+
+```tsx
+// packages/app/src/scaffolder/ApiPicker/extensions.ts
+import {
+  FormFieldBlueprint,
+  createFormField,
+} from '@backstage/plugin-scaffolder-react/alpha';
+import { ApiPicker, ApiPickerFieldSchema } from './ApiPickerExtension';
+
+export const ApiPickerFieldExtension = FormFieldBlueprint.make({
+  name: 'api-picker',
+  params: {
+    field: async () =>
+      createFormField({
+        name: 'ApiPicker',
+        component: ApiPicker,
+        schema: ApiPickerFieldSchema,
+      }),
+  },
+});
+```
+
+Add `ApiPickerFieldExtension` to the `extensions` array of the frontend
+module you pass to `createApp`, as shown in
+[Creating a Field Extension](#creating-a-field-extension). Templates can
+then use the field and point it at an endpoint:
+
+```yaml
+spec:
+  parameters:
+    - title: Fill in some steps
+      required:
+        - option
+      properties:
+        option:
+          title: Option
+          type: string
+          ui:field: ApiPicker
+          ui:options:
+            path: /my-service/options
+```
+
+If your app still uses the old frontend system, the component itself is
+unchanged apart from importing `useApi`, `fetchApiRef`, and
+`discoveryApiRef` from `@backstage/core-plugin-api`. Register it with
+`createScaffolderFieldExtension` from
+`@backstage/plugin-scaffolder-react` and pass it to `ScaffolderPage`
+through `ScaffolderFieldExtensions`, as described in the
+[old frontend system guide](./writing-custom-field-extensions--old.md).
+
 ## Previewing Custom Field Extensions
 
 You can preview custom field extensions you write in the Backstage UI using the Custom Field Explorer
