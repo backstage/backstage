@@ -85,6 +85,8 @@
     "portfinder": "^1.0.32",
     "postcss": "^8.1.0",
     "postcss-import": "^16.1.0",
+    "postcss-load-config": "^6.0.1",
+    "postcss-modules": "^9.0.1",
     "process": "^0.11.10",
     "raw-loader": "^4.0.2",
     "react-dev-utils": "^12.0.0-next.60",
@@ -92,7 +94,6 @@
     "rollup": "^4.59.0",
     "rollup-plugin-dts": "^6.1.0",
     "rollup-plugin-esbuild": "^6.1.1",
-    "rollup-plugin-postcss": "^4.0.0",
     "rollup-pluginutils": "^2.8.2",
     "selfsigned": "^5.0.0",
     "style-loader": "^3.3.1",
@@ -115,7 +116,10 @@
     "@types/lodash": "^4.14.151",
     "@types/npm-packlist": "^3.0.0",
     "embedded-postgres": "18.3.0-beta.17",
-    "pg": "^8.11.3"
+    "less": "^4.9.1",
+    "pg": "^8.11.3",
+    "sass": "^2.3.0",
+    "stylus": "^0.64.0"
   },
   "peerDependencies": {
     "embedded-postgres": "^18.3.0-beta.16"
