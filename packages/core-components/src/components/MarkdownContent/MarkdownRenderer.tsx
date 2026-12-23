@@ -153,9 +153,13 @@ const gfmRehypePlugins: Options['rehypePlugins'] = [
       tagNames: [...(defaultSchema.tagNames ?? []), 'caption'],
       attributes: {
         ...defaultSchema.attributes,
-        // Lets authors control whether links open in a new tab; the link
-        // component still adds opener protection for new windows
-        a: [...(defaultSchema.attributes?.a ?? []), 'target'],
+        // Lets authors control whether links open in a new tab, keeping only
+        // the rel values that protect the opener
+        a: [
+          ...(defaultSchema.attributes?.a ?? []),
+          'target',
+          ['rel', 'noopener', 'noreferrer', 'nofollow'],
+        ],
         code: [
           ...(defaultSchema.attributes?.code ?? []),
           // for syntax highlighting classes in code blocks
