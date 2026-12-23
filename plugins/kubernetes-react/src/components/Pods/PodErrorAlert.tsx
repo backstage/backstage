@@ -18,7 +18,7 @@ import { useMemo } from 'react';
 import { storageApiRef, useApi } from '@backstage/core-plugin-api';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { Alert, ButtonIcon, Tooltip, TooltipTrigger } from '@backstage/ui';
-import CloseIcon from '@material-ui/icons/Close';
+import { RiCloseLine } from '@remixicon/react';
 import useObservable from 'react-use/esm/useObservable';
 import { kubernetesReactTranslationRef } from '../../translation';
 
@@ -33,7 +33,12 @@ function useBannerDismissal(id: string) {
   const ids = dismissed.value ?? [];
   return {
     visible: dismissed.presence !== 'unknown' && !ids.includes(id),
-    dismiss: () => store.set('dismissedBanners', [...ids, id]),
+    dismiss: () => {
+      const current = store.snapshot<string[]>('dismissedBanners').value ?? [];
+      if (!current.includes(id)) {
+        void store.set('dismissedBanners', [...current, id]);
+      }
+    },
   };
 }
 
@@ -61,7 +66,7 @@ export function PodErrorAlert(props: {
             aria-label={label}
             variant="tertiary"
             size="small"
-            icon={<CloseIcon />}
+            icon={<RiCloseLine />}
             onPress={dismiss}
           />
           <Tooltip>{label}</Tooltip>
