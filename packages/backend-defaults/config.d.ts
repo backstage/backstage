@@ -1007,8 +1007,10 @@ export interface Config {
               /**
                * Controls the cluster-level ready check performed when connecting.
                * The check issues a `CLUSTER INFO` command, which may not be
-               * allowed by ACL users that only permit data-plane commands, so it
-               * must be set to `false` for such deployments. Node-level ready
+               * allowed by ACL users that only permit data-plane commands, so
+               * it can be set to `false` to skip that check for such
+               * deployments. Note that cluster topology discovery still uses
+               * `CLUSTER SLOTS`, which must remain permitted. Node-level ready
                * checks are configured separately via `defaults.enableReadyCheck`.
                */
               enableReadyCheck?: boolean;
