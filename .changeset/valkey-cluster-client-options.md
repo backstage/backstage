@@ -4,7 +4,7 @@
 
 Added `enableReadyCheck` and `enableOfflineQueue` options to the Valkey cluster cache store configuration.
 
-The Valkey store uses the iovalkey `Cluster` client, whose cluster-level ready check issues a `CLUSTER INFO` command. Deployments whose ACL users do not permit that command could not disable the check, and until now there was no way to configure it or the offline queue. Both options can now be set under `backend.cache.valkey.cluster`, alongside the existing per-node `defaults`:
+The Valkey store uses the iovalkey `Cluster` client, whose cluster-level ready check issues a `CLUSTER INFO` command. Deployments whose ACL users do not permit that command could not disable the check, and until now there was no way to configure it or the offline queue. Both options can now be set under `backend.cache.valkey.cluster`, alongside the existing per-node `defaults`. Note that cluster topology discovery still uses `CLUSTER SLOTS`, which must remain permitted for cluster mode to work:
 
 ```yaml
 backend:

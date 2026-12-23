@@ -1015,11 +1015,13 @@ export interface Config {
                */
               enableReadyCheck?: boolean;
               /**
-               * When `false`, commands sent before the cluster connection is
-               * ready are rejected immediately instead of being queued
-               * indefinitely. Useful when cache callers prefer fast failures
-               * (or their own timeouts) over stalled requests during a cache
-               * outage.
+               * When `false`, commands sent while the cluster client is not
+               * yet ready are rejected immediately instead of being queued.
+               * Useful when cache callers prefer fast failures (or their own
+               * timeouts) over stalled requests during cluster startup and
+               * reconnection. This applies to the cluster client's own queue
+               * only; the underlying node connections always keep an offline
+               * queue.
                */
               enableOfflineQueue?: boolean;
             };
