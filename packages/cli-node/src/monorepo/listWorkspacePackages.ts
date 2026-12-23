@@ -59,7 +59,7 @@ export async function listWorkspacePackages(
     const { packages } = await getPackages(workspaceRootDir);
     return packages;
   }
-  if (!workspace.patterns) {
+  if ('parseError' in workspace) {
     throw new Error(
       `Failed to parse pnpm-workspace.yaml in ${workspaceRootDir}, ${workspace.parseError}`,
     );

@@ -37,6 +37,11 @@ const DEPENDENCY_FIELDS = [
  */
 type PnpmDependency = {
   name: string;
+  /**
+   * The name that a package lists the dependency under, if it's an alias of
+   * the package that `name` refers to
+   */
+  alias?: string;
   /** The specifier in the package.json, only for workspace packages */
   specifier?: string;
   node?: string;
@@ -192,6 +197,7 @@ export class PnpmLockfile implements PackageManagerLockfile {
       const exists = node.dependencies.some(
         d =>
           d.name === dependency.name &&
+          d.alias === dependency.alias &&
           d.specifier === dependency.specifier &&
           d.node === dependency.node &&
           d.version === dependency.version,
@@ -239,7 +245,7 @@ export class PnpmLockfile implements PackageManagerLockfile {
 
     // The dependencies of packages, once all packages are known. Aliased
     // dependencies are listed under the name of the real package, which the
-    // entries of transitive packages use.
+    // entries of transitive packages use, and keep their alias for comparisons.
     for (const [node, dependencies] of packageDependencies) {
       for (const [name, reference] of Object.entries(dependencies)) {
         const { version, node: depNode } = resolveReference(
@@ -247,8 +253,10 @@ export class PnpmLockfile implements PackageManagerLockfile {
           name,
           reference,
         );
+        const realName = (depNode && packageNames.get(depNode)) ?? name;
         addDependency(node, {
-          name: (depNode && packageNames.get(depNode)) ?? name,
+          name: realName,
+          alias: realName === name ? undefined : name,
           node: depNode,
           version,
         });
@@ -489,10 +497,7 @@ export class PnpmLockfile implements PackageManagerLockfile {
       }
       hash.update(`${node.version}#${node.integrity ?? ''}#`);
       hash.update(`${node.patchHash ?? ''}\0`);
-      const dependencies = node.dependencies
-        .map(d => `${d.name}=${d.node ?? d.version}`)
-        .sort(compareStrings);
-      hash.update(`${dependencies.join(' ')}\0`);
+      hash.update(`${getDependencyEdges(node)}\0`);
     }
 
     return hash.digest('hex');
@@ -504,13 +509,23 @@ export class PnpmLockfile implements PackageManagerLockfile {
 
   /**
    * Identifies a resolution by its dependency path and package integrity,
-   * falling back to the source or version when integrity is unavailable.
+   * falling back to the source or version when integrity is unavailable, and
+   * for packages other than workspace packages also by what their
+   * dependencies resolve to.
    */
   private getFingerprint(entry: PnpmEntry | PnpmDependency): string {
     const node = this.getNode(entry);
+    // A package can resolve its dependencies differently without a change to
+    // its dependency path or integrity, for example to another version that
+    // the lockfile already has. Workspace packages are compared through their
+    // dependencies in hasChangedResolutions instead.
+    const edges =
+      node && !entry.node?.startsWith('importer:')
+        ? getDependencyEdges(node)
+        : '';
     return `${entry.node ?? ''}\0${
       node?.integrity ?? node?.source ?? entry.version
-    }`;
+    }\0${edges}`;
   }
 
   private groupByRange(entries: PnpmEntry[]): Map<string, PnpmEntry[]> {
@@ -553,6 +568,18 @@ export class PnpmLockfile implements PackageManagerLockfile {
     }
     return false;
   }
+}
+
+/**
+ * Lists what the dependencies of a node resolve to, in a stable order. An
+ * aliased dependency includes its alias, since the code that a package loads
+ * through each alias changes if two aliases swap versions.
+ */
+function getDependencyEdges(node: PnpmNode): string {
+  return node.dependencies
+    .map(d => `${d.alias ? `${d.alias}:` : ''}${d.name}=${d.node ?? d.version}`)
+    .sort(compareStrings)
+    .join(' ');
 }
 
 function isSameSet(a: string[], b: string[]): boolean {

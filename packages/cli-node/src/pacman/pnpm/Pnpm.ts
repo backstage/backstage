@@ -15,7 +15,13 @@
  */
 
 import { ForwardedError, NotFoundError } from '@backstage/errors';
-import { run, runOutput, RunOptions, targetPaths } from '@backstage/cli-common';
+import {
+  run,
+  runOutput,
+  RunOptions,
+  SignalError,
+  targetPaths,
+} from '@backstage/cli-common';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
 import semver from 'semver';
@@ -184,6 +190,8 @@ export class Pnpm implements PackageManager {
     } catch (error) {
       if (
         error instanceof Error &&
+        // Output from before a signal doesn't say why the command ended
+        !(error instanceof SignalError) &&
         'stdout' in error &&
         typeof error.stdout === 'string' &&
         /ERR_PNPM_FETCH_404|E404/.test(error.stdout)

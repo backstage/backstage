@@ -395,6 +395,7 @@ Platformize
 pluggable
 Pluggable
 pnpm
+pnpmfile
 Podman
 polyfills
 posix

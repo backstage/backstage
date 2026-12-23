@@ -365,7 +365,7 @@ function isInPnpmWorkspace(dir: string): boolean {
     if (workspace?.type !== 'pnpm') {
       return false;
     }
-    inPnpmWorkspace = workspace.parseError === undefined;
+    inPnpmWorkspace = !('parseError' in workspace);
     return true;
   });
   return inPnpmWorkspace;
