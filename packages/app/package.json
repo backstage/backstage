@@ -93,7 +93,7 @@
   },
   "devDependencies": {
     "@backstage/test-utils": "workspace:^",
-    "@playwright/test": "^1.58.2",
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.0.0",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^16.0.0",
