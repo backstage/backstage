@@ -15,8 +15,8 @@
  */
 
 import { makeStyles } from '@material-ui/core/styles';
-import type { Options } from 'react-markdown';
-import { lazy, Suspense } from 'react';
+import type { ElementContent } from 'hast';
+import { lazy, Suspense, type HTMLAttributeAnchorTarget } from 'react';
 
 export type MarkdownContentClassKey = 'markdown';
 
@@ -64,7 +64,13 @@ const useStyles = makeStyles(
 export type Props = {
   content: string;
   dialect?: 'gfm' | 'common-mark';
-  linkTarget?: Options['linkTarget'];
+  linkTarget?:
+    | HTMLAttributeAnchorTarget
+    | ((
+        href: string,
+        children: Array<ElementContent>,
+        title: string | null,
+      ) => HTMLAttributeAnchorTarget | undefined);
   transformLinkUri?: (href: string) => string;
   transformImageUri?: (href: string) => string;
   className?: string;

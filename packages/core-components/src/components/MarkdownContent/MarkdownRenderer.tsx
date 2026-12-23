@@ -14,14 +14,24 @@
  * limitations under the License.
  */
 
-import ReactMarkdown, { type Options } from 'react-markdown';
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type Components,
+  type ExtraProps,
+  type Options,
+  type UrlTransform,
+} from 'react-markdown';
 import gfm from 'remark-gfm';
-import { Children, createElement } from 'react';
+import {
+  Children,
+  createElement,
+  useMemo,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from 'react';
 import { CodeSnippet } from '../CodeSnippet';
-import type { HeadingProps } from 'react-markdown/lib/ast-to-react';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
-import type { PluggableList } from 'react-markdown/lib/react-markdown';
 import { Link } from '../Link';
 import type { Props as MarkdownContentProps } from './MarkdownContent';
 
@@ -33,18 +43,21 @@ const flatten = (text: string, child: any): string => {
     : Children.toArray(child.props.children).reduce(flatten, text);
 };
 
-const headingRenderer = ({ level, children }: HeadingProps) => {
-  const childrenArray = Children.toArray(children);
-  const text = childrenArray.reduce(flatten, '');
-  const slug = text.toLowerCase().replace(/\W/g, '-');
-  return createElement(`h${level}`, { id: slug }, children);
-};
+const createHeadingRenderer =
+  (level: number) =>
+  ({ children }: { children?: ReactNode }) => {
+    const childrenArray = Children.toArray(children);
+    const text = childrenArray.reduce(flatten, '');
+    const slug = text.toLowerCase().replace(/\W/g, '-');
+    return createElement(`h${level}`, { id: slug }, children);
+  };
 
-const components: Options['components'] = {
-  code: ({ inline, className, children, ...props }) => {
+const baseComponents: Components = {
+  // Fenced code blocks carry a language class, inline code does not
+  code: ({ node, className, children, ...props }) => {
     const text = String(children).replace(/\n+$/, '');
     const match = /language-(\w+)/.exec(className || '');
-    return !inline && match ? (
+    return match ? (
       <CodeSnippet language={match[1]} text={text} />
     ) : (
       <code className={className} {...props}>
@@ -52,29 +65,61 @@ const components: Options['components'] = {
       </code>
     );
   },
-  h1: headingRenderer,
-  h2: headingRenderer,
-  h3: headingRenderer,
-  h4: headingRenderer,
-  h5: headingRenderer,
-  h6: headingRenderer,
+  h1: createHeadingRenderer(1),
+  h2: createHeadingRenderer(2),
+  h3: createHeadingRenderer(3),
+  h4: createHeadingRenderer(4),
+  h5: createHeadingRenderer(5),
+  h6: createHeadingRenderer(6),
+};
 
-  a: ({ href, children, title, target, rel }) =>
-    href ? (
+function createLinkRenderer(linkTarget: MarkdownContentProps['linkTarget']) {
+  return ({
+    node,
+    href,
+    children,
+    title,
+    target,
+    rel,
+  }: ComponentPropsWithoutRef<'a'> & ExtraProps) => {
+    if (!href) {
+      return <>{children}</>;
+    }
+    const resolvedTarget =
+      typeof linkTarget === 'function'
+        ? linkTarget(href, node?.children ?? [], title ?? null)
+        : linkTarget ?? target;
+    return (
       <Link
         to={href}
         title={title}
-        {...(target ? { target } : {})}
+        {...(resolvedTarget ? { target: resolvedTarget } : {})}
         {...(rel ? { rel } : {})}
       >
         {children}
       </Link>
-    ) : (
-      <>{children}</>
-    ),
-};
+    );
+  };
+}
 
-const gfmRehypePlugins: PluggableList = [
+function createUrlTransform(
+  transformLinkUri: MarkdownContentProps['transformLinkUri'],
+  transformImageUri: MarkdownContentProps['transformImageUri'],
+): UrlTransform {
+  return (url, key, node) => {
+    let result = url;
+    if (key === 'href' && node.tagName === 'a' && transformLinkUri) {
+      result = transformLinkUri(url);
+    } else if (key === 'src' && node.tagName === 'img' && transformImageUri) {
+      result = transformImageUri(url);
+    }
+    // Always apply the default transform last, so that a custom transform
+    // can never produce a dangerous URL such as `javascript:`
+    return defaultUrlTransform(result);
+  };
+}
+
+const gfmRehypePlugins: Options['rehypePlugins'] = [
   [
     rehypeRaw,
     {
@@ -114,16 +159,24 @@ export default function MarkdownRenderer(
     transformImageUri,
     className,
   } = props;
+  const components = useMemo(
+    () => ({ ...baseComponents, a: createLinkRenderer(linkTarget) }),
+    [linkTarget],
+  );
+  const urlTransform = useMemo(
+    () => createUrlTransform(transformLinkUri, transformImageUri),
+    [transformLinkUri, transformImageUri],
+  );
   return (
-    <ReactMarkdown
-      remarkPlugins={dialect === 'gfm' ? [gfm] : []}
-      rehypePlugins={dialect === 'gfm' ? gfmRehypePlugins : []}
-      className={className}
-      children={content}
-      components={components}
-      linkTarget={linkTarget}
-      transformLinkUri={transformLinkUri}
-      transformImageUri={transformImageUri}
-    />
+    <div className={className}>
+      <ReactMarkdown
+        remarkPlugins={dialect === 'gfm' ? [gfm] : []}
+        rehypePlugins={dialect === 'gfm' ? gfmRehypePlugins : []}
+        components={components}
+        urlTransform={urlTransform}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
   );
 }

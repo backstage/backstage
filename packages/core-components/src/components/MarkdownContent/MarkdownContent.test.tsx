@@ -232,4 +232,58 @@ describe('<MarkdownContent />', () => {
     expect(container.querySelector('script')).toBeNull();
     expect(container.querySelector('style')).toBeNull();
   });
+
+  it('removes dangerous URLs, even when a custom transform returns them', async () => {
+    // eslint-disable-next-line no-script-url
+    const dangerousUrl = 'javascript:alert(1)';
+    const { container } = await renderInTestApp(
+      <>
+        <MarkdownContent content="[plain](javascript:alert(1))" />
+        <MarkdownContent
+          content="[transformed](https://backstage.io) ![image](https://backstage.io/a.png)"
+          transformLinkUri={() => dangerousUrl}
+          transformImageUri={() => dangerousUrl}
+        />
+        <MarkdownContent
+          content='<a href="javascript:alert(1)">raw</a>'
+          dialect="gfm"
+        />
+      </>,
+    );
+
+    for (const text of ['plain', 'transformed', 'raw']) {
+      const link = await screen.findByText(text);
+      expect(link.getAttribute('href') ?? '').not.toMatch(/javascript/i);
+    }
+    expect(screen.getByAltText('image').getAttribute('src') ?? '').not.toMatch(
+      /javascript/i,
+    );
+    expect(container.innerHTML).not.toMatch(/javascript:/i);
+  });
+
+  it('render MarkdownContent component with a link target function', async () => {
+    const linkTarget = jest.fn((href: string) =>
+      href.startsWith('https://example.com') ? '_blank' : undefined,
+    );
+    await renderInTestApp(
+      <MarkdownContent
+        content='[external](https://example.com "Example") [internal](/catalog)'
+        linkTarget={linkTarget}
+      />,
+    );
+
+    expect(
+      (await screen.findByText('external', { selector: 'a' })).getAttribute(
+        'target',
+      ),
+    ).toBe('_blank');
+    expect(
+      screen.getByText('internal', { selector: 'a' }).getAttribute('target'),
+    ).toBeNull();
+    expect(linkTarget).toHaveBeenCalledWith(
+      'https://example.com',
+      [expect.objectContaining({ type: 'text', value: 'external' })],
+      'Example',
+    );
+  });
 });
