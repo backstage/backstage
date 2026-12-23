@@ -282,6 +282,11 @@ Orphaning can occur in several different scenarios.
 > to inform the owner that something is wrong. But processing and other
 > behaviors continue as usual.
 
+When you move an entity between two registered locations, the new location
+may find it while the old entry is still orphaned. With the default cleanup
+strategy, the entity can briefly disappear from the catalog. The next refresh
+of the new location after cleanup imports it again, even if the file is unchanged.
+
 The default behavior of the catalog is to automatically remove orphaned
 entities. However, if you want to keep them instead, you can disable the
 automated cleanup with the following app-config option.
