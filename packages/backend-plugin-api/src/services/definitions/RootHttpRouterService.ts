@@ -30,6 +30,7 @@ export interface RootHttpRouterServiceWebSocketHandler {
     request: IncomingMessage;
     socket: Duplex;
     head: Buffer;
+    params: Record<string, string>;
   }): void | Promise<void>;
 }
 
@@ -48,7 +49,7 @@ export interface RootHttpRouterService {
   use(path: string, handler: Handler): void;
 
   /**
-   * Registers a WebSocket upgrade handler at an exact absolute path. Matching
+   * Registers a WebSocket upgrade handler at an absolute path. Matching
    * follows {@link HttpRouterService.addWebSocketHandler}.
    *
    * The handler owns authentication, origin checks, and the handshake or

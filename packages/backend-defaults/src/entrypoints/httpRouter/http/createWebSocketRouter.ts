@@ -53,7 +53,7 @@ export function createWebSocketRouter(options: {
     const gate = (lifecycleGate ??= createLifecycleGate({ config, lifecycle }));
     rootHttpRouter.addWebSocketHandler({
       path: `/api/${pluginId}${path === '/' ? '' : path}`,
-      async handler({ request, socket, head }) {
+      async handler({ request, socket, head, params }) {
         let context;
         try {
           await gate.check();
@@ -91,7 +91,7 @@ export function createWebSocketRouter(options: {
           return;
         }
         if (!socket.destroyed) {
-          await handler({ request, socket, head, ...context });
+          await handler({ request, socket, head, params, ...context });
         }
       },
     });

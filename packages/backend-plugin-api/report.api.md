@@ -456,6 +456,7 @@ export interface HttpRouterServiceWebSocketContext {
   credentials: BackstageCredentials;
   // (undocumented)
   head: Buffer;
+  params: Record<string, string>;
   // (undocumented)
   request: IncomingMessage;
   // (undocumented)
@@ -639,6 +640,7 @@ export interface RootHttpRouterServiceWebSocketHandler {
     request: IncomingMessage;
     socket: Duplex;
     head: Buffer;
+    params: Record<string, string>;
   }): void | Promise<void>;
   // (undocumented)
   path: string;
