@@ -15,162 +15,144 @@
  */
 
 import fs from 'fs-extra';
+import MagicString from 'magic-string';
 import postcss from 'postcss';
 import postcssImport from 'postcss-import';
 import {
+  basename,
   dirname,
+  isAbsolute,
+  posix,
   resolve as resolvePath,
   relative as relativePath,
 } from 'node:path';
 import { createFilter } from 'rollup-pluginutils';
-import {
-  Plugin,
-  InputOptions,
-  OutputChunk,
-  HasModuleSideEffects,
-} from 'rollup';
+import { Plugin } from 'rollup';
 import { EntryPoint } from '../entryPoints';
 
 type ForwardFileImportsOptions = {
+  /** The source directory, whose structure is kept in the output directory. */
+  srcDir: string;
   include: Array<string | RegExp> | string | RegExp | null;
   exclude?: Array<string | RegExp> | string | RegExp | null;
 };
 
 /**
- * This rollup plugin leaves all encountered asset imports as-is, but
+ * This rollup plugin keeps all encountered asset imports in the output, and
  * copies the imported files into the output directory.
  *
  * For example `import ImageUrl from './my-image.png'` inside `src/MyComponent` will
  * cause `src/MyComponent/my-image.png` to be copied to the output directory at the
- * path `dist/MyComponent/my-image.png`. The import itself will stay, but be resolved,
- * resulting in something like `import ImageUrl from './MyComponent/my-image.png'`
+ * path `dist/MyComponent/my-image.png`. The import is updated to point there from
+ * the output file it ends up in, which isn't always at the path of the source file.
  */
-export function forwardFileImports(options: ForwardFileImportsOptions) {
+export function forwardFileImports(options: ForwardFileImportsOptions): Plugin {
   const filter = createFilter(options.include, options.exclude);
 
-  // We collect the absolute paths to all files we want to bundle into the
-  // output dir here. Resolving to relative paths in the output dir happens later.
-  const exportedFiles = new Set<string>();
+  // Each asset gets an ID that is independent of where it's imported from, and
+  // is replaced by a relative path once we know which output file it ends up in.
+  // The file name is included since it's used to name variables in the output.
+  const assetIds = new Map<string, string>();
+  const assetFiles = new Array<string>();
+  const assetIdPattern = /backstage-asset:(\d+)\/[^"'`]+/g;
 
-  // We keep track of output directories that we've already copied files
-  // into, so that we don't duplicate that work
-  const generatedFor = new Set<string>();
+  // The files to copy to the output, by their path in the output directory
+  const outputFiles = new Map<string, string>();
+
+  // The output directory is shared between outputs, so we avoid copying again
+  const copiedFiles = new Set<string>();
+
+  const getOutputPath = async (file: string) => {
+    // Module paths are always real paths, but the source directory may not exist
+    const packageDir = await fs.realpath(dirname(options.srcDir));
+    return (
+      relativePath(resolvePath(packageDir, basename(options.srcDir)), file)
+        .replaceAll('\\', '/')
+        // Files outside of the source directory should still end up in the output
+        .replace(/^(?:\.\.\/)+/, parents => parents.replaceAll('..', '_'))
+        // Directories with this name are trimmed from published packages
+        .replaceAll('node_modules', 'node_modules_dist')
+    );
+  };
 
   return {
     name: 'forward-file-imports',
-    async generateBundle(outputOptions, bundle, isWrite) {
+    resolveId: {
+      order: 'pre',
+      async handler(source, importer) {
+        if (
+          !importer ||
+          !(source.startsWith('.') || isAbsolute(source)) ||
+          !filter(source)
+        ) {
+          return null;
+        }
+        // Importers are real paths, but absolute imports may not be
+        const file = isAbsolute(source)
+          ? await fs.realpath(source).catch(() => source)
+          : resolvePath(dirname(importer), source);
+        let id = assetIds.get(file);
+        if (!id) {
+          const name = encodeURIComponent(basename(file)).replaceAll(
+            "'",
+            '%27',
+          );
+          id = `backstage-asset:${assetFiles.length}/${name}`;
+          assetIds.set(file, id);
+          assetFiles.push(file);
+        }
+        return { id, external: true, moduleSideEffects: false };
+      },
+    },
+    async renderChunk(code, chunk) {
+      const result = new MagicString(code);
+      for (const match of code.matchAll(assetIdPattern)) {
+        const file = assetFiles[Number(match[1])];
+        const outputPath = await getOutputPath(file);
+        const existing = outputFiles.get(outputPath);
+        if (existing && existing !== file) {
+          this.error(
+            `Assets ${existing} and ${file} would both be written to ${outputPath} in the output directory, rename or move one of them`,
+          );
+        }
+        outputFiles.set(outputPath, file);
+
+        const path = posix.relative(posix.dirname(chunk.fileName), outputPath);
+        result.update(
+          match.index,
+          match.index + match[0].length,
+          (path.startsWith('../') ? path : `./${path}`).replace(
+            /['"`\\]/g,
+            '\\$&',
+          ),
+        );
+      }
+      if (!result.hasChanged()) {
+        return null;
+      }
+      return {
+        code: result.toString(),
+        map: result.generateMap({ hires: 'boundary' }),
+      };
+    },
+    async generateBundle(outputOptions, _bundle, isWrite) {
       if (!isWrite) {
         return;
       }
-
       const dir = outputOptions.dir || dirname(outputOptions.file!);
-      if (generatedFor.has(dir)) {
-        return;
-      }
-
-      for (const output of Object.values(bundle)) {
-        if (output.type !== 'chunk') {
-          continue;
-        }
-        const chunk = output as OutputChunk;
-
-        // This'll be an absolute path pointing to the initial index file of the
-        // build, and we use it to find the location of the `src` dir
-        if (!chunk.facadeModuleId) {
-          continue;
-        }
-        generatedFor.add(dir);
-
-        // We're assuming that the index file is at the root of the source dir, and
-        // that all assets exist within that dir.
-        const srcRoot = dirname(chunk.facadeModuleId);
-
-        // Copy all the files we found into the dist dir
-        await Promise.all(
-          Array.from(exportedFiles).map(async exportedFile => {
-            const outputPath = relativePath(srcRoot, exportedFile);
-            const targetFile = resolvePath(dir, outputPath);
-
-            await fs.ensureDir(dirname(targetFile));
-            await fs.copyFile(exportedFile, targetFile);
-          }),
-        );
-        return;
-      }
+      await Promise.all(
+        Array.from(outputFiles, async ([outputPath, file]) => {
+          const targetFile = resolvePath(dir, outputPath);
+          if (copiedFiles.has(targetFile)) {
+            return;
+          }
+          copiedFiles.add(targetFile);
+          await fs.ensureDir(dirname(targetFile));
+          await fs.copyFile(file, targetFile);
+        }),
+      );
     },
-    options(inputOptions) {
-      // We're in control of the config ourselves, so these are just checks to
-      // make sure we don't update the config but forget about the config
-      // overrides here
-      const treeshake = inputOptions.treeshake;
-      if (treeshake !== undefined && typeof treeshake !== 'object') {
-        throw new Error(
-          'Expected treeshake input config to be an object or not set',
-        );
-      }
-      if (treeshake?.moduleSideEffects) {
-        throw new Error('treeshake.moduleSideEffects must not be set');
-      }
-
-      // All external assets are treated as being side-effect free.
-      //
-      // This also works around an apparent bug in rollup where the
-      // `makeAbsoluteExternalsRelative: false` option sometimes caused relative
-      // asset paths to be rewritten with an incorrect path. They are rewritten
-      // in the first place because they are being treated as external by this
-      // plugin, but that seems to be the best way to handle asset files.
-      const moduleSideEffects: HasModuleSideEffects = id => {
-        if (filter(id)) {
-          return false;
-        }
-        return true;
-      };
-
-      const origExternal = inputOptions.external;
-
-      // We decorate any existing `external` option with our own way of determining
-      // if a module should be external. The can't use `resolveId`, since asset files
-      // aren't passed there, might be some better way to do this though.
-      const external: InputOptions['external'] = (id, importer, isResolved) => {
-        // Call to inner external option
-        if (
-          typeof origExternal === 'function' &&
-          origExternal(id, importer, isResolved)
-        ) {
-          return true;
-        }
-
-        if (Array.isArray(origExternal) && origExternal.includes(id)) {
-          return true;
-        }
-
-        // The piece that we're adding
-        if (!filter(id)) {
-          return false;
-        }
-
-        // Confidence check, dunno if this can happen
-        if (!importer) {
-          throw new Error(`Unknown importer of file module ${id}`);
-        }
-
-        // Resolve relative imports to the full file URL, for deduping and copying later
-        const fullId = isResolved ? id : resolvePath(dirname(importer), id);
-        exportedFiles.add(fullId);
-
-        // Treating this module as external from here, meaning rollup won't try to
-        // put it in the output bundle, but still keep track of the relative imports
-        // as needed in the output code.
-        return true;
-      };
-
-      return {
-        ...inputOptions,
-        external,
-        treeshake: { ...treeshake, moduleSideEffects },
-      };
-    },
-  } satisfies Plugin;
+  };
 }
 
 interface CssEntryPointsOptions {
