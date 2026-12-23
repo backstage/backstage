@@ -16,34 +16,45 @@
 
 import crypto from 'node:crypto';
 import {
-  custom,
-  CustomHttpOptionsProvider,
-  Issuer,
-  ClientAuthMethod,
-  TokenSet,
-  UserinfoResponse,
-  Strategy as OidcStrategy,
+  ClientSecretBasic,
+  ClientSecretPost,
+  None,
+  TokenEndpointResponse,
+  UserInfoResponse,
+  allowInsecureRequests,
+  authorizationCodeGrant,
+  buildAuthorizationUrl,
+  calculatePKCECodeChallenge,
+  discovery,
+  fetchUserInfo,
+  randomPKCECodeVerifier,
+  refreshTokenGrant,
+  skipSubjectCheck,
+  tokenRevocation,
 } from 'openid-client';
 import {
   createOAuthAuthenticator,
   OAuthAuthenticatorResult,
-  PassportDoneCallback,
-  PassportHelpers,
-  PassportOAuthAuthenticatorHelper,
-  PassportOAuthPrivateInfo,
 } from '@backstage/plugin-auth-node';
 import { durationToMilliseconds } from '@backstage/types';
 import { readDurationFromConfig } from '@backstage/config';
+import { Request } from 'express';
 
-const HTTP_OPTION_TIMEOUT = 10000;
-const createHttpOptionsProvider =
-  ({ timeout }: { timeout?: number }): CustomHttpOptionsProvider =>
-  (_url, options) => {
-    return {
-      ...options,
-      timeout: timeout ?? HTTP_OPTION_TIMEOUT,
-    };
-  };
+const HTTP_OPTION_TIMEOUT_SECONDS = 10;
+
+type OidcSessionData = {
+  state?: string;
+  nonce?: string;
+  code_verifier?: string;
+};
+
+function isLocalHttpIssuer(issuerUrl: URL): boolean {
+  if (issuerUrl.protocol !== 'http:') {
+    return false;
+  }
+  const host = issuerUrl.hostname.replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
 
 /**
  * authentication result for the OIDC which includes the token set and user
@@ -51,9 +62,18 @@ const createHttpOptionsProvider =
  * @public
  */
 export type OidcAuthResult = {
-  tokenset: TokenSet;
-  userinfo: UserinfoResponse;
+  tokenset: TokenEndpointResponse;
+  userinfo: UserInfoResponse;
 };
+
+function requireSession(req: Request): Record<string, OidcSessionData> {
+  if (!req.session) {
+    throw new Error(
+      'authentication requires session support. Did you forget to use express-session middleware?',
+    );
+  }
+  return req.session as unknown as Record<string, OidcSessionData>;
+}
 
 /** @public */
 export const oidcAuthenticator = createOAuthAuthenticator({
@@ -62,10 +82,10 @@ export const oidcAuthenticator = createOAuthAuthenticator({
   ) => ({
     profile: {
       ...(input.fullProfile.userinfo.email_verified === true && {
-        email: input.fullProfile.userinfo.email,
+        email: input.fullProfile.userinfo.email as string | undefined,
       }),
-      picture: input.fullProfile.userinfo.picture,
-      displayName: input.fullProfile.userinfo.name,
+      picture: input.fullProfile.userinfo.picture as string | undefined,
+      displayName: input.fullProfile.userinfo.name as string | undefined,
     },
   }),
   scopes: {
@@ -79,7 +99,7 @@ export const oidcAuthenticator = createOAuthAuthenticator({
     const customCallbackUrl = config.getOptionalString('callbackUrl');
     const tokenEndpointAuthMethod = config.getOptionalString(
       'tokenEndpointAuthMethod',
-    ) as ClientAuthMethod;
+    );
     const tokenSignedResponseAlg = config.getOptionalString(
       'tokenSignedResponseAlg',
     );
@@ -94,147 +114,200 @@ export const oidcAuthenticator = createOAuthAuthenticator({
       );
     }
 
-    const timeoutMilliseconds = config.has('timeout')
+    const timeoutSeconds = config.has('timeout')
       ? durationToMilliseconds(
           readDurationFromConfig(config, { key: 'timeout' }),
-        )
-      : undefined;
-    const httpOptionsProvider = createHttpOptionsProvider({
-      timeout: timeoutMilliseconds,
-    });
+        ) / 1000
+      : HTTP_OPTION_TIMEOUT_SECONDS;
 
-    Issuer[custom.http_options] = httpOptionsProvider;
-    const promise = Issuer.discover(metadataUrl).then(issuer => {
-      issuer[custom.http_options] = httpOptionsProvider;
-      issuer.Client[custom.http_options] = httpOptionsProvider;
+    const redirectUri = customCallbackUrl || callbackUrl;
+    const issuerUrl = new URL(metadataUrl);
 
-      const client = new issuer.Client({
-        access_type: 'offline', // this option must be passed to provider to receive a refresh token
-        client_id: clientId,
+    let clientAuth = ClientSecretBasic(clientSecret);
+    switch (tokenEndpointAuthMethod) {
+      case 'client_secret_post':
+        clientAuth = ClientSecretPost(clientSecret);
+        break;
+      case 'none':
+        clientAuth = None();
+        break;
+      default:
+        break;
+    }
+
+    const promise = discovery(
+      issuerUrl,
+      clientId,
+      {
         client_secret: clientSecret,
-        redirect_uris: [customCallbackUrl || callbackUrl],
+        redirect_uris: [redirectUri],
         response_types: ['code'],
-        token_endpoint_auth_method:
-          tokenEndpointAuthMethod || 'client_secret_basic',
         id_token_signed_response_alg: tokenSignedResponseAlg || 'RS256',
-      });
-      client[custom.http_options] = httpOptionsProvider;
-
-      const strategy = new OidcStrategy(
-        {
-          client,
-          passReqToCallback: false,
-        },
-        (
-          tokenset: TokenSet,
-          userinfo: UserinfoResponse,
-          done: PassportDoneCallback<OidcAuthResult, PassportOAuthPrivateInfo>,
-        ) => {
-          if (typeof done !== 'function') {
-            throw new Error(
-              'OIDC IdP must provide a userinfo_endpoint in the metadata response',
-            );
-          }
-
-          done(
-            undefined,
-            { tokenset, userinfo },
-            { refreshToken: tokenset.refresh_token },
-          );
-        },
-      );
-
-      const helper = PassportOAuthAuthenticatorHelper.from(strategy);
-      return { helper, client, strategy };
-    });
+      },
+      clientAuth,
+      {
+        timeout: timeoutSeconds,
+        // openid-client v6 refuses HTTP by default. Only opt in for local
+        // non-TLS IdPs (http://localhost); allowInsecureRequests is marked
+        // @deprecated to discourage broader use.
+        ...(isLocalHttpIssuer(issuerUrl) && {
+          execute: [allowInsecureRequests],
+        }),
+      },
+    ).then(oidcConfig => ({
+      config: oidcConfig,
+      callbackUrl: redirectUri,
+      sessionKey: `oidc:${new URL(oidcConfig.serverMetadata().issuer).host}`,
+    }));
 
     return { initializedPrompt, promise, searchParams: startUrlSearchParams };
   },
 
   async start(input, ctx) {
     const { initializedPrompt, promise, searchParams } = ctx;
-    const { helper } = await promise;
+    const { config, callbackUrl, sessionKey } = await promise;
+    const session = requireSession(input.req);
 
-    // Merge the custom start URL params, but do not override the standard params (scope, state etc)
-    const options: Record<string, string> = {
+    const code_verifier = randomPKCECodeVerifier();
+    const code_challenge = await calculatePKCECodeChallenge(code_verifier);
+    const nonce = crypto.randomBytes(16).toString('base64');
+
+    session[sessionKey] = {
+      state: input.state,
+      nonce,
+      code_verifier,
+    };
+
+    // Merge the custom start URL params, but do not override the standard params
+    const parameters: Record<string, string> = {
       ...searchParams,
+      redirect_uri: callbackUrl,
+      response_type: 'code',
       scope: input.scope,
       state: input.state,
-      nonce: crypto.randomBytes(16).toString('base64'),
+      nonce,
+      code_challenge,
+      code_challenge_method: 'S256',
     };
 
     const prompt = initializedPrompt || 'none';
     if (prompt !== 'auto') {
-      options.prompt = prompt;
+      parameters.prompt = prompt;
     }
 
-    return helper.start(input, {
-      ...options,
-    });
+    return {
+      url: buildAuthorizationUrl(config, parameters).href,
+      status: 302,
+    };
   },
 
   async authenticate(
     input,
     ctx,
   ): Promise<OAuthAuthenticatorResult<OidcAuthResult>> {
-    const { strategy } = await ctx.promise;
-    const { result, privateInfo } =
-      await PassportHelpers.executeFrameHandlerStrategy<
-        OidcAuthResult,
-        PassportOAuthPrivateInfo
-      >(input.req, strategy);
+    const { config, callbackUrl, sessionKey } = await ctx.promise;
+    const session = requireSession(input.req);
+    const sessionData = session[sessionKey];
+
+    if (!sessionData) {
+      throw new Error(
+        `Authentication failed, did not find expected authorization request details in session, req.session["${sessionKey}"] is undefined`,
+      );
+    }
+
+    const currentUrl = /^https?:\/\//i.test(input.req.url)
+      ? new URL(input.req.url)
+      : new URL(
+          input.req.originalUrl || input.req.url,
+          `${input.req.protocol}://${input.req.get('host')}`,
+        );
+    if (!currentUrl.searchParams.get('code')) {
+      throw new Error('Unexpected redirect');
+    }
+
+    const callbackResponseUrl = new URL(callbackUrl);
+    callbackResponseUrl.search = currentUrl.search;
+
+    const tokenset = await authorizationCodeGrant(config, callbackResponseUrl, {
+      expectedState: sessionData.state,
+      expectedNonce: sessionData.nonce,
+      pkceCodeVerifier: sessionData.code_verifier,
+      idTokenExpected: true,
+    });
+
+    delete session[sessionKey];
+
+    if (!tokenset.access_token) {
+      throw new Error('Authentication failed, no access token returned');
+    }
+
+    const claims = tokenset.claims();
+    if (!claims?.sub) {
+      throw new Error('Authentication failed, ID token did not contain a sub');
+    }
+
+    if (!config.serverMetadata().userinfo_endpoint) {
+      throw new Error(
+        'OIDC IdP must provide a userinfo_endpoint in the metadata response',
+      );
+    }
+
+    const userinfo = await fetchUserInfo(
+      config,
+      tokenset.access_token,
+      claims.sub,
+    );
 
     return {
-      fullProfile: result,
+      fullProfile: { tokenset, userinfo },
       session: {
-        accessToken: result.tokenset.access_token!,
-        tokenType: result.tokenset.token_type ?? 'bearer',
-        scope: result.tokenset.scope!,
-        expiresInSeconds: result.tokenset.expires_in,
-        idToken: result.tokenset.id_token,
-        refreshToken: privateInfo.refreshToken,
+        accessToken: tokenset.access_token,
+        tokenType: tokenset.token_type ?? 'bearer',
+        scope: tokenset.scope!,
+        expiresInSeconds: tokenset.expires_in,
+        idToken: tokenset.id_token,
+        refreshToken: tokenset.refresh_token,
       },
     };
   },
 
   async refresh(input, ctx) {
-    const { client } = await ctx.promise;
-    const tokenset = await client.refresh(input.refreshToken);
+    const { config } = await ctx.promise;
+    const tokenset = await refreshTokenGrant(config, input.refreshToken);
     if (!tokenset.access_token) {
       throw new Error('Refresh failed');
     }
-    const userinfo = await client.userinfo(tokenset.access_token);
 
-    return new Promise((resolve, reject) => {
-      if (!tokenset.access_token) {
-        reject(new Error('Refresh Failed'));
-      }
-      resolve({
-        fullProfile: { userinfo, tokenset },
-        session: {
-          accessToken: tokenset.access_token!,
-          tokenType: tokenset.token_type ?? 'bearer',
-          scope: tokenset.scope!,
-          expiresInSeconds: tokenset.expires_in,
-          idToken: tokenset.id_token,
-          refreshToken: tokenset.refresh_token,
-        },
-      });
-    });
+    // Match openid-client v5: refresh may omit id_token (e.g. some PingFederate
+    // setups). Bind UserInfo to sub when present; otherwise skip subject check.
+    const expectedSubject = tokenset.claims()?.sub ?? skipSubjectCheck;
+    const userinfo = await fetchUserInfo(
+      config,
+      tokenset.access_token,
+      expectedSubject,
+    );
+
+    return {
+      fullProfile: { userinfo, tokenset },
+      session: {
+        accessToken: tokenset.access_token,
+        tokenType: tokenset.token_type ?? 'bearer',
+        scope: tokenset.scope!,
+        expiresInSeconds: tokenset.expires_in,
+        idToken: tokenset.id_token,
+        refreshToken: tokenset.refresh_token,
+      },
+    };
   },
 
   async logout(input, ctx) {
-    const { client } = await ctx.promise;
-    const issuer = client.issuer;
+    const { config } = await ctx.promise;
     /**
-     * https://github.com/panva/node-openid-client/blob/main/lib/client.js#L1398
-     * client.revoke will check revocation_endpoint and if undefined throw error。
-     *
-     * if oidc server do not provide revocation_endpoint，we should not call revoke function
+     * tokenRevocation will fail when revocation_endpoint is undefined.
+     * If the OIDC server does not provide revocation_endpoint, skip revocation.
      */
-
-    if (input.refreshToken && issuer.revocation_endpoint) {
-      await client.revoke(input.refreshToken);
+    if (input.refreshToken && config.serverMetadata().revocation_endpoint) {
+      await tokenRevocation(config, input.refreshToken);
     }
   },
 });
