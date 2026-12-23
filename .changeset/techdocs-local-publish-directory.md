@@ -1,0 +1,8 @@
+---
+'@backstage/plugin-techdocs-node': minor
+'@backstage/plugin-techdocs-backend': patch
+---
+
+The local publisher now finds the `static/docs` directory of `@backstage/plugin-techdocs-backend` when the dependencies of the backend aren't hoisted, for example with pnpm and `hoist: false`. The TechDocs backend passes the directory of its own package as the new `local.defaultPublishDirectory` publisher setting, which `techdocs.publisher.local.publishDirectory` still overrides. Before, the lookup by package name failed in these layouts, and the generated docs went into the temporary directory of the system without a warning. That fallback, which is still used when `@backstage/plugin-techdocs-node` runs without the backend, now logs a warning.
+
+When that directory is outside of the project, as with the global virtual store of pnpm, which projects share, the TechDocs backend passes `node_modules/.cache/backstage/techdocs` in the Backstage installation instead, and a message says so. The project is the workspace root found from the working directory, so start the backend from within the project. When no project is found there, the `static/docs` directory is used as before. Docs that were published to the old directory aren't moved: with the default `techdocs.builder: local` they're generated again when they're first opened, and setting `techdocs.publisher.local.publishDirectory` keeps the old directory. A default directory that a module sets with `registerPublisherSettings('local', ...)` is used as is. The new alpha export `resolveLocalPublishDirectory` of `@backstage/plugin-techdocs-node` makes this choice.

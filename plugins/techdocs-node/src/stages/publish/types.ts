@@ -36,6 +36,21 @@ export type PublisherFactory = {
  */
 export interface PublisherSettings {
   googleGcs?: StorageOptions;
+  /**
+   * Settings for the local publisher. Unless a module sets the default
+   * directory, the TechDocs backend sets it to the `static/docs` directory of
+   * its own package, or to `node_modules/.cache/backstage/techdocs` in the
+   * Backstage installation root when that directory is outside of the
+   * workspace root.
+   */
+  local?: {
+    /**
+     * The directory that the local publisher stores the generated files in
+     * when `techdocs.publisher.local.publishDirectory` isn't set. It's used
+     * as is, also when it's outside of the project.
+     */
+    defaultPublishDirectory?: string;
+  };
 }
 
 /**

@@ -37,7 +37,7 @@ This basic configuration allows you to get started quickly. It processes the com
 
 - **builder = local** - uses the TechDocs backend to generate the docs, publish to storage, and show the generated docs.
 - **generator.runIn = docker** - spins up the techdocs-container docker image running `mkdocs` inside it to process the documentation. The Docker image is automatically pulled by TechDocs.
-- **publisher.type = local** - stores generated documentation files locally, by default in `@backstage/plugin-techdocs-backend/static/docs`, or in the path configured by `techdocs.publisher.local.publishDirectory`.
+- **publisher.type = local** - stores generated documentation files locally, by default in `@backstage/plugin-techdocs-backend/static/docs`, or in the path configured by `techdocs.publisher.local.publishDirectory`. When the backend's dependencies are installed outside of the project, as with the global virtual store of pnpm, the default is `node_modules/.cache/backstage/techdocs` in the Backstage installation, as long as the backend is started from within the project.
 
 You can further refine the `generator` and `publisher` settings. **See [TechDocs Configuration Options](configuration.md) for complete configuration reference.**
 

@@ -15,6 +15,7 @@
  */
 
 import { overridePackagePathResolution } from '@backstage/backend-plugin-api/testUtils';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { ConfigReader } from '@backstage/config';
 import express from 'express';
 import request from 'supertest';
@@ -46,14 +47,33 @@ const testDiscovery = mockServices.discovery.mock({
 
 const mockPublishDir = createMockDirectory();
 
+// Replaced in tests where the backend package can't be found
+let resolveBackendStaticDocs = () => mockPublishDir.path;
+
 overridePackagePathResolution({
   packageName: '@backstage/plugin-techdocs-backend',
   paths: {
-    'static/docs': mockPublishDir.path,
+    'static/docs': () => resolveBackendStaticDocs(),
   },
 });
 
 const logger = mockServices.logger.mock();
+
+// Starts the backend in a directory that isn't a project, so that the backend
+// package found by name, a mock directory, is used as is, unless a test sets up
+// a project of its own
+const noProjectDir = createMockDirectory();
+let targetPathsOverride = overrideTargetPaths({ dir: noProjectDir.path });
+afterAll(() => targetPathsOverride.restore());
+
+function withProject<T>(projectDir: string, fn: () => Promise<T>): Promise<T> {
+  targetPathsOverride.restore();
+  targetPathsOverride = overrideTargetPaths({ dir: projectDir });
+  return fn().finally(() => {
+    targetPathsOverride.restore();
+    targetPathsOverride = overrideTargetPaths({ dir: noProjectDir.path });
+  });
+}
 
 describe('local publisher', () => {
   const mockDir = createMockDirectory();
@@ -314,6 +334,111 @@ describe('local publisher', () => {
       const response = await request(app).get('/index.html');
       expect(response.status).toBe(200);
       expect(response.text).toEqual('found it');
+    });
+  });
+  describe('publish directory', () => {
+    const defaultDir = createMockDirectory();
+    let app: express.Express;
+
+    beforeEach(() => {
+      mockPublishDir.setContent({ 'index.html': 'backend package' });
+      defaultDir.setContent({ 'index.html': 'default directory' });
+      mockDir.setContent({ 'index.html': 'configured directory' });
+    });
+
+    afterEach(() => {
+      resolveBackendStaticDocs = () => mockPublishDir.path;
+    });
+
+    it('should use the default directory from the settings', async () => {
+      const publisher = LocalPublish.fromConfig(
+        new ConfigReader({}),
+        logger,
+        testDiscovery,
+        { defaultPublishDirectory: defaultDir.path },
+      );
+      app = express().use(publisher.docsRouter());
+
+      const response = await request(app).get('/index.html');
+      expect(response.text).toEqual('default directory');
+    });
+
+    it('should prefer the configured directory over the default directory', async () => {
+      const publisher = LocalPublish.fromConfig(
+        new ConfigReader({
+          techdocs: {
+            publisher: { local: { publishDirectory: mockDir.path } },
+          },
+        }),
+        logger,
+        testDiscovery,
+        { defaultPublishDirectory: defaultDir.path },
+      );
+      app = express().use(publisher.docsRouter());
+
+      const response = await request(app).get('/index.html');
+      expect(response.text).toEqual('configured directory');
+    });
+
+    it('should use a default directory from the settings that is outside of the project as is', async () => {
+      const projectDir = createMockDirectory({
+        content: {
+          'package.json': '{}',
+          'node_modules/.cache/backstage/techdocs/index.html': 'project cache',
+        },
+      });
+      const infoLogger = mockServices.logger.mock();
+      await withProject(projectDir.path, async () => {
+        const publisher = LocalPublish.fromConfig(
+          new ConfigReader({}),
+          infoLogger,
+          testDiscovery,
+          { defaultPublishDirectory: defaultDir.path },
+        );
+        app = express().use(publisher.docsRouter());
+
+        const response = await request(app).get('/index.html');
+        expect(response.text).toEqual('default directory');
+      });
+      expect(infoLogger.info).not.toHaveBeenCalledWith(
+        expect.stringContaining('is outside of the project'),
+      );
+    });
+
+    it('should use a cache directory of the project when the backend package found by name is outside of it', async () => {
+      const projectDir = createMockDirectory({
+        content: {
+          'package.json': '{}',
+          'node_modules/.cache/backstage/techdocs/index.html': 'project cache',
+        },
+      });
+      await withProject(projectDir.path, async () => {
+        const publisher = LocalPublish.fromConfig(
+          new ConfigReader({}),
+          logger,
+          testDiscovery,
+        );
+        app = express().use(publisher.docsRouter());
+
+        const response = await request(app).get('/index.html');
+        expect(response.text).toEqual('project cache');
+      });
+    });
+
+    it('should warn when it falls back to the temporary directory', async () => {
+      resolveBackendStaticDocs = () => {
+        throw Object.assign(new Error('Cannot find module'), {
+          code: 'MODULE_NOT_FOUND',
+        });
+      };
+      const warnLogger = mockServices.logger.mock();
+      LocalPublish.fromConfig(new ConfigReader({}), warnLogger, testDiscovery);
+
+      expect(warnLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `the local publisher uses the temporary directory ${os.tmpdir()} instead`,
+        ),
+      );
     });
   });
 });

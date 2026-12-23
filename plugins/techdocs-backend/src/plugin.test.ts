@@ -15,11 +15,20 @@
  */
 
 import { createBackendModule } from '@backstage/backend-plugin-api';
-import { startTestBackend } from '@backstage/backend-test-utils';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
+import {
+  createMockDirectory,
+  mockServices,
+  startTestBackend,
+} from '@backstage/backend-test-utils';
 import {
   GeneratorBase,
+  Publisher,
+  PublisherBase,
   techdocsGeneratorExtensionPoint,
+  techdocsPublisherExtensionPoint,
 } from '@backstage/plugin-techdocs-node';
+import { resolve as resolvePath } from 'node:path';
 import { techdocsPlugin } from './plugin';
 
 const generator: GeneratorBase = { run: jest.fn() };
@@ -51,4 +60,149 @@ describe('techdocsPlugin', () => {
       );
     },
   );
+
+  describe('local publisher directory', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('passes the static/docs directory of this package as the default', async () => {
+      const fromConfig = jest.spyOn(Publisher, 'fromConfig');
+      await startTestBackend({ features: [techdocsPlugin] });
+
+      expect(fromConfig).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          publisherSettings: {
+            local: {
+              defaultPublishDirectory: resolvePath(
+                __dirname,
+                '..',
+                'static/docs',
+              ),
+            },
+          },
+        }),
+      );
+    });
+
+    it('lets modules replace the default directory', async () => {
+      const fromConfig = jest.spyOn(Publisher, 'fromConfig');
+      await startTestBackend({
+        features: [
+          techdocsPlugin,
+          createBackendModule({
+            pluginId: 'techdocs',
+            moduleId: 'test-publisher-settings',
+            register(env) {
+              env.registerInit({
+                deps: { publisher: techdocsPublisherExtensionPoint },
+                async init({ publisher }) {
+                  publisher.registerPublisherSettings('local', {
+                    defaultPublishDirectory: '/custom/docs',
+                  });
+                },
+              });
+            },
+          }),
+        ],
+      });
+
+      expect(fromConfig).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          publisherSettings: {
+            local: { defaultPublishDirectory: '/custom/docs' },
+          },
+        }),
+      );
+    });
+
+    it('passes a cache directory of the project when the static/docs directory is outside of it', async () => {
+      const projectDir = createMockDirectory({
+        content: { 'package.json': '{}' },
+      });
+      const override = overrideTargetPaths({ dir: projectDir.path });
+      const fromConfig = jest.spyOn(Publisher, 'fromConfig');
+      try {
+        await startTestBackend({ features: [techdocsPlugin] });
+      } finally {
+        override.restore();
+      }
+
+      expect(fromConfig).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          publisherSettings: {
+            local: {
+              defaultPublishDirectory: projectDir.resolve(
+                'node_modules/.cache/backstage/techdocs',
+              ),
+            },
+          },
+        }),
+      );
+    });
+
+    it('passes no default directory when a directory is configured', async () => {
+      const fromConfig = jest.spyOn(Publisher, 'fromConfig');
+      await startTestBackend({
+        features: [
+          techdocsPlugin,
+          mockServices.rootConfig.factory({
+            data: {
+              techdocs: {
+                publisher: { local: { publishDirectory: '/configured/docs' } },
+              },
+            },
+          }),
+        ],
+      });
+
+      expect(fromConfig).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ publisherSettings: {} }),
+      );
+    });
+
+    it.each([
+      ['an unknown publisher type', 'unknownType', true],
+      ['a remote publisher type', 'awsS3', false],
+    ])(
+      'passes the default directory for %s only when it uses the local publisher',
+      async (_name, type, expected) => {
+        const fromConfig = jest
+          .spyOn(Publisher, 'fromConfig')
+          .mockResolvedValue({
+            getReadiness: async () => ({ isAvailable: true }),
+            docsRouter: () => (_req, _res, next) => next(),
+          } as Partial<PublisherBase> as PublisherBase);
+        await startTestBackend({
+          features: [
+            techdocsPlugin,
+            mockServices.rootConfig.factory({
+              data: { techdocs: { publisher: { type } } },
+            }),
+          ],
+        });
+
+        expect(fromConfig).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            publisherSettings: expected
+              ? {
+                  local: {
+                    defaultPublishDirectory: resolvePath(
+                      __dirname,
+                      '..',
+                      'static/docs',
+                    ),
+                  },
+                }
+              : {},
+          }),
+        );
+      },
+    );
+  });
 });

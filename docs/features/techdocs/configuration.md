@@ -309,7 +309,7 @@ Optional when `techdocs.publisher.type` is set to `'local'`.
 
 `techdocs.publisher.local.publishDirectory`
 
-(Optional) This specifies where the generated documentation is stored.
+(Optional) This specifies where the generated documentation is stored. By default, it's the `static/docs` directory of `@backstage/plugin-techdocs-backend`. When that directory is outside of the project, for example in the global virtual store of pnpm, which projects share, `node_modules/.cache/backstage/techdocs` in the Backstage installation is used instead. The project is the workspace root found from the working directory, so start the backend from within the project.
 
 **Example:**
 

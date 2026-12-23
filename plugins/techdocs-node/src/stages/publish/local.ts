@@ -33,6 +33,7 @@ import createLimiter from 'p-limit';
 import path from 'node:path';
 import {
   PublisherBase,
+  PublisherSettings,
   PublishRequest,
   PublishResponse,
   ReadinessResponse,
@@ -45,11 +46,14 @@ import {
   validateNoExternalSymlinks,
 } from './helpers';
 import { ForwardedError } from '@backstage/errors';
+import { resolveLocalPublishDirectory } from './localPublishDirectory';
 
 /**
- * Local publisher which uses the local filesystem to store the generated static files. It uses by default a
- * directory called "static" at the root of techdocs-backend plugin unless a directory has been configured by
- * "techdocs.publisher.local.publishDirectory".
+ * Local publisher which uses the local filesystem to store the generated static files. It uses the directory
+ * configured by "techdocs.publisher.local.publishDirectory", or else the default directory of the publisher
+ * settings, or else the "static/docs" directory of the techdocs-backend plugin, which is replaced by
+ * "node_modules/.cache/backstage/techdocs" in the Backstage installation root when it's outside of the
+ * workspace root.
  */
 export class LocalPublish implements PublisherBase {
   private readonly legacyPathCasing: boolean;
@@ -73,26 +77,43 @@ export class LocalPublish implements PublisherBase {
     config: Config,
     logger: LoggerService,
     discovery: DiscoveryService,
+    settings?: PublisherSettings['local'],
   ): PublisherBase {
     const legacyPathCasing =
       config.getOptionalBoolean(
         'techdocs.legacyUseCaseSensitiveTripletPaths',
       ) || false;
 
-    let staticDocsDir = config.getOptionalString(
-      'techdocs.publisher.local.publishDirectory',
-    );
+    // A default directory from the settings is used as is. The TechDocs
+    // backend has already moved its own directory into the project when
+    // needed, and a module may set a directory outside of the project on
+    // purpose.
+    let staticDocsDir =
+      config.getOptionalString('techdocs.publisher.local.publishDirectory') ??
+      settings?.defaultPublishDirectory;
     if (!staticDocsDir) {
+      let packageDocsDir: string | undefined;
       try {
-        staticDocsDir = resolvePackagePath(
+        packageDocsDir = resolvePackagePath(
           '@backstage/plugin-techdocs-backend',
           'static/docs',
         );
-      } catch (err) {
-        // This will most probably never be used.
-        // The try/catch is introduced so that techdocs-cli can import @backstage/plugin-techdocs-node
-        // on CI/CD without installing techdocs backend plugin.
+      } catch {
+        // Handled below
+      }
+      if (packageDocsDir) {
+        staticDocsDir = resolveLocalPublishDirectory(packageDocsDir, logger);
+      } else {
+        // The TechDocs backend passes its own directory as the default, so
+        // this is reached when techdocs-node is used without the backend, as
+        // techdocs-cli does, or when the backend package can't be found from
+        // here.
         staticDocsDir = os.tmpdir();
+        logger.warn(
+          `Could not find @backstage/plugin-techdocs-backend to store the generated docs in its static/docs directory, ` +
+            `so the local publisher uses the temporary directory ${staticDocsDir} instead. ` +
+            `Set techdocs.publisher.local.publishDirectory to choose the directory.`,
+        );
       }
     }
 
