@@ -24,6 +24,7 @@ import type {
   ErrorTransformer,
   FormContextType,
   RJSFSchema,
+  RJSFValidationError,
   StrictRJSFSchema,
   UiSchema,
   ValidationData,
@@ -146,7 +147,10 @@ export default class CFWorkerValidator<
    * @param [fieldPath=[]] - The current field path
    * @returns - The list of errors
    */
-  toErrorList(errorSchema?: ErrorSchema<T>, fieldPath: string[] = []) {
+  toErrorList(
+    errorSchema?: ErrorSchema<T>,
+    fieldPath: string[] = [],
+  ): RJSFValidationError[] {
     return toErrorList<T>(errorSchema, fieldPath);
   }
 

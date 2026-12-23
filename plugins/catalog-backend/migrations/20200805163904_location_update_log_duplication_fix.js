@@ -18,6 +18,7 @@
 
 /**
  * @param {import('knex').Knex} knex
+ * @returns {import('knex').Knex.SchemaBuilder}
  */
 exports.up = function up(knex) {
   return knex.schema
@@ -53,6 +54,7 @@ exports.up = function up(knex) {
 
 /**
  * @param {import('knex').Knex} knex
+ * @returns {import('knex').Knex.SchemaBuilder}
  */
 exports.down = function down(knex) {
   return knex.schema
