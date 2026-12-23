@@ -1120,7 +1120,10 @@ describe('DefaultCatalogProcessingEngine', () => {
           },
         ],
       });
-    db.listParents.mockResolvedValue({ entityRefs: [] });
+    db.listParents.mockResolvedValue({
+      entityRefs: [],
+      unreferencedRefs: new Set(),
+    });
     db.updateProcessedEntity.mockImplementation(async () => {
       await writeBlocked;
       return { relationsChange: { deleted: [], inserted: [] } };
@@ -1190,7 +1193,10 @@ describe('DefaultCatalogProcessingEngine', () => {
           },
         ],
       });
-    db.listParents.mockResolvedValue({ entityRefs: [] });
+    db.listParents.mockResolvedValue({
+      entityRefs: [],
+      unreferencedRefs: new Set(),
+    });
     db.updateProcessedEntity.mockResolvedValue({
       relationsChange: { deleted: [], inserted: [] },
     });
@@ -1430,7 +1436,10 @@ describe('DefaultCatalogProcessingEngine', () => {
             },
           ],
         });
-      db.listParents.mockResolvedValue({ entityRefs: [] });
+      db.listParents.mockResolvedValue({
+        entityRefs: [],
+        unreferencedRefs: new Set(),
+      });
       db.updateProcessedEntity.mockResolvedValue({
         relationsChange: { deleted: [], inserted: [] },
       });
@@ -1513,7 +1522,10 @@ describe('DefaultCatalogProcessingEngine', () => {
           nextUpdateAt: DateTime.now(),
         })),
       });
-    db.listParents.mockResolvedValue({ entityRefs: [] });
+    db.listParents.mockResolvedValue({
+      entityRefs: [],
+      unreferencedRefs: new Set(),
+    });
     db.updateProcessedEntity.mockResolvedValue({
       relationsChange: { deleted: [], inserted: [] },
     });
