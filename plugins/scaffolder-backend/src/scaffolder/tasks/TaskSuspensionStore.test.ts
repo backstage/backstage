@@ -15,7 +15,7 @@
  */
 
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
-import { TestDatabases } from '@backstage/backend-test-utils';
+import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { ConflictError, InputError, NotFoundError } from '@backstage/errors';
 import { DatabaseTaskStore } from './DatabaseTaskStore';
 
@@ -26,8 +26,10 @@ describe.each(databases.eachSupportedId())(
   databaseId => {
     async function setup(recoverTasksEnabled = true) {
       const db = await databases.init(databaseId);
+      const events = mockServices.events.mock();
       const store = await DatabaseTaskStore.create({
         database: db,
+        events,
         recoverTasksEnabled,
       });
       const { taskId } = await store.createTask({
@@ -63,7 +65,7 @@ describe.each(databases.eachSupportedId())(
         payload: { approved: true },
         resumedBy: 'user:default/reviewer',
       };
-      return { db, store, taskId, wait, response };
+      return { db, store, events, taskId, wait, response };
     }
 
     it('refuses to park when the initial claim has cleared secrets', async () => {
@@ -168,6 +170,72 @@ describe.each(databases.eachSupportedId())(
       expect((await store.getTask(taskId)).status).toBe('waiting');
       await store.suspensions.resume({ ...response, attempt: 2 });
       expect((await store.getTask(taskId)).status).toBe('open');
+      await db.destroy();
+    });
+
+    it('publishes one event after each committed transition', async () => {
+      const { db, store, events, taskId, wait, response } = await setup();
+      const { suspensions } = store;
+      const cancel = () =>
+        store.cancelTask({ taskId, body: { message: 'Cancelled' } });
+      const context = { reason: 'Review', policyContext: { id: 1 } };
+      const base = { taskId, attempt: 1, key: wait.key, stepId: 'review' };
+
+      let commits = 0;
+      db.on('query', ({ sql }) => {
+        if (sql.startsWith('COMMIT')) commits += 1;
+      });
+      let published: unknown[] = [];
+      events.publish.mockImplementation(({ topic, eventPayload }) => {
+        if (topic !== 'scaffolder.task')
+          published.push([topic, eventPayload, commits]);
+        // Never settles, since a stuck event bus must not hold up a transition.
+        return new Promise(() => {});
+      });
+      const publishedBy = async (transition: () => Promise<unknown>) => {
+        commits = 0;
+        published = [];
+        await transition();
+        return published;
+      };
+
+      expect(
+        await publishedBy(() => suspensions.park({ ...wait, ...context })),
+      ).toEqual([
+        ['scaffolder.task.waiting', { ...base, reason: 'Review' }, 1],
+      ]);
+
+      const resumes = [
+        { ...response, triggerId: 'unknown' },
+        response,
+        response,
+      ];
+      const { resumedBy } = response;
+      expect(
+        await publishedBy(() =>
+          Promise.allSettled(resumes.map(r => suspensions.resume(r))),
+        ),
+      ).toEqual([['scaffolder.task.resumed', { ...base, resumedBy }, 1]]);
+
+      await store.claimTask();
+      await suspensions.park({ ...wait, key: 'late', expiresAt: 0 });
+      expect(await publishedBy(() => suspensions.expire())).toEqual([
+        ['scaffolder.task.wait-timed-out', { ...base, key: 'late' }, 1],
+      ]);
+
+      await store.claimTask();
+      await suspensions.park({ ...wait, ...context, key: 'last' });
+      expect(await publishedBy(cancel)).toEqual([
+        [
+          'scaffolder.task.wait-cancelled',
+          { ...base, ...context, key: 'last' },
+          1,
+        ],
+      ]);
+
+      await store.retryTask({ taskId });
+      await store.claimTask();
+      expect(await publishedBy(cancel)).toEqual([]);
       await db.destroy();
     });
   },
