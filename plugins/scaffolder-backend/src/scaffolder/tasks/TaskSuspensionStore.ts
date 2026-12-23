@@ -21,6 +21,7 @@ import {
   isError,
   NotFoundError,
 } from '@backstage/errors';
+import { EventsService } from '@backstage/plugin-events-node';
 import { JsonObject } from '@backstage/types';
 import { Knex } from 'knex';
 
@@ -57,6 +58,7 @@ export class TaskSuspensionStore {
   constructor(
     private readonly db: Knex,
     private readonly recoveryEnabled: boolean,
+    private readonly events?: EventsService,
   ) {}
 
   async get({ taskId, attempt, key }: SuspensionKey) {
@@ -144,6 +146,11 @@ export class TaskSuspensionStore {
       if (principals.length)
         await tx('task_suspension_principals').insert(principals);
     });
+    // Not awaited, since a failure to publish must not make a committed transition look like it failed.
+    this.events?.publish({
+      topic: 'scaffolder.task.waiting',
+      eventPayload: { taskId, attempt, key, stepId, reason: options.reason },
+    });
   }
 
   // The caller must authorize the trigger and derive resumedBy from authenticated credentials.
@@ -154,7 +161,7 @@ export class TaskSuspensionStore {
   private async consume(options: SuspensionKey | ResumeOptions) {
     const { taskId, attempt, key } = options;
     const resume = 'triggerId' in options ? options : undefined;
-    return this.db.transaction(async tx => {
+    const stepId = await this.db.transaction(async tx => {
       const queued = await tx('tasks')
         .where({ id: taskId, attempt, status: 'waiting' })
         .update({ status: 'open', last_heartbeat_at: tx.fn.now() });
@@ -184,6 +191,19 @@ export class TaskSuspensionStore {
         });
       if (!consumed)
         throw new ConflictError('Suspension deadline changed or expired');
+      return row.step_id;
+    });
+    this.events?.publish({
+      topic: resume
+        ? 'scaffolder.task.resumed'
+        : 'scaffolder.task.wait-timed-out',
+      eventPayload: {
+        taskId,
+        attempt,
+        key,
+        stepId,
+        ...(resume && { resumedBy: resume.resumedBy }),
+      },
     });
   }
 

@@ -199,7 +199,11 @@ export class DatabaseTaskStore implements TaskStore {
     recoverTasksEnabled: boolean,
   ) {
     this.db = client;
-    this.suspensions = new TaskSuspensionStore(client, recoverTasksEnabled);
+    this.suspensions = new TaskSuspensionStore(
+      client,
+      recoverTasksEnabled,
+      events,
+    );
     this.events = events;
     this.recoverTasksEnabled = recoverTasksEnabled;
   }
@@ -754,7 +758,7 @@ export class DatabaseTaskStore implements TaskStore {
   ): Promise<void> {
     const { taskId, body } = options;
     const serializedBody = JSON.stringify(body);
-    const ret = await this.db.transaction(async tx => {
+    const { event: ret, wait } = await this.db.transaction(async tx => {
       await tx<RawDbTaskRow>('tasks')
         .where({ id: taskId })
         .update({ secrets: null });
@@ -762,24 +766,25 @@ export class DatabaseTaskStore implements TaskStore {
       const parked = await tx('tasks')
         .where({ id: taskId, status: 'waiting' })
         .update({ status: 'cancelled' });
+      let suspension;
       if (parked) {
-        const wait = await tx('task_suspensions as s')
+        suspension = await tx('task_suspensions as s')
           .join('tasks as t', function joinTask() {
             this.on('t.id', 's.task_id').andOn('t.attempt', 's.attempt');
           })
           .where('s.task_id', taskId)
           .whereNull('s.consumed_at')
-          .first('s.step_id');
+          .first('s.*');
 
         // Clients can stop listening as soon as they receive the cancellation.
-        if (wait) {
+        if (suspension) {
           await tx('task_events').insert({
             task_id: taskId,
             event_type: 'log',
             body: JSON.stringify({
-              stepId: wait.step_id,
+              stepId: suspension.step_id,
               status: 'cancelled',
-              message: `Step ${wait.step_id} has been cancelled.`,
+              message: `Step ${suspension.step_id} has been cancelled.`,
             }),
           });
         }
@@ -802,7 +807,7 @@ export class DatabaseTaskStore implements TaskStore {
         });
       }
 
-      return event;
+      return { event, wait: suspension };
     });
 
     this.events?.publish({
@@ -814,6 +819,21 @@ export class DatabaseTaskStore implements TaskStore {
         body,
       },
     });
+    if (wait) {
+      this.events?.publish({
+        topic: 'scaffolder.task.wait-cancelled',
+        eventPayload: {
+          taskId,
+          attempt: wait.attempt,
+          key: wait.key,
+          stepId: wait.step_id,
+          reason: wait.reason ?? undefined,
+          policyContext: wait.policy_context
+            ? JSON.parse(wait.policy_context)
+            : undefined,
+        },
+      });
+    }
   }
 
   async retryTask(options: {
