@@ -47,6 +47,8 @@ export interface PackageManager {
     contents: string,
     options?: ParseLockfileOptions,
   ): Promise<PackageManagerLockfile>;
+  readCatalogs?(): Promise<Record<string, Record<string, string>>>;
+  readOverrides?(): Promise<Record<string, string>>;
   run(args: string[], options?: RunOptions): Promise<void>;
   runScript(
     script: string,
@@ -61,6 +63,9 @@ export interface PackageManager {
   ): Promise<void>;
   supportsBackstageVersionProtocol(): Promise<boolean>;
   toString(): string;
+  updateCatalogs?(
+    updates: Record<string, Record<string, string>>,
+  ): Promise<void>;
   version(): Promise<string>;
 }
 
@@ -109,6 +114,8 @@ export class Pnpm implements PackageManager {
     contents: string,
     options?: ParseLockfileOptions,
   ): Promise<PackageManagerLockfile>;
+  readCatalogs(): Promise<Record<string, Record<string, string>>>;
+  readOverrides(): Promise<Record<string, string>>;
   run(args: string[], options?: RunOptions): Promise<void>;
   runScript(
     script: string,
@@ -123,6 +130,9 @@ export class Pnpm implements PackageManager {
   ): Promise<void>;
   supportsBackstageVersionProtocol(): Promise<boolean>;
   toString(): string;
+  updateCatalogs(
+    updates: Record<string, Record<string, string>>,
+  ): Promise<void>;
   version(): Promise<string>;
 }
 

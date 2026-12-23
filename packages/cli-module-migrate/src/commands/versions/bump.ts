@@ -38,6 +38,7 @@ import {
 } from '@backstage/release-manifests';
 import { migrateMovedPackages } from './migrate';
 import { runInstall } from '../../lib/utils';
+import { getCatalogName, isBumpedRange } from '../../lib/catalogs';
 import type { CliCommandContext } from '@backstage/cli-node';
 
 const DEP_TYPES = [
@@ -66,7 +67,15 @@ function extendsDefaultPattern(pattern: string): boolean {
 
 export default async ({ args, info }: CliCommandContext) => {
   const {
-    flags: { pattern: patternFlag, release, skipInstall, skipMigrate },
+    flags: {
+      pattern: patternFlag,
+      release,
+      skipInstall,
+      skipMigrate,
+      catalog: catalogFlag,
+      dryRun,
+      json,
+    },
   } = cli(
     {
       name: info.usage,
@@ -89,13 +98,48 @@ export default async ({ args, info }: CliCommandContext) => {
           type: Boolean,
           description: 'Skips migration of any moved packages',
         },
+        catalog: {
+          type: String,
+          description:
+            'Only bump the entries of this pnpm catalog, instead of version ranges and the default catalog',
+        },
+        dryRun: {
+          type: Boolean,
+          description: 'Show the version bumps without changing any files',
+        },
+        json: {
+          type: Boolean,
+          description:
+            'Print the resolved versions as JSON, only together with --dry-run',
+        },
       },
     },
     undefined,
     args,
   );
 
+  if (json && !dryRun) {
+    throw new Error('The --json flag can only be used together with --dry-run');
+  }
+  // The JSON output is the only thing written to stdout
+  const log = json ? console.error : console.log;
+
   const packageManager = await detectPackageManager();
+
+  // Catalogs are only read for package managers that support them
+  const catalogs = await packageManager.readCatalogs?.();
+  if (catalogFlag) {
+    if (!catalogs) {
+      throw new Error(
+        `The --catalog flag is not supported with ${packageManager.name()}`,
+      );
+    }
+    if (!catalogs[catalogFlag]) {
+      throw new Error(
+        `There is no catalog named '${catalogFlag}' in the workspace`,
+      );
+    }
+  }
 
   // The lockfile is only used to report breaking updates, so the bump works
   // without it, for example when a build system owns the installs.
@@ -113,12 +157,12 @@ export default async ({ args, info }: CliCommandContext) => {
   let pattern = patternFlag;
 
   if (!pattern) {
-    console.log(`Using default pattern glob ${DEFAULT_PATTERN_GLOB}`);
+    log(`Using default pattern glob ${DEFAULT_PATTERN_GLOB}`);
     pattern = DEFAULT_PATTERN_GLOB;
   } else if (pattern === '*') {
     throw new Error(`Rejected pattern '*', please use a more specific pattern`);
   } else {
-    console.log(`Using custom pattern glob ${pattern}`);
+    log(`Using custom pattern glob ${pattern}`);
   }
 
   let findTargetVersion: (name: string) => Promise<string>;
@@ -128,12 +172,14 @@ export default async ({ args, info }: CliCommandContext) => {
     releaseManifest = await fs.readJson(env.BACKSTAGE_MANIFEST_FILE);
     findTargetVersion = createStrictVersionFinder({
       releaseManifest,
+      log,
     });
   } else if (semver.valid(release)) {
     // Specific release specified. Be strict when resolving versions
     releaseManifest = await getManifestByVersion({ version: release! });
     findTargetVersion = createStrictVersionFinder({
       releaseManifest,
+      log,
     });
   } else {
     // Release line specified. Be lenient when resolving versions.
@@ -160,44 +206,74 @@ export default async ({ args, info }: CliCommandContext) => {
       releaseLine: release,
       packageInfoFetcher: name => packageManager.fetchPackageInfo(name),
       releaseManifest,
+      log,
     });
   }
 
-  if (yarnPluginEnabled) {
-    console.log();
-    console.log(
-      `Updating yarn plugin to v${releaseManifest.releaseVersion}...`,
+  // First we discover all Backstage dependencies within this installation
+  const dependencyMap = await mapDependencies(pattern);
+
+  // Check all references before selecting a catalog. An install needs the
+  // other catalogs too, even when none of their entries will be updated.
+  const missingCatalogs = new Map<string, Set<string>>();
+  const unreadCatalogReferences = new Set<string>();
+  const selectedDependencies: typeof dependencyMap = new Map();
+  for (const [name, packages] of dependencyMap) {
+    const selected = packages.filter(pkg => {
+      const catalogName = getCatalogName(pkg.range);
+      if (catalogName && !catalogs) {
+        unreadCatalogReferences.add(`${name} in ${pkg.name}`);
+      } else if (catalogName && !catalogs?.[catalogName]) {
+        const dependents = missingCatalogs.get(catalogName) ?? new Set();
+        dependents.add(`${name} in ${pkg.name}`);
+        missingCatalogs.set(catalogName, dependents);
+      }
+      return isBumpedRange(pkg.range, catalogFlag, Boolean(catalogs));
+    });
+    if (selected.length > 0) {
+      selectedDependencies.set(name, selected);
+    }
+  }
+  if (missingCatalogs.size > 0) {
+    throw new Error(
+      `${Array.from(
+        missingCatalogs,
+        ([catalogName, dependents]) =>
+          `${Array.from(dependents).join(', ')} ${
+            dependents.size === 1 ? 'refers' : 'refer'
+          } to the ${catalogName} catalog, which the workspace does not define.`,
+      ).join(' ')} No files were changed.`,
     );
-    console.log();
-
-    const yarnPluginUrl = env.BACKSTAGE_VERSIONS_BASE_URL
-      ? `${env.BACKSTAGE_VERSIONS_BASE_URL}/v1/releases/${releaseManifest.releaseVersion}/yarn-plugin`
-      : `https://versions.backstage.io/v1/releases/${releaseManifest.releaseVersion}/yarn-plugin`;
-
-    await packageManager.run(['plugin', 'import', yarnPluginUrl]);
-    console.log();
   }
 
-  // First we discover all Backstage dependencies within our own repo
-  const dependencyMap = await mapDependencies(pattern);
+  if (unreadCatalogReferences.size > 0) {
+    const references = Array.from(unreadCatalogReferences).sort().join(', ');
+    console.warn(
+      chalk.yellow(
+        `Left ${references} as they are, since versions:bump does not support catalogs with ${packageManager.name()}. Bump their catalog entries yourself.`,
+      ),
+    );
+  }
 
   // Next check with the package registry to see which dependency ranges we need to bump
   const versionBumps = new Map<string, PkgVersionInfo[]>();
+  const targetVersions = new Map<string, string>();
 
   await runConcurrentTasks({
     concurrencyFactor: 4,
-    items: dependencyMap.entries(),
+    items: selectedDependencies.entries(),
     async worker([name, pkgs]) {
       let target: string;
       try {
         target = await findTargetVersion(name);
       } catch (error) {
         if (isError(error) && error.name === 'NotFoundError') {
-          console.log(`Package info not found, ignoring package ${name}`);
+          log(`Package info not found, ignoring package ${name}`);
           return;
         }
         throw error;
       }
+      targetVersions.set(name, target);
 
       for (const pkg of pkgs) {
         versionBumps.set(
@@ -213,7 +289,100 @@ export default async ({ args, info }: CliCommandContext) => {
     },
   });
 
-  // Write all discovered version bumps to package.json in this repo
+  // The catalog entries that the bump updates, by catalog. An override that
+  // refers to one of them follows the bump.
+  const bumpedCatalogEntries = new Map<string, Set<string>>();
+  if (catalogs) {
+    for (const [name, pkgs] of selectedDependencies) {
+      if (!targetVersions.has(name)) {
+        continue;
+      }
+      for (const pkg of pkgs) {
+        const catalogName = getCatalogName(pkg.range);
+        if (catalogName) {
+          const names = bumpedCatalogEntries.get(catalogName) ?? new Set();
+          names.add(name);
+          bumpedCatalogEntries.set(catalogName, names);
+        }
+      }
+    }
+  }
+  // pnpm resolves an override such as `$name` from the dependencies of the
+  // package.json of the workspace root, which the bump only updates when the
+  // workspace root is the root of the installation
+  const rootPkg = await fs
+    .readJson(targetPaths.resolveWorkspaceRoot('package.json'))
+    .catch(() => undefined);
+  const rootDependencies = new Map<string, string>();
+  for (const depType of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+  ]) {
+    for (const [name, range] of Object.entries(rootPkg?.[depType] ?? {})) {
+      if (typeof range === 'string') {
+        rootDependencies.set(name, range);
+      }
+    }
+  }
+  const rootIsBumped =
+    targetPaths.workspaceRootDir === targetPaths.installationRootDir;
+  const followsBump = (name: string, value: string) => {
+    if (value.startsWith('$')) {
+      const range = rootDependencies.get(value.slice(1));
+      // pnpm fails on a reference to a dependency that the root doesn't have
+      if (range === undefined) {
+        return true;
+      }
+      return (
+        rootIsBumped &&
+        targetVersions.has(value.slice(1)) &&
+        isBumpedRange(range, catalogFlag, Boolean(catalogs))
+      );
+    }
+    const catalogName = getCatalogName(value);
+    return Boolean(
+      catalogName && bumpedCatalogEntries.get(catalogName)?.has(name),
+    );
+  };
+  warnAboutOverrides(
+    await packageManager.readOverrides?.(),
+    pattern,
+    followsBump,
+  );
+
+  if (json) {
+    const versions = Object.fromEntries(
+      Array.from(targetVersions).sort(([a], [b]) => a.localeCompare(b)),
+    );
+    process.stdout.write(
+      `${JSON.stringify(
+        { releaseVersion: releaseManifest.releaseVersion, versions },
+        null,
+        2,
+      )}\n`,
+    );
+    return;
+  }
+
+  // Dependencies that refer to a named catalog are only bumped with
+  // --catalog, so there may be nothing to bump at all. Then the release in
+  // backstage.json and the installed packages are left as they are too.
+  if (dependencyMap.size > 0 && selectedDependencies.size === 0) {
+    let message =
+      'All dependencies refer to named catalogs, so nothing was bumped. Use --catalog to bump the entries of a catalog.';
+    if (catalogFlag) {
+      message = `No dependencies refer to the ${catalogFlag} catalog, so nothing was bumped.`;
+    } else if (!catalogs) {
+      message = 'All dependencies refer to catalogs, so nothing was bumped.';
+    }
+    console.log(chalk.yellow(message));
+    console.log();
+    return;
+  }
+
+  // Write all discovered version bumps to where each dependency is declared:
+  // version ranges in package.json, and catalog references in the catalog
   if (versionBumps.size === 0) {
     console.log(chalk.green('All Backstage packages are up to date!'));
   } else {
@@ -221,23 +390,32 @@ export default async ({ args, info }: CliCommandContext) => {
     console.log();
 
     const breakingUpdates = new Map<string, { from: string; to: string }>();
+    const catalogUpdates = new Map<string, Map<string, string>>();
+    // Nothing is written until all updates are known to apply
+    const packageUpdates = new Map<string, object>();
     await runConcurrentTasks({
       concurrencyFactor: 4,
       items: versionBumps.entries(),
       async worker([name, deps]) {
         const pkgPath = resolvePath(deps[0].location, 'package.json');
         const pkgJson = await fs.readJson(pkgPath);
+        let changed = false;
 
         for (const dep of deps) {
-          console.log(
-            `${chalk.cyan('bumping')} ${dep.name} in ${chalk.cyan(
-              name,
-            )} to ${chalk.yellow(dep.range)}`,
-          );
+          let bumped = false;
 
           for (const depType of DEP_TYPES) {
             if (depType in pkgJson && dep.name in pkgJson[depType]) {
               const oldRange = pkgJson[depType][dep.name];
+
+              // Without --catalog, version ranges and the default catalog are
+              // bumped. With it, only the entries of that catalog are.
+              const catalogName = catalogs
+                ? getCatalogName(oldRange)
+                : undefined;
+              if (!isBumpedRange(oldRange, catalogFlag, Boolean(catalogs))) {
+                continue;
+              }
 
               // backstage:^ are written to the lockfile as
               // backstage:<backstage-version>, so that updates to
@@ -260,7 +438,14 @@ export default async ({ args, info }: CliCommandContext) => {
 
               const newRange = useBackstageRange ? 'backstage:^' : dep.range;
 
-              pkgJson[depType][dep.name] = newRange;
+              if (catalogName) {
+                const entries = catalogUpdates.get(catalogName) ?? new Map();
+                entries.set(dep.name, dep.range);
+                catalogUpdates.set(catalogName, entries);
+              } else {
+                pkgJson[depType][dep.name] = newRange;
+                bumped = true;
+              }
 
               // Check if the update was at least a pre-v1 minor or post-v1 major release
               const lockfileEntry = lockfile
@@ -275,16 +460,87 @@ export default async ({ args, info }: CliCommandContext) => {
               }
             }
           }
+
+          if (bumped) {
+            changed = true;
+            console.log(
+              `${chalk.cyan('bumping')} ${dep.name} in ${chalk.cyan(
+                name,
+              )} to ${chalk.yellow(dep.range)}`,
+            );
+          }
         }
 
-        await fs.writeJson(pkgPath, pkgJson, { spaces: 2 });
+        if (changed) {
+          packageUpdates.set(pkgPath, pkgJson);
+        }
       },
     });
 
+    for (const [catalogName, entries] of catalogUpdates) {
+      for (const [dependency, range] of entries) {
+        console.log(
+          `${chalk.cyan('bumping')} ${dependency} in ${chalk.cyan(
+            `the ${catalogName} catalog`,
+          )} to ${chalk.yellow(range)}`,
+        );
+      }
+    }
+
+    // The catalogs are written first, since that is the step that can fail
+    // on the contents of a file. The writes are not atomic, so if a later
+    // write fails, the catalogs stay bumped.
+    if (!dryRun) {
+      // The Yarn plugin is only updated together with the dependencies, so
+      // that it stays on the release of backstage.json and the lockfile
+      if (yarnPluginEnabled) {
+        console.log();
+        console.log(
+          `Updating yarn plugin to v${releaseManifest.releaseVersion}...`,
+        );
+        console.log();
+
+        const yarnPluginUrl = env.BACKSTAGE_VERSIONS_BASE_URL
+          ? `${env.BACKSTAGE_VERSIONS_BASE_URL}/v1/releases/${releaseManifest.releaseVersion}/yarn-plugin`
+          : `https://versions.backstage.io/v1/releases/${releaseManifest.releaseVersion}/yarn-plugin`;
+
+        await packageManager.run(['plugin', 'import', yarnPluginUrl]);
+        console.log();
+      }
+
+      if (catalogUpdates.size > 0) {
+        await packageManager.updateCatalogs!(
+          Object.fromEntries(
+            Array.from(catalogUpdates, ([catalogName, entries]) => [
+              catalogName,
+              Object.fromEntries(entries),
+            ]),
+          ),
+        );
+      }
+      for (const [pkgPath, pkgJson] of packageUpdates) {
+        await fs.writeJson(pkgPath, pkgJson, { spaces: 2 });
+      }
+    }
+
     console.log();
 
-    // Do not update backstage.json when default pattern is not covered
-    if (extendsDefaultPattern(pattern)) {
+    if (dryRun) {
+      printBreakingUpdates(breakingUpdates);
+      console.log(chalk.green('Dry run complete, no files were changed.'));
+      console.log();
+      return;
+    }
+
+    // Do not update backstage.json when default pattern is not covered, or
+    // when bumping a catalog that is kept as a separate release line
+    if (catalogFlag) {
+      console.log(
+        chalk.yellow(
+          `Skipping backstage.json update as the ${catalogFlag} catalog is bumped`,
+        ),
+      );
+    } else if (extendsDefaultPattern(pattern)) {
       await bumpBackstageJsonVersion(
         releaseManifest.releaseVersion,
         yarnPluginEnabled,
@@ -310,8 +566,12 @@ export default async ({ args, info }: CliCommandContext) => {
     if (!skipMigrate) {
       console.log();
 
+      // Only the dependencies that the bump updated are migrated
       const changed = await migrateMovedPackages({
-        pattern: patternFlag,
+        onlyBumped: {
+          names: new Set(targetVersions.keys()),
+          catalog: catalogFlag,
+        },
       });
 
       if (changed && !skipInstall) {
@@ -319,40 +579,7 @@ export default async ({ args, info }: CliCommandContext) => {
       }
     }
 
-    if (breakingUpdates.size > 0) {
-      console.log();
-      console.log(
-        chalk.yellow('⚠️  The following packages may have breaking changes:'),
-      );
-      console.log();
-
-      for (const [name, { from, to }] of Array.from(
-        breakingUpdates.entries(),
-      ).sort()) {
-        console.log(
-          `  ${chalk.yellow(name)} : ${chalk.yellow(from)} ~> ${chalk.yellow(
-            to,
-          )}`,
-        );
-
-        let path;
-        if (name.startsWith('@backstage/plugin-')) {
-          path = `plugins/${name.replace('@backstage/plugin-', '')}`;
-        } else if (name.startsWith('@backstage/')) {
-          path = `packages/${name.replace('@backstage/', '')}`;
-        }
-        if (path) {
-          // TODO(Rugvip): Grab these URLs and paths from package.json, possibly verify existence
-          //               Possibly invent new "changelog" field in package.json or some sh*t.
-          console.log(
-            `    https://github.com/backstage/backstage/blob/master/${path}/CHANGELOG.md`,
-          );
-        }
-        console.log();
-      }
-    } else {
-      console.log();
-    }
+    printBreakingUpdates(breakingUpdates);
 
     if (yarnPluginEnabled) {
       console.log();
@@ -375,14 +602,97 @@ export default async ({ args, info }: CliCommandContext) => {
   console.log();
 };
 
+/**
+ * Overrides take precedence over both version ranges and catalogs, so the
+ * packages that they pin keep their versions however they are bumped.
+ * Overrides that refer to a dependency of the root package.json or to a
+ * catalog entry follow the bump when the bump updates what they refer to,
+ * which `followsBump` tells. Overrides that remove a dependency don't pin
+ * anything.
+ */
+function warnAboutOverrides(
+  overrides: Record<string, string> | undefined,
+  pattern: string,
+  followsBump: (name: string, value: string) => boolean,
+) {
+  const pinned = Object.entries(overrides ?? {})
+    .filter(([selector, value]) => {
+      // The overridden package follows the parent in the selector, as in
+      // parent>package@range. Like pnpm, split at the first `>` that doesn't
+      // follow a space, `|` or `@`, so that a range such as `>=1.0.0` stays
+      // in one piece.
+      const trimmed = selector.trim();
+      const delimiter = trimmed.search(/[^ |@]>/);
+      const target =
+        delimiter === -1 ? trimmed : trimmed.slice(delimiter + 2).trim();
+      const versionAt = target.indexOf('@', 1);
+      const name = versionAt === -1 ? target : target.slice(0, versionAt);
+      return (
+        minimatch(name, pattern) && value !== '-' && !followsBump(name, value)
+      );
+    })
+    .map(([selector]) => selector);
+
+  if (pinned.length > 0) {
+    console.warn(
+      chalk.yellow(
+        `The workspace overrides ${pinned.join(
+          ', ',
+        )}. Overrides take precedence over package.json and the catalogs, so these packages keep the versions that the overrides set. Update or remove the overrides to bump them.`,
+      ),
+    );
+  }
+}
+
+function printBreakingUpdates(
+  breakingUpdates: Map<string, { from: string; to: string }>,
+) {
+  if (breakingUpdates.size > 0) {
+    console.log();
+    console.log(
+      chalk.yellow('⚠️  The following packages may have breaking changes:'),
+    );
+    console.log();
+
+    for (const [name, { from, to }] of Array.from(
+      breakingUpdates.entries(),
+    ).sort()) {
+      console.log(
+        `  ${chalk.yellow(name)} : ${chalk.yellow(from)} ~> ${chalk.yellow(
+          to,
+        )}`,
+      );
+
+      let path;
+      if (name.startsWith('@backstage/plugin-')) {
+        path = `plugins/${name.replace('@backstage/plugin-', '')}`;
+      } else if (name.startsWith('@backstage/')) {
+        path = `packages/${name.replace('@backstage/', '')}`;
+      }
+      if (path) {
+        // TODO(Rugvip): Grab these URLs and paths from package.json, possibly verify existence
+        //               Possibly invent new "changelog" field in package.json or some sh*t.
+        console.log(
+          `    https://github.com/backstage/backstage/blob/master/${path}/CHANGELOG.md`,
+        );
+      }
+      console.log();
+    }
+  } else {
+    console.log();
+  }
+}
+
 export function createStrictVersionFinder(options: {
   releaseManifest: ReleaseManifest;
+  log?: (message: string) => void;
 }) {
+  const { log = console.log } = options;
   const releasePackages = new Map(
     options.releaseManifest.packages.map(p => [p.name, p.version]),
   );
   return async function findTargetVersion(name: string) {
-    console.log(`Checking for updates of ${name}`);
+    log(`Checking for updates of ${name}`);
     const manifestVersion = releasePackages.get(name);
     if (manifestVersion) {
       return manifestVersion;
@@ -395,11 +705,13 @@ export function createVersionFinder(options: {
   releaseLine?: string;
   packageInfoFetcher: (name: string) => Promise<PackageInfo>;
   releaseManifest?: ReleaseManifest;
+  log?: (message: string) => void;
 }) {
   const {
     releaseLine = 'latest',
     packageInfoFetcher,
     releaseManifest,
+    log = console.log,
   } = options;
   // The main release line is just an alias for latest
   const distTag = releaseLine === 'main' ? 'latest' : releaseLine;
@@ -413,7 +725,7 @@ export function createVersionFinder(options: {
       return existing;
     }
 
-    console.log(`Checking for updates of ${name}`);
+    log(`Checking for updates of ${name}`);
     const manifestVersion = releasePackages.get(name);
     if (manifestVersion) {
       return manifestVersion;
