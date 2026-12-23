@@ -26,17 +26,15 @@ export default async ({ args, info }: CliCommandContext) => {
   const {
     flags: {
       ci,
-      tsc,
-      docs,
       sqlReports,
       include,
       exclude,
       allowWarnings,
       allowAllWarnings,
-      omitMessages,
       validateReleaseTags,
     },
     _: paths,
+    unknownFlags,
   } = cli(
     {
       name: info.usage,
@@ -44,16 +42,7 @@ export default async ({ args, info }: CliCommandContext) => {
       flags: {
         ci: {
           type: Boolean,
-          description: 'CI run checks that there is no changes on API reports',
-        },
-        tsc: {
-          type: Boolean,
-          description:
-            'executes the tsc compilation before extracting the APIs',
-        },
-        docs: {
-          type: Boolean,
-          description: 'generates the api documentation',
+          description: 'Check reports without writing changes',
         },
         sqlReports: {
           type: Boolean,
@@ -71,19 +60,12 @@ export default async ({ args, info }: CliCommandContext) => {
           type: String,
           alias: 'a',
           description:
-            'continue processing packages after getting errors on selected packages Allows glob patterns and comma separated values (i.e. packages/core,plugins/core-*)',
+            'Allow API warnings in selected packages (comma-separated paths or glob patterns)',
         },
         allowAllWarnings: {
           type: Boolean,
-          description:
-            'continue processing packages after getting errors on all packages',
+          description: 'Allow API warnings in all packages',
           default: false,
-        },
-        omitMessages: {
-          type: String,
-          alias: 'o',
-          description:
-            'select some message code to be omitted on the API Extractor (comma separated values i.e ae-cyclic-inherit-doc,ae-missing-getter )',
         },
         validateReleaseTags: {
           type: Boolean,
@@ -96,16 +78,33 @@ export default async ({ args, info }: CliCommandContext) => {
     args,
   );
 
+  if (unknownFlags.docs) {
+    throw new Error(
+      'The --docs option has been removed. Use TypeDoc to generate API documentation separately.',
+    );
+  }
+  if (
+    unknownFlags.o ||
+    unknownFlags['omit-messages'] ||
+    unknownFlags.omitMessages
+  ) {
+    throw new Error(
+      'Remove --omit-messages (-o). API Extractor message codes no longer apply. Use --allow-warnings for specific packages.',
+    );
+  }
+  if (unknownFlags.tsc) {
+    console.warn(
+      'Remove --tsc. Reports now read TypeScript source directly. Run tsc separately for type checking.',
+    );
+  }
+
   await buildApiReports(paths, {
     ci,
-    tsc,
-    docs,
     sqlReports,
     include: include.length > 0 ? splitList(include) : undefined,
     exclude: exclude.length > 0 ? splitList(exclude) : undefined,
     allowWarnings,
     allowAllWarnings,
-    omitMessages,
     validateReleaseTags,
   });
 };
