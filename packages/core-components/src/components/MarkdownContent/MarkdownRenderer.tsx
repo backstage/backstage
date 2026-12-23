@@ -24,7 +24,9 @@ import ReactMarkdown, {
 import gfm from 'remark-gfm';
 import {
   Children,
+  createContext,
   createElement,
+  useContext,
   useMemo,
   type ComponentPropsWithoutRef,
   type ReactNode,
@@ -52,7 +54,7 @@ const createHeadingRenderer =
     return createElement(`h${level}`, { id: slug }, children);
   };
 
-const baseComponents: Components = {
+const components: Components = {
   // Fenced code blocks carry a language class, inline code does not
   code: ({ node, className, children, ...props }) => {
     const text = String(children).replace(/\n+$/, '');
@@ -71,35 +73,40 @@ const baseComponents: Components = {
   h4: createHeadingRenderer(4),
   h5: createHeadingRenderer(5),
   h6: createHeadingRenderer(6),
+  a: MarkdownLink,
 };
 
-function createLinkRenderer(linkTarget: MarkdownContentProps['linkTarget']) {
-  return ({
-    node,
-    href,
-    children,
-    title,
-    target,
-    rel,
-  }: ComponentPropsWithoutRef<'a'> & ExtraProps) => {
-    if (!href) {
-      return <>{children}</>;
-    }
-    const resolvedTarget =
-      typeof linkTarget === 'function'
-        ? linkTarget(href, node?.children ?? [], title ?? null)
-        : linkTarget ?? target;
-    return (
-      <Link
-        to={href}
-        title={title}
-        {...(resolvedTarget ? { target: resolvedTarget } : {})}
-        {...(rel ? { rel } : {})}
-      >
-        {children}
-      </Link>
-    );
-  };
+// Passed through context rather than closed over, so that the link component
+// keeps a stable identity and links are not remounted on every render
+const LinkTargetContext =
+  createContext<MarkdownContentProps['linkTarget']>(undefined);
+
+function MarkdownLink({
+  node,
+  href,
+  children,
+  title,
+  target,
+  rel,
+}: ComponentPropsWithoutRef<'a'> & ExtraProps) {
+  const linkTarget = useContext(LinkTargetContext);
+  if (!href) {
+    return <>{children}</>;
+  }
+  const resolvedTarget =
+    typeof linkTarget === 'function'
+      ? linkTarget(href, node?.children ?? [], title ?? null)
+      : linkTarget ?? target;
+  return (
+    <Link
+      to={href}
+      title={title}
+      {...(resolvedTarget ? { target: resolvedTarget } : {})}
+      {...(rel ? { rel } : {})}
+    >
+      {children}
+    </Link>
+  );
 }
 
 function createUrlTransform(
@@ -159,24 +166,22 @@ export default function MarkdownRenderer(
     transformImageUri,
     className,
   } = props;
-  const components = useMemo(
-    () => ({ ...baseComponents, a: createLinkRenderer(linkTarget) }),
-    [linkTarget],
-  );
   const urlTransform = useMemo(
     () => createUrlTransform(transformLinkUri, transformImageUri),
     [transformLinkUri, transformImageUri],
   );
   return (
-    <div className={className}>
-      <ReactMarkdown
-        remarkPlugins={dialect === 'gfm' ? [gfm] : []}
-        rehypePlugins={dialect === 'gfm' ? gfmRehypePlugins : []}
-        components={components}
-        urlTransform={urlTransform}
-      >
-        {content}
-      </ReactMarkdown>
-    </div>
+    <LinkTargetContext.Provider value={linkTarget}>
+      <div className={className}>
+        <ReactMarkdown
+          remarkPlugins={dialect === 'gfm' ? [gfm] : []}
+          rehypePlugins={dialect === 'gfm' ? gfmRehypePlugins : []}
+          components={components}
+          urlTransform={urlTransform}
+        >
+          {content}
+        </ReactMarkdown>
+      </div>
+    </LinkTargetContext.Provider>
   );
 }
