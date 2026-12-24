@@ -140,7 +140,31 @@ type StaticClient = {
   clientName: string;
   clientSecret?: string;
   redirectUris: string[];
+  redirectUriMatchers: Array<(url: URL) => boolean>;
 };
+
+function matchesStaticClientRedirectUri(
+  client: StaticClient,
+  redirectUri: string,
+): boolean {
+  if (client.redirectUris.includes(redirectUri)) {
+    return true;
+  }
+  if (client.redirectUriMatchers.length === 0) {
+    return false;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(redirectUri);
+  } catch {
+    return false;
+  }
+  if (parsed.username || parsed.password) {
+    return false;
+  }
+  return client.redirectUriMatchers.some(matches => matches(parsed));
+}
 
 function readStaticClients(
   config: RootConfigService,
@@ -167,10 +191,13 @@ function readStaticClients(
       );
     }
 
-    const redirectUris = clientConfig.getStringArray('redirectUris');
-    if (redirectUris.length === 0) {
+    const redirectUris =
+      clientConfig.getOptionalStringArray('redirectUris') ?? [];
+    const redirectUriPatterns =
+      clientConfig.getOptionalStringArray('redirectUriPatterns') ?? [];
+    if (redirectUris.length === 0 && redirectUriPatterns.length === 0) {
       throw new Error(
-        `Client '${clientId}' in auth.staticClients must have at least one redirect URI`,
+        `Client '${clientId}' in auth.staticClients must have at least one redirect URI or redirect URI pattern`,
       );
     }
     for (const redirectUri of redirectUris) {
@@ -181,10 +208,28 @@ function readStaticClients(
       }
     }
 
+    const redirectUriMatchers = redirectUriPatterns.map(pattern => {
+      if (pattern === '*') {
+        throw new Error(
+          `Invalid redirect URI pattern '${pattern}' for client '${clientId}' in auth.staticClients, a pattern that matches every URI is not allowed`,
+        );
+      }
+      try {
+        return createUrlPatternMatcher(pattern);
+      } catch (error) {
+        throw new Error(
+          `Invalid redirect URI pattern '${pattern}' for client '${clientId}' in auth.staticClients: ${
+            (error as Error).message
+          }`,
+        );
+      }
+    });
+
     clients.set(clientId, {
       clientName: clientConfig.getOptionalString('clientName') ?? clientId,
       clientSecret: clientConfig.getOptionalString('clientSecret'),
       redirectUris,
+      redirectUriMatchers,
     });
   }
 
@@ -465,7 +510,7 @@ export class OidcService {
     if (staticClient) {
       if (
         opts.redirectUri &&
-        !staticClient.redirectUris.includes(opts.redirectUri)
+        !matchesStaticClientRedirectUri(staticClient, opts.redirectUri)
       ) {
         throw new InputError(`Invalid redirect_uri '${opts.redirectUri}'`);
       }
