@@ -70,7 +70,7 @@ describe('OpenTelemetry output of the root logger', () => {
     expect(record).toEqual({
       severityNumber: SeverityNumber.INFO,
       severityText: 'info',
-      timestamp: expect.any(Number),
+      timestamp: expect.any(Date),
       body: 'using ***',
       attributes: {
         service: 'backstage',
@@ -85,7 +85,7 @@ describe('OpenTelemetry output of the root logger', () => {
     expect(printed).toEqual({
       level: 'info',
       message: record.body,
-      timestamp: new Date(record.timestamp).toISOString(),
+      timestamp: record.timestamp.toISOString(),
       ...record.attributes,
     });
   });
@@ -145,17 +145,41 @@ describe('OpenTelemetry output of the root logger', () => {
     expect(records[3].attributes).toEqual({ stack: 'no error' });
   });
 
-  it('keeps a timestamp that is not a date as an attribute', () => {
-    const format = {
-      transform: (info: any) => ({ ...info, timestamp: 'yesterday' }),
-    };
+  it.each([
+    1609504210150,
+    '2021-01-01T12:30:10.150Z',
+    '2021-01-01 13:30:10.150+01:00',
+  ])('uses the timestamp %p of the entry', timestamp => {
+    const logger = DefaultRootLoggerService.create({ format: jsonFormat() });
 
-    DefaultRootLoggerService.create({ format }).info('hello');
+    logger.info('hello', { timestamp });
 
+    expect(JSON.parse(stdout[0]).timestamp).toBe(timestamp);
     const [record] = emit.mock.calls[0];
-    expect(record).not.toHaveProperty('timestamp');
-    expect(record.attributes).toEqual({ timestamp: 'yesterday' });
+    expect(record.timestamp).toEqual(new Date(1609504210150));
+    expect(record.attributes).toEqual({});
   });
+
+  it.each([
+    'yesterday',
+    '05/11/2026 10:00:00',
+    '2026-10-25 02:30:00',
+    '10',
+    1e300,
+    true,
+    null,
+  ])(
+    'keeps the timestamp %p, which is not a clear date, as an attribute',
+    timestamp => {
+      const format = { transform: (info: any) => ({ ...info, timestamp }) };
+
+      DefaultRootLoggerService.create({ format }).info('hello');
+
+      const [record] = emit.mock.calls[0];
+      expect(record).not.toHaveProperty('timestamp');
+      expect(record.attributes).toEqual({ timestamp });
+    },
+  );
 
   it('applies a custom format, and leaves the output to custom transports', () => {
     const format = {
