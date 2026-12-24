@@ -93,14 +93,14 @@ The following widgets are available out of the box and appear in the
 
 These widgets come from `@backstage/plugin-home`:
 
-| Widget           | Extension ID                             | Description                                                        |
-| :--------------- | :--------------------------------------- | :----------------------------------------------------------------- |
-| Starred [Entities](../references/glossary.md#entity) | `home-page-widget:home/starred-entities` | Shows entities you have starred in the catalog.                    |
-| Toolkit          | `home-page-widget:home/toolkit`          | A collection of configurable links and tools.                      |
-| World Clocks     | `home-page-widget:home/world-clock`      | Displays clocks for configured time zones.                         |
-| Most Visited     | `home-page-widget:home/most-visited`     | Shows your most frequently visited pages. Requires visit tracking. |
-| Recently Visited | `home-page-widget:home/recently-visited` | Shows pages you have recently visited. Requires visit tracking.    |
-| Random Joke      | `home-page-widget:home/random-joke`      | Shows a random programming joke.                                   |
+| Widget           | Extension ID                             | Description                                                                         |
+| :--------------- | :--------------------------------------- | :---------------------------------------------------------------------------------- |
+| Starred Entities | `home-page-widget:home/starred-entities` | Shows [entities](../references/glossary.md#entity) you have starred in the catalog. |
+| Toolkit          | `home-page-widget:home/toolkit`          | A collection of configurable links and tools.                                       |
+| World Clocks     | `home-page-widget:home/world-clock`      | Displays clocks for configured time zones.                                          |
+| Most Visited     | `home-page-widget:home/most-visited`     | Shows your most frequently visited pages. Requires visit tracking.                  |
+| Recently Visited | `home-page-widget:home/recently-visited` | Shows pages you have recently visited. Requires visit tracking.                     |
+| Random Joke      | `home-page-widget:home/random-joke`      | Shows a random programming joke.                                                    |
 
 ### Search plugin widget
 
@@ -118,8 +118,8 @@ The search bar widget requires `@backstage/plugin-search` to be installed.
 
 This widget comes from `@backstage/plugin-scaffolder`:
 
-| Widget             | Extension ID                                     | Description                                                                                |
-| :----------------- | :----------------------------------------------- | :----------------------------------------------------------------------------------------- |
+| Widget             | Extension ID                                     | Description                                                                                                                                |
+| :----------------- | :----------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
 | Featured Templates | `home-page-widget:scaffolder/featured-templates` | Shows [software templates](../references/glossary.md#software-templates) tagged with a configurable catalog tag, defaulting to `featured`. |
 
 :::note

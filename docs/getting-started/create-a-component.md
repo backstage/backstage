@@ -20,7 +20,7 @@ For this example, the default Node.js template will be used. The template create
 
 - Register the [GitHub Scaffolder Action module](../features/software-templates/builtin-actions.md#installing-action-modules).
 
-- [Set up a GitHub Integration](../getting-started/config/authentication.md#setting-up-a-github-integration) with Backstage, using a GitHub [Personal Access Token](../references/glossary.md#access-token).
+- [Set up a GitHub Integration](../getting-started/config/authentication.md#setting-up-a-github-integration) with Backstage, using a GitHub Personal Access Token.
 
 ## Creating the component
 
