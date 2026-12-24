@@ -105,14 +105,16 @@ describe('DefaultRootAuditorService', () => {
     expect(emit).toHaveBeenCalledTimes(1);
     expect(emit).toHaveBeenCalledWith(
       expect.objectContaining({
-        timestamp: expect.any(Number),
         body: 'catalog.read',
         attributes: expect.objectContaining({
           isAuditEvent: true,
           status: 'initiated',
+          timestamp: expect.stringMatching(/^\d{4}(-\d\d){2} \d\d(:\d\d){2}$/),
         }),
       }),
     );
+    // Local time without an offset is ambiguous, so the SDK sets the time
+    expect(emit.mock.calls[0][0]).not.toHaveProperty('timestamp');
   });
 
   it('accepts Winston transport formats and custom logform formats, including filtering', async () => {

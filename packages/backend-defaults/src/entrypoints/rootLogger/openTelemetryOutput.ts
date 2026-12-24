@@ -30,6 +30,9 @@ const severityNumbers: Record<string, number> = {
   silly: 1,
 };
 
+const isoDatePattern =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/;
+
 /**
  * Gives a logger from `DefaultRootLoggerService.create` its own OpenTelemetry
  * logger name, without adding it to the public options.
@@ -85,14 +88,22 @@ export function createOpenTelemetryOutput(
       String(line[MESSAGE]),
     );
 
-    const time = typeof timestamp === 'string' ? Date.parse(timestamp) : NaN;
-    if (Number.isNaN(time) && timestamp !== undefined) {
+    // Sent as a date, since the SDK takes low numbers as relative to when the
+    // process started. Strings other than ISO dates with a UTC offset are
+    // ambiguous.
+    const time = new Date(
+      typeof timestamp === 'number' || isoDatePattern.test(String(timestamp))
+        ? timestamp
+        : NaN,
+    );
+    const isValidTime = !Number.isNaN(time.getTime());
+    if (!isValidTime && timestamp !== undefined) {
       attributes.timestamp = timestamp;
     }
     logger.emit({
       severityNumber,
       severityText,
-      ...(Number.isNaN(time) ? {} : { timestamp: time }),
+      ...(isValidTime ? { timestamp: time } : {}),
       body: message,
       attributes,
     });
