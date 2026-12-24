@@ -100,6 +100,7 @@ export class DefaultTemplateActionRegistry implements TemplateActionRegistry {
           const { output } = await this.actionsRegistry.invoke({
             id: action.id,
             input: ctx.input,
+            signal: ctx.signal,
             credentials: await ctx.getInitiatorCredentials(),
           });
 

@@ -167,11 +167,13 @@ export async function invokeAction(
     id: string;
     input: unknown;
     secrets: unknown;
+    signal: AbortSignal;
     credentials: BackstageCredentials;
     logger: LoggerService;
   },
 ): ReturnType<ActionsService['invoke']> {
-  const { id, credentials, logger } = opts;
+  const { id, credentials, logger, signal } = opts;
+  signal.throwIfAborted();
   const input = await parse(
     action.schema,
     'input',
@@ -194,12 +196,21 @@ export async function invokeAction(
     opts.secrets,
     `Invalid secrets for action "${id}"`,
   );
-  const result = await action.action({ input, secrets, credentials, logger });
+  signal.throwIfAborted();
+  const result = await action.action({
+    input,
+    secrets,
+    credentials,
+    logger,
+    signal,
+  });
+  signal.throwIfAborted();
   const output = await parse(
     action.schema,
     'output',
     result?.output,
     `Invalid output from action "${id}"`,
   );
+  signal.throwIfAborted();
   return { output } as Awaited<ReturnType<ActionsService['invoke']>>;
 }

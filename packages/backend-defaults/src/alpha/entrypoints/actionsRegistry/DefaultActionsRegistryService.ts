@@ -26,6 +26,7 @@ import {
 } from '@backstage/backend-plugin-api';
 import PromiseRouter from 'express-promise-router';
 import { Router, json } from 'express';
+import type { Writable } from 'node:stream';
 import zodToJsonSchema from 'zod-to-json-schema';
 import {
   getActionJsonSchema,
@@ -173,14 +174,19 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
           }
         }
 
-        const result = await invokeAction(action, {
-          id: req.params.actionId,
-          input: opts.wrapped ? req.body.input : req.body,
-          secrets: opts.wrapped ? req.body.secrets : undefined,
-          credentials,
-          logger: this.logger,
-        });
-        res.json(result);
+        const result = await invokeWithCancellation(res, signal =>
+          invokeAction(action, {
+            signal,
+            id: req.params.actionId,
+            input: opts.wrapped ? req.body.input : req.body,
+            secrets: opts.wrapped ? req.body.secrets : undefined,
+            credentials,
+            logger: this.logger,
+          }),
+        );
+        if (result) {
+          res.json(result);
+        }
       };
 
     // Deprecated: remove v1 invoke route once all callers have migrated to v2
@@ -271,5 +277,28 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
     );
 
     return entries.filter(([id]) => !deniedIds.has(id));
+  }
+}
+
+export async function invokeWithCancellation<T>(
+  res: Writable,
+  invoke: (signal: AbortSignal) => Promise<T>,
+): Promise<T | undefined> {
+  if (res.destroyed) {
+    return undefined;
+  }
+  const controller = new AbortController();
+  const onClose = () => controller.abort();
+  res.once('close', onClose);
+  try {
+    const result = await invoke(controller.signal);
+    return controller.signal.aborted ? undefined : result;
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      throw error;
+    }
+    return undefined;
+  } finally {
+    res.off('close', onClose);
   }
 }

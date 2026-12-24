@@ -25,6 +25,7 @@ export type ActionsRegistryActionContext<
 > = {
   input: InferSchemaOutput<TSchema['input']>;
   secrets: InferSchemaOutput<TSchema['secrets']>;
+  signal: AbortSignal;
   logger: LoggerService;
   credentials: BackstageCredentials;
 };
@@ -97,6 +98,7 @@ export interface ActionsService {
     id: string;
     input?: JsonObject;
     secrets?: JsonObject;
+    signal?: AbortSignal;
     credentials: BackstageCredentials;
   }): Promise<{
     output: JsonValue;

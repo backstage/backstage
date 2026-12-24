@@ -73,6 +73,7 @@ export class MockActionsRegistry
     id: string;
     input?: JsonObject;
     secrets?: JsonObject;
+    signal?: AbortSignal;
     credentials?: BackstageCredentials;
   }): Promise<{
     output: JsonValue;

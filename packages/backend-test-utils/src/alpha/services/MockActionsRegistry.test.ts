@@ -30,6 +30,64 @@ import {
 } from '@backstage/backend-plugin-api/alpha';
 
 describe('MockActionsRegistry', () => {
+  it('skips the handler when the caller has already cancelled', async () => {
+    const registry = actionsRegistryServiceMock();
+    const action = jest.fn();
+    registry.register({
+      name: 'cancel',
+      title: 'Cancel',
+      description: 'Should not run',
+      schema: { input: z4.object({}), output: z4.object({}) },
+      action,
+    });
+    const reason = new Error('Task cancelled');
+    await expect(
+      registry.invoke({
+        id: 'test:cancel',
+        input: {},
+        signal: AbortSignal.abort(reason),
+      }),
+    ).rejects.toBe(reason);
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it.each(['handler', 'output validation'])(
+    'rejects the invocation when cancelled during %s',
+    async phase => {
+      const registry = actionsRegistryServiceMock();
+      const controller = new AbortController();
+      const reason = new Error('Task cancelled');
+      const output = z4.object({});
+      const validate = jest
+        .spyOn(output['~standard'], 'validate')
+        .mockImplementation(async () => {
+          controller.abort(reason);
+          return { value: {} };
+        });
+      registry.register({
+        name: 'cancel',
+        title: 'Cancel',
+        description: 'Cancel during execution',
+        schema: { input: z4.object({}), output },
+        async action() {
+          if (phase === 'handler') {
+            controller.abort(reason);
+          }
+          return { output: {} };
+        },
+      });
+
+      await expect(
+        registry.invoke({
+          id: 'test:cancel',
+          input: {},
+          signal: controller.signal,
+        }),
+      ).rejects.toBe(reason);
+      expect(validate).toHaveBeenCalledTimes(phase === 'handler' ? 0 : 1);
+    },
+  );
+
   it('should be able to register and invoke actions', async () => {
     const registry = actionsRegistryServiceMock();
 
@@ -47,7 +105,10 @@ describe('MockActionsRegistry', () => {
             name: z.string(),
           }),
       },
-      action: async ({ input }) => ({ output: { name: input.name } }),
+      action: async ({ input, signal }) => {
+        signal.throwIfAborted();
+        return { output: { name: input.name } };
+      },
     });
 
     const result = await registry.invoke({
