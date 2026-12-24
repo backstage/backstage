@@ -10,9 +10,9 @@ entities from GitLab. The entity provider will crawl the GitLab instance and reg
 entities matching the configured paths. This can be useful as an alternative to
 static locations or manually adding things to the catalog.
 
-This provider can also be configured to ingest GitLab data based on [GitLab Webhooks](https://docs.gitlab.com/ee/user/project/integrations/webhooks.html#configure-a-webhook-in-gitlab). The events currently accepted are:
+This provider can also be configured to ingest GitLab data based on [GitLab Webhooks](https://docs.gitlab.com/user/project/integrations/webhooks/#create-a-webhook). The events currently accepted are:
 
-- [`push`](https://docs.gitlab.com/ee/user/project/integrations/webhook_events.html#push-events).
+- [`push`](https://docs.gitlab.com/user/project/integrations/webhook_events/#push-events).
 
 ## Installation
 
@@ -30,10 +30,8 @@ Then add the following to your backend initialization:
 // backend.add(import('@backstage/plugin-events-backend'));
 // optional if you want to use AWS SQS instead of HTTP endpoints to receive external events
 // backend.add(import('@backstage/plugin-events-backend-module-aws-sqs'));
-// optional - event router for gitlab. See: https://backstage.io/docs/integrations/gitlab/events
-// backend.add(eventsModuleGitlabEventRouter);
-// optional - token validator for the gitlab topic
-// backend.add(eventsModuleGitlabWebhook);
+// optional - event router and webhook token validator for gitlab. See: https://backstage.io/docs/integrations/gitlab/events
+// backend.add(import('@backstage/plugin-events-backend-module-gitlab'));
 backend.add(import('@backstage/plugin-catalog-backend-module-gitlab'));
 ```
 
@@ -50,43 +48,11 @@ There are two Prerequisites to use the builtin events support:
 
 #### Configure Webhooks in GitLab
 
-You can either configure group level webhooks or project level webhooks. Refer to the official docs on [how to configure them](https://docs.gitlab.com/user/project/integrations/webhooks/).
-
-The webhook(s) will need to be configured to react to `push` events.
-
-When creating the webhook in GitLab, the "URL" will look something like: `https://<your-instance-name>/api/events/http/gitlab`.
+Create a group-level or project-level webhook in GitLab and enable `push` events. See [GitLab Events — Configuring GitLab Webhooks](./events.md#configuring-gitlab-webhooks) for the webhook URL and secret token settings.
 
 #### Install and Configure GitLab Events Module
 
-In order to use the built-in events support you'll need to install and configure `@backstage/plugin-events-backend-module-gitlab`. This module will route received events from the generic topic `gitlab` to more specific ones based on the event type (e.g., `gitlab.push`). These more specific events are what the builtin events support is expecting.
-
-1. Add the GitLab events package:
-
-   ```bash title="from your Backstage root directory"
-   yarn --cwd packages/backend add @backstage/plugin-events-backend-module-gitlab
-   ```
-
-2. Add the GitLab events module to your Backstage backend:
-
-   ```ts title="in packages/backend/src/index.ts"
-   backend.add(import('@backstage/plugin-events-backend'));
-   /* highlight-add-start */
-   backend.add(import('@backstage/plugin-events-backend-module-gitlab'));
-   /* highlight-add-end */
-   ```
-
-3. Configure the GitLab events module:
-
-   ```yaml title="app-config.yaml"
-   events:
-     modules:
-       gitlab:
-         webhookSecret: ${GITLAB_WEBHOOK_SECRET}
-   ```
-
-Though this last step is technically optional, you'll want to include it to be sure the events being received are from GitLab and not from an external bad actor.
-
-The value of `${GITLAB_WEBHOOK_SECRET}` in this example would be the same that you used when creating the webhook on GitLab.
+Install and configure `@backstage/plugin-events-backend-module-gitlab` as described in [GitLab Events](./events.md). It routes incoming events from the generic `gitlab` topic to more specific topics (such as `gitlab.push`) expected by the discovery provider.
 
 ### Events Setup using HTTP endpoint
 
