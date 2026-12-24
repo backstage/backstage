@@ -19,6 +19,8 @@ import {
   ANNOTATION_ORIGIN_LOCATION,
   stringifyEntityRef,
 } from '@backstage/catalog-model';
+import { ConflictError } from '@backstage/errors';
+import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import { applyDatabaseMigrations } from '../database/migrations';
 import {
@@ -121,6 +123,44 @@ describe.each(databases.eachSupportedId())(
         await expect(() => store.createLocation(spec)).rejects.toThrow(
           new RegExp(`Location ${spec.type}:${spec.target} already exists`),
         );
+      });
+
+      it('keeps one row per target under concurrent registrations', async () => {
+        const { store, knex } = await createLocationStore();
+        const target =
+          'https://github.com/backstage/demo/blob/master/catalog-info.yml';
+        const spec = { type: 'url', target };
+
+        const rejecting = await Promise.allSettled(
+          Array.from({ length: 5 }, () => store.createLocation(spec)),
+        );
+        expect(rejecting.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+        expect(
+          rejecting.flatMap(r => (r.status === 'rejected' ? [r.reason] : [])),
+        ).toEqual(
+          Array(4).fill(
+            new ConflictError(`Location url:${target} already exists`),
+          ),
+        );
+
+        const refreshing = await Promise.all(
+          Array.from({ length: 5 }, () =>
+            store.createLocation(spec, { onConflict: 'refresh' }),
+          ),
+        );
+        const ids = await knex<DbLocationsRow>('locations')
+          .where({ type: 'url' })
+          .pluck('id');
+        expect(ids).toHaveLength(1);
+        expect(refreshing.map(l => l.id)).toEqual(Array(5).fill(ids[0]));
+
+        // Targets are matched exactly, including on MySQL
+        const upper = await store.createLocation({
+          type: 'url',
+          target: target.toUpperCase(),
+        });
+        expect(upper.id).not.toBe(ids[0]);
+        expect(await store.listLocations()).toHaveLength(2);
       });
 
       it('calls apply mutation when adding a new location', async () => {
@@ -453,6 +493,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -515,6 +556,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -568,6 +610,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -635,6 +678,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -681,6 +725,90 @@ describe.each(databases.eachSupportedId())(
         });
       });
 
+      it('creates the rest when a moved-to target is registered concurrently', async () => {
+        const knex = await databases.init(databaseId);
+        await applyDatabaseMigrations(knex);
+        const base = 'https://github.com/backstage/demo/blob/master';
+        const [fromA, fromB, toA, toB] = ['a', 'b', 'c', 'd'].map(
+          folder => `${base}/${folder}/catalog-info.yaml`,
+        );
+
+        // Registers toA from elsewhere right before the bulk insert
+        let raced = false;
+        const racingKnex = new Proxy(knex, {
+          apply(target, thisArg, args) {
+            const query: Knex.QueryBuilder = Reflect.apply(
+              target,
+              thisArg,
+              args,
+            );
+            if (args[0] === 'locations') {
+              const insert = query.insert.bind(query);
+              Object.assign(query, {
+                insert: async (rows: DbLocationsRow | DbLocationsRow[]) => {
+                  if (Array.isArray(rows) && !raced) {
+                    raced = true;
+                    await knex<DbLocationsRow>('locations').insert({
+                      id: uuid(),
+                      type: 'url',
+                      target: toA,
+                      location_entity_ref: 'location:default/competing',
+                    });
+                  }
+                  return insert(rows);
+                },
+              });
+            }
+            return query;
+          },
+        });
+        const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+        const store = new DefaultLocationStore(racingKnex, mockScmEvents, {
+          refresh: true,
+          unregister: true,
+          move: true,
+        });
+        await store.connect(connection);
+        await store.createLocation({ type: 'url', target: fromA });
+        await store.createLocation({ type: 'url', target: fromB });
+        connection.applyMutation.mockClear();
+
+        await subscriber!.onEvents([
+          { type: 'location.moved', fromUrl: fromA, toUrl: toA },
+          { type: 'location.moved', fromUrl: fromB, toUrl: toB },
+        ]);
+
+        expect(raced).toBe(true);
+        await expect(
+          knex<DbLocationsRow>('locations')
+            .where('type', 'url')
+            .orderBy('target', 'asc')
+            .select('target', 'location_entity_ref'),
+        ).resolves.toEqual([
+          { target: toA, location_entity_ref: 'location:default/competing' },
+          {
+            target: toB,
+            location_entity_ref: computeLocationEntityRef('url', toB),
+          },
+        ]);
+        expect(connection.applyMutation).toHaveBeenLastCalledWith({
+          type: 'delta',
+          added: [
+            {
+              entity: expect.objectContaining({
+                spec: { type: 'url', target: toB },
+              }),
+              locationKey: `url:${toB}`,
+            },
+          ],
+          removed: [],
+        });
+        expect(mockScmEvents.markEventActionTaken).toHaveBeenCalledWith({
+          count: 1,
+          action: 'create',
+        });
+      });
+
       it('ignores location.moved for untracked locations', async () => {
         const { store, knex, connection } = await createLocationStore();
         expect(subscriber).not.toBeUndefined();
@@ -710,6 +838,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -757,6 +886,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -819,6 +949,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -872,6 +1003,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -938,6 +1070,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([

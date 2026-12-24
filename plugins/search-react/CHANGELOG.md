@@ -1,5 +1,29 @@
 # @backstage/plugin-search-react
 
+## 1.13.1-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+
+## 1.13.0
+
+### Minor Changes
+
+- 9ab70f5: Search result types can now be registered using the stable `SearchFilterResultTypeBlueprint` export from `@backstage/plugin-search-react`. Existing `/alpha` imports continue to work.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/theme@0.7.5
+  - @backstage/types@1.2.3
+  - @backstage/plugin-search-common@1.2.28
+  - @backstage/core-plugin-api@1.13.1
+
 ## 1.12.1-next.2
 
 ### Patch Changes

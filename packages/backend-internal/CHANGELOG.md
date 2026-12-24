@@ -1,5 +1,19 @@
 # @internal/backend
 
+## 0.0.8-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
+## 0.0.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+
 ## 0.0.7-next.0
 
 ### Patch Changes

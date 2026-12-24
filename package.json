@@ -1,6 +1,6 @@
 {
   "name": "root",
-  "version": "1.58.0-next.2",
+  "version": "1.59.0-next.0",
   "backstage": {
     "cli": {
       "new": {
@@ -129,7 +129,7 @@
     "@backstage/repo-tools": "workspace:*",
     "@changesets/cli": "^2.14.0",
     "@jest/environment-jsdom-abstract": "^30.5.0",
-    "@octokit/rest": "^19.0.3",
+    "@octokit/rest": "^20.1.2",
     "@playwright/test": "^1.32.3",
     "@storybook/addon-a11y": "^10.4.0",
     "@storybook/addon-docs": "^10.4.0",

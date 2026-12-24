@@ -22,6 +22,9 @@ import { createTranslationRef } from '@backstage/core-plugin-api/alpha';
 export const searchTranslationRef = createTranslationRef({
   id: 'search',
   messages: {
+    page: {
+      title: 'Search',
+    },
     searchModal: {
       viewFullResults: 'View Full Results',
     },

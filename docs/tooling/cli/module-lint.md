@@ -4,9 +4,15 @@ title: Lint Module
 description: CLI commands for linting Backstage packages.
 ---
 
-The lint module (`@backstage/cli-module-lint`) runs linting on individual
-packages or across the entire repository. For more on the linting setup, see
-the build system [linting](./02-build-system.md#linting) section.
+The lint module (`@backstage/cli-module-lint`) owns the shared `repo run lint`
+target. The ESLint module (`@backstage/cli-module-eslint`) registers the
+`package lint` and `repo lint` commands, and the Oxlint module
+(`@backstage/cli-module-oxlint`) can take over `package lint` per package.
+Defining the run target separately from the commands keeps the engines from
+having to keep target definitions in sync, and keeps room for a different
+default engine in the future without changing the module wiring for adopters.
+For more on the linting setup, see the build system
+[linting](./02-build-system.md#linting) section.
 
 ## package lint
 

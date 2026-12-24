@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-devtools-backend",
-  "version": "0.5.24-next.0",
+  "version": "0.5.25-next.0",
   "backstage": {
     "role": "backend-plugin",
     "pluginId": "devtools",
@@ -53,9 +53,9 @@
     "@yarnpkg/parsers": "^3.0.0",
     "express": "^4.22.0",
     "express-promise-router": "^4.1.0",
-    "fs-extra": "^11.0.0",
     "lodash": "^4.17.21",
-    "ping": "^0.4.1"
+    "ping": "^0.4.1",
+    "yaml": "^2.0.0"
   },
   "devDependencies": {
     "@backstage/backend-defaults": "workspace:^",

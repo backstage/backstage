@@ -1,5 +1,30 @@
 # @backstage/plugin-notifications
 
+## 0.6.4-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-home-react@0.1.46-next.0
+
+## 0.6.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/theme@0.7.5
+  - @backstage/plugin-home-react@0.1.45
+  - @backstage/plugin-signals-react@0.0.29
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-notifications-common@0.2.7
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.6.3-next.2
 
 ### Patch Changes

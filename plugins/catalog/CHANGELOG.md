@@ -1,5 +1,59 @@
 # @backstage/plugin-catalog
 
+## 2.2.1-next.0
+
+### Patch Changes
+
+- 83be4bf: Added the `entity-card:catalog/dependency-of-components` entity card to the new frontend system, so component entity pages can show which components depend on them.
+- d86adf0: The default entity page layout now displays legacy `summary` cards alongside regular content cards in their original order, without a separate horizontal row or console warning.
+- a8b47e0: Fixed entity pages that repeated the same catalog requests several times while loading. Asynchronous `EntitySwitch` conditions, such as the check for processing errors, now run once per page load.
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- af08e22: In the new frontend system, page titles and sub-page tab titles can now be translated through the plugin's translation ref. Titles set in app configuration still take precedence in the default language.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+  - @backstage/plugin-search-react@1.13.1-next.0
+  - @backstage/core-compat-api@0.6.2-next.0
+  - @backstage/plugin-techdocs-react@1.5.2-next.0
+
+## 2.2.0
+
+### Minor Changes
+
+- a96f5f1: Custom Catalog exporters can now use the stable `CatalogExportConfigBlueprint` export from `@backstage/plugin-catalog`.
+
+  **BREAKING ALPHA**: The Catalog page now accepts export configuration only from the Catalog plugin and its frontend modules. If your extension is registered under another plugin ID, move it into a frontend module with `pluginId: 'catalog'`.
+
+### Patch Changes
+
+- 4bb0d5f: Removed the unnecessary Material UI v5 utility dependency from legacy catalog table action labels, preserving their accessibility using Material UI v4.
+- abac256: Fixed `CatalogTable` remounting every row on each re-render, which made the table flicker when starring an entity. Rows now get a stable `id` based on the entity ref.
+- ac76a9a: Fixed configured entity content titles being ignored when English (`en`) is selected. Other languages continue to use translations and their usual fallbacks.
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- 629e6fc: Fixed an issue where `<EntitySwitch>` with async conditions, such as `hasCatalogProcessingErrors`, could repeatedly call the catalog and leave the page stuck in a loading state. Conditions are now only evaluated again when the entity or the conditions themselves change, not on every re-render of the parent. When the entity is refreshed, the current content stays visible while async conditions are evaluated again, rather than being unmounted.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/catalog-model@1.10.4
+  - @backstage/plugin-scaffolder-common@2.4.1
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/integration-react@1.3.1
+  - @backstage/theme@0.7.5
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/catalog-client@1.16.5
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-search-common@1.2.28
+  - @backstage/plugin-techdocs-common@0.1.4
+  - @backstage/plugin-search-react@1.13.0
+  - @backstage/core-compat-api@0.6.1
+  - @backstage/core-plugin-api@1.13.1
+  - @backstage/plugin-techdocs-react@1.5.1
+
 ## 2.1.1-next.2
 
 ### Patch Changes

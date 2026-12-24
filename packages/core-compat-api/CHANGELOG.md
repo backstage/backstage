@@ -1,5 +1,26 @@
 # @backstage/core-compat-api
 
+## 0.6.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/frontend-adapter-react-router-v6@0.2.1
+  - @backstage/core-plugin-api@1.13.1
+  - @backstage/plugin-app-react@0.3.1
+
 ## 0.6.1-next.1
 
 ### Patch Changes

@@ -15,6 +15,8 @@
  */
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import fs from 'fs-extra';
+import { buildPackage, Output } from '../builder';
 import npmPackList from 'npm-packlist';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import {
@@ -50,6 +52,53 @@ describe('productionPack', () => {
     $schema: 'http://json-schema.org/draft-07/schema#',
     ...configSchema,
   };
+
+  it.each([
+    'src/index.tsx',
+    'src/plugin.ts',
+    'src/plugin.js',
+    'src/plugin.jsx',
+  ])(
+    'builds and packs %s as the root entry without adding exports',
+    async main => {
+      const packageDir = mockDir.resolve('package');
+      const manifest = {
+        name: 'test-package',
+        version: '1.0.0',
+        main,
+        types: main,
+        files: ['dist'],
+      };
+      mockDir.setContent({
+        'package/package.json': JSON.stringify(manifest),
+        [`package/${main}`]: 'export const value = 42;',
+        [`dist-types/package/${main.replace(/\.[^.]+$/, '.d.ts')}`]:
+          'export declare const value: number;',
+      });
+      await buildPackage({
+        targetDir: packageDir,
+        packageJson: manifest,
+        outputs: new Set([Output.cjs, Output.esm, Output.types]),
+        workspacePackages: [],
+      });
+      await productionPack({
+        packageDir,
+        targetDir: mockDir.resolve('target'),
+      });
+      const packed = await fs.readJson(mockDir.resolve('target/package.json'));
+      expect(packed).toMatchObject({
+        main: './dist/index.cjs.js',
+        module: './dist/index.esm.js',
+        types: './dist/index.d.ts',
+      });
+      expect(packed.exports).toBeUndefined();
+      for (const file of [packed.main, packed.module, packed.types]) {
+        expect(
+          await fs.readFile(mockDir.resolve('target', file), 'utf8'),
+        ).toContain('value');
+      }
+    },
+  );
 
   it('should replace TypeScript schemas in dist packages', async () => {
     mockDir.setContent({
@@ -204,6 +253,33 @@ describe('productionPack', () => {
     expect(read('target-backend').engines).toEqual({
       node: '^24.15.0 || >=26.13.0',
     });
+
+    // The root is the one of the Backstage installation, which can be a
+    // subdirectory of the workspace
+    mockDir.addContent({
+      'apps/backstage/package.json': JSON.stringify({
+        name: 'installation',
+        engines: { node: '^26.13.0' },
+      }),
+      'apps/backstage/plugins/nested/package.json': JSON.stringify({
+        name: 'nested',
+        version: '1.0.0',
+      }),
+    });
+    overrideTargetPaths({
+      dir: mockDir.resolve('apps/backstage/plugins/nested'),
+      workspaceRootDir: mockDir.path,
+      installationRootDir: mockDir.resolve('apps/backstage'),
+    });
+    try {
+      await productionPack({
+        packageDir: mockDir.resolve('apps/backstage/plugins/nested'),
+        targetDir: mockDir.resolve('target-nested'),
+      });
+    } finally {
+      overrideTargetPaths(mockDir.path);
+    }
+    expect(read('target-nested').engines).toEqual({ node: '>=26.13.0' });
   });
 
   it('should restore TypeScript schemas after packing for publishing', async () => {

@@ -1,5 +1,24 @@
 # @backstage/plugin-auth-react
 
+## 0.1.35-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+
+## 0.1.34
+
+### Patch Changes
+
+- 54bc2c7: The retry button that `CookieAuthRefreshProvider` shows when a cookie refresh fails now uses Backstage UI. The package no longer depends on Material UI.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/errors@1.4.1
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.1.34-next.1
 
 ### Patch Changes

@@ -24,6 +24,9 @@ import { createTranslationRef } from '@backstage/frontend-plugin-api';
 export const homeTranslationRef = createTranslationRef({
   id: 'home',
   messages: {
+    page: {
+      title: 'Home',
+    },
     addWidgetDialog: {
       title: 'Add new widget to dashboard',
       noAvailableWidgets:

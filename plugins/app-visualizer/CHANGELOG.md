@@ -1,5 +1,24 @@
 # @backstage/plugin-app-visualizer
 
+## 0.2.12-next.0
+
+### Patch Changes
+
+- af08e22: Added `appVisualizerTranslationRef`. The visualizer page title and its tab titles can now be translated.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+
+## 0.2.11
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.2.11-next.1
 
 ### Patch Changes

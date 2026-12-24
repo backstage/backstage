@@ -36,6 +36,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     updateProcessedEntityErrors: jest.fn(),
     updateEntityCache: jest.fn(),
     listParents: jest.fn(),
+    hasMissingEntities: jest.fn(),
     setRefreshKeys: jest.fn(),
   } as unknown as jest.Mocked<DefaultProcessingDatabase>;
   const orchestrator: jest.Mocked<CatalogProcessingOrchestrator> = {
@@ -48,6 +49,10 @@ describe('DefaultCatalogProcessingEngine', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    db.listParents.mockResolvedValue({
+      entityRefs: [],
+      unreferencedRefs: new Set(),
+    });
   });
 
   it('should process stuff', async () => {
@@ -100,7 +105,6 @@ describe('DefaultCatalogProcessingEngine', () => {
           },
         ],
       });
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.updateProcessedEntity.mockResolvedValue({
       relationsChange: { deleted: [], inserted: [] },
     });
@@ -178,7 +182,6 @@ describe('DefaultCatalogProcessingEngine', () => {
           },
         ],
       });
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.updateProcessedEntity.mockImplementation(async () => ({
       relationsChange: { deleted: [], inserted: [] },
     }));
@@ -297,7 +300,6 @@ describe('DefaultCatalogProcessingEngine', () => {
       metrics: metricsServiceMock.mock(),
     });
     db.transaction.mockImplementation(cb => cb((() => {}) as any));
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     const relation = (source: string) => ({
       source_entity_ref: source,
       target_entity_ref: 'location:default/test',
@@ -412,7 +414,6 @@ describe('DefaultCatalogProcessingEngine', () => {
 
     db.transaction.mockImplementation(cb => cb((() => {}) as any));
 
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.getProcessableEntities
       .mockResolvedValueOnce({
         items: [{ ...refreshState, resultHash: 'NOT RIGHT' }],
@@ -446,6 +447,7 @@ describe('DefaultCatalogProcessingEngine', () => {
       expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1);
       expect(db.updateEntityCache).toHaveBeenCalledTimes(1);
       expect(db.listParents).toHaveBeenCalledTimes(2);
+      expect(db.hasMissingEntities).not.toHaveBeenCalled();
       expect(mockMarkForStitching).toHaveBeenCalledTimes(1);
     });
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
@@ -500,7 +502,6 @@ describe('DefaultCatalogProcessingEngine', () => {
         items: [refreshState],
       })
       .mockResolvedValue({ items: [] });
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.updateProcessedEntity.mockImplementation(async () => ({
       relationsChange: { deleted: [], inserted: [] },
     }));
@@ -570,7 +571,6 @@ describe('DefaultCatalogProcessingEngine', () => {
       lastDiscoveryAt: DateTime.now(),
     };
 
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.getProcessableEntities
       .mockResolvedValueOnce({
         items: [processableEntity],
@@ -701,7 +701,6 @@ describe('DefaultCatalogProcessingEngine', () => {
       lastDiscoveryAt: DateTime.now(),
     };
 
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.getProcessableEntities
       .mockResolvedValueOnce({
         items: [processableEntity],
@@ -823,7 +822,6 @@ describe('DefaultCatalogProcessingEngine', () => {
       lastDiscoveryAt: DateTime.now(),
     };
 
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.getProcessableEntities.mockResolvedValueOnce({
       items: [processableEntity],
     });
@@ -893,7 +891,6 @@ describe('DefaultCatalogProcessingEngine', () => {
       lastDiscoveryAt: DateTime.now(),
     };
 
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.getProcessableEntities.mockResolvedValueOnce({
       items: [processableEntity],
     });
@@ -977,7 +974,6 @@ describe('DefaultCatalogProcessingEngine', () => {
       lastDiscoveryAt: DateTime.now(),
     };
 
-    db.listParents.mockResolvedValue({ entityRefs: [] });
     db.getProcessableEntities.mockResolvedValueOnce({
       items: [processableEntity],
     });

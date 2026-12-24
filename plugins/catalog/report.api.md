@@ -19,6 +19,8 @@ import { EntityOwnerPickerProps } from '@backstage/plugin-catalog-react';
 import { EntityPresentationApi } from '@backstage/plugin-catalog-react';
 import { EntityRefPresentation } from '@backstage/plugin-catalog-react';
 import { EntityRefPresentationSnapshot } from '@backstage/plugin-catalog-react';
+import { ExtensionBlueprint } from '@backstage/frontend-plugin-api';
+import { ExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { ExternalRouteRef } from '@backstage/core-plugin-api';
 import { HumanDuration } from '@backstage/types';
 import { IconComponent } from '@backstage/core-plugin-api';
@@ -80,6 +82,31 @@ export type Breakpoint = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 // @public (undocumented)
 export const CatalogEntityPage: () => JSX.Element;
+
+// @public
+export const CatalogExportConfigBlueprint: ExtensionBlueprint<{
+  kind: 'catalog-export-config';
+  params: {
+    exporters?: CatalogExportSettings['exporters'];
+    columns?: CatalogExportSettings['columns'];
+    onSuccess?: CatalogExportSettings['onSuccess'];
+    onError?: CatalogExportSettings['onError'];
+  };
+  output: ExtensionDataRef<
+    {
+      exporters?: CatalogExportSettings['exporters'];
+      columns?: CatalogExportSettings['columns'];
+      onSuccess?: CatalogExportSettings['onSuccess'];
+      onError?: CatalogExportSettings['onError'];
+    },
+    'catalog.export-customization',
+    {}
+  >;
+  inputs: {};
+  config: {};
+  configInput: {};
+  dataRefs: never;
+}>;
 
 // @public
 export type CatalogExporter = (options: {
@@ -182,8 +209,7 @@ export interface CatalogSearchResultListItemProps {
 }
 
 // @public
-export const CatalogTable: {
-  (props: CatalogTableProps): JSX_2.Element;
+export const CatalogTable: ((props: CatalogTableProps) => JSX_2.Element) & {
   columns: Readonly<{
     createNameColumn(options?: {
       defaultKind?: string;
@@ -255,6 +281,7 @@ export type CatalogTableToolbarClassKey = 'root' | 'text';
 export const catalogTranslationRef: TranslationRef<
   'catalog',
   {
+    readonly 'page.title': 'Catalog';
     readonly 'deleteEntity.description': 'This entity is not referenced by any location and is therefore not receiving updates.';
     readonly 'deleteEntity.cancelButtonTitle': 'Cancel';
     readonly 'deleteEntity.deleteButtonTitle': 'Delete';
@@ -549,7 +576,7 @@ export const EntityHasSystemsCard: (
 ) => JSX.Element;
 
 // @public (undocumented)
-export const EntityLabelsCard: (props: EntityLabelsCardProps) => JSX_2.Element;
+export const EntityLabelsCard: (props: EntityLabelsCardProps) => JSX.Element;
 
 // @public (undocumented)
 export interface EntityLabelsCardProps {
@@ -561,8 +588,7 @@ export interface EntityLabelsCardProps {
 export type EntityLabelsEmptyStateClassKey = 'code';
 
 // @public
-export const EntityLayout: {
-  (props: EntityLayoutProps): JSX_2.Element;
+export const EntityLayout: ((props: EntityLayoutProps) => JSX_2.Element) & {
   Route: (props: EntityLayoutRouteProps) => null;
 };
 
@@ -598,7 +624,7 @@ export type EntityLayoutRouteProps = {
 };
 
 // @public (undocumented)
-export const EntityLinksCard: (props: EntityLinksCardProps) => JSX_2.Element;
+export const EntityLinksCard: (props: EntityLinksCardProps) => JSX.Element;
 
 // @public (undocumented)
 export interface EntityLinksCardProps {
@@ -630,9 +656,8 @@ export function EntityProcessingErrorsPanel(): JSX_2.Element | null;
 export function EntityRelationWarning(): JSX_2.Element | null;
 
 // @public (undocumented)
-export const EntitySwitch: {
-  (props: EntitySwitchProps): JSX.Element;
-  Case: (_props: EntitySwitchCaseProps) => null;
+export const EntitySwitch: ((props: EntitySwitchProps) => JSX.Element) & {
+  Case: (props: EntitySwitchCaseProps) => null;
 };
 
 // @public (undocumented)

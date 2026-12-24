@@ -16,7 +16,7 @@
 
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { useAsyncEntity } from '@backstage/plugin-catalog-react';
-import { ReactNode, ReactElement, useMemo, useRef } from 'react';
+import { ReactNode, ReactElement, useEffect, useMemo, useRef } from 'react';
 import {
   attachComponentData,
   useApiHolder,
@@ -36,21 +36,31 @@ export interface EntitySwitchCaseProps {
   children: ReactNode;
 }
 
-const EntitySwitchCaseComponent = (_props: EntitySwitchCaseProps) => null;
+const EntitySwitchCaseComponent: (props: EntitySwitchCaseProps) => null = (
+  _props: EntitySwitchCaseProps,
+) => null;
 
 attachComponentData(EntitySwitchCaseComponent, ENTITY_SWITCH_KEY, true);
 
+type EntitySwitchCondition = NonNullable<EntitySwitchCaseProps['if']>;
+
 interface EntitySwitchCase {
-  if?: (
-    entity: Entity,
-    context: { apis: ApiHolder },
-  ) => boolean | Promise<boolean>;
+  if?: EntitySwitchCondition;
   children: JSX.Element;
 }
 
 // The outcome of evaluating each case, where `undefined` marks a default case
 type CaseOutcome = boolean | Promise<boolean> | undefined;
 type CaseMatch = boolean | undefined;
+
+// React discards renders that aren't committed, along with everything memoized in
+// them, for example each time a sibling suspends while the page loads. Pending
+// outcomes are kept here until the commit, so that every new attempt doesn't
+// evaluate the condition, and repeat its requests.
+const uncommittedOutcomes = new WeakMap<
+  EntitySwitchCondition,
+  WeakMap<Entity, { apis: ApiHolder; outcome: Promise<boolean> }>
+>();
 
 /**
  * Props for the {@link EntitySwitch} component.
@@ -62,57 +72,71 @@ export interface EntitySwitchProps {
 }
 
 /** @public */
-export const EntitySwitch = (props: EntitySwitchProps) => {
-  const { entity, loading } = useAsyncEntity();
-  const apis = useApiHolder();
+export const EntitySwitch = Object.assign(
+  (props: EntitySwitchProps) => {
+    const { entity, loading } = useAsyncEntity();
+    const apis = useApiHolder();
 
-  const cases = useElementFilter(props.children, collection =>
-    collection
-      .selectByComponentData({
-        key: ENTITY_SWITCH_KEY,
-        withStrictError: 'Child of EntitySwitch is not an EntitySwitch.Case',
-      })
-      .getElements()
-      .map((element: ReactElement) => element.props as EntitySwitchCase),
-  );
-
-  // The children are new elements on every parent render, so the conditions
-  // are only evaluated again when their actual inputs change.
-  const conditions = useShallowStableArray(cases.map(c => c.if));
-  const outcomes = useMemo((): CaseOutcome[] | undefined => {
-    if (loading && !entity) {
-      return undefined;
-    }
-    return conditions.map(condition => {
-      if (!entity) {
-        return condition === undefined;
-      }
-      return condition?.(entity, { apis });
-    });
-  }, [conditions, entity, loading, apis]);
-
-  if (!outcomes) {
-    return <></>;
-  }
-
-  if (outcomes.some(isPromiseLike)) {
-    return (
-      <AsyncEntitySwitch
-        // Reset any previously resolved matches when switching entity
-        key={entity ? stringifyEntityRef(entity) : undefined}
-        cases={cases}
-        outcomes={outcomes}
-        renderMultipleMatches={props.renderMultipleMatches}
-      />
+    const cases = useElementFilter(props.children, collection =>
+      collection
+        .selectByComponentData({
+          key: ENTITY_SWITCH_KEY,
+          withStrictError: 'Child of EntitySwitch is not an EntitySwitch.Case',
+        })
+        .getElements()
+        .map((element: ReactElement) => element.props as EntitySwitchCase),
     );
-  }
 
-  return selectChildren(
-    cases,
-    outcomes as CaseMatch[],
-    props.renderMultipleMatches,
-  );
-};
+    // The children are new elements on every parent render, so the conditions
+    // are only evaluated again when their actual inputs change.
+    const conditions = useShallowStableArray(cases.map(c => c.if));
+    const outcomes = useMemo((): CaseOutcome[] | undefined => {
+      if (loading && !entity) {
+        return undefined;
+      }
+      return conditions.map(condition => {
+        if (!entity) {
+          return condition === undefined;
+        }
+        return condition && evaluateCondition(condition, entity, apis);
+      });
+    }, [conditions, entity, loading, apis]);
+
+    // Once the render is committed, React keeps the memoized outcomes
+    useEffect(() => {
+      if (entity) {
+        conditions.forEach(
+          c => c && uncommittedOutcomes.get(c)?.delete(entity),
+        );
+      }
+    }, [conditions, entity, outcomes]);
+
+    if (!outcomes) {
+      return <></>;
+    }
+
+    if (outcomes.some(isPromiseLike)) {
+      return (
+        <AsyncEntitySwitch
+          // Reset any previously resolved matches when switching entity
+          key={entity ? stringifyEntityRef(entity) : undefined}
+          cases={cases}
+          outcomes={outcomes}
+          renderMultipleMatches={props.renderMultipleMatches}
+        />
+      );
+    }
+
+    return selectChildren(
+      cases,
+      outcomes as CaseMatch[],
+      props.renderMultipleMatches,
+    );
+  },
+  {
+    Case: EntitySwitchCaseComponent,
+  },
+);
 
 function AsyncEntitySwitch({
   cases,
@@ -168,6 +192,31 @@ function selectChildren(
   return cases.filter((_, i) => matches[i] === undefined)[0]?.children ?? null;
 }
 
+function evaluateCondition(
+  condition: EntitySwitchCondition,
+  entity: Entity,
+  apis: ApiHolder,
+): boolean | Promise<boolean> {
+  const outcomes = uncommittedOutcomes.get(condition) ?? new WeakMap();
+  const existing = outcomes.get(entity);
+  if (existing?.apis === apis) {
+    return existing.outcome;
+  }
+
+  const outcome = condition(entity, { apis });
+  if (isPromiseLike(outcome)) {
+    outcomes.set(entity, { apis, outcome });
+    uncommittedOutcomes.set(condition, outcomes);
+    // Let the next attempt try again if the condition failed
+    outcome.then(undefined, () => {
+      if (outcomes.get(entity)?.outcome === outcome) {
+        outcomes.delete(entity);
+      }
+    });
+  }
+  return outcome;
+}
+
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
   return (
     typeof value === 'object' &&
@@ -188,5 +237,3 @@ function useShallowStableArray<T>(array: T[]): T[] {
   }
   return ref.current;
 }
-
-EntitySwitch.Case = EntitySwitchCaseComponent;

@@ -112,11 +112,13 @@ AS $function$
 | `id`                  | `uuid`              | false    | -          | -       |
 | `location_entity_ref` | `character varying` | false    | 255        | -       |
 | `target`              | `text`              | false    | -          | -       |
+| `target_hash`         | `text`              | true     | -          | -       |
 | `type`                | `character varying` | false    | 255        | -       |
 
 ### Indices
 
 - `locations_pkey` (`id`) unique primary
+- `locations_type_target_uniq` (`type`, `target_hash`) unique
 
 ## Table `refresh_keys`
 

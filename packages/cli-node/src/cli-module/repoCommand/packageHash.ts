@@ -18,7 +18,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { runOutput } from '@backstage/cli-common';
-import type { Lockfile, PackageGraph } from '../../monorepo';
+import type { PackageGraph } from '../../monorepo';
+import type { PackageManagerLockfile } from '../../pacman';
 import type { SelectedPackage } from './types';
 
 /** Bump when the way hashes are calculated changes */
@@ -53,7 +54,7 @@ const defaultDeps: PackageHasherDeps = {
  */
 export function createPackageHasher(options: {
   graph: PackageGraph;
-  lockfile: Lockfile;
+  lockfile: PackageManagerLockfile;
   /** Files outside of the packages that affect all of them, for example the root package.json */
   sharedFiles?: string[];
   /** Directories whose files never count as package inputs, such as the success cache */

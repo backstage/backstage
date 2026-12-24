@@ -20,6 +20,7 @@ export class DefaultEventsService implements EventsService {
     logger: LoggerService;
     config?: RootConfigService;
     useEventBus?: EventBusMode;
+    instanceId?: string;
   }): DefaultEventsService;
   forPlugin(
     pluginId: string,
@@ -99,6 +100,7 @@ export const eventsServiceRef: ServiceRef<EventsService, 'plugin', 'singleton'>;
 // @public (undocumented)
 export type EventsServiceSubscribeOptions = {
   id: string;
+  instances?: 'one' | 'all';
   topics: string[];
   onEvent: EventsServiceEventHandler;
 };

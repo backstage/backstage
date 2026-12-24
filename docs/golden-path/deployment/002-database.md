@@ -9,9 +9,8 @@ Audience: Admins
 
 ## Summary
 
-During local development, Backstage uses SQLite as a fast in-memory database.
-SQLite does not persist data across restarts and is not designed for
-multi-instance deployments, so you need a dedicated database for production.
+A generated app uses a temporary PostgreSQL database during local development.
+For production, configure a dedicated server so your data persists across deployments.
 
 By the end of this page, you will have PostgreSQL configured as your Backstage
 database.

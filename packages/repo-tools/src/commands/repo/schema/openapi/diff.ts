@@ -16,16 +16,25 @@
 import { PackageGraph } from '@backstage/cli-node';
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
 import { OptionValues } from 'commander';
-import { exec } from '../../../../lib/exec';
-import { targetPaths } from '@backstage/cli-common';
+import { SignalError, targetPaths } from '@backstage/cli-common';
+import { runOutputWithStderr } from '../../../../lib/runOutputWithStderr';
 import {
   DEFAULT_BASE_REF,
   YAML_SCHEMA_PATH,
 } from '../../../../lib/openapi/constants';
 import { ensureOasdiffInstalled } from '../../../util';
 import chalk from 'chalk';
-import { relative as relativePath, join, sep, posix } from 'node:path';
+import {
+  relative as relativePath,
+  resolve as resolvePath,
+  join,
+  sep,
+  posix,
+} from 'node:path';
 import { pathExists } from 'fs-extra';
+
+// Output is parsed or printed as-is, so don't let run() force colors
+const noColor = { env: { FORCE_COLOR: undefined } };
 
 export async function command(opts: OptionValues) {
   await ensureOasdiffInstalled();
@@ -34,22 +43,22 @@ export async function command(opts: OptionValues) {
 
   let since = '';
   if (opts.since) {
-    const { stdout: sinceRaw } = await exec('git', ['rev-parse', opts.since]);
-    since = sinceRaw.toString().trim();
-    const { stdout: changedFilesRaw } = await exec('git', [
-      'diff',
-      '--name-only',
-      since,
-    ]);
-    const changedFiles = changedFilesRaw.toString().trim();
+    since = await runOutputWithStderr(
+      ['git', 'rev-parse', opts.since],
+      noColor,
+    );
+    const changedFiles = await runOutputWithStderr(
+      ['git', 'diff', '--name-only', '--relative', since],
+      { cwd: targetPaths.installationRootDir, ...noColor },
+    );
 
     const changedOpenApiSpecs = changedFiles
       .split('\n')
       .filter(e => e.endsWith(YAML_SCHEMA_PATH))
-      .map(e => targetPaths.resolve(e));
+      .map(e => resolvePath(targetPaths.installationRootDir, e));
 
     packages = packages.filter(pkg =>
-      changedOpenApiSpecs.some(e => e.startsWith(`${pkg.dir}/`)),
+      changedOpenApiSpecs.some(e => e.startsWith(`${pkg.dir}${sep}`)),
     );
   }
 
@@ -66,8 +75,12 @@ export async function command(opts: OptionValues) {
     return;
   }
 
-  const { stdout: currentSha } = await exec('git', ['rev-parse', 'HEAD']);
-  const sha = currentSha.toString().trim();
+  // Git refs use paths relative to the repository, even for nested installations.
+  const gitPrefix = await runOutputWithStderr(
+    ['git', 'rev-parse', '--show-prefix'],
+    { cwd: targetPaths.installationRootDir, ...noColor },
+  );
+  const sha = await runOutputWithStderr(['git', 'rev-parse', 'HEAD'], noColor);
 
   console.log(`### Summary for commit (${sha})\n`);
 
@@ -80,19 +93,22 @@ export async function command(opts: OptionValues) {
 
   for (const pkg of packagesWithSpecs) {
     const specPath = join(pkg.dir, YAML_SCHEMA_PATH);
-    const relativeSpecPath = relativePath(targetPaths.rootDir, specPath)
+    const relativeSpecPath = relativePath(
+      targetPaths.installationRootDir,
+      specPath,
+    )
       .split(sep)
       .join(posix.sep);
-    const pkgName = relativePath(targetPaths.rootDir, pkg.dir)
+    const pkgName = relativePath(targetPaths.installationRootDir, pkg.dir)
       .split(sep)
       .join(posix.sep);
     const baseRef = since || DEFAULT_BASE_REF;
-    const baseSpec = `${baseRef}:${relativeSpecPath}`;
+    const baseSpec = `${baseRef}:${gitPrefix}${relativeSpecPath}`;
 
     try {
-      const { stdout } = await exec(
-        'oasdiff',
+      const output = await runOutputWithStderr(
         [
+          'oasdiff',
           'changelog',
           baseSpec,
           relativeSpecPath,
@@ -101,15 +117,18 @@ export async function command(opts: OptionValues) {
           '--template',
           templatePath,
         ],
-        { cwd: targetPaths.rootDir },
+        { cwd: targetPaths.installationRootDir, ...noColor },
       );
-      const output = stdout.toString().trim();
       if (output) {
         console.log(`## ${pkgName}\n`);
         console.log(output);
         console.log();
       }
     } catch (err) {
+      // An interrupted run must stop the command, not move on to the next package.
+      if (err instanceof SignalError) {
+        throw err;
+      }
       hasFailures = true;
       console.log(`## ${pkgName}\n`);
       console.error(

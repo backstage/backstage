@@ -22,6 +22,7 @@ import {
   SubPageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import { RiEyeLine } from '@remixicon/react';
+import { appVisualizerTranslationRef } from './translation';
 
 const rootRouteRef = createRouteRef();
 
@@ -29,7 +30,7 @@ const appVisualizerPage = PageBlueprint.make({
   params: {
     path: '/visualizer',
     routeRef: rootRouteRef,
-    title: 'Visualizer',
+    title: appVisualizerTranslationRef('page.title'),
     icon: <RiEyeLine />,
   },
 });
@@ -43,7 +44,7 @@ const appVisualizerTreePage = SubPageBlueprint.make({
   params: {
     path: 'tree',
     routeRef: treeRouteRef,
-    title: 'Tree',
+    title: appVisualizerTranslationRef('treeTab.title'),
     loader: () =>
       import('./components/AppVisualizerPage/TreeVisualizer').then(m => (
         <m.TreeVisualizer />
@@ -55,7 +56,7 @@ const appVisualizerDetailedPage = SubPageBlueprint.make({
   params: {
     path: 'details',
     routeRef: detailedRouteRef,
-    title: 'Detailed',
+    title: appVisualizerTranslationRef('detailedTab.title'),
     loader: () =>
       import('./components/AppVisualizerPage/DetailedVisualizer').then(m => (
         <m.DetailedVisualizer />
@@ -67,7 +68,7 @@ const appVisualizerTextPage = SubPageBlueprint.make({
   params: {
     path: 'text',
     routeRef: textRouteRef,
-    title: 'Text',
+    title: appVisualizerTranslationRef('textTab.title'),
     loader: () =>
       import('./components/AppVisualizerPage/TextVisualizer').then(m => (
         <m.TextVisualizer />

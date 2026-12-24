@@ -155,7 +155,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
       const taskId = this.getTaskId();
       return schedule.run({
         id: taskId,
-        fn: async () => {
+        fn: async signal => {
           const logger = this.logger.child({
             class: BitbucketCloudEntityProvider.prototype.constructor.name,
             taskId,
@@ -163,8 +163,11 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
           });
 
           try {
-            await this.refresh(logger);
+            await this.refreshWithSignal(logger, signal);
           } catch (error) {
+            if (signal.aborted) {
+              throw error;
+            }
             logger.error(
               `${this.getProviderName()} refresh failed, ${error}`,
               error,
@@ -208,15 +211,20 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
   }
 
   async refresh(logger: LoggerService) {
+    await this.refreshWithSignal(logger);
+  }
+
+  private async refreshWithSignal(logger: LoggerService, signal?: AbortSignal) {
     if (!this.connection) {
       throw new Error('Not initialized');
     }
 
     logger.info('Discovering catalog files in Bitbucket Cloud repositories');
 
-    const targets = await this.findCatalogFiles();
+    const targets = await this.findCatalogFiles(undefined, signal);
     const entities = this.toDeferredEntities(targets);
 
+    signal?.throwIfAborted();
     await this.connection.applyMutation({
       type: 'full',
       entities: entities,
@@ -365,24 +373,26 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
   private async findCatalogFiles(
     repoSlug?: string,
+    signal?: AbortSignal,
   ): Promise<IngestionTarget[]> {
     // The code search results do not hold the main branch and the project of
     // a repository. Load them from the repository list instead, and only
     // search projects that still have a repository after `filters`.
-    const repositories = (await this.findRepositories(repoSlug)).filter(
+    const repositories = (await this.findRepositories(repoSlug, signal)).filter(
       repository => this.matchesFilters(repository),
     );
 
     // A rejected workspace search stays rejected for the cooldown. Scheduled
     // refreshes and repo:push / repo:updated events skip the failing request.
     if (Date.now() < this.codeSearchUnavailableUntil) {
-      return this.findCatalogFilesBySource(repositories);
+      return this.findCatalogFilesBySource(repositories, signal);
     }
 
     try {
       const targets = await this.findCatalogFilesByCodeSearch(
         repositories,
         repoSlug,
+        signal,
       );
       this.codeSearchUnavailableUntil = 0;
       this.codeSearchUnavailableWarned = false;
@@ -410,13 +420,14 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
         this.logger.warn(message);
         this.codeSearchUnavailableWarned = true;
       }
-      return this.findCatalogFilesBySource(repositories);
+      return this.findCatalogFilesBySource(repositories, signal);
     }
   }
 
   private async findCatalogFilesByCodeSearch(
     repositories: Models.Repository[],
     repoSlug?: string,
+    signal?: AbortSignal,
   ): Promise<IngestionTarget[]> {
     const workspace = this.config.workspace;
     const repositoriesByProject = new Map<string, Models.Repository[]>();
@@ -433,6 +444,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
     let results: IngestionTarget[] = [];
     for (const [projectKey, projectRepositories] of repositoriesByProject) {
+      signal?.throwIfAborted();
       const scopeFilter: CodeSearch.Filter = repoSlug
         ? { attribute: 'repository', eq: repoSlug }
         : { attribute: 'project', eq: projectKey };
@@ -440,6 +452,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
         workspace,
         { and: [pathFilter, scopeFilter] },
         projectRepositories,
+        signal,
       );
       results = results.concat(result);
     }
@@ -449,6 +462,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
   private async findCatalogFilesBySource(
     repositories: Models.Repository[],
+    signal?: AbortSignal,
   ): Promise<IngestionTarget[]> {
     const pattern = BitbucketCloudEntityProvider.toPathPattern(
       this.config.catalogPath,
@@ -460,7 +474,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
       repositories,
       SOURCE_REPOSITORY_CONCURRENCY,
       repository =>
-        this.catalogTargetsInRepository(repository, pattern, exactFile),
+        this.catalogTargetsInRepository(repository, pattern, exactFile, signal),
     );
     return located.flat();
   }
@@ -469,26 +483,30 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
     repository: Models.Repository,
     pattern: RegExp,
     exactFile: string | undefined,
+    signal?: AbortSignal,
   ): Promise<IngestionTarget[]> {
+    signal?.throwIfAborted();
     const slug = repository.slug;
     const repoUrl = repository.links?.html?.href;
     if (!slug || !repoUrl) {
       return [];
     }
-    const commit = await this.resolveSourceCommit(repository, slug);
+    const commit = await this.resolveSourceCommit(repository, slug, signal);
     if (!commit) {
       return [];
     }
     let paths: string[];
     if (!exactFile) {
-      paths = await this.matchingSourcePaths(slug, commit, pattern);
+      paths = await this.matchingSourcePaths(slug, commit, pattern, signal);
     } else if (
-      await this.client.repositorySourceFileExists(
-        this.config.workspace,
-        slug,
-        commit,
-        exactFile,
-      )
+      await this.client
+        .withSignal(signal)
+        .repositorySourceFileExists(
+          this.config.workspace,
+          slug,
+          commit,
+          exactFile,
+        )
     ) {
       paths = [exactFile];
     } else {
@@ -513,6 +531,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
   private async resolveSourceCommit(
     repository: Models.Repository,
     slug: string,
+    signal?: AbortSignal,
   ): Promise<string | undefined> {
     const hash = repository.mainbranch?.target?.hash;
     if (hash) {
@@ -526,6 +545,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
     const q = `name="${branch}"`;
     const fields = 'next,values.name,values.target.hash';
     for await (const listed of this.client
+      .withSignal(signal)
       .listBranchesByRepository(slug, this.config.workspace, { q, fields })
       .iterateResults()) {
       if (listed.name === branch) {
@@ -539,6 +559,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
     repoSlug: string,
     commit: string,
     pattern: RegExp,
+    signal?: AbortSignal,
   ): Promise<string[]> {
     const matches: string[] = [];
     // A directory listing can repeat a path on a later page.
@@ -555,12 +576,14 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
       }
       seen.add(directory);
 
-      for await (const entry of this.client.listRepositorySource(
-        this.config.workspace,
-        repoSlug,
-        commit,
-        directory,
-      )) {
+      for await (const entry of this.client
+        .withSignal(signal)
+        .listRepositorySource(
+          this.config.workspace,
+          repoSlug,
+          commit,
+          directory,
+        )) {
         if (
           entry.type === 'commit_file' &&
           pattern.test(entry.path) &&
@@ -632,6 +655,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
   private async findRepositories(
     repoSlug?: string,
+    signal?: AbortSignal,
   ): Promise<Models.Repository[]> {
     const fields = [
       'next',
@@ -645,8 +669,10 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
     const repositories: Models.Repository[] = [];
     for await (const repository of this.client
+      .withSignal(signal)
       .listRepositoriesByWorkspace(this.config.workspace, { fields, q })
       .iterateResults()) {
+      signal?.throwIfAborted();
       repositories.push(repository);
     }
 
@@ -657,6 +683,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
     workspace: string,
     filters: CodeSearch.Filter,
     repositories: Models.Repository[],
+    signal?: AbortSignal,
   ): Promise<IngestionTarget[]> {
     const catalogPath = this.config.catalogPath;
     const catalogFilename = catalogPath.substring(
@@ -665,11 +692,13 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
     const pathPattern = BitbucketCloudEntityProvider.toPathPattern(catalogPath);
 
-    const pages = this.client.searchWorkspaceCode(
-      workspace,
-      { search_term: catalogFilename, filters },
-      { maxResults: this.config.pagelen ?? 100 },
-    );
+    const pages = this.client
+      .withSignal(signal)
+      .searchWorkspaceCode(
+        workspace,
+        { search_term: catalogFilename, filters },
+        { maxResults: this.config.pagelen ?? 100 },
+      );
 
     // The code search can return the same file on more than one page.
     const result = new Map<string, IngestionTarget>();

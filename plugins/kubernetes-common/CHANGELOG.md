@@ -1,5 +1,19 @@
 # @backstage/plugin-kubernetes-common
 
+## 0.10.0
+
+### Minor Changes
+
+- 98a1dda: Add Microsoft Entra ID auth provider supporting custom Enterprise App scope
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/catalog-model@1.10.4
+  - @backstage/types@1.2.3
+  - @backstage/plugin-permission-common@0.9.14
+
 ## 0.10.0-next.0
 
 ### Minor Changes

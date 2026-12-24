@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { exec } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { targetPaths } from '@backstage/cli-common';
 import { resolvePackagePaths } from '../../lib/paths';
@@ -25,10 +25,11 @@ import { PackageDocsCache } from './Cache';
 import { Lockfile } from '@backstage/cli-node';
 import { glob } from 'glob';
 import { existsSync } from 'node:fs';
+import { requireProjectTool } from '../../lib/projectTools';
 
 const limit = pLimit(8);
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 const EXCLUDE = [
   'packages/app',
@@ -71,11 +72,14 @@ function getExports(packageJson: any) {
   return [packageJson.main];
 }
 
-async function generateDocJson(pkg: string) {
+async function generateDocJson(pkg: string, typedocBin: string) {
   const temporaryTsConfigPath: string = await createTemporaryTsConfig(pkg);
 
   const packageJson = JSON.parse(
-    await readFile(targetPaths.resolveRoot(pkg, 'package.json'), 'utf-8'),
+    await readFile(
+      targetPaths.resolveInstallationRoot(pkg, 'package.json'),
+      'utf-8',
+    ),
   );
 
   const exports = getExports(packageJson);
@@ -86,25 +90,26 @@ async function generateDocJson(pkg: string) {
     return false;
   }
 
-  await mkdirp(targetPaths.resolveRoot(`dist-types`, pkg));
+  await mkdirp(targetPaths.resolveInstallationRoot(`dist-types`, pkg));
 
-  const { stdout, stderr } = await execAsync(
+  const { stdout, stderr } = await execFileAsync(
+    process.execPath,
     [
-      targetPaths.resolveRoot('node_modules/.bin/typedoc'),
+      typedocBin,
       '--json',
-      targetPaths.resolveRoot(`dist-types`, pkg, 'docs.json'),
+      targetPaths.resolveInstallationRoot(`dist-types`, pkg, 'docs.json'),
       '--tsconfig',
       temporaryTsConfigPath,
       '--basePath',
-      targetPaths.rootDir,
+      targetPaths.installationRootDir,
       '--skipErrorChecking',
       ...(getExports(packageJson).flatMap(e => [
         '--entryPoints',
         e,
       ]) as string[]),
-    ].join(' '),
+    ],
     {
-      cwd: pkg,
+      cwd: targetPaths.resolveInstallationRoot(pkg),
       env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=12288' },
     },
   );
@@ -117,8 +122,10 @@ async function generateDocJson(pkg: string) {
 export default async function packageDocs(paths: string[] = [], opts: any) {
   console.warn('!!! This is an experimental command !!!');
 
+  const typedocBin = requireProjectTool('typedoc').binPath('typedoc');
+
   const existingDocsJsonPaths = glob.sync(
-    targetPaths.resolveRoot('dist-types/**/docs.json'),
+    targetPaths.resolveInstallationRoot('dist-types/**/docs.json'),
     { windowsPathsNoEscape: true },
   );
   if (existingDocsJsonPaths.length > 0) {
@@ -131,7 +138,7 @@ export default async function packageDocs(paths: string[] = [], opts: any) {
     }
   }
   console.warn('!!! Deleting existing docs output !!!');
-  await rm(targetPaths.resolveRoot('type-docs'), {
+  await rm(targetPaths.resolveInstallationRoot('type-docs'), {
     recursive: true,
     force: true,
   });
@@ -142,8 +149,8 @@ export default async function packageDocs(paths: string[] = [], opts: any) {
   });
 
   const cache = await PackageDocsCache.loadAsync(
-    targetPaths.rootDir,
-    await Lockfile.load(targetPaths.resolveRoot('yarn.lock')),
+    targetPaths.installationRootDir,
+    await Lockfile.load(targetPaths.resolveWorkspaceRoot('yarn.lock')),
   );
 
   console.log(`### Generating docs.`);
@@ -151,7 +158,10 @@ export default async function packageDocs(paths: string[] = [], opts: any) {
     selectedPackageDirs.map(pkg =>
       limit(async () => {
         const pkgJson = JSON.parse(
-          await readFile(targetPaths.resolveRoot(pkg, 'package.json'), 'utf-8'),
+          await readFile(
+            targetPaths.resolveInstallationRoot(pkg, 'package.json'),
+            'utf-8',
+          ),
         );
         if (EXCLUDE.includes(pkg) || pkgJson.name.startsWith('@internal/')) {
           return;
@@ -168,9 +178,12 @@ export default async function packageDocs(paths: string[] = [], opts: any) {
         }
         try {
           console.log(`### Processing ${pkg}`);
-          const success = await generateDocJson(pkg);
+          const success = await generateDocJson(pkg, typedocBin);
           if (success) {
-            await cache.write(pkg, targetPaths.resolveRoot(`dist-types`, pkg));
+            await cache.write(
+              pkg,
+              targetPaths.resolveInstallationRoot(`dist-types`, pkg),
+            );
           }
         } catch (e) {
           console.error('Failed to generate docs for', pkg);
@@ -183,7 +196,7 @@ export default async function packageDocs(paths: string[] = [], opts: any) {
   const generatedPackageDirs = [];
   for (const pkg of selectedPackageDirs) {
     try {
-      const docsJsonPath = targetPaths.resolveRoot(
+      const docsJsonPath = targetPaths.resolveInstallationRoot(
         `dist-types/${pkg}/docs.json`,
       );
       const docsJson = JSON.parse(await readFile(docsJsonPath, 'utf-8'));
@@ -205,9 +218,10 @@ export default async function packageDocs(paths: string[] = [], opts: any) {
     }
   }
 
-  const { stdout, stderr } = await execAsync(
+  const { stdout, stderr } = await execFileAsync(
+    process.execPath,
     [
-      targetPaths.resolveRoot('node_modules/.bin/typedoc'),
+      typedocBin,
       '--entryPointStrategy',
       'merge',
       ...generatedPackageDirs.flatMap(pkg => [
@@ -216,13 +230,13 @@ export default async function packageDocs(paths: string[] = [], opts: any) {
       ]),
       ...HIGHLIGHT_LANGUAGES.flatMap(e => ['--highlightLanguages', e]),
       '--out',
-      targetPaths.resolveRoot('type-docs'),
-      ...(existsSync(targetPaths.resolveRoot('typedoc.json'))
-        ? ['--options', targetPaths.resolveRoot('typedoc.json')]
+      targetPaths.resolveInstallationRoot('type-docs'),
+      ...(existsSync(targetPaths.resolveInstallationRoot('typedoc.json'))
+        ? ['--options', targetPaths.resolveInstallationRoot('typedoc.json')]
         : []),
-    ].join(' '),
+    ],
     {
-      cwd: targetPaths.rootDir,
+      cwd: targetPaths.installationRootDir,
     },
   );
 

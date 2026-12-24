@@ -27,6 +27,14 @@ export * from './concurrency';
 export * from './git';
 export * from './input';
 export * from './monorepo';
+// Only the old name is public, so that new code reads lockfiles through the
+// package manager API rather than through the class for one package manager
+export {
+  YarnLockfile as Lockfile,
+  type LockfileQueryEntry,
+  type LockfileDiff,
+  type LockfileDiffEntry,
+} from './pacman';
 export * from './roles';
 export * from './scripts';
 export * from './yarn';

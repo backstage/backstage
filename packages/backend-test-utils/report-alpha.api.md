@@ -4,10 +4,10 @@
 
 ```ts
 import { ActionsRegistryActionOptions } from '@backstage/backend-plugin-api/alpha';
+import { ActionsRegistrySchemas } from '@backstage/backend-plugin-api/alpha';
 import { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { ActionsServiceAction } from '@backstage/backend-plugin-api/alpha';
-import { AnyZodObject } from 'zod/v3';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { JsonObject } from '@backstage/types';
 import { JsonValue } from '@backstage/types';
@@ -65,7 +65,7 @@ export class MockActionsRegistry
   implements ActionsRegistryService, ActionsService
 {
   // (undocumented)
-  readonly actions: Map<string, ActionsRegistryActionOptions<any, any, any>>;
+  readonly actions: Map<string, ActionsRegistryActionOptions<any>>;
   // (undocumented)
   static create(opts: { logger: LoggerService }): MockActionsRegistry;
   // (undocumented)
@@ -82,16 +82,8 @@ export class MockActionsRegistry
     actions: ActionsServiceAction[];
   }>;
   // (undocumented)
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
+  register<TSchema extends ActionsRegistrySchemas>(
+    registration: ActionsRegistryActionOptions<TSchema>,
   ): void;
 }
 

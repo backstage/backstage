@@ -184,7 +184,7 @@ describe('EntityContentBlueprint', () => {
     );
     expect(
       configured.get(EntityContentBlueprint.dataRefs.titleTranslation),
-    ).toEqual(ref('title'));
+    ).toEqual({ ...ref('title'), configuredTitle: 'Configured' });
     expect(api.getTranslation).toHaveBeenCalledTimes(1);
     expect(() =>
       createExtensionTester(extension).get(

@@ -1,5 +1,49 @@
 # @backstage/ui
 
+## 0.20.2-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- e756329: Fixed the bottom fade of a scrollable `Card` body so that it shows while the content is scrolled to the top, instead of only appearing after scrolling down.
+
+  **Affected components:** Card
+
+- 4b87611: Added optional First and Last page controls for tables using complete or offset pagination. Enable them with `paginationOptions.showFirstLastButtons: true` in `useTable`, or set `showFirstLastButtons` and provide navigation handlers when controlling pagination directly. The controls are hidden by default.
+
+  In offset and cursor modes, pending reloads are preserved when navigation changes, and pagination is temporarily disabled while changed search, sort, filter, or page-size inputs wait to reload to not serve stale content.
+
+  **Affected components:** Table, TablePagination, `useTable`
+
+## 0.20.1
+
+### Patch Changes
+
+- 5ff6b8a: Fixed column titles in `Table` being truncated unnecessarily. The sort indicator of sortable columns now only takes up space while the column header is hovered, focused via keyboard, or actively sorted, so titles that fit the column stay fully visible.
+- 3e7b88d: Added support for resizing BUI table columns with a pointer or keyboard through the new `isResizable` column option.
+
+  When composing a table from primitives, wrap `TableRoot` in the exported `ResizableTableContainer` to use resizable columns.
+
+  **Affected components:** Table
+
+- e553e0b: Added `PreviewTrigger` for interactive popovers that open on hover, keyboard focus, or long press, with configurable opening and closing delays.
+
+  **Affected components:** Popover, PreviewTrigger
+
+- 1c341a3: Added a `Separator` component that draws a thin line between content. Use it horizontally between stacked sections, or vertically between items placed side by side. It accepts margin utility props for spacing and is announced as a separator by assistive technologies.
+
+  ```tsx
+  import { Flex, Separator, Text } from '@backstage/ui';
+
+  <Flex direction="column">
+    <Text>Overview</Text>
+    <Separator my="4" />
+    <Text>Details</Text>
+  </Flex>;
+  ```
+
+  **Affected components:** Separator
+
 ## 0.20.1-next.0
 
 ### Patch Changes

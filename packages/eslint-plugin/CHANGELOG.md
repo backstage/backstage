@@ -1,5 +1,31 @@
 # @backstage/eslint-plugin
 
+## 0.4.1-next.0
+
+### Patch Changes
+
+- f963dc7: The fix for `no-undeclared-imports` now uses pnpm to add and remove dependencies in pnpm workspaces, which it recognizes from the `packageManager` or `devEngines.packageManager` field of the root `package.json`, from `pnpm-lock.yaml`, or from `pnpm-workspace.yaml`, also for a Backstage installation in a subdirectory of a pnpm workspace. Workspace packages are added with a `workspace:^` range.
+
+## 0.4.0
+
+### Minor Changes
+
+- 17c05fa: **BREAKING**: The plugin now requires ESLint 8.57.1 or later.
+
+  Added support for the ESLint flat config format, which also makes the plugin work with ESLint 9 and 10. Use the new `flat/recommended` config in your `eslint.config.js`:
+
+  ```js
+  const backstage = require('@backstage/eslint-plugin');
+
+  module.exports = [backstage.configs['flat/recommended']];
+  ```
+
+  The `recommended` config for the legacy `.eslintrc` format is unchanged.
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+
 ## 0.4.0-next.0
 
 ### Minor Changes

@@ -67,13 +67,11 @@ export function resolveBundlingPaths(options: BundlingPathsOptions) {
     targetRunFile: runFileExists ? targetRunFile : undefined,
     targetDist: resolvePath(targetDir, options.dist ?? 'dist'),
     targetAssets: resolvePath(targetDir, 'assets'),
-    targetSrc: resolvePath(targetDir, 'src'),
-    targetDev: resolvePath(targetDir, 'dev'),
     targetEntry: resolveTargetModule(entry),
-    targetTsConfig: targetPaths.resolveRoot('tsconfig.json'),
+    targetTsConfig: targetPaths.resolveInstallationRoot('tsconfig.json'),
     targetPackageJson: resolvePath(targetDir, 'package.json'),
-    rootNodeModules: targetPaths.resolveRoot('node_modules'),
-    root: targetPaths.rootDir,
+    rootNodeModules: targetPaths.resolveWorkspaceRoot('node_modules'),
+    root: targetPaths.workspaceRootDir,
   };
 }
 

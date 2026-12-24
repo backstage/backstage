@@ -21,7 +21,7 @@ import {
   KubernetesCredential,
 } from '@backstage/plugin-kubernetes-node';
 import type { User } from '@kubernetes/client-node';
-import fs from 'fs-extra';
+import fs from 'node:fs';
 
 /**
  *

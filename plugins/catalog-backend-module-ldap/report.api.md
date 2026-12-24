@@ -85,13 +85,22 @@ export const LDAP_UUID_ANNOTATION = 'backstage.io/ldap-uuid';
 
 // @public
 export class LdapClient {
-  constructor(client: Client, logger: LoggerService);
+  constructor(
+    client: Client,
+    logger: LoggerService,
+    options?: {
+      signal?: AbortSignal;
+    },
+  );
   // (undocumented)
   static create(
     logger: LoggerService,
     target: string,
     bind?: BindConfig,
     tls?: TLSConfig,
+    options?: {
+      signal?: AbortSignal;
+    },
   ): Promise<LdapClient>;
   getRootDSE(): Promise<Entry | undefined>;
   getVendor(): Promise<LdapVendor>;
@@ -120,7 +129,10 @@ export class LdapOrgEntityProvider implements EntityProvider {
     options: LdapOrgEntityProviderLegacyOptions,
   ): LdapOrgEntityProvider;
   getProviderName(): string;
-  read(options?: { logger?: LoggerService }): Promise<void>;
+  read(options?: {
+    logger?: LoggerService;
+    signal?: AbortSignal;
+  }): Promise<void>;
 }
 
 // @public @deprecated

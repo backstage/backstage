@@ -129,6 +129,18 @@ describe('repo command helpers', () => {
         'test',
       ]),
     ).toEqual({ args: ['--coverage'], env: {} });
+    expect(
+      parseScriptArgs('pnpm backstage-cli package test --coverage', [
+        'package',
+        'test',
+      ]),
+    ).toEqual({ args: ['--coverage'], env: {} });
+    expect(
+      parseScriptArgs('pnpm exec backstage-cli package test', [
+        'package',
+        'test',
+      ]),
+    ).toEqual({ args: [], env: {} });
     expect(parseScriptArgs('vitest', ['package', 'test'])).toBeUndefined();
     expect(
       parseScriptArgs('echo backstage-cli package test', ['package', 'test']),

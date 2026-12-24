@@ -1,5 +1,37 @@
 # @backstage/core-components
 
+## 0.18.18-next.0
+
+### Patch Changes
+
+- d86adf0: Deprecated `HorizontalScrollGrid` and `HorizontalScrollGridClassKey`. Use a flex container with `overflow-x: auto` for native horizontal scrolling.
+- 52d2b56: Deprecated `OAuthRequestDialog` and `OAuthRequestDialogClassKey`. The new frontend system provides the dialog automatically, so you can remove it from your app root when migrating.
+- 71e3f01: Fixed `LogViewer` styles not being reset by ANSI reset codes such as `ESC[0m`, which made colors leak into the following text and lines. Combined codes such as `ESC[1;31m` are now applied as well.
+- 1351e00: Updated dependency `@dagrejs/dagre` to `^3.0.0`.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.0
+
+## 0.18.17
+
+### Patch Changes
+
+- a518f65: Added support for the `preserveLocation` option in `IdentityApi.signOut`, allowing `AutoLogout` to preserve deep links upon disconnected session expiry. Note that when `preserveLocation` is enabled (including on idle auto-logout), the configured `signOutTargetUrl` is skipped, so apps pointing `signOutTargetUrl` at a proxy logout endpoint will no longer end the proxy session on idle auto-logout.
+- 113ef6e: Improved the rendering performance of sidebars with many items. Sidebar items now share their styles instead of each adding their own style sheets.
+- 1dd1e39: The published type declarations no longer import `@material-ui/styles`, which isn't a dependency, so they resolve with package managers that don't hoist dependencies, such as pnpm.
+- 831ae9c: Updated dependency `linkify-react` to `4.4.0`.
+  Updated dependency `linkifyjs` to `4.4.0`.
+- 393107a: Deprecated `Lifecycle`, `TrendLine`, `GaugeCard`, `FeatureCalloutCircular`, `SimpleStepper`, `SimpleStepperStep`, and their associated types. Existing behavior is unchanged.
+
+  Use `Text` or `Badge` from `@backstage/ui` for lifecycle labels, a suitable charting library for trend visualizations, and compose a gauge with a card. Compose application-specific onboarding and workflows in place of the callout and stepper components.
+
+- 58b73b1: Replaced the Material UI `Divider` with the Backstage UI `Separator` component where it was used as a plain horizontal line, such as in `InfoCard`, `TabbedCard`, `BottomLink`, the scaffolder template cards and editor, and the search modal.
+- Updated dependencies
+  - @backstage/ui@0.20.1
+  - @backstage/theme@0.7.5
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.18.17-next.2
 
 ### Patch Changes

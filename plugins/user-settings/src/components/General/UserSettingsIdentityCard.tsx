@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { InfoCard } from '@backstage/core-components';
+import { Card, CardBody, CardHeader, Text } from '@backstage/ui';
 import { EntityRefLinks } from '@backstage/plugin-catalog-react';
 import Grid from '@material-ui/core/Grid';
 import Typography from '@material-ui/core/Typography';
@@ -53,8 +53,15 @@ export const UserSettingsIdentityCard = () => {
   const { t } = useTranslationRef(userSettingsTranslationRef);
 
   return (
-    <InfoCard title={t('identityCard.title')}>
-      <Contents />
-    </InfoCard>
+    <Card>
+      <CardHeader>
+        <Text as="h2" variant="title-small" weight="bold">
+          {t('identityCard.title')}
+        </Text>
+      </CardHeader>
+      <CardBody>
+        <Contents />
+      </CardBody>
+    </Card>
   );
 };

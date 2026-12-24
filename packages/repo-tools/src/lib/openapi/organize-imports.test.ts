@@ -16,7 +16,7 @@
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import fs from 'node:fs';
-import { organizeImportsInDirectory } from './organize-imports';
+import { createImportOrganizer } from './organize-imports';
 
 describe('organizeImportsInDirectory', () => {
   const mockDir = createMockDirectory();
@@ -36,6 +36,7 @@ export type X = A | B;
       'notes.md': content,
     });
 
+    const organizeImportsInDirectory = createImportOrganizer();
     organizeImportsInDirectory(mockDir.path);
 
     for (const file of ['index.ts', 'apis/Api.server.ts']) {
