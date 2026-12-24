@@ -65,6 +65,9 @@ footprint, and create tooling around them.
 
 ## Organizational Entities
 
+For how users and groups appear on entity pages and how to configure those cards,
+see [Organization and Profiles](org.md).
+
 ### User
 
 A user describes a person, such as an employee, a contractor, or similar.

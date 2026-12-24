@@ -4,97 +4,95 @@ title: Organization and Profiles
 description: How to view and configure user profiles, group pages, and organization cards in Backstage
 ---
 
-The Org plugin provides views and components for exploring organizational entities in the Software Catalog, including user profiles, group pages, and team membership shortcuts in the sidebar.
+Users and groups in the Software Catalog are displayed with profile, membership, and ownership cards provided by `@backstage/plugin-org`, which ships in `create-app` templates.
 
-## Features
+## What You Get
 
 ### Group page
 
-The group page displays group details, members, and owned entities:
+Group pages show team details, members, and owned entities:
 
 ![Group page example](../../assets/software-catalog/group-page-example.png)
 
 ### User profile
 
-The user profile displays user details, ownership, and group memberships:
+User pages show profile details, group memberships, and ownership:
 
 ![User profile example](../../assets/software-catalog/user-profile-example.png)
 
-## Installation
+## Configuring Entity Cards
 
-Install the plugin in your frontend app package:
+All four cards are enabled by default:
 
-```shell
-yarn --cwd packages/app add @backstage/plugin-org
-```
+- `entity-card:org/group-profile` (shown on `Group` entities)
+- `entity-card:org/members-list` (shown on `Group` entities)
+- `entity-card:org/ownership` (shown on `Group` and `User` entities)
+- `entity-card:org/user-profile` (shown on `User` entities)
 
-Once installed, the plugin is discovered and enabled automatically in the new frontend system. For alternative installation methods, see [installing plugins](../../frontend-system/building-apps/05-installing-plugins.md).
-
-### Entity cards
-
-You can enable entity cards on catalog entity pages through configuration in `app-config.yaml`:
+List them under `app.extensions` in `app-config.yaml` when you want to set options or control card ordering (see [Catalog Customization — Entity page](./catalog-customization.md#entity-page) for ordering and entity filters):
 
 ```yaml title="app-config.yaml"
 app:
   extensions:
     - entity-card:org/group-profile
-    - entity-card:org/members-list
-    - entity-card:org/ownership
-    - entity-card:org/user-profile
+    - entity-card:org/members-list:
+        config:
+          showAggregateMembersToggle: true
+          initialRelationAggregation: direct
+    - entity-card:org/ownership:
+        config:
+          initialRelationAggregation: aggregated
+          ownedKinds:
+            - Component
+            - API
+            - System
+            - Resource
+    - entity-card:org/user-profile:
+        config:
+          maxRelations: 10
+          hideIcons: false
 ```
+
+### `entity-card:org/members-list`
+
+| Key                          | Type                       | Default    | Description                                                                                           |
+| ---------------------------- | -------------------------- | ---------- | ----------------------------------------------------------------------------------------------------- |
+| `initialRelationAggregation` | `'direct' \| 'aggregated'` | `'direct'` | Starting member list mode: direct members only, or including members from descendant groups.          |
+| `showAggregateMembersToggle` | `boolean`                  | `false`    | Shows a toggle in the card header to switch between direct and aggregated (descendant) group members. |
+
+### `entity-card:org/ownership`
+
+| Key                          | Type                       | Default                                      | Description                                                                                    |
+| ---------------------------- | -------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `initialRelationAggregation` | `'direct' \| 'aggregated'` | `'aggregated'` (User) / `'direct'` (Group)   | Starting ownership mode: direct ownership, or aggregated across child groups.                  |
+| `showAggregateMembersToggle` | `boolean`                  | `true`                                       | Shows a toggle in the card header to switch between direct and aggregated ownership relations. |
+| `ownedKinds`                 | `string[]`                 | `['Component', 'API', 'System', 'Resource']` | Entity kinds included in the ownership card.                                                   |
+
+### `entity-card:org/user-profile`
+
+| Key            | Type      | Default | Description                                                               |
+| -------------- | --------- | ------- | ------------------------------------------------------------------------- |
+| `maxRelations` | `number`  | -       | Maximum number of group links displayed before collapsing the rest.       |
+| `hideIcons`    | `boolean` | `false` | Hides the icons next to email and group entries in the user profile card. |
+
+### `entity-card:org/group-profile`
+
+Displays the group avatar, name, email, and parent/child group links. It has no card-specific config options beyond the standard entity card fields such as `filter`.
 
 ### Custom member avatars
 
-Org plugin surfaces such as `MembersListCard` and `UserProfileCard` render avatars using the shared `UserAvatar` component. By default, avatars use `entity.spec.profile.picture` from the catalog, falling back to initials when that field is empty.
+The members list and user profile cards render avatars with the shared `UserAvatar` component from `@backstage/plugin-org`. By default it reads `entity.spec.profile.picture` and falls back to initials when unset. Avatar rendering is not configured via `app-config.yaml`; override `UserAvatar` using the [swappable components](../../frontend-system/building-plugins/06-swappable-components.md) API.
 
-To customize avatar rendering, override `UserAvatar` in your app module:
+## Sidebar Shortcut
 
-```tsx
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
-import { SwappableComponentBlueprint } from '@backstage/plugin-app-react';
-import { UserAvatar } from '@backstage/plugin-org';
+`MyGroupsSidebarItem` gives signed-in users quick access to their groups in the sidebar (hidden when logged out or not in any group):
 
-export const appModuleOrg = createFrontendModule({
-  pluginId: 'app',
-  extensions: [
-    SwappableComponentBlueprint.make({
-      name: 'org-user-avatar',
-      params: defineParams =>
-        defineParams({
-          component: UserAvatar,
-          loader: () =>
-            import('./YourCustomComponent').then(m => m.YourCustomComponent),
-        }),
-    }),
-  ],
-});
-```
+- **Member of one group**: displays a single sidebar item.
 
-## Legacy frontend system
+  ![Single group sidebar item](../../assets/software-catalog/mygroupssidebaritem-single.png)
 
-If your app uses the legacy frontend system, you can manually wire the `MyGroupsSidebarItem` to provide quick access to groups the logged-in user belongs to.
+- **Member of multiple groups**: displays a menu listing each group.
 
-Add the item to `packages/app/src/components/Root/Root.tsx`:
+  ![Multiple groups sidebar item](../../assets/software-catalog/mygroupssidebaritem-multiple.png)
 
-```tsx title="packages/app/src/components/Root/Root.tsx"
-import { MyGroupsSidebarItem } from '@backstage/plugin-org';
-import GroupIcon from '@material-ui/icons/People';
-
-// Inside your Sidebar:
-<MyGroupsSidebarItem
-  singularTitle="My Squad"
-  pluralTitle="My Squads"
-  icon={GroupIcon}
-/>;
-```
-
-The sidebar item behaves based on user membership:
-
-1. **Not logged in or no group membership**: The item is hidden.
-2. **Member of one group**: Displays a single sidebar item:
-
-   ![Single group sidebar item](../../assets/software-catalog/mygroupssidebaritem-single.png)
-
-3. **Member of multiple groups**: Displays an item with a sub-menu listing all groups:
-
-   ![Multiple groups sidebar item](../../assets/software-catalog/mygroupssidebaritem-multiple.png)
+Because it renders conditionally based on the signed-in user, add `MyGroupsSidebarItem` directly inside your custom sidebar component using `NavContentBlueprint` (see the [app migration guide](../../frontend-system/building-apps/08-migrating.md#app-root-sidebar)) or in `packages/app/src/components/Root/Root.tsx` on the legacy frontend system.
