@@ -196,13 +196,16 @@ app:
           withoutFeedbackLink: true
 ```
 
-The `withoutFeedbackLink` option is also available on the entity content page:
+The entity TechDocs tab shows the same search bar, "View source" button and
+`Header` addons as the reader page, in a toolbar above the documentation. The
+`withoutSearch` and `withoutFeedbackLink` options are also available there:
 
 ```yaml title="app-config.yaml"
 app:
   extensions:
     - entity-content:techdocs:
         config:
+          withoutSearch: true
           withoutFeedbackLink: true
 ```
 

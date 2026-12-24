@@ -16,6 +16,7 @@
 import { screen } from '@testing-library/react';
 import {
   catalogApiRef,
+  entityPresentationApiRef,
   entityRouteRef,
   EntityProvider,
 } from '@backstage/plugin-catalog-react';
@@ -77,11 +78,24 @@ const entity = {
 const getEntityMetadata = jest.fn();
 const getTechDocsMetadata = jest.fn();
 
+const entityPresentationApiMock: jest.Mocked<
+  typeof entityPresentationApiRef.T
+> = {
+  forEntity: jest.fn().mockReturnValue({
+    snapshot: { primaryTitle: 'Test Entity' },
+  }),
+};
+
 const addonOptions: TechDocsAddonOptions[] = [
   {
     name: 'ProbeAddon',
     location: TechDocsAddonLocations.Subheader,
     component: () => <div>ADDON_RENDERED</div>,
+  },
+  {
+    name: 'HeaderProbeAddon',
+    location: TechDocsAddonLocations.Header,
+    component: () => <div>HEADER_ADDON_RENDERED</div>,
   },
 ];
 
@@ -102,6 +116,7 @@ const renderPage = (options: {
       apis={[
         [techdocsApiRef, { getEntityMetadata, getTechDocsMetadata }],
         [catalogApiRef, catalogApiMock({ entities: [entity] })],
+        [entityPresentationApiRef, entityPresentationApiMock],
         [discoveryApiRef, mockApis.discovery()],
         [searchApiRef, new MockSearchApi()],
         [
@@ -175,13 +190,14 @@ describe('<TechDocsReaderPage />', () => {
 });
 
 describe('<TechDocsEntityContent />', () => {
-  it('renders addons alongside the documentation', async () => {
+  it('renders the reader toolbar and addons alongside the documentation', async () => {
     await renderPage({
       routePath: '/catalog/:namespace/:kind/:name/docs/*',
       routeEntry: '/catalog/test-namespace/Component/test-name/docs',
       element: (
         <TechDocsEntityContent
           addonOptions={addonOptions}
+          withSearch
           withFeedbackLink={false}
         />
       ),
@@ -191,5 +207,37 @@ describe('<TechDocsEntityContent />', () => {
     expect(
       await screen.findByTestId('techdocs-native-shadowroot'),
     ).toBeInTheDocument();
+
+    // The same search bar, source link and header addons as the standalone
+    // reader, see https://github.com/backstage/backstage/issues/37301.
+    expect(
+      await screen.findByText('HEADER_ADDON_RENDERED'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('searchbox', { name: 'Search docs' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View source' })).toHaveAttribute(
+      'href',
+      'https://example.com/',
+    );
+  });
+
+  it('hides the search bar when it is turned off', async () => {
+    await renderPage({
+      routePath: '/catalog/:namespace/:kind/:name/docs/*',
+      routeEntry: '/catalog/test-namespace/Component/test-name/docs',
+      element: (
+        <TechDocsEntityContent
+          addonOptions={addonOptions}
+          withSearch={false}
+          withFeedbackLink={false}
+        />
+      ),
+    });
+
+    expect(
+      await screen.findByText('HEADER_ADDON_RENDERED'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 });
