@@ -11,7 +11,8 @@ that have defined semantics. They can be attached to catalog entities and
 consumed by plugins as needed.
 
 If you are looking to extend the set of relations, see
-[Extending the model](extending-the-model.md).
+[Extending the model](extending-the-model.md). To configure how relations are
+displayed in the UI, see [Visualizing Entity Relations](catalog-graph.md).
 
 ## Relations
 
