@@ -87,6 +87,10 @@ export type ConnectionTypeDefinition<
   getLookupIdentity(
     config: T['configSchema'],
   ): ConnectionLookupIdentity | undefined;
+  match<TConnection extends T['configSchema']>(
+    connections: readonly TConnection[],
+    query: T['query'],
+  ): TConnection | undefined;
   configSchema: PortableSchema<T['configSchema'], unknown>;
   authMethods: readonly (T['auth'][number] extends infer TAuth
     ? TAuth extends {

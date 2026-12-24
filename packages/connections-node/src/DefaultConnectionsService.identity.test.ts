@@ -104,7 +104,7 @@ describe('URL identity service lookup', () => {
     }
   });
 
-  it('uses the returned identity value rather than reading a host field', async () => {
+  it('keeps duplicate-validation identity out of runtime matching', async () => {
     const identity = jest
       .spyOn(connectionTypes.github, 'getLookupIdentity')
       .mockReturnValue({ key: 'host', value: 'identity.example.com' });
@@ -112,7 +112,7 @@ describe('URL identity service lookup', () => {
       const catalog = service().forPlugin('catalog');
       const info = await catalog.find({
         type: 'github',
-        query: { url: 'https://identity.example.com/items' },
+        query,
       });
       expect(info).toMatchObject({
         baseUrl: fixture.baseUrl,
@@ -120,12 +120,13 @@ describe('URL identity service lookup', () => {
       });
       expect(info).not.toHaveProperty('host');
       expect(info).not.toHaveProperty('getLookupIdentity');
-      expect(identity).toHaveBeenCalledWith(
-        expect.objectContaining({ baseUrl: fixture.baseUrl }),
-      );
-      await expect(catalog.find({ type: 'github', query })).rejects.toThrow(
-        'Connection not found',
-      );
+      expect(identity).not.toHaveBeenCalled();
+      await expect(
+        catalog.find({
+          type: 'github',
+          query: { url: 'https://identity.example.com/items' },
+        }),
+      ).rejects.toThrow('Connection not found');
     } finally {
       identity.mockRestore();
     }
