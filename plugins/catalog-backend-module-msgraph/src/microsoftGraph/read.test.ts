@@ -1263,6 +1263,9 @@ describe('read microsoft graph', () => {
           id: 'main-child',
           displayName: 'Main Child',
           description: 'Membership description',
+          mailNickname: 'main-alias',
+          securityEnabled: false,
+          mail: 'main@example.com',
         };
         const shared: GroupMember = {
           '@odata.type': '#microsoft.graph.group',
@@ -1277,6 +1280,7 @@ describe('read microsoft graph', () => {
         const memberships: Record<string, GroupMember[]> = {
           'parent-a': [child, shared, excluded],
           'parent-b': [shared, child, excluded],
+          'excluded-child': [],
           'main-child': [
             { '@odata.type': '#microsoft.graph.user', id: 'main-user' },
             {
@@ -1298,7 +1302,13 @@ describe('read microsoft graph', () => {
           ],
         };
         client.getGroups.mockImplementation(async function* () {
-          yield* reverseOrder ? [...primaryGroups].reverse() : primaryGroups;
+          const ordered = reverseOrder
+            ? [...primaryGroups].reverse()
+            : primaryGroups;
+          yield* ordered.slice(0, 2);
+          // Allow earlier groups to start processing before the next page arrives.
+          await new Promise<void>(resolve => setImmediate(resolve));
+          yield* ordered.slice(2);
         });
         client.getGroupMembers.mockImplementation(async function* (id) {
           yield* memberships[id];
@@ -1314,6 +1324,7 @@ describe('read microsoft graph', () => {
         const { groups, groupMember, groupMemberOf } =
           await readMicrosoftGraphGroups(client, 'tenantid', {
             groupIncludeSubGroups: true,
+            groupSelect: ['id', 'displayName', 'description'],
             groupTransformer: transformer,
             organizationTransformer: async () => undefined,
           });
@@ -1325,10 +1336,11 @@ describe('read microsoft graph', () => {
           'parent_b',
           'shared_child',
         ]);
-        expect(
-          groups.find(g => g.metadata.name === 'main_child')?.metadata
-            .description,
-        ).toBe('Authoritative description');
+        const queriedChild = groups.find(g => g.metadata.name === 'main_child');
+        expect(queriedChild?.metadata.description).toBe(
+          'Authoritative description',
+        );
+        expect(queriedChild?.spec.profile?.email).toBeUndefined();
         expect(transformer).toHaveBeenCalledTimes(6);
         expect(
           client.getGroupMembers.mock.calls.map(([id]) => id).sort(),
