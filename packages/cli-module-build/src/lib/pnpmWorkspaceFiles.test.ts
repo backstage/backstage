@@ -21,15 +21,19 @@ import { copyPnpmWorkspaceFiles } from './pnpmWorkspaceFiles';
 describe('copyPnpmWorkspaceFiles', () => {
   const mockDir = createMockDirectory();
 
-  const copy = (settings: {
-    patchedDependencies?: unknown;
-    pnpmfile?: unknown;
-  }) =>
+  const copy = (
+    settings: {
+      patchedDependencies?: unknown;
+      pnpmfile?: unknown;
+    },
+    checkPackageImports?: boolean,
+  ) =>
     copyPnpmWorkspaceFiles({
       workspaceRootDir: mockDir.resolve('project'),
       targetDir: mockDir.resolve('target'),
       settings,
       targetName: 'the target',
+      checkPackageImports,
     });
 
   it('copies patches and pnpmfiles under names that do not collide', async () => {
@@ -188,5 +192,43 @@ module.exports = { hooks: {} };
     await expect(copy({ pnpmfile: 'hooks.cjs' })).resolves.toMatchObject({
       files: ['hooks.cjs'],
     });
+  });
+
+  it('optionally warns when a pnpmfile seems to load a package that the target does not find', async () => {
+    const pnpmfile = `const fs = require('node:fs');
+const path = require('path');
+const semver = require('semver');
+const local = require(\`\${__dirname}/local.cjs\`);
+const fromTemplate = require(\`plugin-\${process.env.NAME}\`);
+const internal = require('#internal/hooks');
+import { a } from '@scope/pkg/sub';
+console.log('removed from "dependencies"');
+module.exports = { hooks: {} };
+`;
+    mockDir.setContent({ 'project/.pnpmfile.cjs': pnpmfile, target: {} });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(copy({})).resolves.toMatchObject({
+      files: ['.pnpmfile.cjs'],
+    });
+    expect(warn).not.toHaveBeenCalled();
+    await expect(copy({}, true)).resolves.toMatchObject({
+      files: ['.pnpmfile.cjs'],
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'The pnpmfile .pnpmfile.cjs seems to load semver, @scope/pkg, which are not installed where the target is written. If pnpm fails to load the pnpmfile, write the target inside the project, or remove the import from the pnpmfile.',
+    );
+    warn.mockClear();
+
+    // Packages are found in the node_modules of any parent directory
+    mockDir.setContent({
+      'project/.pnpmfile.cjs': pnpmfile,
+      'node_modules/semver/package.json': '{}',
+      'target/node_modules/@scope/pkg/package.json': '{}',
+    });
+    await expect(copy({}, true)).resolves.toMatchObject({
+      files: ['.pnpmfile.cjs'],
+    });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
