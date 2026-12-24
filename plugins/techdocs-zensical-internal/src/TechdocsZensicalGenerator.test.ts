@@ -147,6 +147,33 @@ describe('TechdocsZensicalGenerator', () => {
       fs.readFile(mockDir.resolve('input', 'mkdocs.yml'), 'utf8'),
     ).resolves.toBe('site_name: Test\n');
   });
+
+  it('writes the site name and description to the metadata', async () => {
+    await generate(
+      {},
+      {
+        'mkdocs.yml': 'site_name: Test\nsite_description: A test site\n',
+        docs: { 'index.md': '# Hello\n' },
+      },
+    );
+    await expect(
+      fs.readJson(mockDir.resolve('output', 'techdocs_metadata.json')),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        site_name: 'Test',
+        site_description: 'A test site',
+      }),
+    );
+  });
+
+  it('omits the site description when it is not configured', async () => {
+    await generate({});
+    const metadata = await fs.readJson(
+      mockDir.resolve('output', 'techdocs_metadata.json'),
+    );
+    expect(metadata.site_name).toBe('Test');
+    expect(metadata).not.toHaveProperty('site_description');
+  });
 });
 
 describe('TechdocsZensicalGenerator (local)', () => {
