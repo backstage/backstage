@@ -71,105 +71,10 @@ describe('built-in OpenSearch providers', () => {
       });
     });
 
-    it('sends API keys as an ApiKey authorization header', async () => {
-      const config = new ConfigReader({
-        node: 'http://localhost:9200',
-        auth: { apiKey: 'encoded-key' },
-      });
-
-      const options = await defaultOpenSearchProvider.createClientOptions({
-        config,
-        logger,
-      });
-
-      expect(options.headers).toEqual({
-        Authorization: 'ApiKey encoded-key',
-      });
-      expect(options.auth).toBeUndefined();
-    });
-
-    it('passes a private CA into the client TLS settings without disabling verification', async () => {
-      const ca =
-        '-----BEGIN CERTIFICATE-----\nprivate-ca\n-----END CERTIFICATE-----';
-      const config = new ConfigReader({
-        node: 'https://opensearch.internal:9200',
-        clientOptions: { ssl: { ca } },
-      });
-
-      const options = await defaultOpenSearchProvider.createClientOptions({
-        config,
-        logger,
-      });
-
-      expect(options.ssl).toEqual({ ca, rejectUnauthorized: true });
-    });
-
-    it('accepts multiple private CAs and mTLS credentials', async () => {
-      const config = new ConfigReader({
-        node: 'https://opensearch.internal:9200',
-        clientOptions: {
-          ssl: {
-            ca: ['ca-one', 'ca-two'],
-            cert: 'client-cert',
-            key: 'client-key',
-          },
-        },
-      });
-
-      const options = await defaultOpenSearchProvider.createClientOptions({
-        config,
-        logger,
-      });
-
-      expect(options.ssl).toEqual({
-        ca: ['ca-one', 'ca-two'],
-        cert: 'client-cert',
-        key: 'client-key',
-        rejectUnauthorized: true,
-      });
-    });
-
-    it('preserves an explicitly disabled verification for local development', async () => {
-      const config = new ConfigReader({
-        node: 'https://localhost:9200',
-        clientOptions: { ssl: { rejectUnauthorized: false } },
-      });
-
-      const options = await defaultOpenSearchProvider.createClientOptions({
-        config,
-        logger,
-      });
-
-      expect(options.ssl).toEqual({ rejectUnauthorized: false });
-    });
-
-    it('rejects an invalid private CA configuration', async () => {
-      const config = new ConfigReader({
-        node: 'https://opensearch.internal:9200',
-        clientOptions: { ssl: { ca: 42 } },
-      });
-
-      await expect(
-        defaultOpenSearchProvider.createClientOptions({ config, logger }),
-      ).rejects.toThrow(/must be a PEM-encoded certificate/);
-    });
-
-    it('does not set TLS options when no SSL configuration is present', async () => {
-      const config = new ConfigReader({ node: 'https://localhost:9200' });
-
-      const options = await defaultOpenSearchProvider.createClientOptions({
-        config,
-        logger,
-      });
-
-      expect(options.ssl).toBeUndefined();
-    });
-
-    it('honors TLS settings and lets the custom auth provider take precedence over static auth', async () => {
+    it('lets the custom auth provider take precedence over static auth', async () => {
       const config = new ConfigReader({
         node: 'http://localhost:9200',
         auth: { username: 'admin', password: 'changeme' },
-        clientOptions: { ssl: { rejectUnauthorized: false } },
       });
       const authProvider = {
         getAuthHeaders: jest
@@ -184,7 +89,6 @@ describe('built-in OpenSearch providers', () => {
       });
 
       expect(options.auth).toBeUndefined();
-      expect(options.ssl).toEqual({ rejectUnauthorized: false });
       expect(options.Transport).toBeDefined();
       expect(options.Transport).toHaveProperty('sniffReasons');
     });

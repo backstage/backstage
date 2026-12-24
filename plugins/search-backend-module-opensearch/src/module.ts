@@ -24,23 +24,10 @@ import type {
   OpenSearchAuthExtensionPoint,
   OpenSearchAuthProvider,
 } from './auth';
-import { builtInOpenSearchProviders } from './builtinProviders';
 import { OpenSearchSearchEngine } from './engines/OpenSearchSearchEngine';
-import { opensearchProviderExtensionPoint } from './providers';
-import type {
-  OpenSearchProvider,
-  OpenSearchProviderContext,
-  OpenSearchProviderExtensionPoint,
-} from './providers';
 
 export type { OpenSearchAuthExtensionPoint, OpenSearchAuthProvider };
 export { opensearchAuthExtensionPoint };
-export type {
-  OpenSearchProvider,
-  OpenSearchProviderContext,
-  OpenSearchProviderExtensionPoint,
-};
-export { opensearchProviderExtensionPoint };
 
 /**
  * Search backend module for the OpenSearch engine.
@@ -51,10 +38,6 @@ export default createBackendModule({
   pluginId: 'search',
   moduleId: 'opensearch-engine',
   register(env) {
-    const providers: Record<string, OpenSearchProvider> = {
-      ...builtInOpenSearchProviders,
-    };
-    const customProviderIds = new Set<string>();
     let authProvider: OpenSearchAuthProvider | undefined;
 
     env.registerExtensionPoint(opensearchAuthExtensionPoint, {
@@ -63,18 +46,6 @@ export default createBackendModule({
           throw new Error('OpenSearch auth provider may only be set once');
         }
         authProvider = provider;
-      },
-    });
-
-    env.registerExtensionPoint(opensearchProviderExtensionPoint, {
-      addProvider(provider) {
-        if (customProviderIds.has(provider.id)) {
-          throw new Error(
-            `OpenSearch provider '${provider.id}' was already registered`,
-          );
-        }
-        customProviderIds.add(provider.id);
-        providers[provider.id] = provider;
       },
     });
 
@@ -109,7 +80,6 @@ export default createBackendModule({
             logger,
             config,
             authProvider,
-            providers,
             indexPrefix,
           }),
         );

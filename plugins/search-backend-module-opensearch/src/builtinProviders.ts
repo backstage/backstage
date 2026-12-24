@@ -15,11 +15,40 @@
  */
 
 import type { Config } from '@backstage/config';
+import type { LoggerService } from '@backstage/backend-plugin-api';
+import type { AwsCredentialProvider } from '@backstage/integration-aws-node';
 import { AwsSigv4Signer } from '@opensearch-project/opensearch/aws';
 import { RequestSigner } from 'aws4';
 import { createOpenSearchAuthTransport } from './engines/OpenSearchAuthTransport';
 import type { OpenSearchClientOptions } from './engines/OpenSearchClientOptions';
-import type { OpenSearchProvider } from './providers';
+import type { OpenSearchAuthProvider } from './auth';
+
+/**
+ * Context given to a provider when it creates client options.
+ */
+export interface OpenSearchProviderContext {
+  /** The `search.opensearch` configuration. */
+  config: Config;
+  /** Logger scoped to the search module. */
+  logger: LoggerService;
+  /** AWS credentials for the configured account, when available. */
+  credentialProvider?: AwsCredentialProvider;
+  /** Custom authentication provider, when one has been registered. */
+  authProvider?: OpenSearchAuthProvider;
+}
+
+/**
+ * Supplies the connection and authentication settings for an OpenSearch
+ * client.
+ */
+export interface OpenSearchProvider {
+  /** The id used by `search.opensearch.provider` to select this provider. */
+  readonly id: string;
+  /** Creates the options passed to the OpenSearch client constructor. */
+  createClientOptions(
+    context: OpenSearchProviderContext,
+  ): Promise<OpenSearchClientOptions>;
+}
 
 /**
  * Resolves the AWS service used for SigV4 signing. An explicit configuration
@@ -47,52 +76,11 @@ function readNode(config: Config): string | string[] {
   );
 }
 
-/** Reads a PEM-encoded certificate (or list of certificates) from config. */
-function readCertificate(
-  value: unknown,
-  name: string,
-): string | string[] | undefined {
-  if (value === undefined || value === null) {
-    return undefined;
-  }
-  if (typeof value === 'string') {
-    return value;
-  }
-  if (Array.isArray(value) && value.every(item => typeof item === 'string')) {
-    return value;
-  }
-  throw new Error(
-    `Invalid OpenSearch TLS configuration: ${name} must be a PEM-encoded certificate or a list of PEM-encoded certificates`,
-  );
-}
-
-function readSsl(config: Config): OpenSearchClientOptions['ssl'] {
-  const sslConfig = config
-    .getOptionalConfig('clientOptions')
-    ?.getOptionalConfig('ssl');
-  if (!sslConfig) {
-    return undefined;
-  }
-  const ca = readCertificate(sslConfig.getOptional('ca'), 'ca');
-  const cert = readCertificate(sslConfig.getOptional('cert'), 'cert');
-  const key = readCertificate(sslConfig.getOptional('key'), 'key');
-  return {
-    ...(ca !== undefined ? { ca } : {}),
-    ...(cert !== undefined ? { cert } : {}),
-    ...(key !== undefined ? { key } : {}),
-    // Verification stays enabled unless explicitly disabled for local use.
-    rejectUnauthorized:
-      sslConfig.getOptionalBoolean('rejectUnauthorized') ?? true,
-  };
-}
-
 /**
  * Provider for self-hosted OpenSearch clusters.
  *
- * Supports basic authentication, API keys and custom authentication headers
- * supplied through the auth extension point.
- *
- * @public
+ * Supports basic authentication and custom authentication headers supplied
+ * through the auth extension point.
  */
 export const defaultOpenSearchProvider: OpenSearchProvider = {
   id: 'default',
@@ -100,29 +88,19 @@ export const defaultOpenSearchProvider: OpenSearchProvider = {
     const authConfig = authProvider
       ? undefined
       : config.getOptionalConfig('auth');
-    const hasApiKey = authConfig?.has('apiKey') ?? false;
-    const headers = hasApiKey
+    const basicAuth = authConfig
       ? {
-          Authorization: `ApiKey ${authConfig!.getString('apiKey')}`,
+          username: authConfig.getString('username'),
+          password: authConfig.getString('password'),
         }
       : undefined;
-    const basicAuth =
-      authConfig && !hasApiKey
-        ? {
-            username: authConfig.getString('username'),
-            password: authConfig.getString('password'),
-          }
-        : undefined;
 
-    const ssl = readSsl(config);
     return {
       node: readNode(config),
       ...(basicAuth ? { auth: basicAuth } : {}),
-      ...(headers ? { headers } : {}),
       ...(authProvider
         ? { Transport: createOpenSearchAuthTransport(authProvider) }
         : {}),
-      ...(ssl ? { ssl } : {}),
     };
   },
 };
@@ -130,8 +108,6 @@ export const defaultOpenSearchProvider: OpenSearchProvider = {
 /**
  * Provider for Amazon OpenSearch Service and Serverless, using AWS SigV4
  * request signing with the default AWS credentials chain.
- *
- * @public
  */
 export const awsOpenSearchProvider: OpenSearchProvider = {
   id: 'aws',
@@ -170,7 +146,6 @@ export const awsOpenSearchProvider: OpenSearchProvider = {
 
     const service = resolveAwsService(config, node);
     const requestSigner = new RequestSigner(node);
-    const ssl = readSsl(config);
 
     return {
       node,
@@ -182,17 +157,6 @@ export const awsOpenSearchProvider: OpenSearchProvider = {
         service,
         getCredentials: async () => credentialProvider.sdkCredentialProvider(),
       }),
-      ...(ssl ? { ssl } : {}),
     };
   },
-};
-
-/**
- * Built-in providers, keyed by the id used in `search.opensearch.provider`.
- *
- * @public
- */
-export const builtInOpenSearchProviders: Record<string, OpenSearchProvider> = {
-  [defaultOpenSearchProvider.id]: defaultOpenSearchProvider,
-  [awsOpenSearchProvider.id]: awsOpenSearchProvider,
 };

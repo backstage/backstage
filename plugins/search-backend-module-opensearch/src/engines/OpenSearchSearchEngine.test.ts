@@ -148,7 +148,7 @@ describe('OpenSearchSearchEngine', () => {
           opensearch: {
             provider: 'opensearch',
             node: 'http://localhost:9200',
-            auth: { apiKey: 'key' },
+            auth: { username: 'opensearch', password: 'changeme' },
           },
         },
       });
@@ -159,7 +159,7 @@ describe('OpenSearchSearchEngine', () => {
         wrapperModule.OpenSearchClientWrapper.fromClientOptions,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
-          headers: { Authorization: 'ApiKey key' },
+          auth: { username: 'opensearch', password: 'changeme' },
         }),
       );
     });
@@ -250,63 +250,6 @@ describe('OpenSearchSearchEngine', () => {
       );
     });
 
-    it('uses a custom provider selected by config', async () => {
-      const createClientOptions = jest
-        .fn()
-        .mockResolvedValue({ node: 'http://custom:9200' });
-      const provider = { id: 'managed', createClientOptions };
-      const config = new ConfigReader({
-        search: {
-          opensearch: { provider: 'managed', node: 'http://unused:9200' },
-        },
-      });
-
-      await OpenSearchSearchEngine.fromConfig({
-        config,
-        logger,
-        providers: { managed: provider },
-      });
-
-      expect(createClientOptions).toHaveBeenCalledWith(
-        expect.objectContaining({ logger, config: expect.any(ConfigReader) }),
-      );
-      expect(
-        wrapperModule.OpenSearchClientWrapper.fromClientOptions,
-      ).toHaveBeenCalledWith({ node: 'http://custom:9200' });
-    });
-
-    it('skips refresh when a custom provider resolves the aoss service', async () => {
-      const provider = {
-        id: 'managed',
-        createClientOptions: jest.fn().mockResolvedValue({
-          node: 'https://custom.aoss.amazonaws.com',
-          service: 'aoss',
-        }),
-      };
-      const config = new ConfigReader({
-        search: {
-          opensearch: { provider: 'managed', node: 'http://unused:9200' },
-        },
-      });
-
-      const engine = await OpenSearchSearchEngine.fromConfig({
-        config,
-        logger,
-        providers: { managed: provider },
-      });
-      await engine.getIndexer('docs');
-
-      expect(
-        wrapperModule.OpenSearchClientWrapper.fromClientOptions,
-      ).toHaveBeenCalledWith({
-        node: 'https://custom.aoss.amazonaws.com',
-        service: 'aoss',
-      });
-      expect(indexerModule.OpenSearchSearchEngineIndexer).toHaveBeenCalledWith(
-        expect.objectContaining({ skipRefresh: true }),
-      );
-    });
-
     it('rejects unknown providers with the available provider ids', async () => {
       const config = new ConfigReader({
         search: {
@@ -353,7 +296,8 @@ describe('OpenSearchSearchEngine', () => {
         OpenSearchSearchEngine.fromConfig({ config, logger }),
       ).resolves.toBeDefined();
       expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('Unable to set custom index template'),
+        'Unable to set custom index template',
+        { errorType: 'Error' },
       );
     });
 
@@ -648,6 +592,32 @@ describe('OpenSearchSearchEngine', () => {
       await expect(newEngine().query({ term: 'hello' })).rejects.toThrow(
         'Failed to query documents for indices *__search: connection refused',
       );
+    });
+
+    it('does not expose request auth headers in logs or thrown errors', async () => {
+      const token = 'super-secret-token';
+      const clientError = new Error('Response Error');
+      clientError.name = 'ResponseError';
+      // Mirrors the shape of OpenSearch client errors, which retain the
+      // request parameters — including injected auth headers — on `meta`.
+      (clientError as any).meta = {
+        statusCode: 500,
+        body: { error: { type: 'boom' } },
+        request: {
+          params: { headers: { Authorization: `Bearer ${token}` } },
+          options: { headers: { Authorization: `Bearer ${token}` } },
+        },
+      };
+      mockWrapper.search.mockRejectedValue(clientError);
+
+      const failure = await newEngine()
+        .query({ term: 'hello' })
+        .catch(e => e);
+
+      expect(failure).toBeInstanceOf(Error);
+      expect(JSON.stringify(logger.error.mock.calls)).not.toContain(token);
+      expect(JSON.stringify(failure)).not.toContain(token);
+      expect((failure as any).cause?.meta).toBeUndefined();
     });
   });
 

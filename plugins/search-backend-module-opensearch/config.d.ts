@@ -25,8 +25,7 @@ export interface Config {
        * The built-in providers are `default` (self-hosted OpenSearch) and
        * `aws` (Amazon OpenSearch Service, using SigV4 request signing).
        * `opensearch` is accepted as an alias for `default` to ease migration
-       * from the Elasticsearch module. Other ids can be supplied by a module
-       * that registers a provider through `opensearchProviderExtensionPoint`.
+       * from the Elasticsearch module.
        *
        * Defaults to `default`.
        */
@@ -37,31 +36,18 @@ export interface Config {
        */
       node?: string | string[];
       /**
-       * Static authentication credentials. If both `apiKey` and
-       * username/password are provided, the API key takes precedence.
+       * Static basic authentication credentials. Ignored when a custom
+       * authentication provider is registered through
+       * `opensearchAuthExtensionPoint`.
        */
-      auth?:
-        | {
-            username: string;
+      auth?: {
+        username: string;
 
-            /**
-             * @visibility secret
-             */
-            password: string;
-          }
-        | {
-            /**
-             * API key token to be used to connect to the cluster, sent as an
-             * `ApiKey` authorization header. This is the plain-text token
-             * returned once when the key is created on the cluster. API keys
-             * require OpenSearch 3.7 or later with API tokens enabled in the
-             * security configuration, and are not available on 2.x or earlier
-             * 3.x releases.
-             *
-             * @visibility secret
-             */
-            apiKey: string;
-          };
+        /**
+         * @visibility secret
+         */
+        password: string;
+      };
       /**
        * The AWS account to use when retrieving credentials for the `aws`
        * provider. When omitted, the default credentials chain is used.
@@ -143,35 +129,6 @@ export interface Config {
           };
         };
       }>;
-      /** Miscellaneous options for the client */
-      clientOptions?: {
-        ssl?: {
-          /**
-           * PEM-encoded certificate authority (or authorities) used to verify
-           * the OpenSearch server certificate. Use this for clusters signed by
-           * a private CA instead of disabling verification.
-           */
-          ca?: string | string[];
-          /**
-           * PEM-encoded client certificate used for mutual TLS.
-           */
-          cert?: string | string[];
-          /**
-           * PEM-encoded private key for the client certificate.
-           *
-           * @visibility secret
-           */
-          key?: string | string[];
-          /**
-           * If true the server will reject any connection which is not
-           * authorized with the list of supplied CAs. Disabling this makes the
-           * connection vulnerable to interception and should only be done in
-           * local development.
-           * @default true
-           */
-          rejectUnauthorized?: boolean;
-        };
-      };
     };
   };
 }

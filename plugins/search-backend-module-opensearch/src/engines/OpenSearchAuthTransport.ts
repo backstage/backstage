@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-import { Transport } from '@opensearch-project/opensearch';
+import { errors, Transport } from '@opensearch-project/opensearch';
 import type { OpenSearchAuthProvider } from '../auth';
+
+type AbortableRequest = { abort?: () => void };
 
 /**
  * Creates an OpenSearch Transport that resolves authentication headers from
@@ -36,31 +38,84 @@ export function createOpenSearchAuthTransport(
       const options = isOptionsCallback ? {} : optionsOrCallback;
       const callback = isOptionsCallback ? optionsOrCallback : maybeCallback;
 
+      const mergeHeaders = (authHeaders: Record<string, string>) => ({
+        ...options,
+        headers: { ...options.headers, ...authHeaders },
+      });
+
       if (callback !== undefined) {
+        let settled = false;
+        let aborted = false;
+        let dispatched: AbortableRequest | undefined;
+        const finish = (err?: any, result?: any) => {
+          if (!settled) {
+            settled = true;
+            callback(err, result);
+          }
+        };
+        const handle = {
+          abort() {
+            aborted = true;
+            if (dispatched?.abort) {
+              dispatched.abort();
+            } else {
+              // Authentication is still resolving; complete the request now
+              // so callers are not left waiting, and skip dispatch below.
+              finish(new errors.RequestAbortedError('Request aborted'));
+            }
+            return handle;
+          },
+        };
+
         authProvider
           .getAuthHeaders()
           .then(authHeaders => {
-            const mergedOptions = {
-              ...options,
-              headers: { ...options.headers, ...authHeaders },
-            };
-            return super.request(params, mergedOptions, callback);
+            if (aborted || settled) {
+              return;
+            }
+            dispatched = super.request(
+              params,
+              mergeHeaders(authHeaders),
+              (err: any, result: any) => finish(err, result),
+            );
           })
-          .catch(callback);
+          .catch((err: any) => finish(err));
 
-        return { abort: () => {} };
+        return handle;
       }
 
+      let aborted = false;
+      let dispatched: AbortableRequest | undefined;
       const result = authProvider.getAuthHeaders().then(authHeaders => {
-        const mergedOptions = {
-          ...options,
-          headers: { ...options.headers, ...authHeaders },
-        };
-        return super.request(params, mergedOptions);
+        if (aborted) {
+          throw new errors.RequestAbortedError('Request aborted');
+        }
+        const request = super.request(params, mergeHeaders(authHeaders));
+        if (request && typeof request.abort === 'function') {
+          dispatched = request;
+        }
+        return request;
       });
+      // The request may be aborted without anyone consuming the result.
+      result.catch(() => {});
 
-      (result as any).abort = () => {};
-      return result;
+      const transportResult = {
+        then(onFulfilled: any, onRejected: any) {
+          return result.then(onFulfilled, onRejected);
+        },
+        catch(onRejected: any) {
+          return result.catch(onRejected);
+        },
+        finally(onFinally: any) {
+          return result.finally(onFinally);
+        },
+        abort() {
+          aborted = true;
+          dispatched?.abort?.();
+          return transportResult;
+        },
+      };
+      return transportResult;
     }
   }
 

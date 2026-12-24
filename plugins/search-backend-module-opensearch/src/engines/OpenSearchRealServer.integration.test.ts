@@ -37,10 +37,10 @@
  *
  * For a secured cluster, additionally set OPENSEARCH_TEST_USERNAME and
  * OPENSEARCH_TEST_PASSWORD, and OPENSEARCH_TEST_CA to the path of a PEM CA
- * file trusted through `clientOptions.ssl.ca`. Certificate verification stays
- * enabled. OPENSEARCH_TEST_API_KEY instead sends an `ApiKey` authorization
- * header; API keys require OpenSearch 3.7 or later with API tokens enabled
- * in the security configuration, and are not available on 2.x.
+ * file passed to the client through the `ssl.ca` option. Certificate
+ * verification stays enabled. OPENSEARCH_TEST_API_KEY instead sends an `ApiKey`
+ * authorization header; API keys require OpenSearch 3.7 or later with API
+ * tokens enabled in the security configuration, and are not available on 2.x.
  */
 import { mockServices } from '@backstage/backend-test-utils';
 import type { IndexableDocument } from '@backstage/plugin-search-common';

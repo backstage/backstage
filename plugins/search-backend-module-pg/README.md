@@ -12,7 +12,7 @@ other plugins.
 
 ## Getting started
 
-See [Backstage documentation](https://backstage.io/docs/features/search/search-engines#postgres)
+See [Backstage documentation](https://backstage.io/docs/features/search/engines/postgres)
 for details on how to setup Postgres based search for your Backstage instance.
 
 ## Optional Configuration

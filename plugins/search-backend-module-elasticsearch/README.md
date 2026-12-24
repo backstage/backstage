@@ -7,9 +7,9 @@ This module provides functionality to index and query documents using the Elasti
 The `opensearch` and `aws` providers remain available for backwards
 compatibility, but OpenSearch is now provided by the dedicated
 `@backstage/plugin-search-backend-module-opensearch` package. See the
-[Search Engines documentation](https://backstage.io/docs/features/search/search-engines#opensearch)
+[Search Engines documentation](https://backstage.io/docs/features/search/engines/opensearch)
 for migration details.
 
 ## Getting started
 
-See [Backstage documentation](https://backstage.io/docs/features/search/search-engines#elasticsearch) for details on how to install and configure Elasticsearch for your Backstage instance.
+See [Backstage documentation](https://backstage.io/docs/features/search/engines/elasticsearch) for details on how to install and configure Elasticsearch for your Backstage instance.

@@ -47,9 +47,3 @@ export type {
   OpenSearchSearchEngineIndexerOptions,
   OpenSearchSearchEngineOptions,
 } from './engines';
-
-export {
-  awsOpenSearchProvider,
-  builtInOpenSearchProviders,
-  defaultOpenSearchProvider,
-} from './builtinProviders';

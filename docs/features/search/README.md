@@ -42,12 +42,12 @@ The following sections show the plugins and search engines currently supported b
 See [Backstage Search Architecture](architecture.md) to get an overview of how
 the search engines are used.
 
-| Search Engines                                     | Support Status |
-| -------------------------------------------------- | -------------- |
-| [Elasticsearch](./search-engines.md#elasticsearch) | ✅             |
-| [OpenSearch](./search-engines.md#opensearch)       | ✅             |
-| [Lunr](./search-engines.md#lunr)                   | ✅             |
-| [Postgres](./search-engines.md#postgres)           | Community ✅   |
+| Search Engines                              | Support Status |
+| ------------------------------------------- | -------------- |
+| [Elasticsearch](./engines/elasticsearch.md) | ✅             |
+| [OpenSearch](./engines/opensearch.md)       | ✅             |
+| [Lunr](./engines/lunr.md)                   | ✅             |
+| [Postgres](./engines/postgres.md)           | Community ✅   |
 
 [Reach out to us](#get-involved) if you want to chat about support for more plugin integrations and
 search engines.

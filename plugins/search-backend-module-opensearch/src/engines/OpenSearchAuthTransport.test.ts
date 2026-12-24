@@ -78,7 +78,116 @@ describe('createOpenSearchAuthTransport', () => {
 
     expect(result).toHaveProperty('abort', expect.any(Function));
     await new Promise(resolve => setImmediate(resolve));
-    expect(callback).toHaveBeenCalledWith(failure);
+    expect(callback).toHaveBeenCalledWith(failure, undefined);
     expect(parentRequest).not.toHaveBeenCalled();
+  });
+
+  it('does not dispatch a promise request aborted before auth resolves', async () => {
+    let resolveAuth!: (headers: Record<string, string>) => void;
+    const getAuthHeaders = jest.fn().mockImplementation(
+      () =>
+        new Promise<Record<string, string>>(resolve => {
+          resolveAuth = resolve;
+        }),
+    );
+    const TransportClass = createOpenSearchAuthTransport({ getAuthHeaders });
+    const transport = Object.create(TransportClass.prototype);
+    const parentRequest = jest.fn();
+    Object.getPrototypeOf(Object.getPrototypeOf(transport)).request =
+      parentRequest;
+
+    const result = transport.request({ method: 'GET', path: '/' }, {});
+    result.abort();
+    resolveAuth({ Authorization: 'Bearer token' });
+
+    const failure = await result.then(
+      () => undefined,
+      (e: any) => e,
+    );
+    expect(failure).toMatchObject({ name: 'RequestAbortedError' });
+    expect(parentRequest).not.toHaveBeenCalled();
+  });
+
+  it('forwards abort to the dispatched promise request', async () => {
+    const abort = jest.fn();
+    const dispatched = Object.assign(Promise.resolve({ body: {} }), {
+      abort,
+    });
+    const TransportClass = createOpenSearchAuthTransport({
+      getAuthHeaders: jest.fn().mockResolvedValue({}),
+    });
+    const transport = Object.create(TransportClass.prototype);
+    const parentRequest = jest.fn().mockReturnValue(dispatched);
+    Object.getPrototypeOf(Object.getPrototypeOf(transport)).request =
+      parentRequest;
+
+    const result = transport.request({ method: 'GET', path: '/' }, {});
+    await Promise.resolve();
+    await Promise.resolve();
+    result.abort();
+
+    expect(abort).toHaveBeenCalledTimes(1);
+    await expect(result).resolves.toEqual({ body: {} });
+  });
+
+  it('does not dispatch a callback request aborted before auth resolves', async () => {
+    let resolveAuth!: (headers: Record<string, string>) => void;
+    const getAuthHeaders = jest.fn().mockImplementation(
+      () =>
+        new Promise<Record<string, string>>(resolve => {
+          resolveAuth = resolve;
+        }),
+    );
+    const TransportClass = createOpenSearchAuthTransport({ getAuthHeaders });
+    const transport = Object.create(TransportClass.prototype);
+    const parentRequest = jest.fn();
+    Object.getPrototypeOf(Object.getPrototypeOf(transport)).request =
+      parentRequest;
+    const callback = jest.fn();
+
+    const result = transport.request({ method: 'GET', path: '/' }, callback);
+    result.abort();
+
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0][0]).toMatchObject({
+      name: 'RequestAbortedError',
+    });
+
+    resolveAuth({ Authorization: 'Bearer token' });
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(parentRequest).not.toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it('forwards abort to the dispatched callback request', async () => {
+    const abort = jest.fn();
+    let innerCallback: ((err: any, result?: any) => void) | undefined;
+    const parentRequest = jest
+      .fn()
+      .mockImplementation((_params: any, _options: any, cb: any) => {
+        innerCallback = cb;
+        return { abort };
+      });
+    const TransportClass = createOpenSearchAuthTransport({
+      getAuthHeaders: jest.fn().mockResolvedValue({}),
+    });
+    const transport = Object.create(TransportClass.prototype);
+    Object.getPrototypeOf(Object.getPrototypeOf(transport)).request =
+      parentRequest;
+    const callback = jest.fn();
+
+    const result = transport.request({ method: 'GET', path: '/' }, callback);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(parentRequest).toHaveBeenCalledTimes(1);
+
+    result.abort();
+    expect(abort).toHaveBeenCalledTimes(1);
+
+    const failure = new Error('Request aborted');
+    innerCallback!(failure);
+    innerCallback!(new Error('must not be delivered twice'));
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith(failure, undefined);
   });
 });

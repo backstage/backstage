@@ -397,4 +397,90 @@ describe('OpenSearchSearchEngineIndexer', () => {
       ],
     });
   });
+
+  it('aborts the bulk helper and datasource when destroyed mid-indexing', async () => {
+    const abort = jest.fn();
+    const wrapper = createWrapper();
+    wrapper.bulk.mockReturnValue(
+      Object.assign(new Promise(() => {}), { abort }),
+    );
+    const indexer = new OpenSearchSearchEngineIndexer({
+      type: 'docs',
+      indexPrefix: '',
+      indexSeparator: '-index__',
+      alias: 'docs__search',
+      logger,
+      clientWrapper: wrapper,
+      batchSize: 100,
+    });
+    const datasource = wrapper.bulk.mock.calls[0][0].datasource;
+
+    // Wait for the stream's deferred construction so that destroy() runs
+    // _destroy immediately rather than queueing it.
+    await new Promise(resolve => setImmediate(resolve));
+    const closed = new Promise(resolve => indexer.once('close', resolve));
+    indexer.destroy();
+    await closed;
+
+    expect(abort).toHaveBeenCalledTimes(1);
+    expect(datasource.destroyed).toBe(true);
+  });
+
+  it('rejects a pending backpressure wait when the bulk helper fails', async () => {
+    let rejectBulk!: (error: Error) => void;
+    const wrapper = createWrapper();
+    wrapper.bulk.mockReturnValue(
+      Object.assign(
+        new Promise((_, reject) => {
+          rejectBulk = reject;
+        }),
+        { abort: jest.fn() },
+      ),
+    );
+    const indexer = new OpenSearchSearchEngineIndexer({
+      type: 'docs',
+      indexPrefix: '',
+      indexSeparator: '-index__',
+      alias: 'docs__search',
+      logger,
+      clientWrapper: wrapper,
+      batchSize: 1,
+    });
+
+    await indexer.index([documents[0]]);
+    const pending = indexer.index([documents[1]]);
+    // Let the backpressure wait start before failing the bulk helper.
+    await new Promise(resolve => setTimeout(resolve, 60));
+    rejectBulk(new Error('bulk exploded'));
+
+    await expect(pending).rejects.toThrow(
+      'OpenSearch bulk indexing failed (Error)',
+    );
+  });
+
+  it('rejects a pending backpressure wait when destroyed', async () => {
+    const abort = jest.fn();
+    const wrapper = createWrapper();
+    wrapper.bulk.mockReturnValue(
+      Object.assign(new Promise(() => {}), { abort }),
+    );
+    const indexer = new OpenSearchSearchEngineIndexer({
+      type: 'docs',
+      indexPrefix: '',
+      indexSeparator: '-index__',
+      alias: 'docs__search',
+      logger,
+      clientWrapper: wrapper,
+      batchSize: 1,
+    });
+
+    await indexer.index([documents[0]]);
+    const pending = indexer.index([documents[1]]);
+    await new Promise(resolve => setTimeout(resolve, 60));
+
+    indexer.destroy();
+
+    await expect(pending).rejects.toThrow(/destroyed/);
+    expect(abort).toHaveBeenCalledTimes(1);
+  });
 });

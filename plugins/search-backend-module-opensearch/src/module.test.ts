@@ -23,10 +23,6 @@ import {
 } from './auth';
 import { OpenSearchSearchEngine } from './engines/OpenSearchSearchEngine';
 import searchModuleOpensearch from './module';
-import {
-  opensearchProviderExtensionPoint,
-  type OpenSearchProvider,
-} from './providers';
 
 const config = (data: object) => mockServices.rootConfig.factory({ data });
 
@@ -115,63 +111,19 @@ describe('searchModuleOpensearch', () => {
     fromConfig.mockRestore();
   });
 
-  it('uses a provider registered through the provider extension point', async () => {
-    const createClientOptions = jest
-      .fn()
-      .mockResolvedValue({ node: 'http://custom:9200' });
-    const provider: OpenSearchProvider = {
-      id: 'managed-opensearch',
-      createClientOptions,
+  it('rejects setting the auth provider twice', async () => {
+    const authProvider: OpenSearchAuthProvider = {
+      getAuthHeaders: jest.fn().mockResolvedValue({}),
     };
-    const providerModule = createBackendModule({
+    const duplicateAuthModule = createBackendModule({
       pluginId: 'search',
-      moduleId: 'test-opensearch-provider',
+      moduleId: 'test-duplicate-auth',
       register(env) {
         env.registerInit({
-          deps: { opensearchProviders: opensearchProviderExtensionPoint },
-          async init({ opensearchProviders }) {
-            opensearchProviders.addProvider(provider);
-          },
-        });
-      },
-    });
-
-    await startTestBackend({
-      extensionPoints: [
-        [searchEngineRegistryExtensionPoint, searchEngineRegistry],
-      ],
-      features: [
-        searchModuleOpensearch,
-        providerModule,
-        config({
-          search: {
-            opensearch: {
-              provider: 'managed-opensearch',
-              node: 'http://unused:9200',
-            },
-          },
-        }),
-      ],
-    });
-
-    expect(createClientOptions).toHaveBeenCalledTimes(1);
-    expect(searchEngineRegistry.setSearchEngine).toHaveBeenCalledTimes(1);
-  });
-
-  it('rejects duplicate provider registrations and duplicate auth providers', async () => {
-    const provider: OpenSearchProvider = {
-      id: 'duplicate',
-      createClientOptions: jest.fn().mockResolvedValue({ node: 'http://x' }),
-    };
-    const duplicateProviderModule = createBackendModule({
-      pluginId: 'search',
-      moduleId: 'test-duplicate-provider',
-      register(env) {
-        env.registerInit({
-          deps: { opensearchProviders: opensearchProviderExtensionPoint },
-          async init({ opensearchProviders }) {
-            opensearchProviders.addProvider(provider);
-            opensearchProviders.addProvider(provider);
+          deps: { opensearchAuth: opensearchAuthExtensionPoint },
+          async init({ opensearchAuth }) {
+            opensearchAuth.setAuthProvider(authProvider);
+            opensearchAuth.setAuthProvider(authProvider);
           },
         });
       },
@@ -182,9 +134,9 @@ describe('searchModuleOpensearch', () => {
         extensionPoints: [
           [searchEngineRegistryExtensionPoint, searchEngineRegistry],
         ],
-        features: [searchModuleOpensearch, duplicateProviderModule],
+        features: [searchModuleOpensearch, duplicateAuthModule],
       }),
-    ).rejects.toThrow(/was already registered/);
+    ).rejects.toThrow(/may only be set once/);
   });
 
   it('fails clearly for an unsupported provider', async () => {

@@ -38,7 +38,7 @@ import {
 import type {
   OpenSearchProvider,
   OpenSearchProviderContext,
-} from '../providers';
+} from '../builtinProviders';
 import type { OpenSearchClientOptions } from './OpenSearchClientOptions';
 import { OpenSearchClientWrapper } from './OpenSearchClientWrapper';
 import { OpenSearchSearchEngineIndexer } from './OpenSearchSearchEngineIndexer';
@@ -89,8 +89,6 @@ export type OpenSearchOptions = {
   indexPrefix?: string;
   translator?: OpenSearchQueryTranslator;
   authProvider?: OpenSearchAuthProvider;
-  /** All registered providers, keyed by id. */
-  providers?: Record<string, OpenSearchProvider>;
 };
 
 /**
@@ -197,6 +195,22 @@ function getSafeErrorDetails(error: unknown): {
 }
 
 /**
+ * Returns an error that keeps the diagnostic message of the original error
+ * without the request metadata attached by the OpenSearch client. Client
+ * errors retain the request parameters — including any authentication
+ * headers injected per request — on `meta`, which must never reach logs or
+ * propagated errors.
+ */
+function toSafeError(error: unknown): Error {
+  if (error instanceof Error) {
+    const safeError = new Error(error.message);
+    safeError.name = error.name;
+    return safeError;
+  }
+  return new Error(String(error));
+}
+
+/**
  * Search engine backed by OpenSearch.
  *
  * @public
@@ -261,7 +275,6 @@ export class OpenSearchSearchEngine implements SearchEngine {
       aliasPostfix = 'search',
       translator,
       authProvider,
-      providers = {},
     } = options;
 
     const osConfig = config.getConfig('search.opensearch');
@@ -272,18 +285,10 @@ export class OpenSearchSearchEngine implements SearchEngine {
         ? DEFAULT_PROVIDER_ID
         : requestedProviderId;
 
-    const selectedProvider =
-      providers[providerId] ?? getBuiltInProvider(providerId);
+    const selectedProvider = getBuiltInProvider(providerId);
     if (!selectedProvider) {
-      const available = [
-        ...new Set([
-          ...Object.keys(providers),
-          defaultOpenSearchProvider.id,
-          awsOpenSearchProvider.id,
-        ]),
-      ].join(', ');
       throw new Error(
-        `Unsupported OpenSearch provider '${requestedProviderId}'. Available providers: ${available}`,
+        `Unsupported OpenSearch provider '${requestedProviderId}'. Available providers: ${defaultOpenSearchProvider.id}, ${awsOpenSearchProvider.id}`,
       );
     }
 
@@ -336,7 +341,10 @@ export class OpenSearchSearchEngine implements SearchEngine {
       await this.clientWrapper.putIndexTemplate(template);
       this.logger.info('Custom OpenSearch index template set');
     } catch (error) {
-      this.logger.error(`Unable to set custom index template: ${error}`);
+      this.logger.error(
+        'Unable to set custom index template',
+        getSafeErrorDetails(error),
+      );
     }
   }
 
@@ -503,18 +511,18 @@ export class OpenSearchSearchEngine implements SearchEngine {
       ) {
         throw new MissingIndexError(
           `Missing index for ${queryIndices}. This means there are no documents to search through.`,
-          error,
+          toSafeError(error),
         );
       }
       this.logger.error(
         `Failed to query documents for indices ${queryIndices}`,
-        error,
+        getSafeErrorDetails(error),
       );
       throw new Error(
         `Failed to query documents for indices ${queryIndices}: ${
-          (error as Error)?.message
+          (error as Error)?.message ?? 'Unknown error'
         }`,
-        { cause: error },
+        { cause: toSafeError(error) },
       );
     }
   }

@@ -284,7 +284,17 @@ export default {
               items: searchSidebar,
             },
             'features/search/architecture',
-            'features/search/search-engines',
+            {
+              type: 'category',
+              label: 'Search engines',
+              link: { type: 'doc', id: 'features/search/search-engines' },
+              items: [
+                'features/search/engines/lunr',
+                'features/search/engines/postgres',
+                'features/search/engines/elasticsearch',
+                'features/search/engines/opensearch',
+              ],
+            },
             {
               type: 'category',
               label: 'Collators',

@@ -131,8 +131,13 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
   private readonly sourceStream: Readable;
   private readonly clientWrapper: OpenSearchClientWrapper;
   private readonly configuredBatchSize: number;
+  private readonly bulkHelper: { abort?: () => unknown };
   private readonly bulkResult: Promise<BulkStats>;
   private bulkClientError?: Error;
+  private readonly readyWaiters = new Set<{
+    resolve: () => void;
+    reject: (error: Error) => void;
+  }>();
 
   constructor(options: OpenSearchSearchEngineIndexerOptions) {
     super({ batchSize: options.batchSize });
@@ -153,30 +158,35 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
 
     // eslint-disable-next-line consistent-this
     const that = this;
-    this.bulkResult = this.clientWrapper
-      .bulk({
-        datasource: this.sourceStream,
-        onDocument(doc) {
-          that.processed++;
-          const id = getDocumentId(doc, options.batchKeyField);
-          return {
-            index: {
-              _index: that.indexName,
-              ...(id !== undefined ? { _id: id } : {}),
-            },
-          };
-        },
-        refreshOnCompletion:
-          options.skipRefresh !== true ? that.indexName : false,
-      })
-      .catch(error => {
-        const safeError = getSafeError(error, 'OpenSearch bulk indexing');
-        this.bulkClientError = safeError;
-        throw safeError;
-      });
-
-    this.bulkResult.catch(e => {
-      this.bulkClientError = e;
+    const helper = this.clientWrapper.bulk({
+      datasource: this.sourceStream,
+      onDocument(doc) {
+        that.processed++;
+        const id = getDocumentId(doc, options.batchKeyField);
+        return {
+          index: {
+            _index: that.indexName,
+            ...(id !== undefined ? { _id: id } : {}),
+          },
+        };
+      },
+      refreshOnCompletion:
+        options.skipRefresh !== true ? that.indexName : false,
+    });
+    this.bulkHelper = helper;
+    this.bulkResult = helper.catch(error => {
+      const safeError = getSafeError(error, 'OpenSearch bulk indexing');
+      this.bulkClientError = safeError;
+      // Wake up any backpressure wait immediately instead of letting it
+      // poll until the timeout.
+      this.failReadyWaiters(safeError);
+      throw safeError;
+    });
+    // Attach a handler so a bulk failure after the indexer was destroyed
+    // cannot surface as an unhandled rejection.
+    this.bulkResult.catch(error => {
+      this.bulkClientError = error as Error;
+      this.failReadyWaiters(error as Error);
     });
   }
 
@@ -208,6 +218,9 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
 
   async index(documents: IndexableDocument[]): Promise<void> {
     await this.isReady();
+    if (this.isDestroyed()) {
+      return;
+    }
     documents.forEach(document => {
       this.sourceStream.push(document);
     });
@@ -215,7 +228,9 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
 
   async finalize(): Promise<void> {
     await this.isReady();
-    this.sourceStream.push(null);
+    if (!this.isDestroyed()) {
+      this.sourceStream.push(null);
+    }
     const result = await this.bulkResult;
 
     // The bulk helper resolves with statistics rather than rejecting when
@@ -316,6 +331,37 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
   }
 
   /**
+   * Stops the bulk helper and the datasource when the indexer is destroyed,
+   * for example when the indexing pipeline fails upstream of this indexer.
+   * Without this, queued writes would keep running while the engine cleans up
+   * the partial index.
+   *
+   * @internal
+   */
+  override _destroy(
+    error: Error | null,
+    callback: (error?: Error | null) => void,
+  ): void {
+    this.bulkHelper.abort?.();
+    this.sourceStream.destroy();
+    this.failReadyWaiters(
+      error ??
+        new Error('OpenSearch indexer was destroyed before indexing completed'),
+    );
+    callback(error);
+  }
+
+  private isDestroyed(): boolean {
+    return this.destroyed || this.sourceStream.destroyed;
+  }
+
+  private failReadyWaiters(error: Error): void {
+    for (const waiter of this.readyWaiters) {
+      waiter.reject(error);
+    }
+  }
+
+  /**
    * Ensures the number of documents sent to OpenSearch matches the number
    * queued, so that backpressure is propagated to the indexing pipeline.
    */
@@ -323,24 +369,48 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
     if (this.bulkClientError) {
       return Promise.reject(this.bulkClientError);
     }
+    if (this.isDestroyed()) {
+      return Promise.reject(new Error('OpenSearch indexer was destroyed'));
+    }
 
     if (this.sourceStream.readableLength < this.configuredBatchSize) {
       return Promise.resolve();
     }
 
-    return new Promise((isReady, abort) => {
+    return new Promise<void>((resolve, reject) => {
+      const waiter: {
+        resolve: () => void;
+        reject: (error: Error) => void;
+      } = {
+        resolve: () => {
+          this.readyWaiters.delete(waiter);
+          resolve();
+        },
+        reject: (error: Error) => {
+          this.readyWaiters.delete(waiter);
+          reject(error);
+        },
+      };
+      this.readyWaiters.add(waiter);
+
       let streamLengthChecks = 0;
       const interval = setInterval(() => {
         streamLengthChecks++;
 
-        if (this.sourceStream.readableLength < this.configuredBatchSize) {
+        if (this.bulkClientError) {
           clearInterval(interval);
-          isReady();
-        }
-
-        if (streamLengthChecks >= 6000) {
+          waiter.reject(this.bulkClientError);
+        } else if (this.isDestroyed()) {
           clearInterval(interval);
-          abort(
+          waiter.reject(new Error('OpenSearch indexer was destroyed'));
+        } else if (
+          this.sourceStream.readableLength < this.configuredBatchSize
+        ) {
+          clearInterval(interval);
+          waiter.resolve();
+        } else if (streamLengthChecks >= 6000) {
+          clearInterval(interval);
+          waiter.reject(
             new Error(
               'Exceeded 5 minutes waiting for OpenSearch to be ready to accept more documents. Check the OpenSearch logs for possible problems.',
             ),
