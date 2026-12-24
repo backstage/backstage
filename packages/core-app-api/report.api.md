@@ -221,6 +221,7 @@ export type AppOptions = {
   __experimentalTranslations?: {
     defaultLanguage?: string;
     availableLanguages?: string[];
+    pseudoLocalization?: boolean | string[];
     resources?: Array<
       | {
           $$type: '@backstage/TranslationResource';
