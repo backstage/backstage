@@ -26,6 +26,45 @@ Daily active users may show reach, but they do not prove that a portal reduced
 onboarding time or removed toil. Use measures that match the original problem,
 supported by direct feedback from participants.
 
+## Write the pitch narrative
+
+Turn the evidence into a short narrative that a leader can repeat. Fill in each
+part before the meeting:
+
+- **The problem today:** _[Who] loses [time, handoffs, or support work] on
+  [task] because [cause]._
+- **What Backstage changes:** _[Workflow] becomes [new experience], which
+  removes [the specific cause]._
+- **The cost:** _[People, time, and systems] are needed for [next stage],
+  compared with [cost of leaving the problem in place]._
+- **How success will be measured:** _[Measure] moves from [baseline] to
+  [target] by [date], supported by [feedback source]._
+- **The ask:** _Approve [scope] for [period], with [leader] as sponsor and
+  [team] as the product team._
+
+Keep it to one page and lead with the problem, not the product. The narrative
+summarizes decisions the adoption group has already made, so fill it in together
+rather than writing it alone.
+
+## Choose measures that match the problem
+
+Select two or three measures that describe the problem the PoC addressed, and
+record the baseline before the PoC starts. Agree with the technical partner on
+where each number comes from, so that the comparison is possible.
+
+| Measure                  | What it shows                               | How to measure it                                                                       |
+| :----------------------- | :------------------------------------------ | :-------------------------------------------------------------------------------------- |
+| Onboarding time          | Time to a new developer's first change      | Median working days from start date to first merged pull request                        |
+| Time to first deployment | Delivery speed after a merge                | Median hours from a merged change to its production deployment                          |
+| Catalog coverage         | Share of production services in the catalog | Percentage of production services with a catalog entity that has an owner and lifecycle |
+| Ownership accuracy       | Whether recorded owners match reality       | Percentage of a component sample whose recorded owner confirms ownership                |
+| Documentation coverage   | Whether docs stay current                   | Percentage of cataloged components with docs that build and changed in the last 90 days |
+| Support demand           | Load on the platform team                   | Requests to the platform team per 100 developers per week                               |
+
+Usage measures such as daily active users and page views show reach, not
+outcome. Report them alongside these measures rather than instead of them, and
+compare each result with the baseline rather than with a universal target.
+
 ## Describe the commitment
 
 Backstage is a framework used to build an internal product. Continued investment
