@@ -449,6 +449,9 @@ relation types, you may want to prefix the type somehow. For example:
 If you have a suggestion for a relation type to be elevated to the core
 offering, reach out to the Backstage maintainers or a support partner.
 
+To display custom relations in the entity relations card and graph viewer, see
+[Visualizing Entity Relations](catalog-graph.md#custom-relations).
+
 ## Using a Well-Known Relation Type for a New Purpose
 
 Example intents:
