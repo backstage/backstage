@@ -62,7 +62,7 @@ export function createOpenSearchAuthTransport(
             // and aborts before dispatch) keeps the original error flowing
             // to the caller.
             const response =
-              err && result == null
+              err && (result === null || result === undefined)
                 ? {
                     body: null,
                     statusCode: null,
