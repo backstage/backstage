@@ -526,7 +526,9 @@ export function SearchResultGroup<FilterOption>(
               linkProps={{ to, ...linkProps }}
               filterFields={Object.keys(filters)}
               resultItems={value?.results}
-              showHeaderWithoutResults={value === undefined}
+              showHeaderWithoutResults={
+                value === undefined && !rest.disableRenderingWithNoResults
+              }
               renderResultItem={renderResultItem ?? defaultRenderResultItem}
             />
           );

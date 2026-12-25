@@ -542,4 +542,29 @@ describe('SearchResultGroup', () => {
       screen.getAllByRole('heading', { name: 'Sorry, no results were found' }),
     ).toHaveLength(2);
   });
+
+  it('does not render a group with disableRenderingWithNoResults before a query runs', async () => {
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiMock],
+          [analyticsApiRef, analyticsApiMock],
+        ]}
+      >
+        <SearchContextProvider>
+          <SearchResultGroup
+            icon={<DocsIcon titleAccess="Docs icon" />}
+            title="Documentation"
+            disableRenderingWithNoResults
+          />
+        </SearchContextProvider>
+      </TestApiProvider>,
+    );
+
+    expect(query).not.toHaveBeenCalled();
+    expect(screen.queryByText('Documentation')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'See All' }),
+    ).not.toBeInTheDocument();
+  });
 });
