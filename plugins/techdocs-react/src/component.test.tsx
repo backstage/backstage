@@ -16,6 +16,7 @@
 
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { render, waitFor, screen } from '@testing-library/react';
+import Button from '@material-ui/core/Button';
 import {
   SHADOW_DOM_STYLE_LOAD_EVENT,
   TechDocsShadowDom,
@@ -30,15 +31,17 @@ const createDom = (innerHTML: string) => {
 };
 
 describe('TechDocsShadowDom', () => {
-  it('Should render children', () => {
-    const dom = createDom('<body><h1>Title</h1></body>');
+  it('Should render children', async () => {
+    const dom = createDom('<head></head><body><h1>Title</h1></body>');
     const onAppend = jest.fn();
     render(
       <TechDocsShadowDom element={dom} onAppend={onAppend}>
         Children
       </TechDocsShadowDom>,
     );
-    expect(screen.getByText('Children')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Children')).toBeInTheDocument();
+    });
   });
 
   it('Should re-render if props changes', async () => {
@@ -117,6 +120,98 @@ describe('TechDocsShadowDom', () => {
     render(<Component />);
 
     await waitFor(() => expect(dom.style.opacity).toBe('1'));
+  });
+
+  it('does not leave Material UI sheets in document head for shadow addons', async () => {
+    const countMeta = (meta: string) =>
+      document.querySelectorAll(`head > style[data-meta="${meta}"]`).length;
+
+    const beforeButtonBase = countMeta('MuiButtonBase');
+    const beforeButton = countMeta('MuiButton');
+
+    // Repeated mount/unmount must not accumulate leaked head sheets. Detached
+    // insertionPoint avoids head injection; duplicate head sheets added during
+    // the mount are removed on unmount when another sheet with the same meta
+    // remains.
+    for (let i = 0; i < 3; i++) {
+      const dom = createDom('<head></head><body><h1>Title</h1></body>');
+      const { unmount } = render(
+        <TechDocsShadowDom element={dom}>
+          <Button>Addon {i}</Button>
+        </TechDocsShadowDom>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText(`Addon ${i}`)).toBeInTheDocument();
+      });
+
+      unmount();
+    }
+
+    expect(countMeta('MuiButtonBase')).toBe(beforeButtonBase);
+    expect(countMeta('MuiButton')).toBe(beforeButton);
+  });
+
+  it('keeps sole light-DOM sheets that were added while TechDocs is mounted', async () => {
+    const dom = createDom('<head></head><body><h1>Title</h1></body>');
+    const { unmount } = render(
+      <TechDocsShadowDom element={dom}>
+        <Button>Addon</Button>
+      </TechDocsShadowDom>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Addon')).toBeInTheDocument();
+    });
+
+    // Simulate shell/sidebar injecting a unique MUI sheet during Docs.
+    const lightDomSheet = document.createElement('style');
+    lightDomSheet.setAttribute('data-meta', 'LightDomOnly');
+    document.head.appendChild(lightDomSheet);
+    // MutationObserver delivers asynchronously; flush before unmount.
+    await waitFor(() =>
+      expect(document.head.contains(lightDomSheet)).toBe(true),
+    );
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    unmount();
+
+    expect(document.head.contains(lightDomSheet)).toBe(true);
+    lightDomSheet.remove();
+  });
+
+  it('removes a tracked head sheet only when a duplicate meta remains', async () => {
+    const existing = document.createElement('style');
+    existing.setAttribute('data-meta', 'SharedMeta');
+    document.head.appendChild(existing);
+
+    const dom = createDom('<head></head><body><h1>Title</h1></body>');
+    const { unmount } = render(
+      <TechDocsShadowDom element={dom}>
+        <Button>Addon</Button>
+      </TechDocsShadowDom>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Addon')).toBeInTheDocument();
+    });
+
+    const leakedDuplicate = document.createElement('style');
+    leakedDuplicate.setAttribute('data-meta', 'SharedMeta');
+    document.head.appendChild(leakedDuplicate);
+    // MutationObserver delivers asynchronously; flush before unmount.
+    await waitFor(() =>
+      expect(
+        document.head.querySelectorAll('style[data-meta="SharedMeta"]').length,
+      ).toBe(2),
+    );
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    unmount();
+
+    expect(document.head.contains(leakedDuplicate)).toBe(false);
+    expect(document.head.contains(existing)).toBe(true);
+    existing.remove();
   });
 });
 
