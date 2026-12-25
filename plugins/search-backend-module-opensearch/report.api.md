@@ -13,6 +13,7 @@ import { ExtensionPoint } from '@backstage/backend-plugin-api';
 import type { IndexableDocument } from '@backstage/plugin-search-common';
 import type { IndexableResultSet } from '@backstage/plugin-search-common';
 import type { LoggerService } from '@backstage/backend-plugin-api';
+import type { OnDropDocument } from '@opensearch-project/opensearch/lib/Helpers.js';
 import { Readable } from 'node:stream';
 import type { SearchEngine } from '@backstage/plugin-search-backend-node';
 import type { SearchQuery } from '@backstage/plugin-search-common';
@@ -87,6 +88,7 @@ export class OpenSearchClientWrapper {
   bulk(bulkOptions: {
     datasource: Readable;
     onDocument: (doc: any) => OpenSearchIndexAction;
+    onDrop?: (drop: OnDropDocument) => void;
     refreshOnCompletion?: string | boolean;
   }): BulkHelper<BulkStats>;
   // (undocumented)
@@ -98,7 +100,10 @@ export class OpenSearchClientWrapper {
   static fromClientOptions(
     options: OpenSearchClientOptions,
   ): OpenSearchClientWrapper;
-  getAlias(options: { name: string }): OpenSearchClientResponsePromise<
+  getAlias(options: {
+    index?: string;
+    name: string;
+  }): OpenSearchClientResponsePromise<
     Record<
       string,
       {
@@ -190,6 +195,12 @@ export type OpenSearchQueryTranslator = (
   options?: OpenSearchQueryTranslatorOptions,
 ) => OpenSearchConcreteQuery;
 
+// @public (undocumented)
+export interface OpenSearchQueryTranslatorExtensionPoint {
+  // (undocumented)
+  setTranslator(translator: OpenSearchQueryTranslator): void;
+}
+
 // @public
 export type OpenSearchQueryTranslatorOptions = {
   highlightOptions?: OpenSearchHighlightConfig;
@@ -255,4 +266,7 @@ export type OpenSearchSearchEngineOptions = {
   queryOptions?: OpenSearchQueryConfig;
   skipRefresh?: boolean;
 };
+
+// @public
+export const opensearchTranslatorExtensionPoint: ExtensionPoint<OpenSearchQueryTranslatorExtensionPoint>;
 ```

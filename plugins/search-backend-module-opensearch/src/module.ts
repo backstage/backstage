@@ -17,6 +17,7 @@
 import {
   coreServices,
   createBackendModule,
+  createExtensionPoint,
 } from '@backstage/backend-plugin-api';
 import { searchEngineRegistryExtensionPoint } from '@backstage/plugin-search-backend-node/alpha';
 import { opensearchAuthExtensionPoint } from './auth';
@@ -24,10 +25,28 @@ import type {
   OpenSearchAuthExtensionPoint,
   OpenSearchAuthProvider,
 } from './auth';
-import { OpenSearchSearchEngine } from './engines/OpenSearchSearchEngine';
+import {
+  OpenSearchSearchEngine,
+  type OpenSearchQueryTranslator,
+} from './engines/OpenSearchSearchEngine';
 
 export type { OpenSearchAuthExtensionPoint, OpenSearchAuthProvider };
 export { opensearchAuthExtensionPoint };
+
+/** @public */
+export interface OpenSearchQueryTranslatorExtensionPoint {
+  setTranslator(translator: OpenSearchQueryTranslator): void;
+}
+
+/**
+ * Extension point used to customize the OpenSearch query translator.
+ *
+ * @public
+ */
+export const opensearchTranslatorExtensionPoint =
+  createExtensionPoint<OpenSearchQueryTranslatorExtensionPoint>({
+    id: 'search.opensearchEngine.translator',
+  });
 
 /**
  * Search backend module for the OpenSearch engine.
@@ -38,7 +57,17 @@ export default createBackendModule({
   pluginId: 'search',
   moduleId: 'opensearch-engine',
   register(env) {
+    let translator: OpenSearchQueryTranslator | undefined;
     let authProvider: OpenSearchAuthProvider | undefined;
+
+    env.registerExtensionPoint(opensearchTranslatorExtensionPoint, {
+      setTranslator(newTranslator) {
+        if (translator) {
+          throw new Error('OpenSearch query translator may only be set once');
+        }
+        translator = newTranslator;
+      },
+    });
 
     env.registerExtensionPoint(opensearchAuthExtensionPoint, {
       setAuthProvider(provider) {
@@ -79,6 +108,7 @@ export default createBackendModule({
           await OpenSearchSearchEngine.fromConfig({
             logger,
             config,
+            translator,
             authProvider,
             indexPrefix,
           }),

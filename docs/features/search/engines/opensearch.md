@@ -126,6 +126,39 @@ export default createBackendModule({
 });
 ```
 
+### Custom query translator
+
+`opensearchTranslatorExtensionPoint` replaces the query translation used for
+search requests, for example to change how filters or search terms are mapped
+to the OpenSearch query DSL:
+
+```ts title="packages/backend/src/modules/opensearchTranslator.ts"
+import { createBackendModule } from '@backstage/backend-plugin-api';
+import { opensearchTranslatorExtensionPoint } from '@backstage/plugin-search-backend-module-opensearch';
+
+export default createBackendModule({
+  pluginId: 'search',
+  moduleId: 'opensearch-custom-translator',
+  register(env) {
+    env.registerInit({
+      deps: {
+        translator: opensearchTranslatorExtensionPoint,
+      },
+      async init({ translator }) {
+        translator.setTranslator((query, options) => {
+          // Return an OpenSearchConcreteQuery with the translated
+          // openSearchQuery body, documentTypes and pageSize.
+          return {
+            openSearchQuery: { query: { match_all: {} } },
+            pageSize: query.pageLimit || 25,
+          };
+        });
+      },
+    });
+  },
+});
+```
+
 ### Indexing and query options
 
 Batch size, batch key field, index prefix, highlighting and query fuzziness use
@@ -192,6 +225,15 @@ The same mapping applies to the AWS provider:
 | `search.elasticsearch.provider: opensearch` | `search.opensearch.provider: default` (or omit it) |
 | `search.elasticsearch.provider: aws`        | `search.opensearch.provider: aws`                  |
 | Other `search.elasticsearch.*` options      | Same key under `search.opensearch`                 |
+
+`clientOptions.ssl` is the exception: the OpenSearch module does not support
+TLS client options yet, so `clientOptions.ssl.rejectUnauthorized` does not
+carry over. If your cluster uses a private certificate authority or a
+self-signed certificate, start the backend with `NODE_EXTRA_CA_CERTS` pointing
+at your CA bundle so that certificate verification keeps working. If you
+cannot do that, stay on the Elasticsearch module until TLS options are added
+in a follow-up. Disabling certificate verification is not a supported
+workaround.
 
 Keep only the Elasticsearch module registered while using legacy
 OpenSearch configuration. Once migrated, you can remove it if you no longer

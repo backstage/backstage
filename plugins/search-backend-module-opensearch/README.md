@@ -32,7 +32,8 @@ search:
 
 The `default` provider supports basic authentication. The `aws` provider signs
 requests with AWS SigV4. Custom authentication logic can be added with the
-`opensearchAuthExtensionPoint` extension point.
+`opensearchAuthExtensionPoint` extension point, and custom query translation
+with `opensearchTranslatorExtensionPoint`.
 
 See the [OpenSearch documentation](https://backstage.io/docs/features/search/engines/opensearch)
 for all configuration options, provider details, supported versions and

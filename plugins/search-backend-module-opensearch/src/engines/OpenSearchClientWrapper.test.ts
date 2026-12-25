@@ -27,6 +27,7 @@ jest.mock('@opensearch-project/opensearch', () => ({
     },
     indices: {
       get: jest.fn().mockImplementation(async args => ({ args })),
+      getAlias: jest.fn().mockImplementation(async args => ({ args })),
       create: jest.fn().mockImplementation(async args => ({ args })),
       delete: jest.fn().mockImplementation(async args => ({ args })),
       exists: jest.fn().mockImplementation(async args => ({ args })),
@@ -79,14 +80,21 @@ describe('OpenSearchClientWrapper', () => {
       index: { _index: 'docs-index__1' },
       _id: doc.id,
     });
+    const onDrop = jest.fn();
 
-    await wrapper.bulk({ datasource, onDocument, refreshOnCompletion: true });
+    await wrapper.bulk({
+      datasource,
+      onDocument,
+      onDrop,
+      refreshOnCompletion: true,
+    });
 
     expect(
       (Client as unknown as jest.Mock).mock.results[0].value.helpers.bulk,
     ).toHaveBeenCalledWith({
       datasource,
       onDocument,
+      onDrop,
       refreshOnCompletion: true,
     });
   });
@@ -100,6 +108,17 @@ describe('OpenSearchClientWrapper', () => {
   ] as const)('forwards %s to the OpenSearch client', async (method, args) => {
     const result = await (wrapper as any)[method](args);
     expect(result.args).toEqual(args);
+  });
+
+  it('forwards getAlias with an optional index scope', async () => {
+    const result = (await wrapper.getAlias({
+      index: 'docs-index__*',
+      name: 'docs__search',
+    })) as any;
+    expect(result.args).toEqual({
+      index: 'docs-index__*',
+      name: 'docs__search',
+    });
   });
 
   it('filters empty alias actions before updating aliases', async () => {

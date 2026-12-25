@@ -21,6 +21,7 @@ import {
   opensearchAuthExtensionPoint,
   type OpenSearchAuthProvider,
 } from './auth';
+import { opensearchTranslatorExtensionPoint } from './module';
 import { OpenSearchSearchEngine } from './engines/OpenSearchSearchEngine';
 import searchModuleOpensearch from './module';
 
@@ -109,6 +110,68 @@ describe('searchModuleOpensearch', () => {
       expect.objectContaining({ authProvider }),
     );
     fromConfig.mockRestore();
+  });
+
+  it('passes a custom query translator to the engine', async () => {
+    const translator = jest.fn().mockReturnValue({
+      openSearchQuery: { query: { match_all: {} } },
+      pageSize: 5,
+    });
+    const translatorModule = createBackendModule({
+      pluginId: 'search',
+      moduleId: 'test-opensearch-translator',
+      register(env) {
+        env.registerInit({
+          deps: { translator: opensearchTranslatorExtensionPoint },
+          async init({ translator: ep }) {
+            ep.setTranslator(translator);
+          },
+        });
+      },
+    });
+    const fromConfig = jest.spyOn(OpenSearchSearchEngine, 'fromConfig');
+
+    await startTestBackend({
+      extensionPoints: [
+        [searchEngineRegistryExtensionPoint, searchEngineRegistry],
+      ],
+      features: [
+        searchModuleOpensearch,
+        translatorModule,
+        config({ search: { opensearch: { node: 'http://localhost:9200' } } }),
+      ],
+    });
+
+    expect(fromConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ translator }),
+    );
+    fromConfig.mockRestore();
+  });
+
+  it('rejects setting the query translator twice', async () => {
+    const translator = jest.fn();
+    const duplicateTranslatorModule = createBackendModule({
+      pluginId: 'search',
+      moduleId: 'test-duplicate-translator',
+      register(env) {
+        env.registerInit({
+          deps: { translator: opensearchTranslatorExtensionPoint },
+          async init({ translator: ep }) {
+            ep.setTranslator(translator as any);
+            ep.setTranslator(translator as any);
+          },
+        });
+      },
+    });
+
+    await expect(
+      startTestBackend({
+        extensionPoints: [
+          [searchEngineRegistryExtensionPoint, searchEngineRegistry],
+        ],
+        features: [searchModuleOpensearch, duplicateTranslatorModule],
+      }),
+    ).rejects.toThrow(/may only be set once/);
   });
 
   it('rejects setting the auth provider twice', async () => {

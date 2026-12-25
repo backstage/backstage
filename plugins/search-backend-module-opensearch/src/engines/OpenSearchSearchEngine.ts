@@ -165,6 +165,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function getErrorStatusCode(error: unknown): number | undefined {
+  const meta = isRecord(error) && isRecord(error.meta) ? error.meta : undefined;
+  return typeof meta?.statusCode === 'number' &&
+    Number.isInteger(meta.statusCode) &&
+    meta.statusCode >= 100 &&
+    meta.statusCode <= 599
+    ? meta.statusCode
+    : undefined;
+}
+
 function getSafeErrorDetails(error: unknown): {
   errorType: string;
   statusCode?: number;
@@ -179,14 +189,7 @@ function getSafeErrorDetails(error: unknown): {
       errorType = 'Error';
     }
   }
-  const meta = isRecord(error) && isRecord(error.meta) ? error.meta : undefined;
-  const statusCode =
-    typeof meta?.statusCode === 'number' &&
-    Number.isInteger(meta.statusCode) &&
-    meta.statusCode >= 100 &&
-    meta.statusCode <= 599
-      ? meta.statusCode
-      : undefined;
+  const statusCode = getErrorStatusCode(error);
 
   return {
     errorType,
@@ -368,28 +371,31 @@ export class OpenSearchSearchEngine implements SearchEngine {
     // Attempt cleanup upon failure, but only after verifying that the new
     // index is not referenced by the alias. A rejected client promise does not
     // prove that OpenSearch did not apply the alias update.
+    const indexPattern = `${this.indexPrefix}${type}${this.indexSeparator}*`;
     indexer.on('error', async e => {
       indexerLogger.error(
         `Failed to index documents for type ${type}`,
         getSafeErrorDetails(e),
       );
       try {
-        const targets = await this.readAliasTargets(alias, indexerLogger);
+        const targets = await this.readAliasTargets(
+          alias,
+          indexPattern,
+          indexerLogger,
+        );
         if (!targets) {
           indexerLogger.warn(
             `Unable to determine the state of alias ${alias} after indexing failure. Index ${indexer.indexName} was preserved: manual reconciliation and cleanup are required.`,
           );
           return;
         }
-        if (targets.length !== 1) {
+        if (targets.length > 1) {
           indexerLogger.warn(
-            targets.length > 1
-              ? `Alias ${alias} has multiple indices after indexing failure: ${targets.join(
-                  ', ',
-                )}. Index ${
-                  indexer.indexName
-                } was preserved: manual reconciliation is required.`
-              : `Alias ${alias} references no indices after indexing failure. Index ${indexer.indexName} was preserved: manual reconciliation is required.`,
+            `Alias ${alias} has multiple indices after indexing failure: ${targets.join(
+              ', ',
+            )}. Index ${
+              indexer.indexName
+            } was preserved: manual reconciliation is required.`,
           );
           return;
         }
@@ -399,6 +405,8 @@ export class OpenSearchSearchEngine implements SearchEngine {
           );
           return;
         }
+        // The alias is verified to be absent or to point at a different
+        // index, so the new index was never published and is safe to delete.
 
         let cleanupError: Error | undefined;
         // A failure may occur before the indexer finished initializing, so
@@ -656,14 +664,23 @@ export class OpenSearchSearchEngine implements SearchEngine {
     return `${this.indexPrefix}${type}${postfix}`;
   }
 
-  /** Returns alias targets, or undefined when the state cannot be determined. */
+  /**
+   * Returns the indices referenced by the alias within the given index
+   * pattern, or `undefined` when the state cannot be determined. An empty
+   * result means the alias was verified to be absent, so an unpublished index
+   * is safe to delete.
+   */
   private async readAliasTargets(
     alias: string,
+    indexPattern: string,
     logger: LoggerService,
   ): Promise<string[] | undefined> {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const response = await this.clientWrapper.getAlias({ name: alias });
+        const response = await this.clientWrapper.getAlias({
+          index: indexPattern,
+          name: alias,
+        });
         const body = response?.body;
         if (!body || typeof body !== 'object' || Array.isArray(body)) {
           logger.warn(
@@ -689,7 +706,13 @@ export class OpenSearchSearchEngine implements SearchEngine {
           return undefined;
         }
         return entries.map(([index]) => index);
-      } catch {
+      } catch (error) {
+        // A verified 404 means no index in scope references the alias, so the
+        // new index is definitely unpublished and safe to remove. Any other
+        // failure leaves the state unknown.
+        if (getErrorStatusCode(error) === 404) {
+          return [];
+        }
         if (attempt < 2) {
           await new Promise(resolve => setTimeout(resolve, 100));
         }

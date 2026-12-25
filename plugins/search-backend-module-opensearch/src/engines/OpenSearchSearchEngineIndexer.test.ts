@@ -37,33 +37,37 @@ function createWrapper(stats: BulkStatsOverride = {}) {
     operations: any[];
     bulkBody: string[];
     refreshOnCompletion?: string | boolean;
+    onDrop?: (drop: any) => void;
   } = { operations: [], bulkBody: [] };
 
-  const bulk = jest.fn(({ datasource, onDocument, refreshOnCompletion }) => {
-    captured.refreshOnCompletion = refreshOnCompletion;
-    datasource.on('data', (doc: any) => {
-      const action = onDocument(doc);
-      captured.operations.push(action);
-      // The real bulk helper serializes the action verbatim into the NDJSON
-      // request body, so capture the same structure here.
-      captured.bulkBody.push(JSON.stringify(action), JSON.stringify(doc));
-    });
-    return new Promise(resolve =>
-      datasource.on('end', () =>
-        resolve({
-          total: captured.operations.length,
-          failed: 0,
-          successful: captured.operations.length,
-          retry: 0,
-          noop: 0,
-          time: 1,
-          bytes: 1,
-          aborted: false,
-          ...stats,
-        }),
-      ),
-    );
-  });
+  const bulk = jest.fn(
+    ({ datasource, onDocument, onDrop, refreshOnCompletion }) => {
+      captured.refreshOnCompletion = refreshOnCompletion;
+      captured.onDrop = onDrop;
+      datasource.on('data', (doc: any) => {
+        const action = onDocument(doc);
+        captured.operations.push(action);
+        // The real bulk helper serializes the action verbatim into the NDJSON
+        // request body, so capture the same structure here.
+        captured.bulkBody.push(JSON.stringify(action), JSON.stringify(doc));
+      });
+      return new Promise(resolve =>
+        datasource.on('end', () =>
+          resolve({
+            total: captured.operations.length,
+            failed: 0,
+            successful: captured.operations.length,
+            retry: 0,
+            noop: 0,
+            time: 1,
+            bytes: 1,
+            aborted: false,
+            ...stats,
+          }),
+        ),
+      );
+    },
+  );
 
   return {
     bulk,
@@ -482,5 +486,49 @@ describe('OpenSearchSearchEngineIndexer', () => {
 
     await expect(pending).rejects.toThrow(/destroyed/);
     expect(abort).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs dropped document ids and server error details without document content', async () => {
+    const wrapper = createWrapper({ failed: 1, successful: 1 });
+    const indexer = new OpenSearchSearchEngineIndexer({
+      type: 'docs',
+      indexPrefix: '',
+      indexSeparator: '-index__',
+      alias: 'docs__search',
+      logger,
+      clientWrapper: wrapper,
+      batchSize: 100,
+      batchKeyField: 'location',
+    });
+
+    await indexer.initialize();
+    wrapper.captured.onDrop?.({
+      status: 400,
+      error: {
+        type: 'mapper_parsing_exception',
+        reason: 'failed to parse field [location]',
+        caused_by: { type: 'illegal_argument_exception', reason: 'x' },
+      },
+      operation: {
+        index: { _index: indexer.indexName, _id: 'url:a' },
+      },
+      document: { title: 'private-title-sentinel', location: 'url:a' },
+      retried: false,
+    });
+
+    const indexerLogger = logger.child.mock.results[0]?.value as typeof logger;
+    expect(indexerLogger.warn).toHaveBeenCalledWith(
+      'OpenSearch bulk indexing dropped a document',
+      {
+        index: indexer.indexName,
+        documentId: 'url:a',
+        status: 400,
+        errorType: 'mapper_parsing_exception',
+        errorReason: 'failed to parse field [location]',
+      },
+    );
+    expect(JSON.stringify(indexerLogger.warn.mock.calls)).not.toContain(
+      'private-title-sentinel',
+    );
   });
 });

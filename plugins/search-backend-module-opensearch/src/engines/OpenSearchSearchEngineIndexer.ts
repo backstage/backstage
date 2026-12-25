@@ -17,7 +17,10 @@
 import type { LoggerService } from '@backstage/backend-plugin-api';
 import { BatchSearchEngineIndexer } from '@backstage/plugin-search-backend-node';
 import type { IndexableDocument } from '@backstage/plugin-search-common';
-import type { BulkStats } from '@opensearch-project/opensearch/lib/Helpers.js';
+import type {
+  BulkStats,
+  OnDropDocument,
+} from '@opensearch-project/opensearch/lib/Helpers.js';
 import { Readable } from 'node:stream';
 import { OpenSearchClientWrapper } from './OpenSearchClientWrapper';
 
@@ -76,6 +79,18 @@ function getDocumentId(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Extracts the bulk `_id` from a dropped document's index action metadata.
+ * Documents without an explicit ID were assigned one by OpenSearch.
+ */
+function getDropDocumentId(drop: OnDropDocument): string | undefined {
+  const action = isRecord(drop.operation) ? drop.operation.index : undefined;
+  const id = isRecord(action) ? action._id : undefined;
+  return typeof id === 'string' || typeof id === 'number'
+    ? String(id)
+    : undefined;
 }
 
 function getSafeError(error: unknown, operation: string): Error {
@@ -169,6 +184,19 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
             ...(id !== undefined ? { _id: id } : {}),
           },
         };
+      },
+      onDrop(drop) {
+        // The bulk helper resolves with statistics rather than rejecting when
+        // individual documents fail, so report each dropped document here.
+        // Only the document ID and the server's error details are logged; the
+        // document payload itself is never written to the logs.
+        that.logger.warn('OpenSearch bulk indexing dropped a document', {
+          index: that.indexName,
+          documentId: getDropDocumentId(drop),
+          status: drop.status,
+          errorType: drop.error?.type,
+          errorReason: drop.error?.reason,
+        });
       },
       refreshOnCompletion:
         options.skipRefresh !== true ? that.indexName : false,

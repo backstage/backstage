@@ -18,6 +18,7 @@ import { Client as OpenSearchClient } from '@opensearch-project/opensearch';
 import type {
   BulkHelper,
   BulkStats,
+  OnDropDocument,
 } from '@opensearch-project/opensearch/lib/Helpers.js';
 import { Readable } from 'node:stream';
 import type { OpenSearchClientOptions } from './OpenSearchClientOptions';
@@ -66,6 +67,7 @@ export class OpenSearchClientWrapper {
   bulk(bulkOptions: {
     datasource: Readable;
     onDocument: (doc: any) => OpenSearchIndexAction;
+    onDrop?: (drop: OnDropDocument) => void;
     refreshOnCompletion?: string | boolean;
   }): BulkHelper<BulkStats> {
     return this.client.helpers.bulk(bulkOptions);
@@ -85,6 +87,7 @@ export class OpenSearchClientWrapper {
 
   /** Returns the indices currently referenced by an alias. */
   getAlias(options: {
+    index?: string;
     name: string;
   }): OpenSearchClientResponsePromise<
     Record<string, { aliases?: Record<string, unknown> }>

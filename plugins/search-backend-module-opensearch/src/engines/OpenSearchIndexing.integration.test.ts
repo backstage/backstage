@@ -296,7 +296,10 @@ describe('OpenSearch alias reconciliation after ambiguous failures', () => {
 
     await waitFor(() => wrapper.getAlias.mock.calls.length > 0);
     expect(wrapper.updateAliases).toHaveBeenCalledTimes(1);
-    expect(wrapper.getAlias).toHaveBeenCalledWith({ name: alias });
+    expect(wrapper.getAlias).toHaveBeenCalledWith({
+      index: 'docs-index__*',
+      name: alias,
+    });
     expect(wrapper.deleteIndex).not.toHaveBeenCalled();
     expect(engineLogger().warn).toHaveBeenCalledWith(
       expect.stringContaining('may have succeeded'),
@@ -315,7 +318,10 @@ describe('OpenSearch alias reconciliation after ambiguous failures', () => {
     );
 
     await waitFor(() => wrapper.deleteIndex.mock.calls.length > 0);
-    expect(wrapper.getAlias).toHaveBeenCalledWith({ name: alias });
+    expect(wrapper.getAlias).toHaveBeenCalledWith({
+      index: 'docs-index__*',
+      name: alias,
+    });
     expect(wrapper.deleteIndex).toHaveBeenCalledWith({ index: newIndex });
     expect(wrapper.deleteIndex).not.toHaveBeenCalledWith({
       index: 'docs-index__100',
@@ -526,7 +532,7 @@ describe('OpenSearch alias reconciliation after ambiguous failures', () => {
     },
   );
 
-  it('preserves the new index when the alias has no targets', async () => {
+  it('cleans up the new index when the alias is verified absent', async () => {
     wrapper.updateAliases.mockRejectedValueOnce(new Error('timeout'));
     wrapper.getAlias.mockResolvedValue({ body: {} });
 
@@ -538,8 +544,33 @@ describe('OpenSearch alias reconciliation after ambiguous failures', () => {
       'OpenSearch alias update failed',
     );
 
-    await waitFor(() => wrapper.getAlias.mock.calls.length > 0);
-    expect(wrapper.deleteIndex).not.toHaveBeenCalled();
+    await waitFor(() => wrapper.deleteIndex.mock.calls.length > 0);
+    expect(wrapper.deleteIndex).toHaveBeenCalledWith({ index: newIndex });
+  });
+
+  it('cleans up the new index when the alias lookup returns 404', async () => {
+    wrapper.updateAliases.mockRejectedValueOnce(new Error('timeout'));
+    wrapper.getAlias.mockRejectedValue(
+      Object.assign(new Error('alias not found'), {
+        name: 'ResponseError',
+        meta: { statusCode: 404 },
+      }),
+    );
+
+    const engine = new OpenSearchSearchEngine({
+      clientOptions: { node: 'http://localhost:9200' },
+      logger,
+    });
+    await expect(index(engine)).rejects.toThrow(
+      'OpenSearch alias update failed',
+    );
+
+    await waitFor(() => wrapper.deleteIndex.mock.calls.length > 0);
+    expect(wrapper.getAlias).toHaveBeenCalledTimes(1);
+    expect(wrapper.deleteIndex).toHaveBeenCalledWith({ index: newIndex });
+    expect(wrapper.deleteIndex).not.toHaveBeenCalledWith({
+      index: 'docs-index__100',
+    });
   });
 });
 
