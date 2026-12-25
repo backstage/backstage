@@ -67468,6 +67468,8 @@ Using the transitive members endpoint will return all the users and groups that 
 
 #### User photos
 
+Imported photos are limited to 120 pixels in height. If no available photo fits that limit, the photo is omitted.
+
 By default, the photos of users will be fetched and added to each user entity. For huge organizations this may be unfeasible, as it will take a _very_ long time, and can be disabled by setting `loadPhotos` to `false`:
 
 ```yaml
