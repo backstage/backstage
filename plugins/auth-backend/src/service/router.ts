@@ -22,6 +22,7 @@ import {
   AuthService,
   DiscoveryService,
   HttpAuthService,
+  LifecycleService,
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
@@ -84,6 +85,7 @@ interface RouterOptions {
   userInfo: UserInfoDatabase;
   offlineAccess?: OfflineAccessService;
   userTokenClaimsProviders?: UserTokenClaimsProvider[];
+  lifecycle?: LifecycleService;
 }
 
 export async function createRouter(
@@ -153,6 +155,11 @@ export async function createRouter(
 
   const secret = config.getOptionalString('auth.session.secret');
   if (secret) {
+    const sessionStore = new KnexSessionStore({
+      knex: await database.get(),
+      logger,
+    });
+    options.lifecycle?.addShutdownHook(() => sessionStore.close());
     router.use(cookieParser(secret));
     const enforceCookieSSL = authUrl.startsWith('https');
     router.use(
@@ -161,10 +168,7 @@ export async function createRouter(
         saveUninitialized: false,
         resave: false,
         cookie: { secure: enforceCookieSSL ? 'auto' : false },
-        store: new KnexSessionStore({
-          knex: await database.get(),
-          logger,
-        }),
+        store: sessionStore,
       }),
     );
     router.use(passport.initialize());

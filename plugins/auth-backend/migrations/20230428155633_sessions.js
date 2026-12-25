@@ -20,10 +20,9 @@
  * @param {import('knex').Knex} knex
  */
 exports.up = async function up(knex) {
-  // See https://github.com/gx0r/connect-session-knex
   // Modeled loosely after https://github.com/gx0r/connect-session-knex/blob/4e0e36a9afbb13c3000a89f5e341f2d2d4339a02/lib/index.js#L114
   // For simplicity we always make the session a string
-  // Do NOT change around this table or column names; the connect-session-knex library makes assumptions about them
+  // Do NOT change around this table or column names; KnexSessionStore in src/service makes assumptions about them
   await knex.schema.createTable('sessions', table => {
     table.comment('Session data');
     table.string('sid').primary().notNullable().comment('ID of the session');
