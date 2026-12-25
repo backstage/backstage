@@ -73,7 +73,7 @@ export class OpenApiRefProcessor implements CatalogProcessor {
     }
 
     const scmIntegration = this.integrations.byUrl(location.target);
-    const definition = entity.spec!.definition;
+    const definition = entity.spec?.definition;
 
     if (!scmIntegration || !definition) {
       return entity;

@@ -273,17 +273,18 @@ export class BitbucketServerEntityProvider implements EntityProvider {
                 this.logger.debug(
                   `Skipping repository ${repository.slug} in project ${project.key} because the catalog file does not exist.`,
                 );
-              } else {
-                this.logger.warn(
-                  `Unexpected response code ${
-                    response.status
-                  } while fetching the catalog file from repository ${
-                    repository.slug
-                  } in project ${
-                    project.key
-                  }. Response details: ${JSON.stringify(response)}`,
+                continue;
+              }
+              // Skipping the repository on transient errors would delete its
+              // location, so fail the refresh instead.
+              if (response.status >= 500 || response.status === 429) {
+                throw new Error(
+                  `Unexpected response code ${response.status} ${response.statusText} while fetching the catalog file from repository ${repository.slug} in project ${project.key}`,
                 );
               }
+              this.logger.warn(
+                `Unexpected response code ${response.status} ${response.statusText} while fetching the catalog file from repository ${repository.slug} in project ${project.key}`,
+              );
               continue;
             }
           } catch (error) {

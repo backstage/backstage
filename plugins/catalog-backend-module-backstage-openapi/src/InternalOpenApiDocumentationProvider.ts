@@ -56,7 +56,7 @@ const HTTP_VERBS: (keyof PathItemObject)[] = [
 ];
 
 const addTagsToSpec = (spec: OpenAPIObject, tag: string) => {
-  Object.values(spec?.paths).forEach((path: PathItemObject) => {
+  Object.values(spec?.paths ?? {}).forEach((path: PathItemObject) => {
     HTTP_VERBS.forEach(verb => {
       if (verb in path) {
         if (!('tags' in path[verb])) {
