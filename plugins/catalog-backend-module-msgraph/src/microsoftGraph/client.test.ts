@@ -198,34 +198,56 @@ describe('MicrosoftGraphClient', () => {
     ).rejects.toBe(reason);
   });
 
-  it('should load user profile photo with max size of 120', async () => {
-    worker.use(
-      http.get('https://example.com/users/user-id/photos', () =>
-        HttpResponse.json({
-          value: [
-            {
-              height: 120,
-              id: 120,
-            },
-            {
-              height: 500,
-              id: 500,
-            },
-          ],
-        }),
-      ),
-    );
-    worker.use(
-      http.get(
-        'https://example.com/users/user-id/photos/120/*',
-        () => new HttpResponse('911'),
-      ),
-    );
+  it.each([
+    { heights: [48, 120, 500], expectedHeight: 120 },
+    { heights: [500, 120, 48], expectedHeight: 120 },
+    { heights: [120, 500, 48], expectedHeight: 120 },
+    { heights: [500, 96, 48], expectedHeight: 96 },
+  ])(
+    'should select the largest photo within the limit from $heights',
+    async ({ heights, expectedHeight }) => {
+      worker.use(
+        http.get('https://example.com/users/user-id/photos', () =>
+          HttpResponse.json({
+            value: heights.map(height => ({ height, id: String(height) })),
+          }),
+        ),
+      );
+      worker.use(
+        http.get(
+          `https://example.com/users/user-id/photos/${expectedHeight}/*`,
+          () => new HttpResponse('911'),
+        ),
+      );
 
-    const photo = await client.getUserPhotoWithSizeLimit('user-id', 120);
+      const photo = await client.getUserPhotoWithSizeLimit('user-id', 120);
 
-    expect(photo).toEqual('data:image/jpeg;base64,OTEx');
-  });
+      expect(photo).toEqual('data:image/jpeg;base64,OTEx');
+    },
+  );
+
+  it.each([{ heights: [] }, { heights: [240, 500] }])(
+    'should omit photos when none fit the limit: $heights',
+    async ({ heights }) => {
+      const downloadPhoto = jest.fn(() => new HttpResponse('911'));
+      worker.use(
+        http.get('https://example.com/users/user-id/photos', () =>
+          HttpResponse.json({
+            value: heights.map(height => ({ height, id: String(height) })),
+          }),
+        ),
+        http.get(
+          'https://example.com/users/user-id/photos/:size/*',
+          downloadPhoto,
+        ),
+      );
+
+      await expect(
+        client.getUserPhotoWithSizeLimit('user-id', 120),
+      ).resolves.toBeUndefined();
+      expect(downloadPhoto).not.toHaveBeenCalled();
+    },
+  );
 
   it('should not fail if user has no profile photo', async () => {
     worker.use(
