@@ -16,10 +16,12 @@
 
 import {
   type Key,
+  type KeyboardEvent,
   ChangeEvent,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -139,29 +141,111 @@ export const MyGroupsPicker = (props: MyGroupsPickerProps) => {
   const selectedOption = buiOptions.find(option => option.value === formData);
   const selectedLabel = selectedOption?.label ?? formData ?? '';
   const [inputValue, setInputValue] = useState(selectedLabel);
+  const inputValueRef = useRef(selectedLabel);
+  const lastCommittedRef = useRef(formData);
+  const clearingOnBlurRef = useRef(false);
+  const committedFromEmptyRef = useRef(false);
 
   useEffect(() => {
+    lastCommittedRef.current = formData;
+    inputValueRef.current = selectedLabel;
     setInputValue(selectedLabel);
   }, [formData, selectedLabel]);
 
-  const handleSelectionChange = useCallback(
-    (key: Key | null) => {
-      if (key !== null && key !== formData) {
-        onChange(String(key));
+  const commitValue = useCallback(
+    (nextValue: string) => {
+      if (lastCommittedRef.current !== nextValue) {
+        lastCommittedRef.current = nextValue;
+        onChange(nextValue);
       }
     },
-    [formData, onChange],
+    [onChange],
   );
 
-  const handleBlur = () => {
-    // React Aria can report a null selection while the groups are loading.
-    // Only an emptied input should clear the saved group.
-    if (inputValue === '' && formData) {
-      onChange('');
+  const handleInputChange = useCallback((value: string) => {
+    clearingOnBlurRef.current = false;
+    committedFromEmptyRef.current = false;
+    inputValueRef.current = value;
+    setInputValue(value);
+  }, []);
+
+  const handleSelectionChange = useCallback(
+    (key: Key | null) => {
+      if (key === null) {
+        if (loading) {
+          return;
+        }
+        inputValueRef.current = '';
+        committedFromEmptyRef.current = false;
+        setInputValue('');
+        commitValue('');
+        return;
+      }
+
+      if (clearingOnBlurRef.current) {
+        clearingOnBlurRef.current = false;
+        return;
+      }
+
+      const nextValue = String(key);
+      const nextOption = buiOptions.find(option => option.value === nextValue);
+      const nextLabel = nextOption?.label ?? nextValue;
+
+      committedFromEmptyRef.current = inputValueRef.current === '';
+      if (committedFromEmptyRef.current) {
+        queueMicrotask(() => {
+          committedFromEmptyRef.current = false;
+        });
+      }
+
+      inputValueRef.current = nextLabel;
+      setInputValue(nextLabel);
+      commitValue(nextValue);
+    },
+    [buiOptions, commitValue, loading],
+  );
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      // React Aria commits the existing selectedKey on Tab while the menu is
+      // open before blur fires; treat Tab on an emptied input as clearing.
+      if (
+        event.key === 'Tab' &&
+        committedFromEmptyRef.current &&
+        lastCommittedRef.current
+      ) {
+        committedFromEmptyRef.current = false;
+        clearingOnBlurRef.current = true;
+        queueMicrotask(() => {
+          clearingOnBlurRef.current = false;
+        });
+        inputValueRef.current = '';
+        setInputValue('');
+        commitValue('');
+        return;
+      }
+
+      committedFromEmptyRef.current = false;
+    },
+    [commitValue],
+  );
+
+  const handleBlur = useCallback(() => {
+    committedFromEmptyRef.current = false;
+    // React Aria reports the existing selectedKey on blur when both selectedKey
+    // and inputValue are controlled; only an emptied input should clear it.
+    if (inputValueRef.current === '' && lastCommittedRef.current) {
+      clearingOnBlurRef.current = true;
+      queueMicrotask(() => {
+        clearingOnBlurRef.current = false;
+      });
+      setInputValue('');
+      commitValue('');
     } else {
+      inputValueRef.current = selectedLabel;
       setInputValue(selectedLabel);
     }
-  };
+  }, [commitValue, selectedLabel]);
 
   useEffect(() => {
     if (required && groups?.catalogEntities.length === 1 && !selectedEntity) {
@@ -180,30 +264,22 @@ export const MyGroupsPicker = (props: MyGroupsPickerProps) => {
         disabled={isDisabled}
         errors={errors}
       >
-        <div
-          onKeyDownCapture={event => {
-            // React Aria handles Escape on its input before it bubbles.
-            if (event.key === 'Escape') {
-              setInputValue(selectedLabel);
-            }
-          }}
-        >
-          <BuiAutocomplete
-            id={idSchema?.$id}
-            label={title}
-            isRequired={required}
-            isDisabled={isDisabled || isAutoSelected}
-            value={selectedOption?.value ?? null}
-            inputValue={inputValue}
-            onInputChange={setInputValue}
-            onChange={handleSelectionChange}
-            onBlur={handleBlur}
-            isLoading={loading}
-            options={buiOptions}
-            allowsCustomValue={false}
-            isInvalid={rawErrors && rawErrors.length > 0}
-          />
-        </div>
+        <BuiAutocomplete
+          id={idSchema?.$id}
+          label={title}
+          isRequired={required}
+          isDisabled={isDisabled || isAutoSelected}
+          selectedKey={selectedOption?.value ?? null}
+          inputValue={inputValue}
+          onInputChange={handleInputChange}
+          onSelectionChange={handleSelectionChange}
+          onKeyDown={handleKeyDown}
+          onBlur={handleBlur}
+          isLoading={loading}
+          options={buiOptions}
+          allowsCustomValue={false}
+          isInvalid={rawErrors && rawErrors.length > 0}
+        />
       </ScaffolderField>
     );
   }

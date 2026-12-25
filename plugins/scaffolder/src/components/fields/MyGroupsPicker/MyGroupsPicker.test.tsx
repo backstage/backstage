@@ -424,6 +424,33 @@ describe('<MyGroupsPicker />', () => {
       expect(onChange).toHaveBeenCalledWith('');
     });
 
+    it('restores the label when reselecting the already-selected group after clearing', async () => {
+      await renderPicker();
+
+      const input = await screen.findByDisplayValue('group1');
+      const nextField = screen.getByRole('button', { name: 'Next field' });
+
+      await userEvent.clear(input);
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'group1' }),
+      );
+      await userEvent.tab();
+
+      expect(nextField).toHaveFocus();
+      expect(input).toHaveValue('group1');
+      expect(onChange).not.toHaveBeenCalled();
+
+      await userEvent.click(input);
+      await userEvent.clear(input);
+      await screen.findByRole('option', { name: 'group1' });
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      await userEvent.tab();
+
+      expect(nextField).toHaveFocus();
+      expect(input).toHaveValue('group1');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
     it('preserves the preselected group when focus leaves before groups load', async () => {
       let finishLoading!: () => void;
       const loading = new Promise<void>(resolve => {
