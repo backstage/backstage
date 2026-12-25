@@ -156,13 +156,10 @@ microsoftGraphOrg:
 
 Each group is imported once, even if it belongs to multiple groups or also matches the configured query. For groups that match the query, the query result determines their properties and whether a custom transformer excludes them.
 
-If you use a restricted `group.select`, earlier versions may have imported the
-same group under different names because membership results included fields
-omitted by the query. Only the entity based on the query result is retained;
-entities under other names are removed. Include `mailNickname`,
-`securityEnabled`, and `mail` in `group.select` to retain names and email
-addresses previously supplied by membership results, and review ownership
-references to removed group names.
+If you restrict the fields returned using `group.select`, include
+`mailNickname`, `securityEnabled`, and `mail` to preserve the default group names
+and email addresses. Omitting fields used by the default transformer can change
+group names, so ensure ownership references match the imported group names.
 
 In addition to these groups, one additional group will be created for your organization.
 All imported groups will be a child of this group.
