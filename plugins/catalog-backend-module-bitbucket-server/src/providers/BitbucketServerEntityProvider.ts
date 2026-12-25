@@ -275,17 +275,14 @@ export class BitbucketServerEntityProvider implements EntityProvider {
                 );
                 continue;
               }
-              // Skipping the repository on transient errors would delete its
-              // location, so fail the refresh instead.
-              if (response.status >= 500 || response.status === 429) {
-                throw new Error(
-                  `Unexpected response code ${response.status} ${response.statusText} while fetching the catalog file from repository ${repository.slug} in project ${project.key}`,
-                );
-              }
               this.logger.warn(
                 `Unexpected response code ${response.status} ${response.statusText} while fetching the catalog file from repository ${repository.slug} in project ${project.key}`,
               );
-              continue;
+              // Skipping the repository on transient errors would delete its
+              // location, so keep it like we do when the request itself fails.
+              if (response.status < 500 && response.status !== 429) {
+                continue;
+              }
             }
           } catch (error) {
             signal?.throwIfAborted();

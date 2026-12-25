@@ -743,7 +743,8 @@ describe('BitbucketServerEntityProvider', () => {
       http.get(
         `https://${host}/rest/api/1.0/projects/other-project/repos/other-repo/raw/catalog-info.yaml`,
         () => {
-          return new HttpResponse(null, { status: 200 });
+          // Transient errors must not drop the location
+          return new HttpResponse(null, { status: 503 });
         },
       ),
     );

@@ -5,4 +5,4 @@
 '@backstage/plugin-catalog-backend-module-msgraph-incremental': patch
 ---
 
-Temporary errors from the source system, such as server errors or rate limiting, now fail the refresh instead of being treated as missing data. Previously, such errors could cause existing entities to be removed from the catalog until the next successful refresh.
+Temporary errors from the source system, such as server errors or rate limiting, are no longer treated as missing data. The refresh now fails, or keeps the affected entities, instead. Previously, such errors could cause existing entities to be removed from the catalog until the next successful refresh.
