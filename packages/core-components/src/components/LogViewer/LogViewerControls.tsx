@@ -52,13 +52,21 @@ export function LogViewerControls(props: LogViewerControlsProps) {
     <>
       {resultCount !== undefined && (
         <>
-          <IconButton size="small" onClick={() => resultIndexStep(true)}>
+          <IconButton
+            aria-label={t('logViewer.previousResultBtn.tooltip')}
+            size="small"
+            onClick={() => resultIndexStep(true)}
+          >
             <ChevronLeftIcon />
           </IconButton>
           <Typography>
             {Math.min(resultIndex + 1, resultCount)}/{resultCount}
           </Typography>
-          <IconButton size="small" onClick={() => resultIndexStep()}>
+          <IconButton
+            aria-label={t('logViewer.nextResultBtn.tooltip')}
+            size="small"
+            onClick={() => resultIndexStep()}
+          >
             <ChevronRightIcon />
           </IconButton>
         </>
@@ -71,7 +79,11 @@ export function LogViewerControls(props: LogViewerControlsProps) {
         onKeyPress={handleKeyPress}
         onChange={e => props.setSearchInput(e.target.value)}
       />
-      <IconButton size="small" onClick={toggleShouldFilter}>
+      <IconButton
+        aria-label={t('logViewer.filterBtn.tooltip')}
+        size="small"
+        onClick={toggleShouldFilter}
+      >
         {props.shouldFilter ? (
           <FilterListIcon color="primary" />
         ) : (
