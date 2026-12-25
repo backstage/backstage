@@ -1,0 +1,11 @@
+---
+title: WhatsApp Notifications
+author: ArabyBot
+authorUrl: https://arabybot.com/?lang=en
+category: Notifications
+description: Sends Backstage notifications to component owners, teams or on-call phones on WhatsApp, through the official WhatsApp Business API.
+documentation: https://arabybot.com/integrations/backstage?lang=en
+iconUrl: https://arabybot.com/assets/img/app/app-icon-192.webp
+npmPackageName: '@arabybot/backstage-plugin-notifications-backend-module-whatsapp'
+addedDate: '2026-12-26'
+status: active
