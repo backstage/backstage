@@ -837,7 +837,7 @@ describe('MicrosoftGraphIncrementalEntityProvider', () => {
       expect(result.done).toBe(true);
     });
 
-    it('continues processing remaining groups when root group fetch fails', async () => {
+    it('fails the burst when the root group fetch fails', async () => {
       (mockClient.getOrganization as jest.Mock).mockRejectedValue(
         new Error('Organization not found'),
       );
@@ -855,21 +855,9 @@ describe('MicrosoftGraphIncrementalEntityProvider', () => {
         logger,
       });
 
-      const result = await provider.next(makeContext(), groupsCursor);
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('failed to read organization root group'),
-        expect.anything(),
+      await expect(provider.next(makeContext(), groupsCursor)).rejects.toThrow(
+        'Organization not found',
       );
-      // The group itself is still emitted
-      expect(
-        result.entities!.some(
-          e =>
-            e.entity.metadata.annotations?.[
-              MICROSOFT_GRAPH_GROUP_ID_ANNOTATION
-            ] === 'grp-1',
-        ),
-      ).toBe(true);
     });
 
     it('skips groups where the transformer returns undefined', async () => {
