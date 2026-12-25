@@ -16,6 +16,8 @@
 
 import { mockServices } from '@backstage/backend-test-utils';
 import type { IndexableDocument } from '@backstage/plugin-search-common';
+import { Client } from '@opensearch-project/opensearch';
+import { createOpenSearchAuthTransport } from './OpenSearchAuthTransport';
 import { OpenSearchSearchEngineIndexer } from './OpenSearchSearchEngineIndexer';
 
 const documents: IndexableDocument[] = [
@@ -348,6 +350,49 @@ describe('OpenSearchSearchEngineIndexer', () => {
       'OpenSearch bulk indexing failed (Error)',
     );
     expect(wrapper.updateAliases).not.toHaveBeenCalled();
+  });
+
+  it('fails promptly when auth rejects during the real bulk request', async () => {
+    // Use a real OpenSearch client (and therefore the real bulk helper)
+    // backed by an auth transport whose provider rejects. Before the fix,
+    // the helper threw while destructuring `{ body }` from the callback's
+    // undefined result and the indexing run hung until the task timeout.
+    const failure = new Error('Token fetch failed');
+    const client = new Client({
+      node: 'http://127.0.0.1:9200',
+      Transport: createOpenSearchAuthTransport({
+        getAuthHeaders: jest.fn().mockRejectedValue(failure),
+      }),
+    });
+    const wrapper = {
+      bulk: jest.fn((options: any) => client.helpers.bulk(options)),
+      listIndices: jest.fn().mockResolvedValue({ body: {} }),
+      createIndex: jest.fn().mockResolvedValue({ body: {} }),
+      deleteIndex: jest.fn().mockResolvedValue({ body: {} }),
+      updateAliases: jest.fn().mockResolvedValue({ body: {} }),
+    } as any;
+    const indexer = new OpenSearchSearchEngineIndexer({
+      type: 'docs',
+      indexPrefix: '',
+      indexSeparator: '-index__',
+      alias: 'docs__search',
+      logger,
+      clientWrapper: wrapper,
+      batchSize: 100,
+    });
+
+    await expect(runIndexer(indexer)).rejects.toThrow(
+      'OpenSearch bulk indexing failed (Error)',
+    );
+    expect(wrapper.updateAliases).not.toHaveBeenCalled();
+
+    // Cleanup after the failure must still work. The stream may already
+    // have closed as part of the error, so only wait if it has not.
+    if (!indexer.closed) {
+      const closed = new Promise(resolve => indexer.once('close', resolve));
+      indexer.destroy();
+      await closed;
+    }
   });
 
   it.each([

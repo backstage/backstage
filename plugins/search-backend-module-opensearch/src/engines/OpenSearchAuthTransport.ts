@@ -50,7 +50,28 @@ export function createOpenSearchAuthTransport(
         const finish = (err?: any, result?: any) => {
           if (!settled) {
             settled = true;
-            callback(err, result);
+            // The Transport callback contract always passes a result object,
+            // even on error: the base Transport initializes
+            // `{ body: null, statusCode: null, headers: null, meta }` (with
+            // `warnings` derived from the headers) and forwards that same
+            // object on every error path. Callers such as the bulk helper
+            // destructure `{ body }` before checking the error, so passing
+            // `undefined` here makes them throw a secondary error and leaves
+            // the operation pending. Mirroring that initial result for error
+            // completions that arrive without one (authentication failures
+            // and aborts before dispatch) keeps the original error flowing
+            // to the caller.
+            const response =
+              err && result == null
+                ? {
+                    body: null,
+                    statusCode: null,
+                    headers: null,
+                    warnings: null,
+                    meta: {},
+                  }
+                : result;
+            callback(err, response);
           }
         };
         const handle = {

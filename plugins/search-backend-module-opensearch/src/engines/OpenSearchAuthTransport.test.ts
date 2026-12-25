@@ -14,8 +14,20 @@
  * limitations under the License.
  */
 
-import { Transport } from '@opensearch-project/opensearch';
+import { Client, Transport } from '@opensearch-project/opensearch';
+import { Readable } from 'node:stream';
 import { createOpenSearchAuthTransport } from './OpenSearchAuthTransport';
+
+// Mirrors the initial result object the OpenSearch Transport passes to its
+// callback even on error (body/statusCode/headers/meta plus a warnings
+// getter that resolves to null when there are no headers).
+const fallbackResponse = {
+  body: null,
+  statusCode: null,
+  headers: null,
+  warnings: null,
+  meta: {},
+};
 
 describe('createOpenSearchAuthTransport', () => {
   it('returns an OpenSearch Transport constructor', () => {
@@ -78,8 +90,70 @@ describe('createOpenSearchAuthTransport', () => {
 
     expect(result).toHaveProperty('abort', expect.any(Function));
     await new Promise(resolve => setImmediate(resolve));
-    expect(callback).toHaveBeenCalledWith(failure, undefined);
+    // The callback must receive a response object alongside the error: the
+    // OpenSearch bulk helper destructures `{ body }` from the second
+    // argument before checking the error, so `undefined` makes it throw a
+    // secondary error and leaves the bulk operation pending forever.
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith(failure, fallbackResponse);
     expect(parentRequest).not.toHaveBeenCalled();
+  });
+
+  it('rejects with the original error in promise mode when auth fails', async () => {
+    const failure = new Error('Token fetch failed');
+    const TransportClass = createOpenSearchAuthTransport({
+      getAuthHeaders: jest.fn().mockRejectedValue(failure),
+    });
+    const transport = Object.create(TransportClass.prototype);
+    const parentRequest = jest.fn();
+    Object.getPrototypeOf(Object.getPrototypeOf(transport)).request =
+      parentRequest;
+
+    await expect(
+      transport.request({ method: 'GET', path: '/' }, {}),
+    ).rejects.toBe(failure);
+    expect(parentRequest).not.toHaveBeenCalled();
+  });
+
+  it('propagates authentication failures through the real bulk helper', async () => {
+    const failure = new Error('Token fetch failed');
+    const getAuthHeaders = jest.fn().mockRejectedValue(failure);
+    const TransportClass = createOpenSearchAuthTransport({ getAuthHeaders });
+    const client = new Client({
+      node: 'http://127.0.0.1:9200',
+      Transport: TransportClass,
+    });
+
+    const helper = client.helpers.bulk({
+      datasource: Readable.from([{ title: 'One', text: 'First document' }]),
+      onDocument: () => ({ index: { _index: 'docs-index__1' } }),
+    } as any);
+
+    // The authentication failure must reject the bulk operation promptly
+    // with the original error, instead of the helper throwing while
+    // destructuring `{ body }` and leaving the operation pending.
+    let timeout: NodeJS.Timeout | undefined;
+    const promptness = new Promise<never>((_, reject) => {
+      timeout = setTimeout(
+        () => reject(new Error('bulk helper did not settle promptly')),
+        2000,
+      );
+    });
+    try {
+      const error = await Promise.race([
+        Promise.resolve(helper).then(
+          () => undefined,
+          (e: any) => e,
+        ),
+        promptness,
+      ]);
+      expect(error).toBe(failure);
+    } finally {
+      if (timeout) {
+        clearTimeout(timeout);
+      }
+    }
+    expect(getAuthHeaders).toHaveBeenCalled();
   });
 
   it('does not dispatch a promise request aborted before auth resolves', async () => {
@@ -152,6 +226,7 @@ describe('createOpenSearchAuthTransport', () => {
     expect(callback.mock.calls[0][0]).toMatchObject({
       name: 'RequestAbortedError',
     });
+    expect(callback.mock.calls[0][1]).toEqual(fallbackResponse);
 
     resolveAuth({ Authorization: 'Bearer token' });
     await new Promise(resolve => setImmediate(resolve));
@@ -188,6 +263,8 @@ describe('createOpenSearchAuthTransport', () => {
     innerCallback!(failure);
     innerCallback!(new Error('must not be delivered twice'));
     expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback).toHaveBeenCalledWith(failure, undefined);
+    // Even errors forwarded from a dispatched request are completed with a
+    // response object, matching the Transport callback contract.
+    expect(callback).toHaveBeenCalledWith(failure, fallbackResponse);
   });
 });
