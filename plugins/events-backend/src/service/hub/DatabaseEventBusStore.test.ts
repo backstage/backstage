@@ -511,6 +511,69 @@ describe.each(databases.eachSupportedId())(
       ]);
     });
 
+    it('keeps subscriptions that are still being read when the event log is empty', async () => {
+      const db = await databases.init(databaseId);
+      const store = await DatabaseEventBusStore.forTest({ logger, db });
+      const credentials = mockCredentials.service();
+
+      await store.upsertSubscription('active', ['test'], credentials);
+      await store.upsertSubscription('stale', ['test'], credentials);
+      await db('event_bus_subscriptions').update({
+        updated_at: new Date(Date.now() - 60_000),
+      });
+
+      await expect(store.readSubscription('active')).resolves.toEqual({
+        events: [],
+      });
+      await store.clean();
+
+      await expect(db('event_bus_subscriptions').pluck('id')).resolves.toEqual([
+        'active',
+      ]);
+    });
+
+    it('keeps up-to-date subscriptions once events are published to an emptied event log', async () => {
+      const db = await databases.init(databaseId);
+      const store = await DatabaseEventBusStore.forTest({ logger, db });
+      const credentials = mockCredentials.service();
+
+      await store.upsertSubscription('existing', ['test'], credentials);
+      await store.upsertSubscription('other', ['other'], credentials);
+      for (let i = 0; i < 5; ++i) {
+        await store.publish({
+          event: { topic: 'test', eventPayload: { n: i } },
+          credentials,
+        });
+      }
+      const { events } = await store.readSubscription('existing');
+      expect(events.length).toBe(5);
+
+      await db('event_bus_events').update({
+        created_at: new Date(Date.now() - 60_000),
+      });
+      await store.clean();
+      await expect(db('event_bus_events').pluck('id')).resolves.toEqual([]);
+
+      await store.readSubscription('existing');
+      await store.upsertSubscription('new', ['test'], credentials);
+
+      await store.publish({
+        event: { topic: 'other', eventPayload: {} },
+        credentials,
+      });
+      await store.clean();
+      await store.publish({
+        event: { topic: 'test', eventPayload: { n: 5 } },
+        credentials,
+      });
+
+      for (const id of ['existing', 'new']) {
+        await expect(store.readSubscription(id)).resolves.toEqual({
+          events: [{ topic: 'test', eventPayload: { n: 5 } }],
+        });
+      }
+    });
+
     it('schedules cleanup globally and honors an aborted signal', async () => {
       const db = await databases.init(databaseId);
       const scheduler = mockServices.scheduler.mock();
