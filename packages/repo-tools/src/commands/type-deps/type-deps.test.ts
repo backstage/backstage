@@ -27,6 +27,10 @@ type InstalledPackage = {
 type Fixture = {
   /** Dependencies declared by the pkg workspace */
   deps?: Record<string, string>;
+  /** Dev dependencies declared by the pkg workspace */
+  devDeps?: Record<string, string>;
+  /** Peer dependencies declared by the pkg workspace */
+  peerDeps?: Record<string, string>;
   /** Files under pkg/dist, path to content */
   distFiles?: Record<string, string>;
   /** Packages installed under node_modules, name to manifest and files */
@@ -58,7 +62,13 @@ describe('type-deps', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  function writeFixture({ deps, distFiles, installed }: Fixture) {
+  function writeFixture({
+    deps,
+    devDeps,
+    peerDeps,
+    distFiles,
+    installed,
+  }: Fixture) {
     fs.writeFileSync(
       joinPath(tmpDir, 'package.json'),
       JSON.stringify({ name: 'root', private: true, workspaces: ['pkg'] }),
@@ -73,6 +83,8 @@ describe('type-deps', () => {
         main: 'dist/index.js',
         types: 'dist/index.d.ts',
         dependencies: deps,
+        devDependencies: devDeps,
+        peerDependencies: peerDeps,
       }),
     );
     for (const [path, content] of Object.entries(distFiles ?? {})) {
@@ -451,5 +463,63 @@ describe('type-deps', () => {
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('requires packages that the published types import or augment to be declared', async () => {
+    const installed = Object.fromEntries(
+      ['@fake/dep', '@fake/peer', '@fake/dev', '@fake/augmented'].map(name => [
+        name,
+        {
+          manifest: { types: './index.d.ts' },
+          files: { 'index.d.ts': 'export interface Ctx { a: number }\n' },
+        },
+      ]),
+    );
+    const distFiles = {
+      'index.d.ts':
+        "import type { Readable } from 'node:stream';\n" +
+        "import type { EventEmitter } from 'events';\n" +
+        "import type { Ctx } from '@fake/dep';\n" +
+        "export type Peer = import('@fake/peer').Ctx;\n" +
+        "export type Dev = import('@fake/dev').Ctx;\n" +
+        "declare module '@fake/augmented' {\n  interface Ctx { b: string }\n}\n" +
+        'export type { Ctx, Readable, EventEmitter };\n',
+    };
+
+    // Everything resolves through the shared node_modules, as it would with
+    // hoisting, but only some of it is declared
+    writeFixture({ deps: { '@fake/dep': '1.0.0' }, distFiles, installed });
+
+    await typeDeps();
+
+    const output = error.mock.calls.map(args => args.join(' ')).join('\n');
+    for (const name of ['@fake/peer', '@fake/dev', '@fake/augmented']) {
+      expect(output).toContain(
+        `not declared in dependencies or peerDependencies: ${name}`,
+      );
+    }
+    expect(output).not.toMatch(/@fake\/dep$/m);
+    expect(output).not.toMatch(/stream|events/);
+    expect(exit).toHaveBeenCalledWith(2);
+
+    // A dev dependency must be moved, and a peer or regular dependency is
+    // enough for the rest
+    writeFixture({
+      deps: { '@fake/dep': '1.0.0', '@fake/augmented': '1.0.0' },
+      devDeps: { '@fake/dev': '1.0.0' },
+      peerDeps: { '@fake/peer': '1.0.0' },
+      distFiles,
+    });
+    exit.mockClear();
+    error.mockClear();
+
+    await typeDeps();
+
+    const movedOutput = error.mock.calls.map(args => args.join(' ')).join('\n');
+    expect(movedOutput).toMatch(
+      /Move from .*devDependencies.* to .*dependencies.*: .*@fake\/dev/,
+    );
+    expect(movedOutput).not.toContain('not declared');
+    expect(exit).toHaveBeenCalledWith(2);
   });
 });
