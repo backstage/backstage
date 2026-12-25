@@ -93,5 +93,17 @@ describe('OpenApiRefProcessor', () => {
 
       expect(result).toEqual(entity);
     });
+
+    it('should ignore API entities without a spec', async () => {
+      const { processor } = setupTest();
+      const entity = { kind: 'API' };
+
+      const result = await processor.preProcessEntity(
+        entity as any,
+        mockLocation(),
+      );
+
+      expect(result).toEqual(entity);
+    });
   });
 });

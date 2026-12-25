@@ -452,6 +452,25 @@ describe('read microsoft graph', () => {
       );
     });
 
+    it('should reject when a group fails while still paging', async () => {
+      client.getGroups.mockImplementation(async function* () {
+        yield { id: 'group1', displayName: 'Group 1' };
+        // Keep paging for a while, so that the failure below happens
+        // before anything awaits the queued work
+        await new Promise(resolve => setTimeout(resolve, 50));
+        yield { id: 'group2', displayName: 'Group 2' };
+      });
+      client.getGroupUserMembers.mockImplementation(async function* () {
+        throw new Error('member fetch failed');
+      });
+
+      await expect(
+        readMicrosoftGraphUsersInGroups(client, {
+          logger: mockServices.logger.mock(),
+        }),
+      ).rejects.toThrow('member fetch failed');
+    });
+
     it('should skip disabled users fetched via group membership', async () => {
       client.getGroups.mockImplementation(getExampleGroups);
       client.getGroupUserMembers.mockImplementation(async function* () {

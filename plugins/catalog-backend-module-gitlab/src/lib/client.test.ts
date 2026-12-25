@@ -783,6 +783,20 @@ describe('hasFile', () => {
     const hasFile = await client.hasFile(1, 'unknown', 'catalog-info.yaml');
     expect(hasFile).toBe(false);
   });
+
+  it('should throw on transient errors rather than report a missing file', async () => {
+    for (const status of [503, 429]) {
+      server.use(
+        http.head(
+          `${mock.apiBaseUrl}/projects/1/repository/files/catalog-info.yaml`,
+          () => new HttpResponse(null, { status }),
+        ),
+      );
+      await expect(
+        client.hasFile(1, 'main', 'catalog-info.yaml'),
+      ).rejects.toThrow(`got ${status}`);
+    }
+  });
 });
 
 describe('pagedRequest search params', () => {
