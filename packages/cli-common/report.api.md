@@ -93,6 +93,7 @@ export type TargetPaths = {
   resolveRoot: ResolveFunc;
   resolveWorkspaceRoot: ResolveFunc;
   resolveInstallationRoot: ResolveFunc;
+  relativeRoot: (dir: string) => string;
 };
 
 // @public

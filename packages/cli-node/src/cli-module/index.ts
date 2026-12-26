@@ -17,6 +17,8 @@
 export { createCliModule } from './createCliModule';
 export { runCli } from './runCli';
 export { runCliModule } from './runCliModule';
+export { inspectPackageCommandScript } from './repoCommand/parseRepoArgs';
+export { lintCommandFlags, validateMaxWarnings } from './lintFlags';
 export type {
   CliCommand,
   CliCommandContext,

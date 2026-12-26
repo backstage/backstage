@@ -15,6 +15,7 @@
  */
 
 import {
+  OpaqueCliCommand,
   OpaqueCliModule,
   OpaqueCommandLeafNode,
   OpaqueCommandTreeNode,
@@ -495,7 +496,12 @@ export async function runCli(options: {
     }
     // Only added when some module provides a target, so that `repo run` does
     // not show up in CLIs that have nothing to run.
-    graph.add(createRunCommand(merged), runTargetModule);
+    graph.add(
+      OpaqueCliCommand.createInstance('v1', {
+        command: createRunCommand(merged),
+      }),
+      runTargetModule,
+    );
   }
 
   if (

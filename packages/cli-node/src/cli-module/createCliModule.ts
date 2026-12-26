@@ -88,8 +88,12 @@ export function createCliModule(options: {
   }
 
   const commands: CliCommandRegistration[] = [];
-  const addCommand = (command: CliCommand) => {
-    commands.push(OpaqueCliCommand.createInstance('v1', { command }));
+  const addCommand = ({ if: condition, ...command }: CliCommand) => {
+    // The condition lives only on the registration, not on the command,
+    // so there is a single source of truth for it
+    commands.push(
+      OpaqueCliCommand.createInstance('v1', { command, if: condition }),
+    );
   };
   const runTargets: Array<{
     name: string;

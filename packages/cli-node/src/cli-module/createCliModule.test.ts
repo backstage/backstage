@@ -61,6 +61,31 @@ describe('createCliModule', () => {
     expect(commands[0].if).toBeUndefined();
   });
 
+  it('registers commands with an optional condition', async () => {
+    const condition = () => true;
+    const module = createCliModule({
+      packageJson: { name: '@example/package' },
+      init: async reg => {
+        reg.addCommand({
+          path: ['repo', 'lint'],
+          description: 'Lint the repository',
+          if: condition,
+          execute: async () => {},
+        });
+      },
+    });
+
+    const commands = (await OpaqueCliModule.toInternal(module).commands).map(
+      unwrapCliCommand,
+    );
+    expect(commands).toEqual([
+      {
+        command: expect.objectContaining({ path: ['repo', 'lint'] }),
+        if: condition,
+      },
+    ]);
+  });
+
   it('unwraps plain commands from modules created by older versions', () => {
     const command = {
       path: ['repo', 'test'],
