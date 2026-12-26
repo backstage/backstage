@@ -5392,7 +5392,7 @@ __metadata:
     "@backstage/plugin-events-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@octokit/auth-callback": "npm:^6.0.0"
-    "@octokit/webhooks-methods": "npm:^4.1.0"
+    "@octokit/webhooks-methods": "npm:^6.0.0"
     lodash: "npm:^4.17.21"
     octokit: "npm:^3.0.0"
   languageName: unknown
@@ -12882,6 +12882,13 @@ __metadata:
   version: 4.1.0
   resolution: "@octokit/webhooks-methods@npm:4.1.0"
   checksum: 10/a95ad68600c43798b09ea29d5a356fb69de25b45d38fbddf0ade00aadb0492b1d59985031e072a66d12e91034999a536653e5d2d4d01350d38cccf735d9ca270
+  languageName: node
+  linkType: hard
+
+"@octokit/webhooks-methods@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@octokit/webhooks-methods@npm:6.0.0"
+  checksum: 10/4f62040d465d86178542492eb2c8ea82e2607a9d91e01b9ad0e4b55407b747a325f70c7ed2a9cdddf2f08c85e50b6570847b2aa4f54b9a2bab0b0f336130a451
   languageName: node
   linkType: hard
 

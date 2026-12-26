@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { createHmac } from 'node:crypto';
 import { mockServices } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
 import {
@@ -21,7 +22,6 @@ import {
   RequestRejectionDetails,
   RequestValidationContext,
 } from '@backstage/plugin-events-node';
-import { sign } from '@octokit/webhooks-methods';
 import { createGithubSignatureValidator } from './createGithubSignatureValidator';
 import { OctokitProviderService } from '../util/octokitProviderService';
 
@@ -79,12 +79,14 @@ describe('createGithubSignatureValidator', () => {
   };
   const payloadString = JSON.stringify(payload);
   const payloadBuffer = Buffer.from(payloadString);
+  const validSignature = `sha256=${createHmac('sha256', secret)
+    .update(payloadBuffer)
+    .digest('hex')}`;
   const mockLogger = mockServices.logger.mock();
 
   beforeEach(() => {
     jest.clearAllMocks();
   });
-  const validSignature = sign({ secret, algorithm: 'sha256' }, payloadString);
 
   const requestWithSignature = async (signature: string | undefined) => {
     return {
@@ -190,7 +192,7 @@ describe('createGithubSignatureValidator', () => {
   });
 
   it('secret configured, accept request with valid signature', async () => {
-    const request = await requestWithSignature(await validSignature);
+    const request = await requestWithSignature(validSignature);
     const context = new TestContext();
 
     const validator = createGithubSignatureValidator(
@@ -204,7 +206,7 @@ describe('createGithubSignatureValidator', () => {
   });
 
   it('secret configured, accept request with valid signature defined in integrations', async () => {
-    const request = await requestWithSignature(await validSignature);
+    const request = await requestWithSignature(validSignature);
     const context = new TestContext();
     octokitProvider.getOctokit.mockResolvedValue({
       rest: {
