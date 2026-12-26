@@ -12,6 +12,65 @@ To better understand the following examples make sure to review the [Writing a p
 
 :::
 
+## Authorizing template execution
+
+The `templateExecutePermission` permission (`scaffolder.template.execute`)
+controls whether a caller can execute a catalog Software Template. It uses the
+`catalog-entity` resource type, so permission policies can reuse existing
+catalog rules such as `hasAnnotation`, `hasLabel`, and `isEntityOwner`.
+
+It is checked when starting a task via `POST /v2/tasks` (which also covers
+`ScaffolderService.scaffold` and the `execute-template` backend action) and
+when retrying a task backed by a catalog template via
+`POST /v2/tasks/:taskId/retry`. Users still need `taskCreatePermission` and
+catalog read access to the template entity. Reading a template's parameter
+schema does not require `templateExecutePermission`, so callers can still
+inspect templates they cannot execute. Inline dry runs via `POST /v2/dry-run`
+have no catalog entity and continue to use `templateDryRunPermission`.
+
+:::note
+
+Permission policies that deny unknown permissions must explicitly allow
+`scaffolder.template.execute` to retain existing template execution access.
+
+:::
+
+For example, the following policy allows executing only templates that carry a
+specific annotation:
+
+```ts title="packages/backend/src/plugins/permission.ts"
+import { templateExecutePermission } from '@backstage/plugin-scaffolder-common/alpha';
+import {
+  catalogConditions,
+  createCatalogConditionalDecision,
+} from '@backstage/plugin-catalog-backend/alpha';
+import {
+  AuthorizeResult,
+  isPermission,
+  PolicyDecision,
+} from '@backstage/plugin-permission-common';
+import {
+  PermissionPolicy,
+  PolicyQuery,
+} from '@backstage/plugin-permission-node';
+
+class ExamplePermissionPolicy implements PermissionPolicy {
+  async handle(request: PolicyQuery): Promise<PolicyDecision> {
+    if (isPermission(request.permission, templateExecutePermission)) {
+      return createCatalogConditionalDecision(
+        request.permission,
+        catalogConditions.hasAnnotation({
+          annotation: 'example.com/automation-enabled',
+          value: 'true',
+        }),
+      );
+    }
+
+    return { result: AuthorizeResult.ALLOW };
+  }
+}
+```
+
 ## Authorizing inline template dry runs
 
 The `templateDryRunPermission` permission controls who can submit inline

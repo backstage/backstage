@@ -51,6 +51,7 @@ export const scaffolderCatalogModelLayer: CatalogModelLayer;
 // @alpha
 export const scaffolderPermissions: (
   | BasicPermission
+  | ResourcePermission<'catalog-entity'>
   | ResourcePermission<'scaffolder-action'>
   | ResourcePermission<'scaffolder-template'>
   | ResourcePermission<'scaffolder-task'>
@@ -76,6 +77,9 @@ export const taskReadPermission: ResourcePermission<'scaffolder-task'>;
 
 // @alpha
 export const templateDryRunPermission: BasicPermission;
+
+// @alpha
+export const templateExecutePermission: ResourcePermission<'catalog-entity'>;
 
 // @alpha
 export const templateManagementPermission: BasicPermission;
