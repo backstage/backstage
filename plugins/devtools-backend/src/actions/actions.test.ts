@@ -161,6 +161,58 @@ describe('createDevToolsActions', () => {
     );
   });
 
+  it('reports plugins that stall and still returns the others', async () => {
+    // Shorten the per-plugin timeout so the test runs quickly
+    const timeoutSpy = jest
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation(() => {
+        const controller = new AbortController();
+        setTimeout(
+          () => controller.abort(new DOMException('Timed out', 'TimeoutError')),
+          20,
+        );
+        return controller.signal;
+      });
+    const onAbort = (signal: AbortSignal, fn: () => void) =>
+      signal.addEventListener('abort', fn, { once: true });
+
+    fetchSpy.mockImplementation(async (url, init) => {
+      const signal = init!.signal!;
+      if (String(url).includes('/catalog/')) {
+        return new Response(JSON.stringify({ tasks: [catalogTask] }), {
+          status: 200,
+        });
+      }
+      if (String(url).includes('/search/')) {
+        // Never responds
+        return new Promise<Response>((_, reject) =>
+          onAbort(signal, () => reject(signal.reason)),
+        );
+      }
+      // Responds with headers but never finishes the body
+      const body = new ReadableStream({
+        start(controller) {
+          onAbort(signal, () => controller.error(signal.reason));
+        },
+      });
+      return new Response(body, { status: 200 });
+    });
+
+    const result = await setup({ plugins: ['catalog', 'search', 'todo'] })(
+      'get-scheduled-tasks',
+    );
+
+    expect(result.output).toEqual({
+      tasks: [catalogTask],
+      errors: expect.arrayContaining([
+        { pluginId: 'search', message: expect.stringContaining('Timed out') },
+        { pluginId: 'todo', message: expect.stringContaining('Timed out') },
+      ]),
+    });
+    expect((result.output as { errors: unknown[] }).errors).toHaveLength(2);
+    timeoutSpy.mockRestore();
+  });
+
   it('rejects every action when permission is denied', async () => {
     const invoke = setup({ deny: true, plugins: ['catalog'] });
     for (const id of ['get-config', 'get-info', 'get-scheduled-tasks']) {
