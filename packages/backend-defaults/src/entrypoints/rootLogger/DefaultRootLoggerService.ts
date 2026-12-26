@@ -30,6 +30,7 @@ import {
   LoggerTransport,
 } from './types';
 import { LEVEL, MESSAGE, jsonFormat } from './formats';
+import { LogSink, createLogSinkWriter } from './logSinks';
 import { createLogMatcher } from './utils';
 
 const logLevelColors = {
@@ -54,6 +55,11 @@ export interface DefaultRootLoggerServiceOptions {
   level?: string;
   /** A custom format. Accepts Winston 3 and `logform` format instances. */
   format?: LoggerFormat;
+  /**
+   * Additional destinations for log entries, delivered after the level
+   * filter, format and redaction of secrets. Replaced by `transports`.
+   */
+  sinks?: LogSink[];
   /** Custom output streams, including Winston 3 transports. Defaults to stdout. */
   transports?: LoggerTransport[];
 }
@@ -64,7 +70,7 @@ export interface DefaultRootLoggerServiceOptions {
  * @public
  */
 export class DefaultRootLoggerService implements RootLoggerService {
-  #write: (info: LoggerInfo) => void;
+  #write: (info: LoggerInfo, error?: Error) => void;
   #meta: JsonObject;
   #addRedactions: (redactions: Iterable<string>) => void;
   #setLevelOverrides: (overrides: LoggerLevelOverride[]) => void;
@@ -110,8 +116,13 @@ export class DefaultRootLoggerService implements RootLoggerService {
       return output;
     });
 
+    const writeToSinks = createLogSinkWriter(
+      redacter.format,
+      options.sinks ?? [],
+    );
+
     return new DefaultRootLoggerService(
-      info => {
+      (info, error) => {
         if (!filter.format.transform(info)) {
           return;
         }
@@ -126,6 +137,7 @@ export class DefaultRootLoggerService implements RootLoggerService {
           }
         } else {
           process.stdout.write(`${formatted[MESSAGE]}\n`);
+          writeToSinks(formatted, error);
         }
       },
       options.meta ?? {},
@@ -278,7 +290,7 @@ export class DefaultRootLoggerService implements RootLoggerService {
   }
 
   private constructor(
-    write: (info: LoggerInfo) => void,
+    write: (info: LoggerInfo, error?: Error) => void,
     meta: JsonObject,
     addRedactions: (redactions: Iterable<string>) => void,
     setLevelOverrides: (overrides: LoggerLevelOverride[]) => void,
@@ -317,7 +329,7 @@ export class DefaultRootLoggerService implements RootLoggerService {
       info.stack = meta.stack;
       info.cause = meta.cause;
     }
-    this.#write(info);
+    this.#write(info, meta instanceof Error ? meta : undefined);
   }
 
   child(meta: JsonObject): LoggerService {
