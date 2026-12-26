@@ -48,7 +48,15 @@ function SubPageProbe(props: { name: string }) {
       <button type="button" onClick={() => setBumped(n => n + 1)}>
         Bump
       </button>
-      <Link to={'./deep' as never}>Deep</Link>
+      <Link
+        to={'./deep' as never}
+        // The relative tail resolves into the `_splat` param, which inherits
+        // the current match's empty value; pass the tail explicitly so the
+        // link keeps it.
+        params={{ _splat: 'deep' } as never}
+      >
+        Deep
+      </Link>
       {params._splat === 'deep' && <span data-testid="deep">deep</span>}
     </div>
   );

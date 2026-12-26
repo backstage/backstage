@@ -166,9 +166,7 @@ against the page rather than against the app root.
 yarn --cwd plugins/<plugin-name> add @backstage/frontend-adapter-tanstack-router
 ```
 
-Install `@tanstack/react-router@1.131.2` and `@tanstack/history@^1.131.2` alongside
-the adapter. The router peer dependency is pinned to a release that supports
-React 18 type checking without a package patch.
+Install `@tanstack/react-router` and `@tanstack/history` alongside the adapter.
 
 The only supported way to integrate TanStack Router is to use
 `createTanStackPageRouter` with your plugin's own route tree. The page router
@@ -176,7 +174,11 @@ needs that tree to resolve relative and absolute paths reliably.
 
 Declare a route for each path your page handles. TanStack Router shows its
 not-found view for unmatched paths. If the same page content should appear
-at any deeper path, add a `$` child route under the page route.
+at any deeper path, add a `$` child route under the page route. In current
+releases a `$` route also matches at its parent's own path with an empty tail,
+and a relative link's tail resolves into the `_splat` parameter, which
+inherits the current match's value — pass the tail explicitly, for example
+`params={{ _splat: 'deep' }}`, when linking to a splat target.
 
 Create the router once at module scope in the lazily loaded page component
 module. Define the page layout in the route component and use `Outlet` to
@@ -226,6 +228,8 @@ export function ToolsPage() {
 ```
 
 The `history` uses app-absolute paths and shares the app's browser timeline.
+Current releases of TanStack Router decode the parsed location's pathname,
+so `useLocation()` inside the page shows the decoded form of the app URL.
 The supplied `routePaths` contains the page's mount patterns in TanStack syntax,
 including parameters. Optional static segments produce multiple unique patterns,
 including repeated segments such as `/foo?/foo?`; mount
