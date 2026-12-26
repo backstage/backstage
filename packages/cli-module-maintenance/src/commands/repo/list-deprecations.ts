@@ -15,12 +15,24 @@
  */
 
 import chalk from 'chalk';
-import { ESLint } from 'eslint';
+import type { ESLint } from 'eslint';
 import { cli } from 'cleye';
-import { relative as relativePath } from 'node:path';
+import { dirname, join as joinPath, relative as relativePath } from 'node:path';
 import { PackageGraph } from '@backstage/cli-node';
 import { targetPaths } from '@backstage/cli-common';
 import type { CliCommandContext } from '@backstage/cli-node';
+
+// The ESLint 8 type definitions don't include `loadESLint` from ESLint 8.57,
+// only describe the options of the `.eslintrc` implementation, and don't
+// include `findConfigFile` from the flat config implementation.
+type LoadESLint = (options: { cwd: string }) => Promise<{
+  new (options: {
+    cwd: string;
+    overrideConfig?: object;
+    extensions?: string[];
+  }): ESLint & { findConfigFile?(): Promise<string | undefined> };
+  configType: 'flat' | 'eslintrc';
+}>;
 
 export default async ({ args, info }: CliCommandContext) => {
   const {
@@ -39,19 +51,80 @@ export default async ({ args, info }: CliCommandContext) => {
 
   const packages = await PackageGraph.listTargetPackages();
 
-  const eslint = new ESLint({
-    cwd: targetPaths.dir,
-    overrideConfig: {
-      plugins: ['@typescript-eslint'],
-      rules: {
-        '@typescript-eslint/no-deprecated': 'error',
-      },
-      parserOptions: {
-        project: [targetPaths.resolveInstallationRoot('tsconfig.json')],
-      },
-    },
-    extensions: ['jsx', 'ts', 'tsx', 'mjs', 'cjs'],
-  });
+  const { loadESLint } = require('eslint') as { loadESLint: LoadESLint };
+  const project = [targetPaths.resolveInstallationRoot('tsconfig.json')];
+  const ruleId = '@typescript-eslint/no-deprecated';
+  const files = ['**/*.{jsx,ts,tsx,mjs,cjs}'];
+
+  // The ESLint instances are reused for packages with the same config format,
+  // and with flat config also the same config file and TypeScript plugin
+  let eslintrcInstance: ESLint | undefined;
+  const flatInstances = new Map<
+    string,
+    { projectESLint: ESLint; instances: Map<object, ESLint> }
+  >();
+
+  // Returns the ESLint instance to use for the package in the given directory.
+  // The config format is picked for each package, like `repo lint` does.
+  async function getESLint(dir: string): Promise<ESLint> {
+    const ESLint = await loadESLint({ cwd: dir });
+    if (ESLint.configType === 'eslintrc') {
+      eslintrcInstance ??= new ESLint({
+        cwd: targetPaths.dir,
+        overrideConfig: {
+          plugins: ['@typescript-eslint'],
+          rules: {
+            [ruleId]: 'error',
+          },
+          parserOptions: { project },
+        },
+        extensions: ['jsx', 'ts', 'tsx', 'mjs', 'cjs'],
+      });
+      return eslintrcInstance;
+    }
+
+    // Flat config is looked up from the working directory, so the instances
+    // are created for each config file, with its directory as the working
+    // directory
+    const configFile = await new ESLint({ cwd: dir }).findConfigFile?.();
+    const cwd = configFile ? dirname(configFile) : dir;
+    let flat = flatInstances.get(cwd);
+    if (!flat) {
+      flat = {
+        projectESLint: new ESLint({ cwd, overrideConfig: { files } }),
+        instances: new Map(),
+      };
+      flatInstances.set(cwd, flat);
+    }
+
+    // Flat config rejects a second copy of a plugin under the same name. If the
+    // project config registers the TypeScript plugin, that copy is used, which
+    // also keeps the rule ID that inline disable comments refer to. It's looked
+    // up for each package, since config objects can apply to some paths only.
+    const projectConfig = await flat.projectESLint.calculateConfigForFile(
+      joinPath(dir, 'src', 'index.ts'),
+    );
+    const plugin: object =
+      projectConfig?.plugins?.['@typescript-eslint'] ??
+      require('@typescript-eslint/eslint-plugin');
+    let eslint = flat.instances.get(plugin);
+    if (!eslint) {
+      eslint = new ESLint({
+        cwd,
+        overrideConfig: {
+          files,
+          plugins: { '@typescript-eslint': plugin },
+          languageOptions: {
+            parser: require('@typescript-eslint/parser'),
+            parserOptions: { project, projectService: false },
+          },
+          rules: { [ruleId]: 'error' },
+        },
+      });
+      flat.instances.set(plugin, eslint);
+    }
+    return eslint;
+  }
 
   const { stderr } = process;
   if (stderr.isTTY) {
@@ -59,11 +132,13 @@ export default async ({ args, info }: CliCommandContext) => {
   }
 
   const deprecations = [];
+  const parseWarnings = [];
   for (const [index, pkg] of packages.entries()) {
+    const eslint = await getESLint(pkg.dir);
     const results = await eslint.lintFiles(pkg.dir);
     for (const result of results) {
       for (const message of result.messages) {
-        if (message.ruleId !== '@typescript-eslint/no-deprecated') {
+        if (message.ruleId !== ruleId) {
           continue;
         }
 
@@ -80,6 +155,28 @@ export default async ({ args, info }: CliCommandContext) => {
       }
     }
 
+    // Files that fail to parse aren't checked, which can be caused by a config
+    // that doesn't apply to the package, so they're summarized for each package
+    const parseErrors = results.flatMap(result =>
+      result.messages
+        .filter(message => message.fatal)
+        .map(message => ({ filePath: result.filePath, message })),
+    );
+    if (parseErrors.length > 0) {
+      const [{ filePath, message }] = parseErrors;
+      const path = relativePath(targetPaths.installationRootDir, filePath);
+      const location = message.line
+        ? `${path}:${message.line}:${message.column}`
+        : path;
+      const pkgPath =
+        relativePath(targetPaths.installationRootDir, pkg.dir) || '.';
+      parseWarnings.push(
+        `${chalk.red(
+          `Skipped ${parseErrors.length} file(s) in ${pkgPath} that failed to parse`,
+        )}, for example ${location} - ${message.message.split('\n')[0]}`,
+      );
+    }
+
     if (stderr.isTTY) {
       stderr.clearLine(0);
       stderr.cursorTo(0);
@@ -90,6 +187,10 @@ export default async ({ args, info }: CliCommandContext) => {
   if (stderr.isTTY) {
     stderr.clearLine(0);
     stderr.cursorTo(0);
+  }
+
+  for (const warning of parseWarnings) {
+    console.warn(warning);
   }
 
   if (json) {
