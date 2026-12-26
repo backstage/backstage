@@ -230,16 +230,7 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       throw new NotFoundError(`Found no location with ID ${id}`);
     }
 
-    const entity = locationSpecToLocationEntity({
-      location: row,
-      locationEntityRef: row.location_entity_ref,
-    });
-
-    await this.connection.applyMutation({
-      type: 'delta',
-      added: [{ entity, locationKey: getEntityLocationRef(entity) }],
-      removed: [],
-    });
+    await this.#applyLocationChanges([row], []);
 
     return {
       id: row.id,
@@ -448,27 +439,8 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
   async #onScmEvents(events: CatalogScmEvent[]): Promise<void> {
     const exactLocationsToDelete = new Set<string>();
     const locationPrefixesToDelete = new Set<string>();
-    const exactLocationsToCreate = new Set<string>();
+    const exactLocationsToMove = new Map<string, string>();
     const locationPrefixesToMove = new Map<string, string>();
-
-    const movedFromUrls = new Set<string>();
-    for (const event of events) {
-      if (event.type === 'location.moved' && this.scmEventHandlingConfig.move) {
-        movedFromUrls.add(event.fromUrl);
-      }
-    }
-
-    const trackedFromUrls = new Set<string>();
-    if (movedFromUrls.size > 0) {
-      const existing = await this.#whereTargets(
-        this.db<DbLocationsRow>('locations'),
-        'url',
-        Array.from(movedFromUrls),
-      ).select('target');
-      for (const row of existing) {
-        trackedFromUrls.add(row.target);
-      }
-    }
 
     for (const event of events) {
       if (
@@ -480,12 +452,7 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
         event.type === 'location.moved' &&
         this.scmEventHandlingConfig.move
       ) {
-        if (trackedFromUrls.has(event.fromUrl)) {
-          // Since Location entities are named after their target URL, these
-          // unfortunately have to be translated into deletion and creation
-          exactLocationsToDelete.add(event.fromUrl);
-          exactLocationsToCreate.add(event.toUrl);
-        }
+        exactLocationsToMove.set(event.fromUrl, event.toUrl);
       } else if (
         event.type === 'repository.deleted' &&
         this.scmEventHandlingConfig.unregister
@@ -495,7 +462,6 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
         event.type === 'repository.moved' &&
         this.scmEventHandlingConfig.move
       ) {
-        // These also have to be handled with deletions and creations
         locationPrefixesToMove.set(event.fromUrl, event.toUrl);
       }
     }
@@ -518,14 +484,11 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
         action: 'delete',
       });
     }
-    if (exactLocationsToCreate.size > 0) {
-      const count = await this.#createLocationsByExactUrl(
-        exactLocationsToCreate,
-      );
-      this.scmEvents.markEventActionTaken({
-        count,
-        action: 'create',
-      });
+    if (exactLocationsToMove.size > 0) {
+      const count = await this.#moveLocations(exactLocationsToMove);
+      if (count) {
+        this.scmEvents.markEventActionTaken({ count, action: 'move' });
+      }
     }
     if (locationPrefixesToMove.size > 0) {
       const count = await this.#moveLocationsByUrlPrefix(
@@ -538,66 +501,93 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
     }
   }
 
-  async #createLocationsByExactUrl(urls: Iterable<string>): Promise<number> {
-    let count = 0;
+  async #applyLocationChanges(
+    added: DbLocationsRow[],
+    removed: DbLocationsRow[],
+  ) {
+    const toEntity = (location: DbLocationsRow) =>
+      locationSpecToLocationEntity({
+        location,
+        locationEntityRef: location.location_entity_ref,
+      });
+    await this.connection.applyMutation({
+      type: 'delta',
+      added: added.map(row => {
+        const entity = toEntity(row);
+        return { entity, locationKey: getEntityLocationRef(entity) };
+      }),
+      removed: removed.map(row => ({ entity: toEntity(row) })),
+    });
+  }
 
-    for (const batch of chunk(Array.from(urls), 100)) {
-      const candidates = batch.map(url => ({
-        id: uuid(),
-        type: 'url',
-        target: url,
-        location_entity_ref: stringifyEntityRef({
-          kind: 'Location',
-          namespace: 'default',
-          name: generateLocationEntityName(),
-        }),
-      }));
-
-      const existing = new Set(
-        await this.#whereTargets(
-          this.db<DbLocationsRow>('locations'),
-          'url',
-          batch,
-        ).pluck('target'),
-      );
-      let newLocations = candidates.filter(c => !existing.has(c.target));
-      if (!newLocations.length) {
-        continue;
-      }
-      try {
-        await this.db<DbLocationsRow>('locations').insert(newLocations);
-      } catch (error) {
-        if (!isDatabaseConflictError(error)) {
-          throw error;
-        }
-        // Some were inserted concurrently, so the rest go one by one
-        const inserted = [];
-        for (const location of newLocations) {
-          if (await this.#insertLocation(location)) {
-            inserted.push(location);
+  async #moveLocations(moves: Map<string, string>): Promise<number> {
+    const targets = new Set([...moves.keys(), ...moves.values()]);
+    const move = () =>
+      this.db.transaction(async tx => {
+        const locations = new Map<string, DbLocationsRow>();
+        for (const batch of chunk(Array.from(targets).sort(), 100)) {
+          const rows = await this.#whereTargets(
+            tx<DbLocationsRow>('locations'),
+            'url',
+            batch,
+          )
+            .orderBy('id')
+            .forUpdate();
+          for (const row of rows) {
+            locations.set(row.target, row);
           }
         }
-        newLocations = inserted;
-      }
 
-      if (newLocations.length) {
-        await this.connection.applyMutation({
-          type: 'delta',
-          added: newLocations.map(location => {
-            const entity = locationSpecToLocationEntity({
-              location,
-              locationEntityRef: location.location_entity_ref,
-            });
-            return { entity, locationKey: getEntityLocationRef(entity) };
-          }),
-          removed: [],
-        });
+        const sources: DbLocationsRow[] = [];
+        const removed: DbLocationsRow[] = [];
+        const destinations = new Set(moves.values());
+        // Free overlapping targets inside the transaction, e.g. A -> B and B -> C.
+        for (const [from, to] of moves) {
+          const row = locations.get(from);
+          if (!row || from === to) {
+            continue;
+          }
+          if (destinations.has(from)) {
+            await tx<DbLocationsRow>('locations')
+              .where({ id: row.id })
+              .update({ target: `urn:uuid:${uuid()}` });
+          }
+          sources.push(row);
+          locations.delete(from);
+        }
 
-        count += newLocations.length;
+        const moved: DbLocationsRow[] = [];
+        for (const row of sources) {
+          const target = moves.get(row.target)!;
+          if (locations.has(target)) {
+            // An independent registration at the destination takes precedence.
+            await tx<DbLocationsRow>('locations')
+              .where({ id: row.id })
+              .delete();
+            removed.push(row);
+          } else {
+            await tx<DbLocationsRow>('locations')
+              .where({ id: row.id })
+              .update({ target });
+            const updated = { ...row, target };
+            locations.set(target, updated);
+            moved.push(updated);
+          }
+        }
+        return { moved, removed };
+      });
+
+    // A new registration can win the unique index race after the lookup.
+    const { moved, removed } = await move().catch(error => {
+      if (!isDatabaseConflictError(error)) {
+        throw error;
       }
+      return move();
+    });
+    if (moved.length || removed.length) {
+      await this.#applyLocationChanges(moved, removed);
     }
-
-    return count;
+    return moved.length + removed.length;
   }
 
   async #deleteLocationsByExactUrl(urls: Iterable<string>): Promise<number> {
@@ -611,23 +601,7 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       ).select();
 
       if (rows.length) {
-        await this.db<DbLocationsRow>('locations')
-          .whereIn(
-            'id',
-            rows.map(row => row.id),
-          )
-          .delete();
-
-        await this.connection.applyMutation({
-          type: 'delta',
-          added: [],
-          removed: rows.map(row => ({
-            entity: locationSpecToLocationEntity({
-              location: row,
-              locationEntityRef: row.location_entity_ref,
-            }),
-          })),
-        });
+        await this.#deleteLocations(rows);
 
         count += rows.length;
       }
@@ -666,22 +640,18 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       const matches = await this.#findLocationsByPrefixOrExactMatch([
         fromPrefix,
       ]);
-      if (matches.length) {
-        await this.#deleteLocations(matches.map(m => m.row));
-
-        await this.#createLocationsByExactUrl(
-          matches.map(m => {
-            const remainder = m.row.target
-              .slice(fromPrefix.length)
-              .replace(/^\/+/, '');
-            if (!remainder) {
-              return toPrefix;
-            }
-            return `${toPrefix.replace(/\/+$/, '')}/${remainder}`;
-          }),
+      const moves = new Map<string, string>();
+      for (const { row } of matches) {
+        const remainder = row.target
+          .slice(fromPrefix.length)
+          .replace(/^\/+/, '');
+        moves.set(
+          row.target,
+          remainder ? `${toPrefix.replace(/\/+$/, '')}/${remainder}` : toPrefix,
         );
-
-        count += matches.length;
+      }
+      if (moves.size) {
+        count += await this.#moveLocations(moves);
       }
     }
 
@@ -700,16 +670,7 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
 
     // Delete the corresponding Location kind entities (this is efficiently
     // chunked internally in the catalog)
-    await this.connection.applyMutation({
-      type: 'delta',
-      added: [],
-      removed: rows.map(l => ({
-        entity: locationSpecToLocationEntity({
-          location: l,
-          locationEntityRef: l.location_entity_ref,
-        }),
-      })),
-    });
+    await this.#applyLocationChanges([], rows);
   }
 
   /**

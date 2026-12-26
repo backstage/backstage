@@ -766,7 +766,14 @@ Response type is JSON, on the form
 
 ### `GET /locations/{id}`
 
-Gets a location by it's location ID.
+Gets a location by its registration ID.
+
+When the catalog handles a `location.moved` or `repository.moved` event from
+source control management (SCM), it updates each affected registration's
+`target` URL in place. The registration keeps its `id` and the same `Location`
+entity reference. If the destination URL is already registered, the catalog
+keeps that registration instead and removes only the redundant source
+registration.
 
 Response type is JSON, on the form
 

@@ -20,7 +20,6 @@ import {
   stringifyEntityRef,
 } from '@backstage/catalog-model';
 import { ConflictError } from '@backstage/errors';
-import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import { applyDatabaseMigrations } from '../database/migrations';
 import {
@@ -593,226 +592,100 @@ describe.each(databases.eachSupportedId())(
         });
       });
 
-      it('handles location.moved', async () => {
-        const { store, knex, connection } = await createLocationStore();
-        expect(subscriber).not.toBeUndefined();
-
-        // Prepare
-
-        const matchTarget =
-          'https://github.com/backstage/demo/blob/master/folder/catalog-info.yaml';
-        const otherTarget =
-          'https://github.com/backstage/other/blob/master/folder/catalog-info.yaml';
-
-        await store.createLocation({
+      it('moves a registered location in place', async () => {
+        const { store, connection } = await createLocationStore();
+        const fromUrl = 'https://example.com/from.yaml';
+        const toUrl = 'https://example.com/to.yaml';
+        const source = await store.createLocation({
           type: 'url',
-          target: matchTarget,
+          target: fromUrl,
         });
-        await store.createLocation({
-          type: 'url',
-          target: otherTarget,
-        });
-
-        await waitFor(async () => {
-          await expect(
-            knex<DbLocationsRow>('locations')
-              .select('id', 'type', 'target', 'location_entity_ref')
-              .where('type', 'url')
-              .orderBy('target', 'asc'),
-          ).resolves.toEqual([
-            {
-              id: expect.any(String),
-              type: 'url',
-              target: matchTarget,
-              location_entity_ref: expect.any(String),
-            },
-            {
-              id: expect.any(String),
-              type: 'url',
-              target: otherTarget,
-              location_entity_ref: expect.any(String),
-            },
-          ]);
-        });
-
-        await waitFor(async () => {
-          expect(connection.applyMutation).toHaveBeenCalledWith({
-            type: 'delta',
-            added: [
-              {
-                entity: expect.objectContaining({
-                  spec: {
-                    target: matchTarget,
-                    type: 'url',
-                  },
-                }),
-                locationKey: `url:${matchTarget}`,
-              },
-            ],
-            removed: [],
-          });
-          expect(connection.applyMutation).toHaveBeenCalledWith({
-            type: 'delta',
-            added: [
-              {
-                entity: expect.objectContaining({
-                  spec: {
-                    target: otherTarget,
-                    type: 'url',
-                  },
-                }),
-                locationKey: `url:${otherTarget}`,
-              },
-            ],
-            removed: [],
-          });
-        });
-
-        // Act
-
-        await subscriber!.onEvents([
-          {
-            type: 'location.moved',
-            fromUrl: matchTarget,
-            toUrl:
-              'https://github.com/backstage/freben/blob/master/catalog-info.yaml',
-          },
-        ]);
-
-        // Verify
-
-        await waitFor(async () => {
-          await expect(
-            knex<DbLocationsRow>('locations')
-              .select('id', 'type', 'target', 'location_entity_ref')
-              .where('type', 'url')
-              .orderBy('target', 'asc'),
-          ).resolves.toEqual([
-            {
-              id: expect.any(String),
-              type: 'url',
-              target:
-                'https://github.com/backstage/freben/blob/master/catalog-info.yaml',
-              location_entity_ref: expect.any(String),
-            },
-            {
-              id: expect.any(String),
-              type: 'url',
-              target: otherTarget,
-              location_entity_ref: expect.any(String),
-            },
-          ]);
-
-          expect(connection.applyMutation).toHaveBeenLastCalledWith({
-            type: 'delta',
-            added: [
-              {
-                entity: expect.objectContaining({
-                  spec: {
-                    target:
-                      'https://github.com/backstage/freben/blob/master/catalog-info.yaml',
-                    type: 'url',
-                  },
-                }),
-                locationKey: `url:https://github.com/backstage/freben/blob/master/catalog-info.yaml`,
-              },
-            ],
-            removed: [],
-          });
-
-          expect(mockScmEvents.markEventActionTaken).toHaveBeenCalledWith({
-            count: 1,
-            action: 'delete',
-          });
-          expect(mockScmEvents.markEventActionTaken).toHaveBeenCalledWith({
-            count: 1,
-            action: 'create',
-          });
-        });
-      });
-
-      it('creates the rest when a moved-to target is registered concurrently', async () => {
-        const knex = await databases.init(databaseId);
-        await applyDatabaseMigrations(knex);
-        const base = 'https://github.com/backstage/demo/blob/master';
-        const [fromA, fromB, toA, toB] = ['a', 'b', 'c', 'd'].map(
-          folder => `${base}/${folder}/catalog-info.yaml`,
-        );
-
-        // Registers toA from elsewhere right before the bulk insert
-        let raced = false;
-        const racingKnex = new Proxy(knex, {
-          apply(target, thisArg, args) {
-            const query: Knex.QueryBuilder = Reflect.apply(
-              target,
-              thisArg,
-              args,
-            );
-            if (args[0] === 'locations') {
-              const insert = query.insert.bind(query);
-              Object.assign(query, {
-                insert: async (rows: DbLocationsRow | DbLocationsRow[]) => {
-                  if (Array.isArray(rows) && !raced) {
-                    raced = true;
-                    await knex<DbLocationsRow>('locations').insert({
-                      id: uuid(),
-                      type: 'url',
-                      target: toA,
-                      location_entity_ref: 'location:default/competing',
-                    });
-                  }
-                  return insert(rows);
-                },
-              });
-            }
-            return query;
-          },
-        });
-        const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
-        const store = new DefaultLocationStore(racingKnex, mockScmEvents, {
-          refresh: true,
-          unregister: true,
-          move: true,
-        });
-        await store.connect(connection);
-        await store.createLocation({ type: 'url', target: fromA });
-        await store.createLocation({ type: 'url', target: fromB });
         connection.applyMutation.mockClear();
 
         await subscriber!.onEvents([
-          { type: 'location.moved', fromUrl: fromA, toUrl: toA },
-          { type: 'location.moved', fromUrl: fromB, toUrl: toB },
+          { type: 'location.moved', fromUrl, toUrl },
         ]);
 
-        expect(raced).toBe(true);
-        const [mutation] = connection.applyMutation.mock.lastCall!;
-        await expect(
-          knex<DbLocationsRow>('locations')
-            .where('type', 'url')
-            .orderBy('target', 'asc')
-            .select('target', 'location_entity_ref'),
-        ).resolves.toEqual([
-          { target: toA, location_entity_ref: 'location:default/competing' },
-          {
-            target: toB,
-            location_entity_ref: stringifyEntityRef(mutation.added[0].entity),
-          },
+        expect(await store.listLocations()).toEqual([
+          { ...source, target: toUrl },
         ]);
-        expect(connection.applyMutation).toHaveBeenLastCalledWith({
-          type: 'delta',
-          added: [
-            {
-              entity: expect.objectContaining({
-                spec: { type: 'url', target: toB },
-              }),
-              locationKey: `url:${toB}`,
-            },
-          ],
-          removed: [],
-        });
+        expect(connection.applyMutation).toHaveBeenCalledTimes(1);
+        const [mutation] = connection.applyMutation.mock.lastCall!;
+        expect(mutation.removed).toEqual([]);
+        expect(mutation.added).toHaveLength(1);
+        expect(mutation.added[0].locationKey).toBe(`url:${toUrl}`);
+        expect(mutation.added[0].entity.spec.target).toBe(toUrl);
+        expect(stringifyEntityRef(mutation.added[0].entity)).toBe(
+          source.entityRef,
+        );
         expect(mockScmEvents.markEventActionTaken).toHaveBeenCalledWith({
           count: 1,
-          action: 'create',
+          action: 'move',
+        });
+      });
+
+      it('keeps an existing destination and removes only the redundant source', async () => {
+        const { store, connection } = await createLocationStore();
+        const fromUrl = 'https://example.com/from.yaml';
+        const toUrl = 'https://example.com/to.yaml';
+        const source = await store.createLocation({
+          type: 'url',
+          target: fromUrl,
+        });
+        const destination = await store.createLocation({
+          type: 'url',
+          target: toUrl,
+        });
+        connection.applyMutation.mockClear();
+
+        await subscriber!.onEvents([
+          { type: 'location.moved', fromUrl, toUrl },
+        ]);
+
+        expect(await store.listLocations()).toEqual([destination]);
+        expect(connection.applyMutation).toHaveBeenCalledTimes(1);
+        const [mutation] = connection.applyMutation.mock.lastCall!;
+        expect(mutation.added).toEqual([]);
+        expect(mutation.removed).toHaveLength(1);
+        expect(mutation.removed[0].entity.spec.target).toBe(fromUrl);
+        expect(stringifyEntityRef(mutation.removed[0].entity)).toBe(
+          source.entityRef,
+        );
+      });
+
+      it('agrees on a single destination when registration races a move', async () => {
+        const { store } = await createLocationStore();
+        const fromUrl = 'https://example.com/from.yaml';
+        const toUrl = 'https://example.com/to.yaml';
+        await store.createLocation({ type: 'url', target: fromUrl });
+        const [destination] = await Promise.all([
+          store.createLocation(
+            { type: 'url', target: toUrl },
+            { onConflict: 'refresh' },
+          ),
+          subscriber!.onEvents([{ type: 'location.moved', fromUrl, toUrl }]),
+        ]);
+        expect(await store.listLocations()).toEqual([destination]);
+      });
+
+      it('moves overlapping targets without dropping a registration', async () => {
+        const { store } = await createLocationStore();
+        const [a, b, c] = ['a', 'b', 'c'].map(
+          name => `https://example.com/${name}.yaml`,
+        );
+        const first = await store.createLocation({ type: 'url', target: a });
+        const second = await store.createLocation({ type: 'url', target: b });
+        await subscriber!.onEvents([
+          { type: 'location.moved', fromUrl: a, toUrl: b },
+          { type: 'location.moved', fromUrl: b, toUrl: c },
+        ]);
+        expect(await store.getLocation(first.id)).toEqual({
+          ...first,
+          target: b,
+        });
+        expect(await store.getLocation(second.id)).toEqual({
+          ...second,
+          target: c,
         });
       });
 
@@ -987,136 +860,52 @@ describe.each(databases.eachSupportedId())(
         });
       });
 
-      it('handles repository.moved', async () => {
-        const { store, knex, connection } = await createLocationStore();
-        expect(subscriber).not.toBeUndefined();
-
-        // Prepare
-
-        const matchTarget =
-          'https://github.com/backstage/demo/blob/master/folder/catalog-info.yaml';
-        const otherTarget =
-          'https://github.com/backstage/other/blob/master/folder/catalog-info.yaml';
-
-        await store.createLocation({
-          type: 'url',
-          target: matchTarget,
-        });
-        await store.createLocation({
-          type: 'url',
-          target: otherTarget,
-        });
-
-        await waitFor(async () => {
-          await expect(
-            knex<DbLocationsRow>('locations')
-              .select('id', 'type', 'target', 'location_entity_ref')
-              .where('type', 'url')
-              .orderBy('target', 'asc'),
-          ).resolves.toEqual([
-            {
-              id: expect.any(String),
-              type: 'url',
-              target: matchTarget,
-              location_entity_ref: expect.any(String),
-            },
-            {
-              id: expect.any(String),
-              type: 'url',
-              target: otherTarget,
-              location_entity_ref: expect.any(String),
-            },
-          ]);
-        });
-
-        await waitFor(async () => {
-          expect(connection.applyMutation).toHaveBeenCalledWith({
-            type: 'delta',
-            added: [
-              {
-                entity: expect.objectContaining({
-                  spec: {
-                    target: matchTarget,
-                    type: 'url',
-                  },
-                }),
-                locationKey: `url:${matchTarget}`,
-              },
-            ],
-            removed: [],
+      it('moves the remaining repository locations when a destination is already registered', async () => {
+        const { store, connection } = await createLocationStore();
+        const fromUrl = 'https://github.com/backstage/demo';
+        const toUrl = 'https://github.com/freben/demo-renamed';
+        const register = (repo: string, name: string) =>
+          store.createLocation({
+            type: 'url',
+            target: `${repo}/blob/master/${name}.yaml`,
           });
-          expect(connection.applyMutation).toHaveBeenCalledWith({
-            type: 'delta',
-            added: [
-              {
-                entity: expect.objectContaining({
-                  spec: {
-                    target: otherTarget,
-                    type: 'url',
-                  },
-                }),
-                locationKey: `url:${otherTarget}`,
-              },
-            ],
-            removed: [],
-          });
-        });
-
-        // Act
+        const source = await register(fromUrl, 'a');
+        const other = await register(fromUrl, 'b');
+        const destination = await register(toUrl, 'a');
+        const unrelated = await register(
+          'https://github.com/backstage/other',
+          'a',
+        );
+        connection.applyMutation.mockClear();
 
         await subscriber!.onEvents([
-          {
-            type: 'repository.moved',
-            fromUrl: 'https://github.com/backstage/demo',
-            toUrl: 'https://github.com/freben/demo-renamed',
-          },
+          { type: 'repository.moved', fromUrl, toUrl },
         ]);
 
-        // Verify
-
-        await waitFor(async () => {
-          await expect(
-            knex<DbLocationsRow>('locations')
-              .select('id', 'type', 'target', 'location_entity_ref')
-              .where('type', 'url')
-              .orderBy('target', 'asc'),
-          ).resolves.toEqual([
-            {
-              id: expect.any(String),
-              type: 'url',
-              target: otherTarget,
-              location_entity_ref: expect.any(String),
-            },
-            {
-              id: expect.any(String),
-              type: 'url',
-              target:
-                'https://github.com/freben/demo-renamed/blob/master/folder/catalog-info.yaml',
-              location_entity_ref: expect.any(String),
-            },
-          ]);
-
-          expect(connection.applyMutation).toHaveBeenLastCalledWith({
-            type: 'delta',
-            added: [
-              {
-                entity: expect.objectContaining({
-                  spec: {
-                    target:
-                      'https://github.com/freben/demo-renamed/blob/master/folder/catalog-info.yaml',
-                    type: 'url',
-                  },
-                }),
-                locationKey: `url:https://github.com/freben/demo-renamed/blob/master/folder/catalog-info.yaml`,
-              },
-            ],
-            removed: [],
-          });
-
-          expect(mockScmEvents.markEventActionTaken).toHaveBeenCalledWith({
-            count: 1,
-            action: 'move',
-          });
+        const movedTarget = `${toUrl}/blob/master/b.yaml`;
+        const locations = await store.listLocations();
+        expect(locations).toHaveLength(3);
+        expect(locations).toEqual(
+          expect.arrayContaining([
+            destination,
+            unrelated,
+            { ...other, target: movedTarget },
+          ]),
+        );
+        expect(connection.applyMutation).toHaveBeenCalledTimes(1);
+        const [mutation] = connection.applyMutation.mock.lastCall!;
+        expect(mutation.added).toHaveLength(1);
+        expect(mutation.added[0].locationKey).toBe(`url:${movedTarget}`);
+        expect(stringifyEntityRef(mutation.added[0].entity)).toBe(
+          other.entityRef,
+        );
+        expect(mutation.removed).toHaveLength(1);
+        expect(stringifyEntityRef(mutation.removed[0].entity)).toBe(
+          source.entityRef,
+        );
+        expect(mockScmEvents.markEventActionTaken).toHaveBeenCalledWith({
+          count: 2,
+          action: 'move',
         });
       });
     });
