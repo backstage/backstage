@@ -64,6 +64,16 @@ describe('gitlab core', () => {
         ).resolves.toBe(fetchUrl);
       });
 
+      it('distinguishes a subgroup named "blob" from the file route', async () => {
+        const target =
+          'https://gitlab.com/group/blob/project/-/blob/main/blob/file.yaml';
+        await expect(
+          getGitLabFileFetchUrl(target, configWithNoToken),
+        ).resolves.toBe(
+          'https://gitlab.com/api/v4/projects/group%2Fblob%2Fproject/repository/files/blob%2Ffile.yaml/raw?ref=main',
+        );
+      });
+
       it('locates projects in subgroups', async () => {
         const target =
           'https://gitlab.com/group/subgroup/project/-/blob/branch/folder/file.yaml';
