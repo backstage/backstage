@@ -4579,6 +4579,7 @@ __metadata:
     "@types/lodash": "npm:^4.14.151"
     graphql: "npm:^16.0.0"
     lodash: "npm:^4.17.21"
+    minimatch: "npm:^10.2.1"
     msw: "npm:^3.0.4"
   languageName: unknown
   linkType: soft

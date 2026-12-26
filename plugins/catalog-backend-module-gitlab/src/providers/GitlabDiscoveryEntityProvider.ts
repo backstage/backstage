@@ -31,11 +31,13 @@ import {
 import { EventsService } from '@backstage/plugin-events-node';
 import type { WebhookPushEventSchema } from '@gitbeaker/rest';
 import { randomUUID } from 'node:crypto';
+import { Minimatch } from 'minimatch';
 import * as path from 'node:path';
 import {
   GitLabClient,
   GitLabGroup,
   GitLabProject,
+  GitLabRepositoryTreeItem,
   GitlabProviderConfig,
   paginated,
   readGitlabConfigs,
@@ -55,7 +57,12 @@ function isCatalogFile(file: string, catalogFile: string): boolean {
 
 type Result = {
   scanned: number;
-  matches: GitLabProject[];
+  matches: MatchedProjectFile[];
+};
+
+type MatchedProjectFile = {
+  project: GitLabProject;
+  catalogFile: string;
 };
 
 /**
@@ -75,6 +82,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   private connection?: EntityProviderConnection;
   private readonly events?: EventsService;
   private readonly gitLabClient: GitLabClient;
+  private readonly catalogFileMatcher: Minimatch;
 
   static fromConfig(
     config: Config,
@@ -146,6 +154,10 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     this.gitLabClient = new GitLabClient({
       integration: this.integration,
       logger: this.logger,
+    });
+    this.catalogFileMatcher = new Minimatch(this.config.catalogFile, {
+      dot: true,
+      magicalBraces: true,
     });
   }
 
@@ -227,13 +239,24 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       );
     }
 
+    // Validate that useSearch and glob patterns are not used together
+    if (this.config.useSearch && this.catalogFileMatcher.hasMagic()) {
+      throw new Error(
+        `useSearch=true does not support glob patterns in entityFilename. ` +
+          `Either set useSearch=false or use an exact filename without glob patterns. ` +
+          `Current entityFilename: '${this.config.catalogFile}'`,
+      );
+    }
+
     this.logger.info(
       `Refreshing Gitlab entity discovery using ${
         this.config.useSearch ? 'search' : 'discovery'
       } mode`,
     );
 
-    const locations = this.config.useSearch
+    const shouldUseSearch = this.config.useSearch;
+
+    const locations = shouldUseSearch
       ? await this.searchEntities(signal)
       : await this.getEntities(signal);
 
@@ -360,8 +383,8 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       res = await this.getProjectsToProcess(this.config.group, signal);
     }
 
-    const locations = this.deduplicateProjects(res.matches).map(p =>
-      this.createLocationSpec(p),
+    const locations = this.deduplicateLocations(
+      res.matches.map(match => this.createLocationSpec(match)),
     );
 
     this.logger.info(
@@ -372,19 +395,19 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   }
 
   /**
-   * Deduplicate a list of projects based on their id.
+   * Deduplicate a list of catalog locations based on their target.
    *
-   * @param projects - a list of projects to be deduplicated
-   * @returns a list of projects with unique id
+   * @param locations - a list of locations to be deduplicated
+   * @returns a list of locations with unique targets
    */
-  private deduplicateProjects(projects: GitLabProject[]): GitLabProject[] {
-    const uniqueProjects = new Map<number, GitLabProject>();
+  private deduplicateLocations(locations: LocationSpec[]): LocationSpec[] {
+    const uniqueLocations = new Map<string, LocationSpec>();
 
-    for (const project of projects) {
-      uniqueProjects.set(project.id, project);
+    for (const location of locations) {
+      uniqueLocations.set(location.target, location);
     }
 
-    return Array.from(uniqueProjects.values());
+    return Array.from(uniqueLocations.values());
   }
 
   /**
@@ -422,8 +445,13 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       signal?.throwIfAborted();
       res.scanned++;
 
-      if (await this.shouldProcessProject(project, this.gitLabClient)) {
-        res.matches.push(project);
+      const matchingFiles = await this.getProjectCatalogFiles(
+        project,
+        this.gitLabClient,
+      );
+
+      for (const catalogFile of matchingFiles) {
+        res.matches.push({ project, catalogFile });
       }
     }
 
@@ -437,12 +465,31 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   ): LocationSpec {
     return {
       type: 'url',
-      target: `${projectURL}/-/blob/${branch}/${catalogFile}`,
+      target: this.createProjectFileUrl(
+        projectURL,
+        branch,
+        catalogFile,
+        'blob',
+      ),
       presence: 'optional',
     };
   }
 
-  private createLocationSpec(project: GitLabProject): LocationSpec {
+  private createProjectFileUrl(
+    projectUrl: string,
+    branch: string,
+    filePath: string,
+    view: 'blob' | 'tree',
+  ): string {
+    // Keep existing location identities for exact filenames and search results.
+    const targetPath = this.catalogFileMatcher.hasMagic()
+      ? filePath.split('/').map(encodeURIComponent).join('/')
+      : filePath;
+    return `${projectUrl}/-/${view}/${branch}/${targetPath}`;
+  }
+
+  private createLocationSpec(projectMatch: MatchedProjectFile): LocationSpec {
+    const { project, catalogFile } = projectMatch;
     const project_branch =
       this.config.branch ??
       project.default_branch ??
@@ -451,7 +498,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     return this.createLocationSpecFromParams(
       project.web_url,
       project_branch,
-      this.config.catalogFile,
+      catalogFile,
     );
   }
 
@@ -480,11 +527,6 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       return;
     }
 
-    if (!(await this.shouldProcessProject(project, this.gitLabClient))) {
-      this.logger.debug(`Skipping event ${event.project.path_with_namespace}`);
-      return;
-    }
-
     // The event payload is untrusted input. The project record fetched above is
     // the authoritative source for branch and location targets, so that a
     // forged event can only ever affect the project it claims, never retarget
@@ -502,21 +544,23 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     }
 
     // Get array of added, removed or modified files from the push event
-    const added = this.getFilesMatchingConfig(
-      event,
-      'added',
-      this.config.catalogFile,
+    const added = this.getFilesMatchingConfig(event, 'added');
+    const removed = this.getFilesMatchingConfig(event, 'removed');
+    const modified = this.getFilesMatchingConfig(event, 'modified');
+
+    if (added.length === 0 && removed.length === 0 && modified.length === 0) {
+      return;
+    }
+
+    const projectCatalogFiles = await this.getProjectCatalogFiles(
+      project,
+      this.gitLabClient,
     );
-    const removed = this.getFilesMatchingConfig(
-      event,
-      'removed',
-      this.config.catalogFile,
-    );
-    const modified = this.getFilesMatchingConfig(
-      event,
-      'modified',
-      this.config.catalogFile,
-    );
+
+    if (projectCatalogFiles.length === 0) {
+      this.logger.debug(`Skipping event ${event.project.path_with_namespace}`);
+      return;
+    }
 
     // Modified files will be scheduled to a refresh
     const addedEntities = this.createLocationSpecCommittedFiles(project, added);
@@ -544,11 +588,21 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
         keys: [
           ...modified.map(
             filePath =>
-              `url:${project.web_url}/-/tree/${targetBranch}/${filePath}`,
+              `url:${this.createProjectFileUrl(
+                project.web_url,
+                targetBranch,
+                filePath,
+                'tree',
+              )}`,
           ),
           ...modified.map(
             filePath =>
-              `url:${project.web_url}/-/blob/${targetBranch}/${filePath}`,
+              `url:${this.createProjectFileUrl(
+                project.web_url,
+                targetBranch,
+                filePath,
+                'blob',
+              )}`,
           ),
         ],
       });
@@ -560,17 +614,18 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   }
 
   /**
-   * Gets files matching the specified commit action and catalog file name.
+   * Gets files matching the specified commit action using the instance's catalog file matcher.
+   *
+   * For glob patterns: matches full file paths against the pattern.
+   * For exact filenames: matches basenames against the configured filename.
    *
    * @param event - The push event payload.
    * @param action - The action type ('added', 'removed', or 'modified').
-   * @param catalogFile - The catalog file name.
-   * @returns An array of file paths.
+   * @returns An array of file paths that match the configured catalog file pattern.
    */
   private getFilesMatchingConfig(
     event: WebhookPushEventSchema,
     action: 'added' | 'removed' | 'modified',
-    catalogFile: string,
   ): string[] {
     if (!event.commits) {
       return [];
@@ -579,13 +634,13 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     const matchingFiles = event.commits.flatMap((element: any) =>
       element[action].filter(
         (file: string) =>
-          isCatalogFile(file, catalogFile) && this.isSafeCommittedPath(file),
+          this.filePathMatches(file) && this.isSafeCommittedPath(file),
       ),
     );
 
     if (matchingFiles.length === 0) {
       this.logger.debug(
-        `No files matching '${catalogFile}' found in the commits.`,
+        `No files matching '${this.catalogFileMatcher.pattern}' found in the commits.`,
       );
     }
 
@@ -636,18 +691,12 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       this.config.fallbackBranch;
 
     // Filter added files that match the catalog file pattern
-    const matchingFiles = addedFiles.filter(file =>
-      isCatalogFile(file, this.config.catalogFile),
-    );
+    const matchingFiles = addedFiles.filter(file => this.filePathMatches(file));
 
     // Create a location spec for each matching file
-    const locationSpecs: LocationSpec[] = matchingFiles.map(file => ({
-      type: 'url',
-      target: `${project.web_url}/-/blob/${projectBranch}/${file}`,
-      presence: 'optional',
-    }));
-
-    return locationSpecs;
+    return matchingFiles.map(file =>
+      this.createLocationSpecFromParams(project.web_url, projectBranch, file),
+    );
   }
 
   /**
@@ -727,12 +776,12 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     return true;
   }
 
-  private async shouldProcessProject(
+  private async getProjectCatalogFiles(
     project: GitLabProject,
     client: GitLabClient,
-  ): Promise<boolean> {
+  ): Promise<string[]> {
     if (!this.isProjectCompliant(project)) {
-      return false;
+      return [];
     }
 
     const project_branch =
@@ -740,13 +789,46 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       project.default_branch ??
       this.config.fallbackBranch;
 
-    const hasFile = await client.hasFile(
-      project.id,
-      project_branch,
-      this.config.catalogFile,
-    );
+    if (!this.catalogFileMatcher.hasMagic()) {
+      const hasFile = await client.hasFile(
+        project.id,
+        project_branch,
+        this.config.catalogFile,
+      );
 
-    return hasFile;
+      return hasFile ? [this.config.catalogFile] : [];
+    }
+
+    const matchingFiles: string[] = [];
+    try {
+      const projectFiles = paginated<GitLabRepositoryTreeItem>(
+        options => client.listProjectTree(project.id, options),
+        {
+          page: 1,
+          per_page: 100,
+          ref: project_branch,
+          recursive: true,
+        },
+      );
+
+      for await (const file of projectFiles) {
+        if (file.type === 'blob' && this.catalogFileMatcher.match(file.path)) {
+          matchingFiles.push(file.path);
+        }
+      }
+    } catch (error) {
+      const message = String(error);
+      if (message.includes('Expected 200 but got 404')) {
+        this.logger.debug(
+          `Skipping project ${project.path_with_namespace} while scanning repository tree at ref '${project_branch}' due to 404 response.`,
+        );
+        return [];
+      }
+
+      throw error;
+    }
+
+    return matchingFiles;
   }
 
   private isGroupCompliant(name: string | undefined) {
@@ -759,5 +841,13 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     }
 
     return false;
+  }
+
+  private filePathMatches(filePath: string): boolean {
+    if (this.catalogFileMatcher.hasMagic()) {
+      return this.catalogFileMatcher.match(filePath);
+    }
+
+    return isCatalogFile(filePath, this.config.catalogFile);
   }
 }

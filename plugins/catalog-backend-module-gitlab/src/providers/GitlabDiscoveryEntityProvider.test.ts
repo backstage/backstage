@@ -24,6 +24,7 @@ import {
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
+import { getGitLabFileFetchUrl } from '@backstage/integration';
 import { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import { DefaultEventsService } from '@backstage/plugin-events-node';
 import { http, HttpResponse } from 'msw';
@@ -245,6 +246,263 @@ describe('GitlabDiscoveryEntityProvider - refresh', () => {
           ].includes('awesome'),
       ),
     });
+  });
+
+  it('should discover all wildcard matches in a project tree', async () => {
+    const config = new ConfigReader(
+      mock.config_single_integration_wildcard_entity_filename,
+    );
+    const schedule = new PersistingTaskRunner();
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+      logger,
+      schedule,
+    })[0];
+
+    await provider.connect(entityProviderConnection);
+    await provider.refresh(logger);
+
+    const mutationCalls = (entityProviderConnection.applyMutation as jest.Mock)
+      .mock.calls;
+    const lastCall = mutationCalls[mutationCalls.length - 1][0];
+    const targets = lastCall.entities.map(
+      (entity: any) => entity.entity.spec.target,
+    );
+
+    expect(targets).toContain(
+      'https://example.com/group1/test-repo1/-/blob/main/catalog-info.yaml',
+    );
+    expect(targets).toContain(
+      'https://example.com/group1/test-repo1/-/blob/main/service/catalog-info.yaml',
+    );
+  });
+
+  it('should discover both yaml and yml catalog files with a glob pattern', async () => {
+    const config = new ConfigReader(
+      mock.config_single_integration_wildcard_entity_filename_yaml_and_yml,
+    );
+    const schedule = new PersistingTaskRunner();
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+      logger,
+      schedule,
+    })[0];
+
+    await provider.connect(entityProviderConnection);
+    await provider.refresh(logger);
+
+    const mutationCalls = (entityProviderConnection.applyMutation as jest.Mock)
+      .mock.calls;
+    const lastCall = mutationCalls[mutationCalls.length - 1][0];
+    const targets = lastCall.entities.map(
+      (entity: any) => entity.entity.spec.target,
+    );
+
+    expect(targets).toContain(
+      'https://example.com/group1/test-repo1/-/blob/main/service/catalog-info.yaml',
+    );
+    expect(targets).toContain(
+      'https://example.com/group1/test-repo1/-/blob/main/apps/catalog-info.yml',
+    );
+  });
+
+  it.each([
+    {
+      mode: 'glob patterns',
+      config: mock.config_single_integration_wildcard_entity_filename,
+      method: 'listProjectTree',
+    },
+    {
+      mode: 'exact filenames',
+      config: mock.config_single_integration,
+      method: 'hasFile',
+    },
+  ])(
+    'should preserve the snapshot when a project scan fails using $mode',
+    async ({ config, method }) => {
+      const schedule = new PersistingTaskRunner();
+      const applyMutation = jest.fn();
+      const entityProviderConnection: EntityProviderConnection = {
+        applyMutation,
+        refresh: jest.fn(),
+      };
+      const provider = GitlabDiscoveryEntityProvider.fromConfig(
+        new ConfigReader(config),
+        { logger, schedule },
+      )[0];
+
+      await provider.connect(entityProviderConnection);
+      await provider.refresh(logger);
+      const previousMutation = applyMutation.mock.calls[0][0];
+      expect(previousMutation.type).toBe('full');
+      expect(previousMutation.entities.length).toBeGreaterThan(0);
+      applyMutation.mockClear();
+
+      const client = (provider as any).gitLabClient;
+      const originalScan = client[method];
+      const error = new TypeError('fetch failed');
+      const scan = jest
+        .spyOn(client, method)
+        .mockImplementation(async (...args: unknown[]) => {
+          if (args[0] === 2) {
+            throw error;
+          }
+          return originalScan.apply(client, args);
+        });
+
+      await expect(provider.refresh(logger)).rejects.toThrow(error);
+      expect(scan.mock.calls[0][0]).toBe(1);
+      expect(scan.mock.calls.map(args => args[0])).toEqual([1, 2]);
+      expect(applyMutation).not.toHaveBeenCalled();
+
+      scan.mockRestore();
+      await expect(provider.refresh(logger)).resolves.toBeUndefined();
+      expect(applyMutation).toHaveBeenCalledTimes(1);
+      expect(applyMutation).toHaveBeenCalledWith(previousMutation);
+
+      applyMutation.mockClear();
+      const emptyScan = jest
+        .spyOn(client, method)
+        .mockResolvedValue(method === 'hasFile' ? false : { items: [] });
+      await provider.refresh(logger);
+      expect(applyMutation).toHaveBeenCalledTimes(1);
+      expect(applyMutation).toHaveBeenCalledWith({
+        type: 'full',
+        entities: [],
+      });
+      emptyScan.mockRestore();
+    },
+  );
+
+  it('should not apply a mutation when a repository tree request returns 503', async () => {
+    const applyMutation = jest.fn();
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(
+      new ConfigReader(mock.config_single_integration_wildcard_entity_filename),
+      { logger, schedule: new PersistingTaskRunner() },
+    )[0];
+    await provider.connect({ applyMutation, refresh: jest.fn() });
+    await provider.refresh(logger);
+    const previousMutation = applyMutation.mock.calls[0][0];
+    applyMutation.mockClear();
+
+    server.use(
+      http.get(
+        'https://example.com/api/v4/projects/2/repository/tree',
+        () => new HttpResponse(null, { status: 503 }),
+      ),
+    );
+
+    await expect(provider.refresh(logger)).rejects.toThrow(
+      'Expected 200 but got 503',
+    );
+    expect(applyMutation).not.toHaveBeenCalled();
+
+    server.resetHandlers();
+    await provider.refresh(logger);
+    expect(applyMutation).toHaveBeenCalledTimes(1);
+    expect(applyMutation).toHaveBeenCalledWith(previousMutation);
+  });
+
+  it.each(['catalog-info.{yaml,yml}', '**/catalog-info.{yaml,yml}'])(
+    'should discover brace pattern %s using the repository tree',
+    async entityFilename => {
+      const baseConfig =
+        mock.config_single_integration_wildcard_entity_filename;
+      const config = new ConfigReader({
+        ...baseConfig,
+        catalog: {
+          providers: {
+            gitlab: {
+              'test-id': {
+                ...baseConfig.catalog.providers.gitlab['test-id'],
+                entityFilename,
+              },
+            },
+          },
+        },
+      });
+      server.use(
+        http.get(
+          'https://example.com/api/v4/projects/:id/repository/tree',
+          () =>
+            HttpResponse.json(
+              [
+                'catalog-info.yaml',
+                'catalog-info.yml',
+                'service/catalog-info.yaml',
+                'README.md',
+              ].map(filePath => ({
+                id: filePath,
+                name: filePath.split('/').pop(),
+                path: filePath,
+                type: 'blob',
+              })),
+              { headers: { 'x-next-page': '' } },
+            ),
+        ),
+      );
+      const applyMutation = jest.fn();
+      const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+        logger,
+        schedule: new PersistingTaskRunner(),
+      })[0];
+      await provider.connect({ applyMutation, refresh: jest.fn() });
+      await provider.refresh(logger);
+
+      expect(applyMutation).toHaveBeenCalledTimes(1);
+      const targets = applyMutation.mock.calls[0][0].entities.map(
+        (entity: any) => entity.entity.spec.target,
+      );
+      const baseUrl = 'https://example.com/group1/test-repo1/-/blob/main/';
+      expect(targets).toContain(`${baseUrl}catalog-info.yaml`);
+      expect(targets).toContain(`${baseUrl}catalog-info.yml`);
+      expect(targets).not.toContain(`${baseUrl}README.md`);
+      expect(targets.includes(`${baseUrl}service/catalog-info.yaml`)).toBe(
+        entityFilename.startsWith('**/'),
+      );
+    },
+  );
+
+  it('should encode discovered file paths without losing reserved characters', async () => {
+    const filePath = 'team#1/100% ready?/catalog-info.yaml';
+    server.use(
+      http.get('https://example.com/api/v4/projects/1/repository/tree', () =>
+        HttpResponse.json([
+          { id: '1', name: 'catalog-info.yaml', path: filePath, type: 'blob' },
+        ]),
+      ),
+    );
+    const applyMutation = jest.fn();
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(
+      new ConfigReader(mock.config_single_integration_wildcard_entity_filename),
+      { logger, schedule: new PersistingTaskRunner() },
+    )[0];
+    await provider.connect({ applyMutation, refresh: jest.fn() });
+    await provider.refresh(logger);
+
+    const targets = applyMutation.mock.calls[0][0].entities.map(
+      (entity: any) => entity.entity.spec.target,
+    );
+    const target =
+      'https://example.com/group1/test-repo1/-/blob/main/team%231/100%25%20ready%3F/catalog-info.yaml';
+    expect(targets).toContain(target);
+    await expect(
+      getGitLabFileFetchUrl(target, {
+        host: 'example.com',
+        apiBaseUrl: 'https://example.com/api/v4',
+        baseUrl: 'https://example.com',
+      }),
+    ).resolves.toBe(
+      `https://example.com/api/v4/projects/group1%2Ftest-repo1/repository/files/${encodeURIComponent(
+        filePath,
+      )}/raw?ref=main`,
+    );
   });
 
   it('should filter fork projects', async () => {
@@ -510,6 +768,49 @@ describe('GitlabDiscoveryEntityProvider - refresh', () => {
       ),
     });
   });
+
+  it('should throw error when useSearch is combined with glob patterns', async () => {
+    const config = new ConfigReader({
+      integrations: {
+        gitlab: [
+          {
+            host: 'gitlab.com',
+            apiBaseUrl: 'https://gitlab.com/api/v4',
+            token: 'token',
+          },
+        ],
+      },
+      catalog: {
+        providers: {
+          gitlab: {
+            testProvider: {
+              host: 'gitlab.com',
+              entityFilename: '**/catalog-info.y?(a)ml', // glob pattern
+              useSearch: true, // This combination should error
+            },
+          },
+        },
+      },
+    });
+
+    const schedule = new PersistingTaskRunner();
+    const testLogger = mockServices.logger.mock();
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+      logger: testLogger,
+      schedule,
+    })[0];
+
+    await provider.connect(entityProviderConnection);
+
+    await expect(provider.refresh(testLogger)).rejects.toThrow(
+      'useSearch=true does not support glob patterns in entityFilename',
+    );
+  });
 });
 describe('GitlabDiscoveryEntityProvider - events', () => {
   it('should ignore push event if project is forked', async () => {
@@ -660,7 +961,12 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(0);
   });
 
-  it('should match entityFilename containing a directory in push events', async () => {
+  const pathCases = [
+    ['team one/catalog-info.yaml', 'team one/catalog-info.yaml'],
+    ['team one/catalog-info.y?(a)ml', 'team%20one/catalog-info.yaml'],
+  ];
+
+  it.each(pathCases)('uses push URLs for %s', async (pattern, targetPath) => {
     const config = new ConfigReader({
       ...mock.config_single_integration,
       catalog: {
@@ -669,7 +975,7 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
             'test-id': {
               ...(mock.config_single_integration as any).catalog.providers
                 .gitlab['test-id'],
-              entityFilename: '.backstage/catalog-info.yaml',
+              entityFilename: pattern,
             },
           },
         },
@@ -677,8 +983,18 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     });
     server.use(
       http.head(
-        'https://example.com/api/v4/projects/1/repository/files/.backstage%2Fcatalog-info.yaml',
+        'https://example.com/api/v4/projects/1/repository/files/team%20one%2Fcatalog-info.yaml',
         () => new HttpResponse(null, { status: 200 }),
+      ),
+      http.get('https://example.com/api/v4/projects/1/repository/tree', () =>
+        HttpResponse.json([
+          {
+            id: '1',
+            name: 'catalog-info.yaml',
+            path: 'team one/catalog-info.yaml',
+            type: 'blob',
+          },
+        ]),
       ),
     );
     const schedule = new PersistingTaskRunner();
@@ -711,13 +1027,13 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
           {
             ...commit,
             added: [
-              '.backstage/catalog-info.yaml',
+              'team one/catalog-info.yaml',
               'catalog-info.yaml',
-              'services/a/.backstage/catalog-info.yaml',
+              'services/a/team one/catalog-info.yaml',
             ],
             modified: [
-              '.backstage/catalog-info.yaml',
-              'services/a/.backstage/catalog-info.yaml',
+              'team one/catalog-info.yaml',
+              'services/a/team one/catalog-info.yaml',
             ],
             removed: [],
           },
@@ -731,18 +1047,20 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     expect(mutation.removed).toEqual([]);
     expect(mutation.added).toHaveLength(1);
     expect(mutation.added[0].entity.spec.target).toBe(
-      `${url}/-/blob/main/.backstage/catalog-info.yaml`,
+      `${url}/-/blob/main/${targetPath}`,
     );
     expect(entityProviderConnection.refresh).toHaveBeenCalledWith({
       keys: [
-        `url:${url}/-/tree/main/.backstage/catalog-info.yaml`,
-        `url:${url}/-/blob/main/.backstage/catalog-info.yaml`,
+        `url:${url}/-/tree/main/${targetPath}`,
+        `url:${url}/-/blob/main/${targetPath}`,
       ],
     });
   });
 
-  it('should ignore push events from non-configured branches', async () => {
-    const config = new ConfigReader(mock.config_single_integration);
+  it('should ignore push events from non-configured branches without scanning the repository', async () => {
+    const config = new ConfigReader(
+      mock.config_single_integration_wildcard_entity_filename,
+    );
     const schedule = new PersistingTaskRunner();
     const events = DefaultEventsService.create({ logger });
     const entityProviderConnection: EntityProviderConnection = {
@@ -754,6 +1072,9 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
       schedule,
       events,
     })[0];
+    const gitLabClient = (provider as any).gitLabClient;
+    const getProjectById = jest.spyOn(gitLabClient, 'getProjectById');
+    const listProjectTree = jest.spyOn(gitLabClient, 'listProjectTree');
 
     await provider.connect(entityProviderConnection);
 
@@ -773,6 +1094,8 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
 
     await events.publish(featureBranchEvent);
 
+    expect(getProjectById).toHaveBeenCalledTimes(1);
+    expect(listProjectTree).not.toHaveBeenCalled();
     expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(0);
     expect(entityProviderConnection.refresh).toHaveBeenCalledTimes(0);
   });
@@ -1016,6 +1339,41 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     ).toEqual([
       'https://example.com/group1/test-repo1/-/blob/main/nested/catalog-info.yaml',
     ]);
+  });
+
+  it('should match wildcard entity filenames on push events', async () => {
+    const config = new ConfigReader(
+      mock.config_single_integration_wildcard_entity_filename,
+    );
+    const schedule = new PersistingTaskRunner();
+    const events = DefaultEventsService.create({ logger });
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+      logger,
+      schedule,
+      events,
+    })[0];
+
+    await provider.connect(entityProviderConnection);
+    await events.publish(mock.push_add_event);
+
+    expect(entityProviderConnection.applyMutation).toHaveBeenCalledWith({
+      type: 'delta',
+      added: expect.arrayContaining([
+        expect.objectContaining({
+          entity: expect.objectContaining({
+            spec: expect.objectContaining({
+              target:
+                'https://example.com/group1/test-repo1/-/blob/main/cool-folder-1/cool-folder-2/catalog-info.yaml',
+            }),
+          }),
+        }),
+      ]),
+      removed: [],
+    });
   });
 
   it('should ignore projects when none of the groups regex patterns match', async () => {
