@@ -2,11 +2,12 @@
   "name": "@backstage/plugin-catalog-graph",
   "version": "0.7.1-next.0",
   "backstage": {
-    "role": "frontend-plugin",
-    "pluginId": "catalog-graph",
+    "role": "frontend-plugin-module",
+    "pluginId": "catalog",
     "pluginPackages": [
       "@backstage/plugin-catalog-graph"
-    ]
+    ],
+    "pluginPackage": "@backstage/plugin-catalog"
   },
   "publishConfig": {
     "access": "public"

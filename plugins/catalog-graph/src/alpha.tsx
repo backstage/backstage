@@ -16,6 +16,7 @@
 
 import {
   ApiBlueprint,
+  createFrontendModule,
   createFrontendPlugin,
   PageBlueprint,
 } from '@backstage/frontend-plugin-api';
@@ -23,11 +24,8 @@ import { z } from 'zod/v4';
 import { RiMindMap } from '@remixicon/react';
 import { EntityCardBlueprint } from '@backstage/plugin-catalog-react/alpha';
 import { catalogGraphRouteRef, catalogEntityRouteRef } from './routes';
-import {
-  catalogGraphApiRef,
-  DefaultCatalogGraphApi,
-  Direction,
-} from '@backstage/plugin-catalog-graph';
+import { catalogGraphApiRef, DefaultCatalogGraphApi } from './api';
+import { Direction } from './lib/types';
 
 const CatalogGraphEntityCard = EntityCardBlueprint.makeWithOverrides({
   name: 'relations',
@@ -58,6 +56,7 @@ const CatalogGraphEntityCard = EntityCardBlueprint.makeWithOverrides({
 });
 
 const CatalogGraphPage = PageBlueprint.makeWithOverrides({
+  name: 'catalog-graph',
   configSchema: {
     selectedKinds: z.array(z.string()).optional(),
     selectedRelations: z.array(z.string()).optional(),
@@ -78,6 +77,8 @@ const CatalogGraphPage = PageBlueprint.makeWithOverrides({
     return originalFactory({
       path: '/catalog-graph',
       routeRef: catalogGraphRouteRef,
+      title: 'Catalog Graph',
+      icon: <RiMindMap />,
       loader: () =>
         import('./components/CatalogGraphPage/CatalogGraphPage').then(m => (
           <m.NfsCatalogGraphPage {...config} initialState={config} />
@@ -87,6 +88,7 @@ const CatalogGraphPage = PageBlueprint.makeWithOverrides({
 });
 
 const CatalogGraphApi = ApiBlueprint.make({
+  name: 'catalog-graph',
   params: defineParams =>
     defineParams({
       api: catalogGraphApiRef,
@@ -95,7 +97,28 @@ const CatalogGraphApi = ApiBlueprint.make({
     }),
 });
 
-export default createFrontendPlugin({
+const catalogGraphExtensions = [
+  CatalogGraphPage,
+  CatalogGraphEntityCard,
+  CatalogGraphApi,
+];
+
+/**
+ * A frontend module that adds catalog graph features to the catalog plugin.
+ *
+ * @alpha
+ */
+export const catalogModuleCatalogGraph = createFrontendModule({
+  pluginId: 'catalog',
+  extensions: catalogGraphExtensions,
+});
+
+/**
+ * @alpha
+ * @deprecated The standalone `catalog-graph` frontend plugin is deprecated in favor of `catalogModuleCatalogGraph` (or the default export).
+ * In the new frontend system, features that require the catalog should be registered as modules of the `catalog` plugin.
+ */
+export const catalogGraphPlugin = createFrontendPlugin({
   pluginId: 'catalog-graph',
   title: 'Catalog Graph',
   icon: <RiMindMap />,
@@ -106,7 +129,20 @@ export default createFrontendPlugin({
   externalRoutes: {
     catalogEntity: catalogEntityRouteRef,
   },
-  extensions: [CatalogGraphPage, CatalogGraphEntityCard, CatalogGraphApi],
+  extensions: catalogGraphExtensions,
+});
+
+export default Object.assign(catalogModuleCatalogGraph, {
+  getExtension(id: string) {
+    const extensionsById: Record<string, any> = {
+      'entity-card:catalog-graph/relations': CatalogGraphEntityCard,
+      'api:catalog/catalog-graph': CatalogGraphApi,
+      'api:catalog-graph': CatalogGraphApi,
+      'page:catalog-graph': CatalogGraphPage,
+      'page:catalog/catalog-graph': CatalogGraphPage,
+    };
+    return extensionsById[id];
+  },
 });
 
 import { catalogGraphTranslationRef as _catalogGraphTranslationRef } from './translation';
