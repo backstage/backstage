@@ -58,6 +58,37 @@ export interface Config {
     };
 
     /**
+     * When set, the tool calls that match need approval by the signed-in user
+     * before they run. Exclude rules take precedence over include rules.
+     * Without include rules, all tool calls need approval. Use `{}` for this,
+     * since an empty key turns approval off. The rules apply to every MCP
+     * server. Requires the `@backstage/plugin-mcp-actions` frontend
+     * plugin and MCP clients that sign in with OAuth.
+     */
+    approvals?: {
+      include?: Array<{
+        /** Glob pattern matched against action ID. */
+        id?: string;
+        /** Match actions by their attribute flags. */
+        attributes?: {
+          destructive?: boolean;
+          readOnly?: boolean;
+          idempotent?: boolean;
+        };
+      }>;
+      exclude?: Array<{
+        /** Glob pattern matched against action ID. */
+        id?: string;
+        /** Match actions by their attribute flags. */
+        attributes?: {
+          destructive?: boolean;
+          readOnly?: boolean;
+          idempotent?: boolean;
+        };
+      }>;
+    };
+
+    /**
      * Named MCP servers, each exposed at /api/mcp-actions/v1/{key}.
      * These are subsets of the default server at /api/mcp-actions/v1, which is
      * always exposed and always serves every registered action.
