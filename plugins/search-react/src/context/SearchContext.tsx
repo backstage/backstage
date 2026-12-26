@@ -49,6 +49,12 @@ import { searchApiRef } from '../api';
  * @public
  */
 export type SearchContextValue = {
+  /**
+   * Search results state. When the initial state is empty and no query has
+   * been submitted yet, `value` is `undefined` while `loading` is `false`
+   * and `error` is `undefined`. Once a query runs, `value` resolves to a
+   * `SearchResultSet`.
+   */
   result: AsyncState<SearchResultSet>;
   setTerm: Dispatch<SetStateAction<string>>;
   setTypes: Dispatch<SetStateAction<string[]>>;
@@ -136,14 +142,11 @@ const useSearchContextValue = (
   const prevFilters = usePrevious(filters);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const result = useAsync(async (): Promise<SearchResultSet> => {
+  const result = useAsync(async (): Promise<SearchResultSet | undefined> => {
     if (isFirstEmptyMount.current) {
       isFirstEmptyMount.current = false;
       if (!term && !types.length && !Object.keys(filters).length) {
-        return {
-          results: [],
-          numberOfResults: 0,
-        };
+        return undefined;
       }
     }
 

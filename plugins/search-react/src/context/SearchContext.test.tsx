@@ -107,6 +107,38 @@ describe('SearchContext', () => {
             pageCursor: undefined,
           }),
         );
+        expect(result.current.result).toEqual({
+          loading: false,
+          value: undefined,
+        });
+      });
+
+      expect(searchApiMock.query).not.toHaveBeenCalled();
+
+      searchApiMock.query.mockResolvedValue({ results: [] });
+
+      await act(async () => {
+        result.current.setTerm('first');
+      });
+
+      await waitFor(() => {
+        expect(result.current.result.value).toEqual({ results: [] });
+      });
+
+      await act(async () => {
+        result.current.setTerm('');
+      });
+
+      expect(searchApiMock.query).toHaveBeenLastCalledWith(
+        {
+          term: '',
+          types: [],
+          filters: {},
+        },
+        { signal: expect.any(AbortSignal) },
+      );
+      await waitFor(() => {
+        expect(result.current.result.value).toEqual({ results: [] });
       });
     });
 
