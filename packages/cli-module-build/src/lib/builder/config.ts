@@ -87,16 +87,14 @@ function multiOutputFormat(): OutputPlugin {
   return {
     name: 'backstage-multi-output-format',
     generateBundle(opts, bundle) {
-      const filter: (name: string) => boolean =
-        opts.format === 'cjs'
-          ? s => s.endsWith(MOD_EXT)
-          : s => !s.endsWith(MOD_EXT);
+      // Source maps belong to the file that they are named after
+      const isModule = (name: string) =>
+        name.replace(/\.map$/, '').endsWith(MOD_EXT);
 
       // Delete any files that don't match the current output format
       for (const name in bundle) {
-        if (filter(name)) {
+        if (isModule(name) === (opts.format === 'cjs')) {
           delete bundle[name];
-          delete bundle[`${name}.map`];
         }
       }
     },
@@ -259,6 +257,7 @@ export async function makeRollupConfigs(
           },
         }),
         forwardFileImports({
+          srcDir: resolvePath(targetDir, 'src'),
           exclude: /\.icon\.svg$/,
           include: [
             /\.svg$/,

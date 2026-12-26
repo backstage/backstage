@@ -77,11 +77,14 @@ export function formatErrorMessage(error: any) {
 async function rollupBuild(config: RollupOptions) {
   try {
     const bundle = await rollup(config);
-    if (config.output) {
-      for (const output of [config.output].flat()) {
-        await bundle.generate(output);
-        await bundle.write(output);
+    try {
+      if (config.output) {
+        for (const output of [config.output].flat()) {
+          await bundle.write(output);
+        }
       }
+    } finally {
+      await bundle.close();
     }
   } catch (error) {
     throw new Error(formatErrorMessage(error));

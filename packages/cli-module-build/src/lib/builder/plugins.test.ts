@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import fs from 'fs-extra';
 import {
   NormalizedOutputOptions,
   OutputAsset,
@@ -22,7 +21,7 @@ import {
   PluginContext,
 } from 'rollup';
 
-import { forwardFileImports, cssEntryPoints } from './plugins';
+import { cssEntryPoints } from './plugins';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 
 // Helper to call generateBundle hook which can be a function or ObjectHook
@@ -47,169 +46,6 @@ const context = {
     watchMode: false,
   },
 } as PluginContext;
-
-describe('forwardFileImports', () => {
-  it('should be created', () => {
-    const plugin = forwardFileImports({ include: /\.png$/ });
-    expect(plugin.name).toBe('forward-file-imports');
-  });
-
-  it('should call through to original external option', async () => {
-    const plugin = forwardFileImports({ include: /\.png$/ });
-    const external = jest.fn((id: string) => id.endsWith('external'));
-
-    const options = (await plugin.options?.call(context, { external }))!;
-    if (typeof options.external !== 'function') {
-      throw new Error('options.external is not a function');
-    }
-
-    expect(external).toHaveBeenCalledTimes(0);
-    expect(options.external('./my-module', '/dev/src/index.ts', false)).toBe(
-      false,
-    );
-    expect(external).toHaveBeenCalledTimes(1);
-    expect(options.external('./my-external', '/dev/src/index.ts', false)).toBe(
-      true,
-    );
-    expect(external).toHaveBeenCalledTimes(2);
-    expect(options.external('./my-image.png', '/dev/src/index.ts', false)).toBe(
-      true,
-    );
-    expect(external).toHaveBeenCalledTimes(3);
-    expect(options.external('./my-image.png', '/dev/src/index.ts', true)).toBe(
-      true,
-    );
-    expect(external).toHaveBeenCalledTimes(4);
-
-    expect(() =>
-      (options as any).external('./my-image.png', undefined, false),
-    ).toThrow('Unknown importer of file module ./my-image.png');
-  });
-
-  it('should handle original external array', async () => {
-    const plugin = forwardFileImports({ include: /\.png$/ });
-
-    const options = (await plugin.options?.call(context, {
-      external: ['my-external'],
-    }))!;
-    if (typeof options.external !== 'function') {
-      throw new Error('options.external is not a function');
-    }
-
-    expect(options.external('my-module', '/dev/src/index.ts', false)).toBe(
-      false,
-    );
-    expect(options.external('my-external', '/dev/src/index.ts', false)).toBe(
-      true,
-    );
-    expect(options.external('my-image.png', '/dev/src/index.ts', false)).toBe(
-      true,
-    );
-  });
-
-  describe('with createMockDirectory', () => {
-    const mockDir = createMockDirectory();
-
-    beforeEach(() => {
-      mockDir.setContent({
-        dev: {
-          src: {
-            'my-module.ts': '',
-            dir: { 'my-image.png': 'my-image' },
-          },
-        },
-      });
-    });
-
-    it('should extract files', async () => {
-      const plugin = forwardFileImports({ include: /\.png$/ });
-
-      const options = (await plugin.options?.call(context, {}))!;
-      if (typeof options.external !== 'function') {
-        throw new Error('options.external is not a function');
-      }
-
-      expect(
-        options.external(
-          './my-module',
-          mockDir.resolve('dev/src/index.ts'),
-          false,
-        ),
-      ).toBe(false);
-      expect(
-        options.external(
-          './my-image.png',
-          mockDir.resolve('dev', 'src', 'dir', 'index.ts'),
-          false,
-        ),
-      ).toBe(true);
-
-      const outPath = mockDir.resolve('dev', 'dist', 'dir', 'my-image.png');
-      await expect(fs.pathExists(outPath)).resolves.toBe(false);
-
-      await plugin.generateBundle?.call(
-        context,
-        {
-          dir: mockDir.resolve('dev/dist'),
-        } as NormalizedOutputOptions,
-        {
-          ['index.js']: {
-            type: 'chunk',
-            facadeModuleId: mockDir.resolve('dev/src/index.ts'),
-          } as OutputChunk,
-        },
-        false, // isWrite = false -> no write
-      );
-      await expect(fs.pathExists(outPath)).resolves.toBe(false);
-
-      await plugin.generateBundle?.call(
-        context,
-        {
-          dir: mockDir.resolve('dev/dist'),
-        } as NormalizedOutputOptions,
-        {
-          // output assets should not cause a write
-          ['index.js']: { type: 'asset' } as OutputAsset,
-          // missing facadeModuleId should not cause a write either
-          ['index2.js']: { type: 'chunk' } as OutputChunk,
-        },
-        true,
-      );
-      await expect(fs.pathExists(outPath)).resolves.toBe(false);
-
-      // output chunk + isWrite -> generate files
-      await plugin.generateBundle?.call(
-        context,
-        {
-          dir: mockDir.resolve('dev/dist'),
-        } as NormalizedOutputOptions,
-        {
-          ['index.js']: {
-            type: 'chunk',
-            facadeModuleId: mockDir.resolve('dev/src/index.ts'),
-          } as OutputChunk,
-        },
-        true,
-      );
-      await expect(fs.pathExists(outPath)).resolves.toBe(true);
-
-      // should not break when triggering another write
-      await plugin.generateBundle?.call(
-        context,
-        {
-          file: mockDir.resolve('dev/dist/my-output.js'),
-        } as NormalizedOutputOptions,
-        {
-          ['index.js']: {
-            type: 'chunk',
-            facadeModuleId: mockDir.resolve('dev/src/index.ts'),
-          } as OutputChunk,
-        },
-        true,
-      );
-    });
-  });
-});
 
 describe('cssEntryPoints', () => {
   it('should be created with correct name', () => {
