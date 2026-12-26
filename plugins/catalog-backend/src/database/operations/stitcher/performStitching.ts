@@ -77,6 +77,7 @@ function compareCodeUnits(a: string, b: string): number {
 export async function performStitching(options: {
   knex: Knex;
   logger: LoggerService;
+  isReclaim: boolean;
   entityRef: string;
   stitchTicket: string;
   stitchLeaseExpiresAt: StitchLeaseExpiresAt;
@@ -119,7 +120,9 @@ export async function performStitching(options: {
         // committed yet. Wait for its update before comparing hashes. This
         // autocommit lock is released before taking any publication locks.
         .modify(qb => {
-          if (knex.client.config.client === 'pg') qb.forShare();
+          if (options.isReclaim && knex.client.config.client === 'pg') {
+            qb.forShare();
+          }
         })
         .select({
           slotId: 'entity_id',

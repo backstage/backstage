@@ -57,6 +57,7 @@ export async function getDeferredStitchableEntities(options: {
   Array<{
     entityRef: string;
     stitchTicket: string;
+    isReclaim: boolean;
     stitchRequestedAt: DateTime; // the time BEFORE moving it forward by the timeout
     stitchLeaseExpiresAt: StitchLeaseExpiresAt;
   }>
@@ -80,6 +81,8 @@ export async function getDeferredStitchableEntities(options: {
       .orderBy('next_stitch_at', 'asc')
       .limit(batchSize)
       .modify(qb => {
+        // Read the marker before the lease update marks this row claimed.
+        if (tx.client.config.client === 'pg') qb.select('previously_claimed');
         if (useLocking) {
           qb.forUpdate().skipLocked();
         }
@@ -147,6 +150,7 @@ export async function getDeferredStitchableEntities(options: {
     return items.map(i => ({
       entityRef: i.entity_ref,
       stitchTicket,
+      isReclaim: i.previously_claimed ?? false,
       stitchRequestedAt: timestampToDateTime(i.next_stitch_at),
       stitchLeaseExpiresAt: leaseByRef.get(
         i.entity_ref,

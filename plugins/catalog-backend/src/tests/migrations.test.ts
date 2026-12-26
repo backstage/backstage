@@ -2156,6 +2156,38 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     );
   });
 
+  if (databaseId.startsWith('POSTGRES')) {
+    it('20261226010000_stitch_reclaim.js', async () => {
+      const knex = await databases.init(databaseId);
+      await migrateUntilBefore(knex, '20261226010000_stitch_reclaim.js');
+      await knex('stitch_queue').insert({
+        entity_ref: 'k:ns/a',
+        stitch_ticket: 'in-flight',
+        next_stitch_at: '2099-01-01 00:00:00',
+      });
+      const existing = await knex('stitch_queue').first();
+      await migrateUpOnce(knex);
+      expect(await knex('stitch_queue').first()).toEqual({
+        ...existing,
+        previously_claimed: true,
+      });
+      await knex('stitch_queue').insert({ ...existing, entity_ref: 'k:ns/b' });
+      expect(
+        await knex('stitch_queue').where('entity_ref', 'k:ns/b').first(),
+      ).toEqual({
+        ...existing,
+        entity_ref: 'k:ns/b',
+        previously_claimed: false,
+      });
+      await migrateDownOnce(knex);
+      expect(await knex('stitch_queue').orderBy('entity_ref')).toEqual([
+        existing,
+        { ...existing, entity_ref: 'k:ns/b' },
+      ]);
+      await migrateUpOnce(knex);
+    });
+  }
+
   it('20261007000000_stitch_failure_count.js', async () => {
     const knex = await databases.init(databaseId);
     await migrateUntilBefore(knex, '20261007000000_stitch_failure_count.js');

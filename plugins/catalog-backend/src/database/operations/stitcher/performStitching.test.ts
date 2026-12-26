@@ -751,63 +751,107 @@ describe.each(databases.eachSupportedId())(
       });
     }
     if (databaseId.startsWith('POSTGRES')) {
-      it('waits for a superseded publication before deciding nothing changed', async () => {
-        const knex = await databases.init(databaseId);
-        await applyDatabaseMigrations(knex);
-        const logger = mockServices.logger.mock();
-        const entityRef = 'k:ns/n';
-        await knex('refresh_state').insert({
-          entity_id: 'my-id',
-          entity_ref: entityRef,
-          unprocessed_entity: '{}',
-          errors: '[]',
-          next_update_at: knex.fn.now(),
-          last_discovery_at: knex.fn.now(),
-        });
-        const claim = async (description: string) => {
-          await knex.transaction(async tx => {
-            await tx('refresh_state').update({
-              processed_entity: JSON.stringify({
-                apiVersion: 'a',
-                kind: 'k',
-                metadata: { name: 'n', namespace: 'ns', description },
-              }),
+      it.each(['current', 'legacy'] as const)(
+        'waits for a superseded %s publication before deciding nothing changed',
+        async worker => {
+          const knex = await databases.init(databaseId);
+          await applyDatabaseMigrations(knex);
+          const logger = mockServices.logger.mock();
+          const entityRef = 'k:ns/n';
+          await knex('refresh_state').insert({
+            entity_id: 'my-id',
+            entity_ref: entityRef,
+            unprocessed_entity: '{}',
+            errors: '[]',
+            next_update_at: knex.fn.now(),
+            last_discovery_at: knex.fn.now(),
+          });
+          const claim = async (description: string, legacy = false) => {
+            await knex.transaction(async tx => {
+              await tx('refresh_state').update({
+                processed_entity: JSON.stringify({
+                  apiVersion: 'a',
+                  kind: 'k',
+                  metadata: { name: 'n', namespace: 'ns', description },
+                }),
+              });
+              await markForStitching({ knex: tx, entityRefs: [entityRef] });
             });
-            await markForStitching({ knex: tx, entityRefs: [entityRef] });
-          });
-          const [item] = await getDeferredStitchableEntities({
-            knex,
-            batchSize: 1,
-            stitchTimeout: { seconds: 0 },
-          });
-          return { knex, logger, ...item };
-        };
-        await performStitching(await claim('original'));
+            if (legacy) {
+              // Simulate an older worker that only writes the lease, without
+              // knowing about the marker. A zero timeout permits immediate reclaim.
+              const [item] = await knex('stitch_queue')
+                .where('entity_ref', entityRef)
+                .update({ next_stitch_at: knex.fn.now() })
+                .returning([
+                  'stitch_ticket',
+                  knex.raw('next_stitch_at::text as lease'),
+                ]);
+              return {
+                knex,
+                logger,
+                entityRef,
+                stitchTicket: item.stitch_ticket,
+                stitchLeaseExpiresAt: item.lease,
+                isReclaim: false,
+              };
+            }
+            return { knex, logger, ...(await getStitchClaim(knex, entityRef)) };
+          };
+          await performStitching(await claim('original'));
 
-        // Pause after the ownership check, with the updated slot still uncommitted.
-        const gate = await knex.transaction();
-        let first: Promise<string> | undefined;
-        let second: Promise<string> | undefined;
-        try {
-          await gate('catalog_generation_counter').forUpdate().first();
-          first = performStitching(await claim('intermediate'));
-          await waitForLockWait(knex, databaseId);
-          second = performStitching(await claim('original'));
-          await expectStillWaiting(second, knex, databaseId);
-          await gate.commit();
-          await expect(first).resolves.toBe('changed');
-          await expect(second).resolves.toBe('changed');
-        } finally {
-          if (!gate.isCompleted()) await gate.rollback();
-          await Promise.allSettled([first, second]);
-        }
-        const row = await knex('final_entities').first();
-        expect(JSON.parse(row.final_entity).metadata.description).toBe(
-          'original',
-        );
-        expect(String(row.generation)).toBe('3');
-        expect(await knex('stitch_queue')).toEqual([]);
-      });
+          // Pause after the ownership check, with the updated slot still uncommitted.
+          const gate = await knex.transaction();
+          let first: Promise<string> | undefined;
+          let second: Promise<string> | undefined;
+          try {
+            await gate('catalog_generation_counter').forUpdate().first();
+            const initial = await claim('intermediate', worker === 'legacy');
+            expect(initial.isReclaim).toBe(false);
+            first = performStitching(initial);
+            await waitForLockWait(knex, databaseId);
+            const successor = await claim('original');
+            expect(successor.isReclaim).toBe(true);
+            second = performStitching(successor);
+            await expectStillWaiting(second, knex, databaseId);
+            await gate.commit();
+            await expect(first).resolves.toBe('changed');
+            await expect(second).resolves.toBe('changed');
+          } finally {
+            if (!gate.isCompleted()) await gate.rollback();
+            await Promise.allSettled([first, second]);
+          }
+          const row = await knex('final_entities').first();
+          expect(JSON.parse(row.final_entity).metadata.description).toBe(
+            'original',
+          );
+          expect(String(row.generation)).toBe('3');
+          expect(await knex('stitch_queue')).toEqual([]);
+
+          // After settlement, a fresh claim must not wait on a locked slot.
+          const fresh = await claim('original');
+          expect(fresh.isReclaim).toBe(false);
+          await knex.transaction(async tx => {
+            await tx('final_entities').forUpdate().first();
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            try {
+              await expect(
+                Promise.race([
+                  performStitching(fresh),
+                  new Promise<never>((_, reject) => {
+                    timer = setTimeout(
+                      () => reject(new Error('Fresh stitch blocked')),
+                      5_000,
+                    );
+                  }),
+                ]),
+              ).resolves.toBe('unchanged');
+            } finally {
+              clearTimeout(timer);
+            }
+          });
+        },
+      );
 
       it('rolls back body, search, and counter when generation assignment fails', async () => {
         const knex = await databases.init(databaseId);

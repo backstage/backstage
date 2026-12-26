@@ -51,6 +51,20 @@ AS $function$
     $function$
 ```
 
+### `stitch_queue_mark_claimed()`
+
+```sql
+CREATE OR REPLACE FUNCTION public.stitch_queue_mark_claimed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+    BEGIN
+      NEW.previously_claimed := true;
+      RETURN NEW;
+    END
+    $function$
+```
+
 ## Table `catalog_generation_counter`
 
 | Column       | Type      | Nullable | Max Length | Default |
@@ -210,14 +224,23 @@ AS $function$
 
 ## Table `stitch_queue`
 
-| Column           | Type                       | Nullable | Max Length | Default |
-| ---------------- | -------------------------- | -------- | ---------- | ------- |
-| `entity_ref`     | `character varying`        | false    | 255        | -       |
-| `failure_count`  | `integer`                  | false    | -          | `0`     |
-| `next_stitch_at` | `timestamp with time zone` | false    | -          | -       |
-| `stitch_ticket`  | `character varying`        | false    | 255        | -       |
+| Column               | Type                       | Nullable | Max Length | Default |
+| -------------------- | -------------------------- | -------- | ---------- | ------- |
+| `entity_ref`         | `character varying`        | false    | 255        | -       |
+| `failure_count`      | `integer`                  | false    | -          | `0`     |
+| `next_stitch_at`     | `timestamp with time zone` | false    | -          | -       |
+| `previously_claimed` | `boolean`                  | false    | -          | `false` |
+| `stitch_ticket`      | `character varying`        | false    | 255        | -       |
 
 ### Indices
 
 - `stitch_queue_next_stitch_at_idx` (`next_stitch_at`)
 - `stitch_queue_pkey` (`entity_ref`) unique primary
+
+### Triggers
+
+- `stitch_queue_mark_claimed`
+
+  ```sql
+  CREATE TRIGGER stitch_queue_mark_claimed BEFORE UPDATE OF next_stitch_at ON public.stitch_queue FOR EACH ROW WHEN ((NOT old.previously_claimed)) EXECUTE FUNCTION stitch_queue_mark_claimed()
+  ```

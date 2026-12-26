@@ -5,9 +5,16 @@ remain null until a changed publication. Deletions are tracked as tombstones
 (see below). On PostgreSQL, writes from older instances during a rolling upgrade
 get generations too; on MySQL and SQLite they are untracked. See [upgrade guidance](https://github.com/backstage/backstage/blob/master/plugins/catalog-backend/README.md#upgrading-large-installations).
 
-On PostgreSQL the slot read waits for any pending update before comparing
-hashes. Otherwise a reclaimed stitch could see the old hash, settle as
-unchanged, and leave a late publication with no follow-up work.
+On PostgreSQL only a repeat claim waits for a pending slot update before
+comparing hashes. Otherwise it could see the old hash, settle as unchanged,
+and leave a late publication with no follow-up work. A first claim uses a
+plain read, avoiding a row lock and transaction ID on the common path.
+
+The queue records `previously_claimed` when a worker writes a lease, including
+older workers during a rolling upgrade. Replacing a ticket preserves this
+marker until settlement removes the row. Rows present at upgrade are treated
+as previously claimed. Only upgraded workers check the marker on reclaim.
+
 The existing hash check skips unchanged output in ordinary operation. Overlapping
 attempts may still publish identical content with distinct generations. Consumers
 must tolerate repeated content and gaps: rows retain only their latest generation,

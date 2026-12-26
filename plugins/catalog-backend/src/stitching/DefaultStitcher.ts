@@ -17,7 +17,6 @@
 import { Config } from '@backstage/config';
 import { durationToMilliseconds, HumanDuration } from '@backstage/types';
 import { Knex } from 'knex';
-import { DateTime } from 'luxon';
 import { getDeferredStitchableEntities } from '../database/operations/stitcher/getDeferredStitchableEntities';
 import { performStitching } from '../database/operations/stitcher/performStitching';
 import { startTaskPipeline } from '../processing/TaskPipeline';
@@ -90,14 +89,7 @@ export class DefaultStitcher {
       loadTasks: async count => {
         return await this.#getStitchableEntities(count, stitchTimeout);
       },
-      processTask: async item => {
-        return await this.#stitchOne({
-          entityRef: item.entityRef,
-          stitchTicket: item.stitchTicket,
-          stitchRequestedAt: item.stitchRequestedAt,
-          stitchLeaseExpiresAt: item.stitchLeaseExpiresAt,
-        });
-      },
+      processTask: item => this.#stitchOne(item),
     });
 
     this.stopFunc = () => {
@@ -125,12 +117,7 @@ export class DefaultStitcher {
     }
   }
 
-  async #stitchOne(options: {
-    entityRef: string;
-    stitchTicket: string;
-    stitchRequestedAt?: DateTime;
-    stitchLeaseExpiresAt: DeferredStitchItem['stitchLeaseExpiresAt'];
-  }) {
+  async #stitchOne(options: DeferredStitchItem) {
     const track = this.tracker.stitchStart({
       entityRef: options.entityRef,
       stitchRequestedAt: options.stitchRequestedAt,
@@ -140,9 +127,7 @@ export class DefaultStitcher {
       const result = await performStitching({
         knex: this.knex,
         logger: this.logger,
-        entityRef: options.entityRef,
-        stitchTicket: options.stitchTicket,
-        stitchLeaseExpiresAt: options.stitchLeaseExpiresAt,
+        ...options,
       });
       track.markComplete(result);
     } catch (error) {

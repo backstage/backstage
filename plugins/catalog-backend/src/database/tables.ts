@@ -220,6 +220,8 @@ export type DbStitchQueueRow = {
    * also protects reclaims by old workers that do not replace the ticket.
    */
   next_stitch_at: string | Date;
+  /** PostgreSQL only: a previous claimant may still be publishing. */
+  previously_claimed?: boolean;
 };
 
 export type DbSearchRow = {

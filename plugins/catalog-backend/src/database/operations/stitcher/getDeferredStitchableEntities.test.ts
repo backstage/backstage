@@ -212,6 +212,51 @@ describe.each(databases.eachSupportedId())(
     });
 
     if (databaseId.startsWith('POSTGRES')) {
+      it('distinguishes a committed legacy claim from a rolled-back one in the same batch', async () => {
+        const knex = await databases.init(databaseId);
+        await applyDatabaseMigrations(knex);
+        const entityRefs = ['k:ns/a', 'k:ns/b'];
+        await markForStitching({ knex, entityRefs });
+        const claim = () =>
+          getDeferredStitchableEntities({
+            knex,
+            batchSize: 2,
+            stitchTimeout: { minutes: 1 },
+          });
+        const committed = await knex.transaction();
+        const aborted = await knex.transaction();
+        try {
+          await committed('stitch_queue')
+            .where('entity_ref', entityRefs[0])
+            .update({
+              next_stitch_at: committed.fn.now(),
+              stitch_ticket: 'legacy',
+            });
+          await aborted('stitch_queue')
+            .where('entity_ref', entityRefs[1])
+            .update({ next_stitch_at: aborted.fn.now() });
+          expect(await claim()).toEqual([]);
+          await committed.commit();
+          await aborted.rollback();
+        } finally {
+          if (!committed.isCompleted()) await committed.rollback();
+          if (!aborted.isCompleted()) await aborted.rollback();
+        }
+        await markForStitching({ knex, entityRefs });
+        expect(await claim()).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              entityRef: entityRefs[0],
+              isReclaim: true,
+            }),
+            expect.objectContaining({
+              entityRef: entityRefs[1],
+              isReclaim: false,
+            }),
+          ]),
+        );
+      });
+
       it("skips another worker's locked row and claims it after release", async () => {
         const knex = await databases.init(databaseId);
         await applyDatabaseMigrations(knex);
@@ -295,6 +340,7 @@ describe.each(databases.eachSupportedId())(
           stitchTicket: expect.any(String),
           stitchRequestedAt: expect.anything(),
           stitchLeaseExpiresAt: expect.anything(),
+          isReclaim: false,
         },
       ]);
 
