@@ -42,7 +42,7 @@ export const createGetConfigAction = ({
 Values marked as secret in the configuration schema are replaced with "<secret>".
 Use the optional "path" input to return only part of the configuration, which keeps the response small.
 If the configuration fails schema validation, it is still returned along with details of the validation error.
-Requires the "devtools.config.read" permission.`,
+Requires the "devtools.config" permission.`,
     schema: {
       input: z =>
         z.object({

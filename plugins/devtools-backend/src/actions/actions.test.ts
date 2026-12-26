@@ -147,7 +147,10 @@ describe('createDevToolsActions', () => {
     });
     expect(fetchSpy).toHaveBeenCalledWith(
       'http://localhost:0/api/catalog/.backstage/scheduler/v1/tasks',
-      { headers: { Authorization: expect.stringMatching(/^Bearer /) } },
+      {
+        headers: { Authorization: expect.stringMatching(/^Bearer /) },
+        signal: expect.any(AbortSignal),
+      },
     );
 
     await expect(

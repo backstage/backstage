@@ -32,6 +32,8 @@ import {
   createScheduledTasksResponseSchema,
 } from './scheduledTaskSchema';
 
+const PLUGIN_REQUEST_TIMEOUT_MS = 10_000;
+
 export const createGetScheduledTasksAction = ({
   auth,
   config,
@@ -56,7 +58,7 @@ export const createGetScheduledTasksAction = ({
     description: `Returns the scheduled tasks registered by backend plugins, including each task's schedule settings, current state, and last run error.
 Each plugin's response is checked against the expected task format; a plugin that returns an unexpected format is reported in the errors list.
 If no plugin IDs are given, the plugins listed in the "devTools.scheduledTasks.plugins" configuration are queried.
-A failure to reach one plugin is reported in the errors list and does not fail the whole request.
+A failure to reach one plugin, including a plugin that does not respond within 10 seconds, is reported in the errors list and does not fail the whole request.
 Requires the "devtools.scheduler.read" permission.`,
     schema: {
       input: z =>
@@ -115,7 +117,12 @@ Requires the "devtools.scheduler.read" permission.`,
             const baseUrl = await discovery.getBaseUrl(pluginId);
             const response = await fetch(
               `${baseUrl}/.backstage/scheduler/v1/tasks`,
-              { headers: { Authorization: `Bearer ${token}` } },
+              {
+                headers: { Authorization: `Bearer ${token}` },
+                // Also covers reading the body, so one stalled plugin can't
+                // hold back the results of the others
+                signal: AbortSignal.timeout(PLUGIN_REQUEST_TIMEOUT_MS),
+              },
             );
             if (!response.ok) {
               throw await ResponseError.fromResponse(response);

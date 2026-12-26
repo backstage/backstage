@@ -39,7 +39,7 @@ export const createGetInfoAction = ({
     },
     description: `Returns details about the running Backstage backend: operating system, resource utilization, Node.js version, Backstage version, and the installed versions of Backstage packages.
 Packages are matched by the "@backstage" and "@internal" prefixes, plus any prefixes listed in the "devTools.info.packagePrefixes" configuration.
-Requires the "devtools.info.read" permission.`,
+Requires the "devtools.info" permission.`,
     schema: {
       input: z => z.object({}),
       output: z =>
