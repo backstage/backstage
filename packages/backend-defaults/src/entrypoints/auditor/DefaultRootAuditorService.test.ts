@@ -15,6 +15,7 @@
  */
 
 import { mockServices } from '@backstage/backend-test-utils';
+import { logs } from '@opentelemetry/api';
 import { format } from 'logform';
 import Transport from 'winston-transport';
 import { DefaultRootAuditorService } from './DefaultRootAuditorService';
@@ -76,6 +77,44 @@ describe('DefaultRootAuditorService', () => {
       stack: error.stack,
       meta: { initial: true, failed: true },
     });
+  });
+
+  it('sends audit events to OpenTelemetry under their own logger name', async () => {
+    jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const emit = jest.fn();
+    const getLogger = jest.fn((_name: string) => ({
+      emit,
+      enabled: () => true,
+    }));
+    logs.setGlobalLoggerProvider({ getLogger });
+    process.env.OTEL_LOGS_EXPORTER = 'otlp';
+    try {
+      const auditor = DefaultRootAuditorService.create().forPlugin({
+        auth: mockServices.auth(),
+        httpAuth: mockServices.httpAuth(),
+        plugin: { getId: () => 'catalog' },
+        config: mockServices.rootConfig(),
+      });
+      await auditor.createEvent({ eventId: 'read', severityLevel: 'medium' });
+    } finally {
+      delete process.env.OTEL_LOGS_EXPORTER;
+      logs.disable();
+    }
+
+    expect(getLogger.mock.calls[0][0]).toBe('backstage-service-root-auditor');
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: 'catalog.read',
+        attributes: expect.objectContaining({
+          isAuditEvent: true,
+          status: 'initiated',
+          timestamp: expect.stringMatching(/^\d{4}(-\d\d){2} \d\d(:\d\d){2}$/),
+        }),
+      }),
+    );
+    // Local time without an offset is ambiguous, so the SDK sets the time
+    expect(emit.mock.calls[0][0]).not.toHaveProperty('timestamp');
   });
 
   it('accepts Winston transport formats and custom logform formats, including filtering', async () => {
