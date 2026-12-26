@@ -4073,10 +4073,8 @@ __metadata:
     express-session: "npm:^1.17.3"
     jose: "npm:^6.1.0"
     msw: "npm:^3.0.4"
-    openid-client: "npm:^5.5.0"
-    passport: "npm:^0.7.0"
+    openid-client: "npm:^6.7.0"
     supertest: "npm:^7.0.0"
-    zod: "npm:^3.25.76 || ^4.0.0"
   languageName: unknown
   linkType: soft
 
@@ -32868,7 +32866,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jose@npm:^6.0.10, jose@npm:^6.1.0, jose@npm:^6.1.3":
+"jose@npm:^6.1.0, jose@npm:^6.1.3, jose@npm:^6.2.18":
   version: 6.3.1
   resolution: "jose@npm:6.3.1"
   checksum: 10/28641958349f5cbbaa6fe5b8821555a67df5565f68357d945fa005da4c892d9642780757b13a1ed65b2a391c7e9125f62397503235fcf028713db7fbe6dcb254
@@ -36562,10 +36560,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"oauth4webapi@npm:^3.4.1":
-  version: 3.5.0
-  resolution: "oauth4webapi@npm:3.5.0"
-  checksum: 10/7ac858b6edf3701c4752f386788acab01f7567a3e6068316582d80298b8113999bb9062d498ce0ab8bb4c4802d8007c5a1afdcb42974ffcf603af20b6d832993
+"oauth4webapi@npm:^3.8.9":
+  version: 3.8.9
+  resolution: "oauth4webapi@npm:3.8.9"
+  checksum: 10/34d01c89a9c98e2a74d727eac65a33ac61f0dc33b16fce6ae3149bbd0690e3b59a374291f20caad46e1c3fb4b8ffd17f6e2a16e1ce2a2f7c259e5bcb60daaaac
   languageName: node
   linkType: hard
 
@@ -36893,7 +36891,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"openid-client@npm:^5.4.3, openid-client@npm:^5.5.0":
+"openid-client@npm:^5.4.3":
   version: 5.7.1
   resolution: "openid-client@npm:5.7.1"
   dependencies:
@@ -36905,13 +36903,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"openid-client@npm:^6.1.3":
-  version: 6.4.2
-  resolution: "openid-client@npm:6.4.2"
+"openid-client@npm:^6.1.3, openid-client@npm:^6.7.0":
+  version: 6.9.1
+  resolution: "openid-client@npm:6.9.1"
   dependencies:
-    jose: "npm:^6.0.10"
-    oauth4webapi: "npm:^3.4.1"
-  checksum: 10/798d4c88e6a5e52a37c8d321b92da9a93a431cfc6f909857ae1aadb558d2444d31fde68e03fd59e2779b69cdf46707f5a52e5ba9eaf4ab2e4bd63e621b51ada8
+    jose: "npm:^6.2.18"
+    oauth4webapi: "npm:^3.8.9"
+  checksum: 10/59c69b6c9c62fd4059d5e1d1768c5ee4853421d8321ecc8dff090dc73855babbb1c8f3d5df48db609dd4b2ae2c6531b3fc7ea8979688fd736dfb8a1fcf7ce0ae
   languageName: node
   linkType: hard
 

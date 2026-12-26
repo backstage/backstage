@@ -4,13 +4,11 @@
 
 ```ts
 import { BackendFeature } from '@backstage/backend-plugin-api';
-import { BaseClient } from 'openid-client';
+import { Configuration } from 'openid-client';
 import { OAuthAuthenticator } from '@backstage/plugin-auth-node';
-import { PassportOAuthAuthenticatorHelper } from '@backstage/plugin-auth-node';
 import { SignInResolverFactory } from '@backstage/plugin-auth-node';
-import { Strategy } from 'openid-client';
-import { TokenSet } from 'openid-client';
-import { UserinfoResponse } from 'openid-client';
+import { TokenEndpointResponse } from 'openid-client';
+import { UserInfoResponse } from 'openid-client';
 
 // @public (undocumented)
 const authModuleOidcProvider: BackendFeature;
@@ -21,9 +19,9 @@ export const oidcAuthenticator: OAuthAuthenticator<
   {
     initializedPrompt: string | undefined;
     promise: Promise<{
-      helper: PassportOAuthAuthenticatorHelper;
-      client: BaseClient;
-      strategy: Strategy<OidcAuthResult, BaseClient>;
+      config: Configuration;
+      callbackUrl: string;
+      sessionKey: string;
     }>;
     searchParams: Record<string, string>;
   },
@@ -32,8 +30,8 @@ export const oidcAuthenticator: OAuthAuthenticator<
 
 // @public
 export type OidcAuthResult = {
-  tokenset: TokenSet;
-  userinfo: UserinfoResponse;
+  tokenset: TokenEndpointResponse;
+  userinfo: UserInfoResponse;
 };
 
 // @public
