@@ -32,7 +32,10 @@ import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 // accept base64url format according to RFC7515 (https://tools.ietf.org/html/rfc7515#section-3)
 const ID_TOKEN_REGEX = /^[a-z0-9_\-]+\.[a-z0-9_\-]+\.[a-z0-9_\-]+$/i;
 
-/** @public */
+/**
+ * @public
+ * @deprecated The new frontend system uses Backstage UI theming for the sign-in page.
+ */
 export type CustomProviderClassKey = 'form' | 'button';
 
 const useFormStyles = makeStyles(

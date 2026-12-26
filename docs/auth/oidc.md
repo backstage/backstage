@@ -185,21 +185,19 @@ For a more detailed explanation about resolvers, see the [Identity Resolver](./i
 
 The last step is to configure the sign-in page in the frontend to use your OIDC provider.
 
-Since OIDC does not have a built-in auth API ref in `@backstage/core-plugin-api`, you need to create a custom one and wire it up using a `SignInPageBlueprint`. The following example shows how to set this up for a Keycloak-branded OIDC provider in `packages/app/src/App.tsx`:
+Since OIDC does not have a built-in auth API ref in `@backstage/frontend-plugin-api`, you need to create a custom one and wire it up using a `SignInPageBlueprint`. The following example shows how to set this up for a Keycloak-branded OIDC provider in `packages/app/src/App.tsx`:
 
 ```tsx title="packages/app/src/App.tsx"
 import { createApp } from '@backstage/frontend-defaults';
 /* highlight-add-start */
+import { OAuth2 } from '@backstage/core-app-api';
+import { SignInPageBlueprint } from '@backstage/plugin-app-react';
+import { SignInPage } from '@backstage/plugin-auth-react';
 import {
   OpenIdConnectApi,
   ProfileInfoApi,
   BackstageIdentityApi,
   SessionApi,
-} from '@backstage/core-plugin-api';
-import { OAuth2 } from '@backstage/core-app-api';
-import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import {
   createApiRef,
   createFrontendModule,
   configApiRef,
