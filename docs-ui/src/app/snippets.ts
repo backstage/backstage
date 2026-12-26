@@ -30,7 +30,7 @@ function MyColorPicker() {
         colorSpace="hsb"
         xChannel="saturation"
         yChannel="brightness"
-        style={{ width: 192, height: 192, borderRadius: 'var(--bui-radius-md)' }}
+        style={{ width: 192, height: 192, borderRadius: 'var(--bui-radius-2)' }}
       />
       <ColorSlider colorSpace="hsb" channel="hue" />
       <ColorField label="Hex" />

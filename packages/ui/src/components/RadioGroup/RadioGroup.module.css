@@ -85,7 +85,7 @@
       color: var(--bui-fg-disabled);
 
       &:before {
-        background: var(--bui-bg-disabled);
+        background: var(--bui-bg-neutral-2);
       }
     }
 
@@ -102,7 +102,7 @@
       color: var(--bui-fg-disabled);
 
       &:before {
-        background: var(--bui-bg-disabled);
+        background: var(--bui-bg-neutral-2);
       }
     }
 
