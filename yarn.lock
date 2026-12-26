@@ -2473,6 +2473,7 @@ __metadata:
     eslint-plugin-notice: "npm:^1.0.0"
     oxlint: "npm:^1.97.0"
     oxlint-tsgolint: "npm:^7.0.2009"
+    typescript: "npm:~5.9.0"
   peerDependencies:
     "@backstage/cli": "workspace:^"
   bin:

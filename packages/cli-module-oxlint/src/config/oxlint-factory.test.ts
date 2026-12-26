@@ -16,6 +16,7 @@
 
 import { spawnSync } from 'node:child_process';
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -25,6 +26,7 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import ts from 'typescript';
 
 interface OxlintOverride {
   files: string[];
@@ -165,12 +167,100 @@ describe('Oxlint configuration factory', () => {
       'package.json': ['package.json'],
     });
     expect(exports['./factory']).toBe('./config/factory.ts');
-    expect(publishConfig.exports['./factory']).toBe(exports['./factory']);
+    expect(publishConfig.exports['./factory']).toEqual({
+      default: './dist/factory.cjs.js',
+      types: './dist/factory.d.ts',
+    });
     expect(files).toContain('config');
     for (const [mount, source] of Object.entries(exports)) {
       if (/\.[jt]sx?$/.test(source as string)) {
         expect(mount.slice(2)).not.toContain('/');
       }
+    }
+  });
+
+  it('loads the published factory from node_modules using native Node.js', () => {
+    const workspace = mkdtempSync(path.join(os.tmpdir(), 'oxlint-published-'));
+    const installed = path.join(
+      workspace,
+      'node_modules/@backstage/cli-module-oxlint',
+    );
+    const manifest = require('../../package.json');
+
+    try {
+      mkdirSync(path.join(installed, 'dist'), { recursive: true });
+      cpSync(path.join(PACKAGE_DIR, 'config'), path.join(installed, 'config'), {
+        recursive: true,
+      });
+      writeFileSync(
+        path.join(installed, 'package.json'),
+        JSON.stringify({ ...manifest, ...manifest.publishConfig }),
+      );
+      const compiled = ts.transpileModule(
+        readFileSync(path.join(PACKAGE_DIR, 'config/factory.ts'), 'utf8'),
+        {
+          compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2024,
+          },
+        },
+      );
+      writeFileSync(
+        path.join(installed, 'dist/factory.cjs.js'),
+        compiled.outputText,
+      );
+      for (const dependency of [
+        '@backstage/eslint-plugin',
+        'eslint-plugin-notice',
+      ]) {
+        symlinkSync(
+          path.dirname(require.resolve(`${dependency}/package.json`)),
+          path.join(workspace, 'node_modules', dependency),
+          process.platform === 'win32' ? 'junction' : 'dir',
+        );
+      }
+      writeFileSync(
+        path.join(workspace, 'package.json'),
+        JSON.stringify({ backstage: { role: 'backend' }, name: 'fixture' }),
+      );
+
+      const result = spawnSync(
+        process.execPath,
+        [
+          '-e',
+          `
+        const assert = require('node:assert/strict');
+        const factory = require('@backstage/cli-module-oxlint/factory');
+        assert.equal(factory, factory.createPackageConfig);
+        assert.equal(typeof factory.createConfig, 'function');
+        assert.equal(typeof factory.createConfigForRole, 'function');
+        console.log(JSON.stringify(['backstage', 'strict'].map(preset =>
+          factory(process.cwd(), { preset }),
+        )));
+      `,
+        ],
+        { cwd: workspace, encoding: 'utf8' },
+      );
+
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual(
+        ['backstage', 'strict'].map(preset => factory(workspace, { preset })),
+      );
+
+      const configFile = path.join(workspace, '.oxlintrc.js');
+      writeFileSync(
+        configFile,
+        "module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, { options: { typeAware: false, typeCheck: false } });\n",
+      );
+      writeFileSync(path.join(workspace, 'input.js'), 'debugger;\n');
+      const lint = runOxlint(configFile, workspace, ['input.js']);
+      expect(lint.status).toBe(1);
+      expect(codesFor(lint.report, 'input.js')).toContain(
+        'eslint(no-debugger)',
+      );
+    } finally {
+      rmSync(workspace, { force: true, recursive: true });
     }
   });
 
