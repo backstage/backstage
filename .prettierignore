@@ -31,3 +31,6 @@ ADOPTERS.md
 
 # generated OpenAPI clients and routers, kept as emitted by repo-tools
 **/src/schema/openapi/generated/**
+
+# vendored api-documenter code, kept as emitted by the sync script
+packages/cli-module-report-api/src/lib/api-reports/vendor/
