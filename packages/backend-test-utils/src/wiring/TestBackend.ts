@@ -40,7 +40,10 @@ import {
   createHttpServer,
 } from '@backstage/backend-defaults/rootHttpRouter';
 import { HostDiscovery } from '@backstage/backend-defaults/discovery';
-import { connectionsServiceFactory } from '@backstage/backend-defaults/alpha';
+import {
+  diagnosticsServiceFactory,
+  connectionsServiceFactory,
+} from '@backstage/backend-defaults/alpha';
 import {
   actionsRegistryServiceMock,
   actionsServiceMock,
@@ -96,6 +99,7 @@ export const defaultServiceFactories = [
   connectionsServiceFactory,
   actionsRegistryServiceMock.factory(),
   actionsServiceMock.factory(),
+  diagnosticsServiceFactory,
   metricsServiceMock.factory(),
   tracingServiceMock.factory(),
 ];

@@ -68,3 +68,6 @@ export {
 
 export type { ConnectionRegistration } from '../wiring/types';
 export { declareConnection } from './declareConnection';
+
+export type { Diagnostic, DiagnosticsService } from './DiagnosticsService';
+export { diagnosticsServiceRef } from './refs';
