@@ -65,16 +65,17 @@ export async function deleteWithEagerPruningOfChildren(options: {
         .orderBy('entity_id')
         .forUpdate()
         .pluck('entity_id');
-      const sourceQuery = knex('relations')
+      const sources = await knex('relations')
         .whereIn('originating_entity_id', ids)
         .whereNotIn('source_entity_ref', refsToDelete)
+        .modify(qb => {
+          // MySQL's repeatable read would otherwise reuse the pre-lock snapshot.
+          if (knex.client.config.client.includes('mysql')) {
+            qb.forUpdate();
+          }
+        })
         .distinct()
         .pluck('source_entity_ref');
-      // MySQL's repeatable read would otherwise reuse the pre-lock snapshot.
-      if (knex.client.config.client.includes('mysql')) {
-        sourceQuery.forUpdate();
-      }
-      const sources = await sourceQuery;
       await knex('refresh_state').whereIn('entity_id', ids).delete();
       await markForStitching({ knex, entityRefs: sources });
       // Leave pending stitches intact. The stitcher safely settles missing
