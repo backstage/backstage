@@ -126,13 +126,11 @@ the server, for example in the RDS DB parameter group, before upgrading.
 Otherwise startup fails with an error that explains this, and succeeds on a
 retry once the setting is in place.
 
-On PostgreSQL, if you are upgrading from a version that does not publish
-stitches and consume their queue entries in the same transaction, **stop all
-older catalog instances before running the migrations**. From migration time,
-deletions can interrupt running retries. New stitch requests from upgraded
-instances can do the same. An older worker can then publish stale data after
-its replacement has finished, leaving the entity out of date until another
-stitch is requested.
+On PostgreSQL, new stitch requests and entity deletions can interrupt running
+retries. During a rolling upgrade, an older instance may still publish the
+result of an interrupted retry, leaving stale data visible until the next
+stitch request. To avoid this risk, you can stop older catalog instances
+before running the migrations.
 
 During a rolling upgrade, older instances can delay some catalog changes:
 
