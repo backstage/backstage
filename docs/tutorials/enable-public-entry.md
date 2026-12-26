@@ -55,6 +55,8 @@ With that, Backstage's cli and backend will detect public entry point and serve 
 
    The `signInPageModule` is your custom sign-in page extension that you should already have configured in your app. The `appModulePublicSignIn` from `@backstage/plugin-app/alpha` provides the `CookieAuthRedirect` component that triggers an authenticated redirect to the main app after sign-in. Repeated redirect handoffs for the same user are safe and continue to the main app when the user is already authenticated.
 
+   The public sign-in app does not use the main app's routing surface. Entries in `app.routes.bindings` that reference plugins only installed in the protected app are ignored by the public entry point and continue to apply after the handoff.
+
    :::note
    The frontend will handle cookie refreshing automatically, so you don't have to worry about it.
    :::
