@@ -30,7 +30,7 @@ import {
   DbSearchRow,
 } from '../database/tables';
 import { DefaultLocationStore } from './DefaultLocationStore';
-import { generateLocationEntityRef } from '../util/conversion';
+import { generateLocationEntityName } from '../util/conversion';
 import { CatalogScmEventsServiceSubscriber } from '@backstage/plugin-catalog-node/alpha';
 import waitFor from 'wait-for-expect';
 
@@ -452,7 +452,7 @@ describe.each(databases.eachSupportedId())(
           id: locationId,
           type: 'url',
           target: 'https://example.com',
-          location_entity_ref: generateLocationEntityRef(),
+          location_entity_ref: `location:default/${generateLocationEntityName()}`,
         });
 
         await expect(
