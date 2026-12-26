@@ -105,6 +105,7 @@ export const notificationsTranslationRef = createTranslationRef({
     },
     settings: {
       title: 'Notification settings',
+      tabTitle: 'Notifications',
       errorTitle: 'Failed to load settings',
       noSettingsAvailable:
         'No notification settings available, check back later',

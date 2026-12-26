@@ -17,11 +17,13 @@
 import {
   ApiBlueprint,
   PageBlueprint,
+  SubPageBlueprint,
   createFrontendPlugin,
   discoveryApiRef,
   fetchApiRef,
 } from '@backstage/frontend-plugin-api';
 import { RiNotification3Line } from '@remixicon/react';
+import { notificationsTranslationRef as _notificationsTranslationRef } from './translation';
 import { rootRouteRef } from './routes';
 import { NotificationsClient, notificationsApiRef } from './api';
 import { unreadNotificationsHomeWidget } from './alpha/extensions/unreadNotificationsHomeWidget';
@@ -34,6 +36,26 @@ const page = PageBlueprint.make({
       import('./components/NotificationsPage').then(m => (
         <m.NfsNotificationsPage />
       )),
+  },
+});
+
+const settingsPage = SubPageBlueprint.make({
+  name: 'settings',
+  attachTo: { id: 'page:user-settings', input: 'pages' },
+  params: {
+    path: 'notifications',
+    title: _notificationsTranslationRef('settings.tabTitle'),
+    loader: async () => {
+      const [m, { Container }] = await Promise.all([
+        import('./components/UserNotificationSettingsCard'),
+        import('@backstage/ui'),
+      ]);
+      return (
+        <Container>
+          <m.UserNotificationSettingsCard />
+        </Container>
+      );
+    },
   },
 });
 
@@ -57,10 +79,8 @@ export default createFrontendPlugin({
     root: rootRouteRef,
   },
   // TODO(Rugvip): Nav item (i.e. NotificationsSidebarItem) currently needs to be installed manually
-  extensions: [page, api, unreadNotificationsHomeWidget],
+  extensions: [page, settingsPage, api, unreadNotificationsHomeWidget],
 });
-
-import { notificationsTranslationRef as _notificationsTranslationRef } from './translation';
 
 /**
  * @alpha

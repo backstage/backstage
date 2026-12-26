@@ -251,6 +251,7 @@ export const notificationsTranslationRef: TranslationRef<
     readonly 'settings.table.topic': 'Topic';
     readonly 'settings.title': 'Notification settings';
     readonly 'settings.errors.useNotificationFormat': 'useNotificationFormat must be used within a NotificationFormatProvider';
+    readonly 'settings.tabTitle': 'Notifications';
     readonly 'settings.errorTitle': 'Failed to load settings';
     readonly 'settings.noSettingsAvailable': 'No notification settings available, check back later';
     readonly 'sidebar.title': 'Notifications';
