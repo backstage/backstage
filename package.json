@@ -127,7 +127,7 @@
     "@backstage/e2e-test-utils": "workspace:*",
     "@backstage/eslint-plugin": "workspace:*",
     "@backstage/repo-tools": "workspace:*",
-    "@changesets/cli": "^2.14.0",
+    "@changesets/cli": "^3.0.0",
     "@jest/environment-jsdom-abstract": "^30.5.0",
     "@octokit/rest": "^20.1.2",
     "@playwright/test": "^1.32.3",
