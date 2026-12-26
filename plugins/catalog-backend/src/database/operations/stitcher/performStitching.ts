@@ -28,12 +28,14 @@ import { createHash } from 'node:crypto';
 import stableStringify from 'fast-json-stable-stringify';
 import {
   DbFinalEntitiesRow,
-  DbRefreshStateRow,
   DbSearchRow,
   DbStitchQueueRow,
 } from '../../tables';
 import { buildEntitySearch } from './buildEntitySearch';
-import { markDeferredStitchCompleted } from './markDeferredStitchCompleted';
+import {
+  consumeStitchTicket,
+  markDeferredStitchCompleted,
+} from './markDeferredStitchCompleted';
 import { markDeferredStitchFailed } from './markDeferredStitchFailed';
 import { syncSearchRows } from './syncSearchRows';
 import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
@@ -71,8 +73,8 @@ function compareCodeUnits(a: string, b: string): number {
  * and re-creation, while `metadata.uid` always comes from the current
  * candidate. When the candidate is gone, a live row becomes a tombstone.
  *
- * Requires a root database connection so publication commits and releases
- * its counter lock before claim settlement acquires queue write locks.
+ * Requires a root connection so each publication can commit or roll back
+ * independently and retry the entire transaction on deadlock.
  */
 export async function performStitching(options: {
   knex: Knex;
@@ -87,10 +89,9 @@ export async function performStitching(options: {
     throw new Error('Stitch publication requires a root database connection');
   }
 
-  // Settle the claim on any completion, without disturbing a successor's
-  // lease. A new request during this lease becomes eligible immediately.
-  // Exceptions skip cleanup so the entity gets retried at a later time.
-  let stitchResult: 'succeeded' | 'abandoned' | undefined;
+  // Changed publications consume the claim themselves. Exceptions leave it
+  // queued for retry. Only no-ops and abandoned attempts settle separately.
+  let settleClaim = false;
 
   try {
     // The candidate and the final slot are both looked up by ref. Their IDs
@@ -148,7 +149,7 @@ export async function performStitching(options: {
         logger.debug(
           `Unable to stitch ${entityRef}, item does not exist in refresh state table`,
         );
-        stitchResult = 'abandoned';
+        settleClaim = true;
         return 'abandoned';
       }
       const outcome = await publish(knex, () =>
@@ -162,7 +163,7 @@ export async function performStitching(options: {
           }),
         ),
       );
-      stitchResult = outcome === 'abandoned' ? 'abandoned' : 'succeeded';
+      settleClaim = outcome === 'abandoned';
       return outcome;
     }
 
@@ -189,13 +190,13 @@ export async function performStitching(options: {
             }),
           ),
         );
-        stitchResult = outcome === 'abandoned' ? 'abandoned' : 'succeeded';
+        settleClaim = outcome === 'abandoned';
         return outcome;
       }
       logger.debug(
         `Unable to stitch ${entityRef}, the entity has not yet been processed`,
       );
-      stitchResult = 'abandoned';
+      settleClaim = true;
       return 'abandoned';
     }
 
@@ -273,7 +274,7 @@ export async function performStitching(options: {
             .digest('hex');
     if (hash === slot?.previousHash) {
       logger.debug(`Skipped stitching of ${entityRef}, no changes`);
-      stitchResult = 'succeeded';
+      settleClaim = true;
       return 'unchanged';
     }
 
@@ -313,11 +314,10 @@ export async function performStitching(options: {
 
     if (writeOutcome === 'abandoned') {
       logger.debug(`Entity ${entityRef} is already stitched, skipping write.`);
-      stitchResult = 'abandoned';
+      settleClaim = true;
       return 'abandoned';
     }
 
-    stitchResult = 'succeeded';
     return 'changed';
   } catch (error) {
     try {
@@ -337,9 +337,9 @@ export async function performStitching(options: {
     }
     throw error;
   } finally {
-    if (stitchResult) {
+    if (settleClaim) {
       await markDeferredStitchCompleted({
-        knex: knex,
+        knex,
         entityRef,
         stitchTicket,
         stitchLeaseExpiresAt,
@@ -366,50 +366,6 @@ async function publish(
   });
 }
 
-// Guard against concurrent stitchers: if our stitch_ticket no longer
-// matches stitch_queue, another worker has newer data and we should
-// not overwrite it. PostgreSQL guards both insert and merge in the
-// publication statement and rechecks the captured claim after the write.
-// SQLite checks inside its transaction as well as guarding the merge path.
-// MySQL does not support ON CONFLICT ... DO UPDATE ... WHERE, so its
-// separate check retains a best-effort TOCTOU window. Do not turn it into a
-// queue lock here: that would introduce a new lock-order dependency during
-// publication.
-//
-// Deletion is fenced by a lock instead: a publication holds a share lock on
-// its candidate until it commits, as the foreign key from final_entities used
-// to. Deleting the candidate therefore waits for the publication, and the
-// deletion's stitch request then sees the committed body and tombstones it.
-
-/**
- * Locks the candidate against deletion until the transaction ends. Returns
- * false if it is already gone, or was replaced by a re-created candidate.
- * This is the first lock that a publication takes, before the final row and
- * the generation counter.
- */
-async function lockCandidate(
-  tx: Knex.Transaction,
-  entityRef: string,
-  candidateId: string,
-): Promise<boolean> {
-  const client = String(tx.client.config.client);
-  const row = await tx<DbRefreshStateRow>('refresh_state')
-    .where('entity_id', candidateId)
-    .where('entity_ref', entityRef)
-    .modify(qb => {
-      // Key share is enough to block deletion, without blocking updates of
-      // the candidate's other columns. SQLite has a single writer.
-      if (client === 'pg') {
-        qb.forKeyShare();
-      } else if (client.includes('mysql')) {
-        qb.forShare();
-      }
-    })
-    .select(tx.raw('1'))
-    .first();
-  return Boolean(row);
-}
-
 async function hasValidTicket(
   tx: Knex.Transaction,
   entityRef: string,
@@ -425,44 +381,34 @@ async function hasValidTicket(
   return Boolean(row);
 }
 
-/**
- * Verifies that a write took effect, and returns the slot ID of the written
- * row. On PostgreSQL, also rechecks ownership using this statement's fresh
- * Read Committed snapshot: the write's snapshot may predate a reclaim that
- * committed while it was running. A successful write holds the final-row lock
- * until commit, so a successor cannot publish past us after this check. Do not
- * lock the queue, which would introduce a publication/deletion lock inversion.
- */
-async function ensureStillOwned(options: {
-  tx: Knex.Transaction;
-  entityRef: string;
-  hash: string;
-  stitchTicket: string;
-  stitchLeaseExpiresAt: StitchLeaseExpiresAt;
-}): Promise<string> {
-  const { tx, entityRef, hash, stitchTicket, stitchLeaseExpiresAt } = options;
-  const isPostgres = tx.client.config.client === 'pg';
-  const written = await tx<DbFinalEntitiesRow>('final_entities')
-    .where('entity_ref', entityRef)
-    .where('hash', hash)
-    .modify(qb => {
-      if (isPostgres) {
-        qb.whereExists(
-          tx<DbStitchQueueRow>('stitch_queue')
-            .select(tx.raw('1'))
-            .where('entity_ref', entityRef)
-            .where('stitch_ticket', stitchTicket)
-            .where('next_stitch_at', stitchLeaseExpiresAt),
-        );
-      }
-    })
-    .select('entity_id')
-    .first();
-  if (!written) {
-    // Returning normally would commit any stale write already made.
+// Early ticket checks only save work. A request or reclaim can still win
+// during the write, so consume the exact claim after synchronizing search.
+// Losing it must roll back the whole publication, not just skip settlement.
+async function finishPublication(
+  options: {
+    tx: Knex.Transaction;
+    entityRef: string;
+    stitchTicket: string;
+    stitchLeaseExpiresAt: StitchLeaseExpiresAt;
+  },
+  slotId: string,
+) {
+  const { tx, entityRef, stitchTicket, stitchLeaseExpiresAt } = options;
+  if (
+    !(await consumeStitchTicket({
+      knex: tx,
+      entityRef,
+      stitchTicket,
+      stitchLeaseExpiresAt,
+    }))
+  ) {
     throw new StitchPublicationSupersededError();
   }
-  return written.entity_id;
+
+  // Always lock the global counter last. PostgreSQL does this at commit.
+  if (tx.client.config.client !== 'pg') {
+    await assignGeneration(tx, slotId);
+  }
 }
 
 async function writeEntity(options: {
@@ -480,10 +426,6 @@ async function writeEntity(options: {
   const isMySQL = String(tx.client.config.client).includes('mysql');
   const isPostgres = tx.client.config.client === 'pg';
 
-  if (!(await lockCandidate(tx, entityRef, candidateId))) {
-    return 'abandoned';
-  }
-
   if (!isPostgres && !(await hasValidTicket(tx, entityRef, stitchTicket))) {
     return 'abandoned';
   }
@@ -491,7 +433,7 @@ async function writeEntity(options: {
   // Upsert by ref so that an existing slot keeps its ID. A new row takes the
   // slot ID we predicted, which is the candidate's ID.
   // Knex's typed insert overload excludes raw INSERT SELECT bodies.
-  let upsert = tx('final_entities')
+  const upsert = tx('final_entities')
     .insert(
       !isPostgres
         ? {
@@ -506,7 +448,7 @@ async function writeEntity(options: {
         : tx.raw(
             '(entity_id, entity_ref, final_entity, hash, last_updated_at, deleted_at, winner_candidate_id) ' +
               'select ?, ?, ?, ?, CURRENT_TIMESTAMP, NULL, ? ' +
-              'where exists (select 1 from stitch_queue where entity_ref = ? and stitch_ticket = ?)',
+              'where exists (select 1 from stitch_queue where entity_ref = ? and stitch_ticket = ? and next_stitch_at = ?)',
             [
               options.slotId,
               entityRef,
@@ -515,6 +457,7 @@ async function writeEntity(options: {
               candidateId,
               entityRef,
               stitchTicket,
+              options.stitchLeaseExpiresAt,
             ],
           ),
     )
@@ -527,21 +470,10 @@ async function writeEntity(options: {
       'winner_candidate_id',
     ]);
 
-  if (!isMySQL) {
-    upsert = upsert.where(
-      tx.raw(
-        'exists (select 1 from stitch_queue where entity_ref = ? and stitch_ticket = ?)',
-        [entityRef, stitchTicket],
-      ),
-    );
-  }
-
-  await upsert;
-
   // Another stitcher may have created the slot after our read. Its ID wins.
-  // Elsewhere than MySQL, the ownership check also reads it back.
   let slotId: string;
   if (isMySQL) {
+    await upsert;
     const row = await tx<DbFinalEntitiesRow>('final_entities')
       .where('entity_ref', entityRef)
       .select('entity_id')
@@ -551,7 +483,11 @@ async function writeEntity(options: {
     }
     slotId = row.entity_id;
   } else {
-    slotId = await ensureStillOwned(options);
+    const [row] = await upsert.returning('entity_id');
+    if (!row) {
+      return 'abandoned';
+    }
+    slotId = row.entity_id;
   }
   const searchEntries =
     slotId === options.slotId
@@ -560,14 +496,7 @@ async function writeEntity(options: {
 
   await syncSearchRows(tx, slotId, searchEntries);
 
-  // On PostgreSQL a deferred trigger allocates the generation during COMMIT.
-  // Elsewhere, allocate last: all publication locks are already held. Do not
-  // acquire queue or other entity locks after this global counter lock;
-  // settle later.
-  if (tx.client.config.client !== 'pg') {
-    await assignGeneration(tx, slotId);
-  }
-
+  await finishPublication(options, slotId);
   return 'changed';
 }
 
@@ -584,15 +513,6 @@ async function writeTombstone(options: {
   stitchLeaseExpiresAt: StitchLeaseExpiresAt;
 }): Promise<'changed' | 'abandoned'> {
   const { tx, entityRef, slotId, stitchTicket } = options;
-  const isMySQL = String(tx.client.config.client).includes('mysql');
-  const isPostgres = tx.client.config.client === 'pg';
-
-  if (!isPostgres && !(await hasValidTicket(tx, entityRef, stitchTicket))) {
-    return 'abandoned';
-  }
-
-  // A candidate created after our read would replace the ticket, so the
-  // ticket guard also stops us from tombstoning a re-created entity.
   const updated = await tx<DbFinalEntitiesRow>('final_entities')
     .where('entity_id', slotId)
     .where('entity_ref', entityRef)
@@ -614,16 +534,7 @@ async function writeTombstone(options: {
     return 'abandoned';
   }
 
-  if (!isMySQL) {
-    await ensureStillOwned({ ...options, hash: '' });
-  }
-
   await tx<DbSearchRow>('search').where('entity_id', slotId).delete();
-
-  // Clearing the body fires the commit-time generation trigger on PostgreSQL.
-  if (!isPostgres) {
-    await assignGeneration(tx, slotId);
-  }
-
+  await finishPublication(options, slotId);
   return 'changed';
 }
