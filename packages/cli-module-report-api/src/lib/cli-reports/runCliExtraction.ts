@@ -75,7 +75,9 @@ export function parseHelpPage(helpPageContent: string) {
         if (usageLine) {
           usage = usageLine;
         }
-      } else {
+      } else if (!sectionName?.startsWith('for more info')) {
+        // The "For more info" section of cac lists help commands, for
+        // example in the help of Vitest, and is not part of the report
         throw new Error(`Unknown CLI section: ${sectionName}`);
       }
     }
@@ -107,7 +109,9 @@ async function exploreCliHelpPages(
     await Promise.all(
       parsed.commands.map(async fullCommand => {
         const command = fullCommand.split(/[|\s]/)[0];
-        if (command !== 'help') {
+        // A default command is listed by its arguments, e.g. "[...filters]",
+        // and has the same help page as its parent
+        if (command !== 'help' && !/^[[<]/.test(command)) {
           await exploreHelpPage(...path, command);
         }
       }),
