@@ -29,6 +29,11 @@ import { markForStitching } from '../stitcher/markForStitching';
 import { performStitching } from '../stitcher/performStitching';
 import { getDeferredStitchableEntities } from '../stitcher/getDeferredStitchableEntities';
 
+jest.mock('../stitcher/markForStitching', () => {
+  const actual = jest.requireActual('../stitcher/markForStitching');
+  return { markForStitching: jest.fn(actual.markForStitching) };
+});
+
 jest.setTimeout(60_000);
 
 const databases = TestDatabases.create();
@@ -100,6 +105,52 @@ describe.each(databases.eachSupportedId())(
         .orderBy('entity_ref')
         .select('entity_ref');
       return rows.map(r => r.entity_ref);
+    }
+
+    it('rolls back root Knex deletion if stitching fails', async () => {
+      const knex = await createDatabase();
+      await insertEntity(knex, 'A', 'X');
+      await insertReference(knex, { source_key: 'P1', target_entity_ref: 'X' });
+      await insertRelation(knex, { from: 'A', to: 'X' });
+      jest
+        .mocked(markForStitching)
+        .mockRejectedValueOnce(new Error('stitching failed'));
+
+      await expect(
+        deleteWithEagerPruningOfChildren({
+          knex,
+          sourceKey: 'P1',
+          entityRefs: ['X'],
+        }),
+      ).rejects.toThrow('stitching failed');
+      await expect(remainingEntities(knex)).resolves.toEqual(['A', 'X']);
+      await expect(knex('relations')).resolves.toHaveLength(1);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual([]);
+    });
+
+    if (databaseId.startsWith('MYSQL_')) {
+      it('restitches a source committed after the transaction snapshot', async () => {
+        const knex = await createDatabase();
+        await insertEntity(knex, 'A', 'X');
+        await insertReference(knex, {
+          source_key: 'P1',
+          target_entity_ref: 'X',
+        });
+
+        await knex.transaction(
+          async tx => {
+            await tx('relations').select('source_entity_ref');
+            await insertRelation(knex, { from: 'A', to: 'X' });
+            await deleteWithEagerPruningOfChildren({
+              knex: tx,
+              sourceKey: 'P1',
+              entityRefs: ['X'],
+            });
+          },
+          { isolationLevel: 'repeatable read' },
+        );
+        await expect(entitiesMarkedForStitching(knex)).resolves.toContain('A');
+      });
     }
 
     it('leaves queued deleted entities for the stitcher to settle', async () => {

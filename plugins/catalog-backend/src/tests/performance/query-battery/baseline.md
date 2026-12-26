@@ -120,16 +120,16 @@ estimate had drifted to 1.28M
 
 ## Scenario 11: Relations: orphan detection anti-join
 
-- **Execution time**: 1.60s median (1.53-1.93s)
-- **Planning time**: 1.591 ms
-- **Plan shape**: Limit -> Gather (2 workers) -> Parallel Hash Anti Join:
-  Parallel Sequential Scan on `refresh_state` -> Parallel Hash of a Parallel
-  Sequential Scan on `refresh_state_references`
-- **Anti-patterns detected**: Both tables are scanned in full, including the
-  10GB `refresh_state` heap. The plan avoids the catastrophic nested-loop
-  amplification seen with stale `refresh_state` row statistics, but remains
-  above the 500ms target.
-- **Buffers**: shared hit=299896 read=1008342
+- **Measurement date**: 2026-12-26, PostgreSQL 18, ~709K candidates.
+- **Execution time**: 449 ms median (434-629 ms, five runs). Unlike the
+  earlier limited query, this returns IDs for all 213 orphans.
+- **Planning time**: 1.616 ms (final JSON run)
+- **Plan shape**: Materialized parallel hash anti-join of an index-only scan
+  on `refresh_state` and a sequential scan of `refresh_state_references`,
+  followed by 213 unique index probes for the IDs.
+- **Anti-patterns detected**: The planner estimated 425,070 orphans. The
+  scalar lookup still avoided a full scan of the wide `refresh_state` heap.
+- **Buffers**: shared hit=608839 read=0 (final JSON run)
 
 ## Scenario 12: Ordered disjunction with selective branches
 

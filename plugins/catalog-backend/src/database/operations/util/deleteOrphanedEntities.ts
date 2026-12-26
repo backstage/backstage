@@ -71,9 +71,15 @@ export async function deleteOrphanedEntities(options: {
 
     // Processing locks the originator before replacing its relations. Read
     // them after taking that lock, before the delete cascades to relations.
-    const relations = await tx('relations')
+    const relationQuery = tx('relations')
       .whereIn('originating_entity_id', orphanIds)
       .distinct('originating_entity_id', 'source_entity_ref');
+
+    // MySQL's repeatable read would otherwise reuse the pre-lock snapshot.
+    if (tx.client.config.client.includes('mysql')) {
+      relationQuery.forUpdate();
+    }
+    const relations = await relationQuery;
 
     // Recheck the orphan status in the deletion statement. An entity may have
     // gained a reference since the candidate query completed.

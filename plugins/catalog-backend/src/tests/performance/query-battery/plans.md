@@ -304,27 +304,36 @@ Execution Time: 516.534 ms
 ## 11 orphan anti-join
 
 ```text
-Limit  (cost=20183.08..1320484.95 rows=1 width=110) (actual time=182.464..1610.855 rows=100.00 loops=1)
-  Buffers: shared hit=299896 read=1008342
-  ->  Gather  (cost=20183.08..1320484.95 rows=1 width=110) (actual time=182.463..1610.793 rows=100.00 loops=1)
-        Workers Planned: 2
-        Workers Launched: 2
-        Buffers: shared hit=299896 read=1008342
-        ->  Parallel Hash Anti Join  (cost=19183.08..1319484.85 rows=1 width=110) (actual time=180.152..1580.009 rows=61.67 loops=3)
-              Hash Cond: ((refresh_state.entity_ref)::text = refresh_state_references.target_entity_ref)
-              Buffers: shared hit=299896 read=1008342
-              ->  Parallel Seq Scan on refresh_state  (cost=0.00..1299143.29 rows=308929 width=110) (actual time=0.013..1177.208 rows=246275.00 loops=3)
-                    Buffers: shared hit=287712 read=1008342
-              ->  Parallel Hash  (cost=15294.70..15294.70 rows=311070 width=73) (actual time=173.630..173.631 rows=246213.33 loops=3)
-                    Buckets: 1048576  Batches: 1  Memory Usage: 86976kB
-                    Buffers: shared hit=12184
-                    ->  Parallel Seq Scan on refresh_state_references  (cost=0.00..15294.70 rows=311070 width=73) (actual time=0.016..41.535 rows=246213.33 loops=3)
-                          Buffers: shared hit=12184
+CTE Scan on orphan_refs  (cost=171181.09..3823001.11 rows=425070 width=516) (actual time=256.049..435.165 rows=213.00 loops=1)
+  Storage: Memory  Maximum Storage: 33kB
+  Buffers: shared hit=608822
+  CTE orphan_refs
+    ->  Gather  (cost=21078.18..171181.09 rows=425070 width=70) (actual time=255.952..430.303 rows=213.00 loops=1)
+          Workers Planned: 2
+          Workers Launched: 2
+          Buffers: shared hit=607757
+          ->  Parallel Hash Anti Join  (cost=20078.18..127674.09 rows=177112 width=70) (actual time=247.755..402.987 rows=71.00 loops=3)
+                Hash Cond: ((refresh_state.entity_ref)::text = refresh_state_references.target_entity_ref)
+                Buffers: shared hit=607757
+                ->  Parallel Index Only Scan using refresh_state_entity_ref_uniq on refresh_state  (cost=0.55..104253.65 rows=472251 width=70) (actual time=0.062..107.931 rows=236182.33 loops=3)
+                      Heap Fetches: 18116
+                      Index Searches: 1
+                      Buffers: shared hit=594320
+                ->  Parallel Hash  (cost=16388.39..16388.39 rows=295139 width=70) (actual time=158.780..158.781 rows=236111.33 loops=3)
+                      Buckets: 1048576  Batches: 1  Memory Usage: 81760kB
+                      Buffers: shared hit=13437
+                      ->  Parallel Seq Scan on refresh_state_references  (cost=0.00..16388.39 rows=295139 width=70) (actual time=0.015..37.684 rows=236111.33 loops=3)
+                            Buffers: shared hit=13437
+  SubPlan 2
+    ->  Index Scan using refresh_state_entity_ref_uniq on refresh_state refresh_state_1  (cost=0.55..8.57 rows=1 width=37) (actual time=0.022..0.022 rows=1.00 loops=213)
+          Index Cond: ((entity_ref)::text = (orphan_refs.entity_ref)::text)
+          Index Searches: 213
+          Buffers: shared hit=1065
 Settings: work_mem = '32MB', effective_cache_size = '24687808kB'
 Planning:
-  Buffers: shared hit=326
-Planning Time: 1.591 ms
-Execution Time: 1611.097 ms
+  Buffers: shared hit=316
+Planning Time: 1.820 ms
+Execution Time: 435.419 ms
 ```
 
 ## 12 ordered selective OR

@@ -17,6 +17,7 @@
 import { Knex } from 'knex';
 import lodash from 'lodash';
 import { DbRefreshStateReferencesRow } from '../../tables';
+import { retryOnDeadlock } from '../../util';
 import { markForStitching } from '../stitcher/markForStitching';
 
 /**
@@ -33,13 +34,23 @@ export async function deleteWithEagerPruningOfChildren(options: {
 }): Promise<number> {
   const { knex, entityRefs, sourceKey } = options;
 
+  if (!knex.isTransaction) {
+    return retryOnDeadlock(
+      () =>
+        knex.transaction(tx =>
+          deleteWithEagerPruningOfChildren({ ...options, knex: tx }),
+        ),
+      knex,
+    );
+  }
+
   // Split up the operation by (large) chunks, so that we do not hit database
   // limits for the number of permitted bindings on a precompiled statement
   let removedCount = 0;
   for (const refs of lodash.chunk(entityRefs, 1000)) {
     const { orphanEntityRefs } =
       await findDescendantsThatWouldHaveBeenOrphanedByDeletion({
-        knex: options.knex,
+        knex,
         refs,
         sourceKey,
       });
@@ -52,11 +63,16 @@ export async function deleteWithEagerPruningOfChildren(options: {
         .whereIn('entity_ref', refsToDelete)
         .forUpdate()
         .pluck('entity_id');
-      const sources = await knex('relations')
+      const sourceQuery = knex('relations')
         .whereIn('originating_entity_id', ids)
         .whereNotIn('source_entity_ref', refsToDelete)
         .distinct()
         .pluck('source_entity_ref');
+      // MySQL's repeatable read would otherwise reuse the pre-lock snapshot.
+      if (knex.client.config.client.includes('mysql')) {
+        sourceQuery.forUpdate();
+      }
+      const sources = await sourceQuery;
       await knex('refresh_state').whereIn('entity_id', ids).delete();
       await markForStitching({ knex, entityRefs: sources });
       // Leave pending stitches intact. The stitcher safely settles missing

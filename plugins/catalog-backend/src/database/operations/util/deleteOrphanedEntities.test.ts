@@ -138,6 +138,29 @@ describe.each(databases.eachSupportedId())(
         });
     }
 
+    if (databaseId.startsWith('MYSQL_')) {
+      it('restitches a source committed after the transaction snapshot', async () => {
+        const knex = await createDatabase();
+        await insertEntity(knex, 'A', 'X');
+        await insertReference(knex, {
+          source_key: 'P1',
+          target_entity_ref: 'A',
+        });
+
+        await knex.transaction(
+          async tx => {
+            await tx('relations').select('source_entity_ref');
+            await insertRelation(knex, 'A', 'X');
+            await deleteOrphanedEntities({ knex: tx });
+          },
+          { isolationLevel: 'repeatable read' },
+        );
+        await expect(stitchQueue(knex)).resolves.toContainEqual({
+          entity_ref: 'A',
+        });
+      });
+    }
+
     it('restitches a relation source when its originator is orphaned', async () => {
       const knex = await createDatabase();
       await insertEntity(knex, 'A', 'B', 'X');
