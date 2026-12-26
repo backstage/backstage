@@ -21,6 +21,22 @@ import {
 import { createConfigSecretEnumerator } from '../rootConfig/createConfigSecretEnumerator';
 import { DefaultRootLoggerService } from './DefaultRootLoggerService';
 import { getRootLoggerConfig } from './config';
+import { jsonFormat } from './formats';
+import { LoggerFormat, RootLoggerFormat } from './types';
+
+function getLoggerFormat(
+  format: RootLoggerFormat | undefined,
+): LoggerFormat | undefined {
+  switch (format) {
+    case 'json':
+      return jsonFormat();
+    case 'console':
+      return DefaultRootLoggerService.colorFormat();
+    default:
+      // Leave the NODE_ENV based default in DefaultRootLoggerService.create
+      return undefined;
+  }
+}
 
 /**
  * Root-level logging.
@@ -38,6 +54,7 @@ export const rootLoggerServiceFactory = createServiceFactory({
   },
   async factory({ config }) {
     const rootLoggerConfig = getRootLoggerConfig(config);
+    const format = getLoggerFormat(rootLoggerConfig.format);
 
     const logger = DefaultRootLoggerService.create({
       meta: {
@@ -45,6 +62,7 @@ export const rootLoggerServiceFactory = createServiceFactory({
         ...rootLoggerConfig.meta,
       },
       level: rootLoggerConfig.level,
+      ...(format && { format }),
     });
 
     const secretEnumerator = await createConfigSecretEnumerator({ logger });
