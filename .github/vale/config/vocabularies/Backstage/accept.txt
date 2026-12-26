@@ -53,6 +53,8 @@ breakpoint
 Brex
 broadcasted
 bugfixes
+Buildkite
+buildkite
 BUIProvider
 builtins
 bundler
@@ -71,6 +73,7 @@ chanwit
 Chanwit
 checkpointed
 CI/CD
+circleci
 classname
 cleye
 cli
@@ -267,6 +270,7 @@ Kuang
 kubectl
 kubernetes
 Lainfiesta
+launchdarkly
 ldap
 learnings
 Leasot
