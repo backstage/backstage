@@ -25,7 +25,7 @@ import type {
   ActionsService,
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
-import { InputError } from '@backstage/errors';
+import { InputError, toError } from '@backstage/errors';
 import { z } from 'zod/v3';
 
 type Action = ActionsRegistryActionOptions<any>;
@@ -115,6 +115,7 @@ async function parse(
   key: keyof ActionsRegistryStandardSchemas,
   value: unknown,
   message: string,
+  logger: LoggerService,
 ) {
   if (!(schema instanceof StandardActionSchemaAdapter)) {
     const result = schema?.[key]?.(z).safeParse(value);
@@ -136,19 +137,25 @@ async function parse(
   try {
     result = await validator['~standard'].validate(value);
   } catch (error) {
-    // A validator can include the submitted secret in its error.
-    if (key === 'secrets') {
-      throw new InputError(message);
+    // Exceptions from secret and output validators can contain sensitive data.
+    if (key === 'input') {
+      logger.error(message, toError(error));
     }
-    throw error;
+    throw new Error(message);
   }
   if (result.issues) {
-    throw new InputError(
-      message,
-      key === 'input'
-        ? new Error(result.issues.map(issue => issue.message).join(', '))
-        : undefined,
-    );
+    if (key !== 'input') {
+      throw new InputError(message);
+    }
+    const details = result.issues.map(issue => {
+      const path = issue.path
+        ?.map(segment =>
+          String(typeof segment === 'object' ? segment.key : segment),
+        )
+        .join('.');
+      return path ? `${path}: ${issue.message}` : issue.message;
+    });
+    throw new InputError(`${message}: ${details.join(', ')}`);
   }
   if (
     key === 'output' &&
@@ -177,6 +184,7 @@ export async function invokeAction(
     'input',
     opts.input,
     `Invalid input to action "${id}"`,
+    logger,
   );
 
   if (action.schema?.secrets && !opts.secrets) {
@@ -193,6 +201,7 @@ export async function invokeAction(
     'secrets',
     opts.secrets,
     `Invalid secrets for action "${id}"`,
+    logger,
   );
   const result = await action.action({ input, secrets, credentials, logger });
   const output = await parse(
@@ -200,6 +209,7 @@ export async function invokeAction(
     'output',
     result?.output,
     `Invalid output from action "${id}"`,
+    logger,
   );
   return { output } as Awaited<ReturnType<ActionsService['invoke']>>;
 }

@@ -242,6 +242,10 @@ describe('actionsRegistryServiceFactory', () => {
               schema: {
                 input: z4
                   .object({ amount: z4.string('Expected an amount as text') })
+                  .refine(
+                    ({ amount }) => Number.isFinite(Number(amount)),
+                    'Enter a number',
+                  )
                   .transform(async value => Number(value.amount)),
                 secrets: z4
                   .object({
@@ -249,7 +253,7 @@ describe('actionsRegistryServiceFactory', () => {
                       .string()
                       .regex(/^\d+$/, 'Invalid offset: secret-text'),
                   })
-                  .transform(value => Number(value.offset)),
+                  .transform(({ offset }) => Number(offset)),
                 output: z4
                   .object({ sum: z4.number().positive() })
                   .transform(async value => ({ total: String(value.sum) }))
@@ -313,8 +317,15 @@ describe('actionsRegistryServiceFactory', () => {
       .post(invoke)
       .send({ input: { amount: 3 }, secrets })
       .expect(400);
-    expect(invalidInput.body.error.message).toContain(
-      'Expected an amount as text',
+    expect(invalidInput.body.error.message).toBe(
+      'Invalid input to action "my-plugin:sum": amount: Expected an amount as text',
+    );
+    const invalidNumber = await request(server)
+      .post(invoke)
+      .send({ input: { amount: 'abc' }, secrets })
+      .expect(400);
+    expect(invalidNumber.body.error.message).toBe(
+      'Invalid input to action "my-plugin:sum": Enter a number',
     );
     const invalidOutput = await request(server)
       .post(invoke)
@@ -324,6 +335,57 @@ describe('actionsRegistryServiceFactory', () => {
       'Invalid output from action "my-plugin:sum"',
     );
   });
+
+  it.each(['input', 'secrets', 'output'] as const)(
+    'hides thrown %s validator errors from callers and logs only input exceptions',
+    async key => {
+      const logger = mockServices.logger.mock();
+      logger.child.mockReturnValue(logger);
+      const error = new Error('Private validator details');
+      const schema = {
+        input: z4.object({}),
+        secrets: z4.object({}),
+        output: z4.object({}),
+      };
+      jest.spyOn(schema[key]['~standard'], 'validate').mockRejectedValue(error);
+      const plugin = createBackendPlugin({
+        pluginId: 'my-plugin',
+        register(reg) {
+          reg.registerInit({
+            deps: { actionsRegistry: actionsRegistryServiceRef },
+            async init({ actionsRegistry }) {
+              actionsRegistry.register({
+                name: 'validate',
+                title: 'Validate',
+                description: 'Validate a request',
+                schema,
+                action: async () => ({ output: {} }),
+              });
+            },
+          });
+        },
+      });
+      const { server } = await startTestBackend({
+        features: [plugin, logger.factory, ...defaultServices],
+      });
+      const response = await request(server)
+        .post(
+          '/api/my-plugin/.backstage/actions/v2/actions/my-plugin:validate/invoke',
+        )
+        .send({ input: {}, secrets: {} })
+        .expect(500);
+
+      expect(response.text).not.toContain(error.message);
+      const logged = logger.error.mock.calls.filter(
+        ([, cause]) => cause === error,
+      );
+      expect(logged).toEqual(
+        key === 'input'
+          ? [['Invalid input to action "my-plugin:validate"', error]]
+          : [],
+      );
+    },
+  );
 
   describe('/.backstage/actions/v1/actions', () => {
     it('should allow registering of actions', async () => {
