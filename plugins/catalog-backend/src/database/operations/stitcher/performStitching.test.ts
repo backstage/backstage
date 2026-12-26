@@ -1076,6 +1076,49 @@ describe.each(databases.eachSupportedId())(
       );
     });
 
+    it('rolls back a tombstone when a legacy worker reclaimed only the lease', async () => {
+      const knex = await databases.init(databaseId);
+      await applyDatabaseMigrations(knex);
+      const entityRef = 'k:ns/n';
+      await knex('final_entities').insert({
+        entity_id: 'my-id',
+        entity_ref: entityRef,
+        final_entity: JSON.stringify({ metadata: { name: 'n' } }),
+        hash: 'live',
+        winner_candidate_id: 'my-id',
+      });
+      await knex('search').insert({
+        entity_id: 'my-id',
+        key: 'metadata.name',
+        value: 'n',
+        original_value: 'n',
+      });
+      await markForStitching({ knex, entityRefs: [entityRef] });
+      const claim = await getStitchClaim(knex, entityRef);
+
+      // The ticket still passes the early check, but the new lease must
+      // prevent the tombstone and search deletion from committing.
+      await knex('stitch_queue').update({
+        next_stitch_at: '2099-01-01 00:00:00',
+      });
+      const finalBefore = await knex('final_entities');
+      const searchBefore = await knex('search');
+      const queueBefore = await knex('stitch_queue');
+      const counterBefore = await knex('catalog_generation_counter');
+
+      await expect(
+        performStitching({
+          knex,
+          logger: mockServices.logger.mock(),
+          ...claim,
+        }),
+      ).resolves.toBe('abandoned');
+      expect(await knex('final_entities')).toEqual(finalBefore);
+      expect(await knex('search')).toEqual(searchBefore);
+      expect(await knex('stitch_queue')).toEqual(queueBefore);
+      expect(await knex('catalog_generation_counter')).toEqual(counterBefore);
+    });
+
     it('does not tombstone with a claim that a newer request superseded', async () => {
       const knex = await databases.init(databaseId);
       await applyDatabaseMigrations(knex);
