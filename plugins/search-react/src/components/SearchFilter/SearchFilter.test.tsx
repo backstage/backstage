@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 
 import { configApiRef } from '@backstage/core-plugin-api';
@@ -56,6 +57,30 @@ describe('SearchFilter', () => {
     jest.resetAllMocks();
   });
 
+  // Renders a filter whose values prop the test can replace later, as when
+  // the values come from a hook that loads them.
+  let setChangingValues: (values: string[]) => void = () => {};
+  function ChangingValues(props: {
+    filter: typeof SearchFilter.Checkbox;
+    initial: string[];
+  }) {
+    const [current, setCurrent] = useState(props.initial);
+    setChangingValues = setCurrent;
+    const Filter = props.filter;
+    return (
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiMock],
+          [configApiRef, configApiMock],
+        ]}
+      >
+        <SearchContextProvider initialState={initialState}>
+          <Filter label={label} name={name} values={current} />
+        </SearchContextProvider>
+      </TestApiProvider>
+    );
+  }
+
   it('Check that element was rendered and received props', async () => {
     const CustomFilter = (props: { name: string }) => <h6>{props.name}</h6>;
 
@@ -91,6 +116,32 @@ describe('SearchFilter', () => {
       expect(
         screen.getByRole('checkbox', { name: values[1] }),
       ).toBeInTheDocument();
+    });
+
+    it('Renders values provided after the first render', async () => {
+      await renderInTestApp(
+        <ChangingValues filter={SearchFilter.Checkbox} initial={[]} />,
+      );
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+
+      act(() => setChangingValues(['value1', 'value2']));
+      expect(
+        await screen.findByRole('checkbox', { name: 'value1' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('checkbox', { name: 'value2' }),
+      ).toBeInTheDocument();
+
+      act(() => setChangingValues(['value3']));
+      expect(
+        await screen.findByRole('checkbox', { name: 'value3' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { name: 'value1' })).toBeNull();
+
+      act(() => setChangingValues([]));
+      await waitFor(() =>
+        expect(screen.queryAllByRole('checkbox')).toHaveLength(0),
+      );
     });
 
     it('Renders correctly based on filter state', async () => {
@@ -265,6 +316,22 @@ describe('SearchFilter', () => {
       expect(
         screen.getByRole('option', { name: values[1] }),
       ).toBeInTheDocument();
+    });
+
+    it('Renders values provided after the first render', async () => {
+      await renderInTestApp(
+        <ChangingValues filter={SearchFilter.Select} initial={['value1']} />,
+      );
+
+      act(() => setChangingValues(['value2', 'value3']));
+      await userEvent.click(await screen.findByRole('button'));
+      expect(
+        await screen.findByRole('option', { name: 'value2' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('option', { name: 'value3' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: 'value1' })).toBeNull();
     });
 
     it('Renders values when provided asynchronously', async () => {
