@@ -20,7 +20,7 @@ export default authModuleOidcProvider;
 export const oidcAuthenticator: OAuthAuthenticator<
   {
     initializedPrompt: string | undefined;
-    promise: Promise<{
+    readonly promise: Promise<{
       helper: PassportOAuthAuthenticatorHelper;
       client: BaseClient;
       strategy: Strategy<OidcAuthResult, BaseClient>;
