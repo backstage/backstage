@@ -440,23 +440,25 @@ load.
 **Reference SQL**:
 
 ```sql
-SELECT refresh_state.entity_id, refresh_state.entity_ref
-FROM refresh_state
-LEFT OUTER JOIN refresh_state_references
-  ON refresh_state_references.target_entity_ref = refresh_state.entity_ref
-WHERE refresh_state_references.target_entity_ref IS NULL
-LIMIT 100;
+WITH orphan_refs(entity_ref) AS MATERIALIZED (
+  SELECT refresh_state.entity_ref
+  FROM refresh_state
+  LEFT OUTER JOIN refresh_state_references
+    ON refresh_state_references.target_entity_ref = refresh_state.entity_ref
+  WHERE refresh_state_references.target_entity_ref IS NULL
+)
+SELECT (SELECT entity_id FROM refresh_state
+        WHERE entity_ref = orphan_refs.entity_ref) AS id
+FROM orphan_refs;
 ```
 
-**Healthy plan**: Uses index on
-`refresh_state_references.target_entity_ref` for the anti-join.
-Execution time <500ms.
+**Healthy plan**: Compare narrow references, then look up each orphan's ID
+through the unique `refresh_state.entity_ref` index. Target <500ms.
 
 **Anti-patterns**:
 
-- Seq Scan on `refresh_state_references` (the main table to avoid
-  scanning)
-- Hash Join pulling the full references table into memory
+- Scanning the wide `refresh_state` heap to retrieve IDs for a few orphans
+- Repeated full scans inside the scalar subquery
 
 ---
 

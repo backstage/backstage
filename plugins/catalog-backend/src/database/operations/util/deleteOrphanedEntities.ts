@@ -15,7 +15,6 @@
  */
 
 import { Knex } from 'knex';
-import uniq from 'lodash/uniq';
 import { DbRefreshStateRow } from '../../tables';
 import { retryOnDeadlock } from '../../util';
 import { markForStitching } from '../stitcher/markForStitching';
@@ -31,8 +30,7 @@ export async function deleteOrphanedEntities(options: {
   const { knex } = options;
 
   const runIteration = async (tx: Knex.Transaction | Knex) => {
-    // Keep orphan discovery and relation lookup in one statement so that they
-    // observe the same database snapshot.
+    // Keep the anti-join narrow, looking up IDs only for potential orphans.
     const findOrphanRefs = (orphanRefs: Knex.QueryBuilder) =>
       orphanRefs
         .from('refresh_state')
@@ -48,49 +46,51 @@ export async function deleteOrphanedEntities(options: {
       ? tx.withMaterialized('orphan_refs', ['entity_ref'], findOrphanRefs)
       : tx.with('orphan_refs', ['entity_ref'], findOrphanRefs);
 
-    const candidates = await candidateQuery
-      .select({
-        entityId: 'orphan.entity_id',
-        relationSourceId: 'relation_source.entity_id',
-      })
-      .from('orphan_refs')
-      .join(
-        'refresh_state as orphan',
-        'orphan.entity_ref',
-        'orphan_refs.entity_ref',
-      )
-      .leftOuterJoin(
-        'relations',
-        'relations.target_entity_ref',
-        'orphan_refs.entity_ref',
-      )
-      .leftOuterJoin(
-        'refresh_state as relation_source',
-        'relation_source.entity_ref',
-        'relations.source_entity_ref',
-      );
+    // PostgreSQL can overestimate the number of orphans by orders of
+    // magnitude and hash join the entire wide refresh_state table. Probe
+    // the unique ref index once per orphan instead.
+    const candidates = await candidateQuery.from('orphan_refs').select({
+      id: tx('refresh_state')
+        .select('entity_id')
+        .where('entity_ref', tx.ref('orphan_refs.entity_ref')),
+    });
+    const orphanIds: string[] = candidates.map(row => row.id);
 
-    if (!candidates.length) {
+    if (!orphanIds.length) {
       return { deleted: 0, done: true };
     }
-
-    const orphanIds: string[] = uniq(candidates.map(r => r.entityId));
 
     // Serialize with concurrent reference inserts, which take a key-share lock
     // on the target row while checking their foreign key. Rechecking in the
     // following statement then observes references that committed while this
     // lock was being acquired.
-    await tx<DbRefreshStateRow>('refresh_state')
-      .select('entity_id')
+    const locked = await tx<DbRefreshStateRow>('refresh_state')
+      .select('entity_id', 'entity_ref')
       .whereIn('entity_id', orphanIds)
+      // Match the candidate lock order used by provider pruning.
+      .orderBy('entity_id')
       .forUpdate();
+
+    const lockedIds = locked.map(row => row.entity_id);
+
+    // Processing locks the originator before replacing its relations. Read
+    // them after taking that lock, before the delete cascades to relations.
+    const relations = await tx('relations')
+      .whereIn('originating_entity_id', lockedIds)
+      .modify(qb => {
+        // MySQL's repeatable read would otherwise reuse the pre-lock snapshot.
+        if (tx.client.config.client.includes('mysql')) {
+          qb.forUpdate();
+        }
+      })
+      .distinct('originating_entity_id', 'source_entity_ref');
 
     // Recheck the orphan status in the deletion statement. An entity may have
     // gained a reference since the candidate query completed.
     const deleted = await tx
       .table<DbRefreshStateRow>('refresh_state')
       .delete()
-      .whereIn('entity_id', orphanIds)
+      .whereIn('entity_id', lockedIds)
       .whereNotExists(references =>
         references
           .select(tx.raw('1'))
@@ -105,29 +105,26 @@ export async function deleteOrphanedEntities(options: {
       return { deleted, done: true };
     }
 
-    let deletedIds: Set<string>;
-    if (deleted === orphanIds.length) {
-      deletedIds = new Set(orphanIds);
-    } else {
-      const remaining = await tx<DbRefreshStateRow>('refresh_state')
-        .select('entity_id')
-        .whereIn('entity_id', orphanIds);
-      const remainingIds = new Set(remaining.map(row => row.entity_id));
-      deletedIds = new Set(orphanIds.filter(id => !remainingIds.has(id)));
-    }
-
-    const orphanRelationIds: string[] = uniq(
-      candidates
-        .filter(candidate => deletedIds.has(candidate.entityId))
-        .map(candidate => candidate.relationSourceId)
-        .filter(Boolean),
+    const sparedIds = new Set(
+      deleted === locked.length
+        ? []
+        : await tx<DbRefreshStateRow>('refresh_state')
+            .whereIn('entity_id', lockedIds)
+            .pluck('entity_id'),
     );
-
-    // Mark all of the things that the orphans had relations to for stitching
-    await markForStitching({
-      knex: tx,
-      entityIds: orphanRelationIds,
-    });
+    const sources = new Set<string>();
+    for (const relation of relations) {
+      if (!sparedIds.has(relation.originating_entity_id)) {
+        sources.add(relation.source_entity_ref);
+      }
+    }
+    // The deletion trigger already queued the deleted entities themselves.
+    for (const row of locked) {
+      if (!sparedIds.has(row.entity_id)) {
+        sources.delete(row.entity_ref);
+      }
+    }
+    await markForStitching({ knex: tx, entityRefs: sources });
 
     return { deleted, done: false };
   };

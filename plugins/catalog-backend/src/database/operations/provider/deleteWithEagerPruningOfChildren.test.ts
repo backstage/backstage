@@ -29,6 +29,11 @@ import { markForStitching } from '../stitcher/markForStitching';
 import { performStitching } from '../stitcher/performStitching';
 import { getDeferredStitchableEntities } from '../stitcher/getDeferredStitchableEntities';
 
+jest.mock('../stitcher/markForStitching', () => {
+  const actual = jest.requireActual('../stitcher/markForStitching');
+  return { markForStitching: jest.fn(actual.markForStitching) };
+});
+
 jest.setTimeout(60_000);
 
 const databases = TestDatabases.create();
@@ -53,13 +58,14 @@ describe.each(databases.eachSupportedId())(
 
     async function insertRelation(
       knex: Knex,
-      ...relations: { from: string; to: string }[]
+      ...relations: { from: string; to: string; origin?: string }[]
     ) {
       for (const rel of relations) {
         await knex<DbRelationsRow>('relations').insert({
           originating_entity_id: await knex<DbRefreshStateRow>('refresh_state')
+            .where('entity_ref', rel.origin ?? rel.to)
             .select('entity_id')
-            .then(rows => rows[0].entity_id), // doesn't matter which one, this is consumed pre-deletion
+            .then(rows => rows[0].entity_id),
           source_entity_ref: rel.from,
           target_entity_ref: rel.to,
           type: 'fake',
@@ -99,6 +105,52 @@ describe.each(databases.eachSupportedId())(
         .orderBy('entity_ref')
         .select('entity_ref');
       return rows.map(r => r.entity_ref);
+    }
+
+    it('rolls back root Knex deletion if stitching fails', async () => {
+      const knex = await createDatabase();
+      await insertEntity(knex, 'A', 'X');
+      await insertReference(knex, { source_key: 'P1', target_entity_ref: 'X' });
+      await insertRelation(knex, { from: 'A', to: 'X' });
+      jest
+        .mocked(markForStitching)
+        .mockRejectedValueOnce(new Error('stitching failed'));
+
+      await expect(
+        deleteWithEagerPruningOfChildren({
+          knex,
+          sourceKey: 'P1',
+          entityRefs: ['X'],
+        }),
+      ).rejects.toThrow('stitching failed');
+      await expect(remainingEntities(knex)).resolves.toEqual(['A', 'X']);
+      await expect(knex('relations')).resolves.toHaveLength(1);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual([]);
+    });
+
+    if (databaseId.startsWith('MYSQL_')) {
+      it('restitches a source committed after the transaction snapshot', async () => {
+        const knex = await createDatabase();
+        await insertEntity(knex, 'A', 'X');
+        await insertReference(knex, {
+          source_key: 'P1',
+          target_entity_ref: 'X',
+        });
+
+        await knex.transaction(
+          async tx => {
+            await tx('relations').select('source_entity_ref');
+            await insertRelation(knex, { from: 'A', to: 'X' });
+            await deleteWithEagerPruningOfChildren({
+              knex: tx,
+              sourceKey: 'P1',
+              entityRefs: ['X'],
+            });
+          },
+          { isolationLevel: 'repeatable read' },
+        );
+        await expect(entitiesMarkedForStitching(knex)).resolves.toContain('A');
+      });
     }
 
     it('leaves queued deleted entities for the stitcher to settle', async () => {
@@ -195,6 +247,23 @@ describe.each(databases.eachSupportedId())(
         spec: { reintroduced: true },
       });
       await expect(knex('stitch_queue')).resolves.toEqual([]);
+    });
+
+    it('restitches a relation source when a third entity emitted the relation', async () => {
+      const knex = await createDatabase();
+      await insertEntity(knex, 'A', 'B', 'X');
+      await insertReference(knex, {
+        source_key: 'provider',
+        target_entity_ref: 'X',
+      });
+      await insertRelation(knex, { from: 'A', to: 'B', origin: 'X' });
+      await deleteWithEagerPruningOfChildren({
+        knex,
+        entityRefs: ['X'],
+        sourceKey: 'provider',
+      });
+      expect(await knex('relations')).toEqual([]);
+      expect(await entitiesMarkedForStitching(knex)).toEqual(['A', 'X']);
     });
 
     it('works for the simple path', async () => {
