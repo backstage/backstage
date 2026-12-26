@@ -31,6 +31,7 @@ import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
  * Props for {@link ProxiedSignInPage}.
  *
  * @public
+ * @deprecated For the new frontend system, import from `@backstage/plugin-auth-react` instead.
  */
 export type ProxiedSignInPageProps = SignInPageProps & {
   /**
@@ -66,6 +67,7 @@ export type ProxiedSignInPageProps = SignInPageProps & {
  * frontend session information, without requiring user interaction.
  *
  * @public
+ * @deprecated For the new frontend system, import from `@backstage/plugin-auth-react` instead.
  */
 export const ProxiedSignInPage = (props: ProxiedSignInPageProps) => {
   const discoveryApi = useApi(discoveryApiRef);
