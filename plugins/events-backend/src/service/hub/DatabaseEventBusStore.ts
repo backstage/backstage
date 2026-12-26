@@ -454,14 +454,18 @@ export class DatabaseEventBusStore implements EventBusStore {
     topics: string[],
     credentials: BackstageCredentials<BackstageServicePrincipal>,
   ): Promise<void> {
-    const [{ max: maxId }] = await this.#db(TABLE_EVENTS).max('id');
+    // Start from the ID sequence rather than the highest stored ID, since the
+    // cleanup may have deleted all events
+    const { rows } = await this.#db.raw<{ rows: [{ last_id: string }] }>(
+      "SELECT COALESCE(pg_sequence_last_value('event_bus_events_id_seq'), 0) AS last_id",
+    );
     const result = await this.#db<SubscriptionsRow>(TABLE_SUBSCRIPTIONS)
       .insert({
         id,
         created_by: creatorId(credentials),
         updated_at: this.#db.fn.now(),
         topics,
-        read_until: maxId || 0,
+        read_until: rows[0].last_id,
       })
       .onConflict('id')
       .merge(['created_by', 'topics', 'updated_at'])
@@ -520,7 +524,12 @@ export class DatabaseEventBusStore implements EventBusStore {
         FROM selected_events
       )
       UPDATE event_bus_subscriptions
-      SET read_until = COALESCE(last_event_id, (SELECT MAX(id) FROM event_bus_events), 0)
+      SET
+        read_until = COALESCE(
+          last_event_id,
+          GREATEST(read_until, (SELECT MAX(id) FROM event_bus_events))
+        ),
+        updated_at = now()
       FROM events_array, last_event_id
       WHERE event_bus_subscriptions.id = :id
       RETURNING events_array.events
