@@ -41,7 +41,7 @@ async function lookupId(
 
 /**
  * Finds an existing unprivileged system user to run embedded Postgres as when
- * the tests run as root. Postgres refuses to run as root, and initdb also
+ * the caller runs as root. Postgres refuses to run as root, and initdb also
  * requires the user to be known to the system, so an arbitrary uid can't be
  * used. The lookup goes through the id command rather than reading
  * /etc/passwd, so that users from other sources such as LDAP are found too,

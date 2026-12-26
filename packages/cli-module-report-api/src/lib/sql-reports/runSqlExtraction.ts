@@ -21,7 +21,9 @@ import { diff as justDiff } from 'just-diff';
 import { SchemaInfo } from './types';
 import { getPgSchemaInfo } from './getPgSchemaInfo';
 import { generateSqlReport } from './generateSqlReport';
-import type { Knex } from 'knex';
+import createKnex, { type Knex } from 'knex';
+import { startReportDatabase } from './startReportDatabase';
+import pLimit from 'p-limit';
 import {
   FormattedReport,
   formatReports,
@@ -42,20 +44,60 @@ interface SqlReport {
   content: string;
 }
 
-export async function runSqlExtraction(options: SqlExtractionOptions) {
-  const { default: Knex } = await import('knex');
-  const { default: ClientPgLite } = await import('knex-pglite');
+interface Target {
+  packageDir: string;
+  migrationTarget: string;
+  pkgName: string;
+}
 
-  // Since we're passing this as the client we need to replace the `config.client` with `pg` afterwards
-  class WrappedClientPgLite extends ClientPgLite {
-    constructor(config: any) {
-      super({ ...config, client: 'pg' });
+async function extractReports(targets: Target[]): Promise<SqlReport[]> {
+  const { server, connection } = await startReportDatabase();
+  const admin = createKnex({
+    client: 'pg',
+    connection: { ...connection, database: 'postgres' },
+  });
+  const limit = pLimit(6);
+  try {
+    // Wait for every migration to finish before shutting down the shared server.
+    const results = await Promise.allSettled(
+      targets.map(({ packageDir, migrationTarget, pkgName }, index) =>
+        limit(async () => {
+          const database = `extractor_${index}`;
+          await admin.raw('CREATE DATABASE ??', [database]);
+          const knex = createKnex({
+            client: 'pg',
+            connection: { ...connection, database },
+            searchPath: ['public'],
+            pool: { min: 0, max: 3 },
+          });
+          try {
+            return await runSingleSqlExtraction(
+              packageDir,
+              migrationTarget,
+              pkgName,
+              knex,
+            );
+          } finally {
+            await knex.destroy();
+          }
+        }),
+      ),
+    );
+    return results.map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+  } finally {
+    try {
+      await admin.destroy();
+    } finally {
+      await server.close();
     }
   }
+}
 
-  let dbIndex = 1;
-  const reports = new Array<SqlReport>();
-
+export async function runSqlExtraction(options: SqlExtractionOptions) {
+  const targets: Target[] = [];
   for (const packageDir of options.packageDirs) {
     const migrationDir = targetPaths.resolveInstallationRoot(
       packageDir,
@@ -82,29 +124,11 @@ export async function runSqlExtraction(options: SqlExtractionOptions) {
     }
 
     for (const migrationTarget of migrationTargets) {
-      const database = `extractor-${dbIndex++}`;
-
-      const knex = Knex({
-        client: WrappedClientPgLite,
-        dialect: 'postgres',
-        connection: {
-          database,
-        },
-      });
-
-      await knex.raw('CREATE DATABASE ??', [database]);
-
-      reports.push(
-        await runSingleSqlExtraction(
-          packageDir,
-          migrationTarget,
-          pkgName,
-          knex,
-        ),
-      );
+      targets.push({ packageDir, migrationTarget, pkgName });
     }
   }
-
+  if (!targets.length) return;
+  const reports = await extractReports(targets);
   await updateSqlReports(reports, options);
 }
 
