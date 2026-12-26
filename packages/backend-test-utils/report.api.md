@@ -73,7 +73,12 @@ export namespace mockCredentials {
     export function invalidCookie(): string;
     // (undocumented)
     export function invalidToken(): string;
-    export function token(userEntityRef?: string): string;
+    export function token(
+      userEntityRef?: string,
+      options?: {
+        clientId?: string;
+      },
+    ): string;
   }
   export function none(): BackstageCredentials<BackstageNonePrincipal>;
   export namespace none {
@@ -101,6 +106,7 @@ export namespace mockCredentials {
       actor?: {
         subject: string;
       };
+      clientId?: string;
     },
   ): BackstageCredentials<BackstageUserPrincipal>;
   export namespace user {
@@ -115,6 +121,7 @@ export namespace mockCredentials {
         actor?: {
           subject: string;
         };
+        clientId?: string;
       },
     ): string;
   }

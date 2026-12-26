@@ -48,6 +48,10 @@ export type Options = {
    */
   includeIssuerInProof?: boolean;
   /**
+   * Whether to include the OAuth client ID in the signed user identity proof, see `auth.experimentalUserIdentityProofClientId`
+   */
+  includeClientIdInProof?: boolean;
+  /**
    * Providers of additional claims to include in issued user tokens
    */
   claimsProviders?: UserTokenClaimsProvider[];
@@ -64,6 +68,7 @@ export class StaticTokenIssuer implements TokenIssuer {
   private readonly sessionExpirationSeconds: number;
   private readonly omitClaimsFromToken?: string[];
   private readonly includeIssuerInProof?: boolean;
+  private readonly includeClientIdInProof?: boolean;
   private readonly claimsProviders?: UserTokenClaimsProvider[];
 
   public constructor(options: Options, keyStore: StaticKeyStore) {
@@ -73,6 +78,7 @@ export class StaticTokenIssuer implements TokenIssuer {
     this.keyStore = keyStore;
     this.omitClaimsFromToken = options.omitClaimsFromToken;
     this.includeIssuerInProof = options.includeIssuerInProof;
+    this.includeClientIdInProof = options.includeClientIdInProof;
     this.claimsProviders = options.claimsProviders;
   }
 
@@ -89,6 +95,7 @@ export class StaticTokenIssuer implements TokenIssuer {
       omitClaimsFromToken: this.omitClaimsFromToken,
       params,
       includeIssuerInProof: this.includeIssuerInProof,
+      includeClientIdInProof: this.includeClientIdInProof,
       claimsProviders: this.claimsProviders,
     });
   }

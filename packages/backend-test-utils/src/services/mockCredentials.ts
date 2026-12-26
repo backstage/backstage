@@ -56,6 +56,7 @@ function validateUserEntityRef(ref: string) {
 export type UserTokenPayload = {
   sub?: string;
   actor?: { subject: string };
+  clientId?: string;
 };
 
 /**
@@ -65,6 +66,7 @@ export type UserTokenPayload = {
 export type ServiceTokenPayload = {
   sub?: string; // service subject
   obo?: string; // user entity reference
+  oboClientId?: string; // OAuth client that the user's token was issued to
   target?: string; // target plugin id
 };
 
@@ -118,7 +120,7 @@ export namespace mockCredentials {
    */
   export function user(
     userEntityRef: string = DEFAULT_MOCK_USER_ENTITY_REF,
-    options?: { actor?: { subject: string } },
+    options?: { actor?: { subject: string }; clientId?: string },
   ): BackstageCredentials<BackstageUserPrincipal> {
     validateUserEntityRef(userEntityRef);
     const result = {
@@ -130,6 +132,7 @@ export namespace mockCredentials {
         ...(options?.actor && {
           actor: { type: 'service', subject: options.actor.subject } as const,
         }),
+        ...(options?.clientId && { clientId: options.clientId }),
       },
     } as const;
     Object.defineProperties(result, {
@@ -139,13 +142,15 @@ export namespace mockCredentials {
         value: () =>
           `mockCredentials{userPrincipal{${userEntityRef}${
             options?.actor ? `,actor={${options.actor.subject}}` : ''
-          }}}`,
+          }${options?.clientId ? `,clientId=${options.clientId}` : ''}}}`,
       },
       token: {
         enumerable: false,
         configurable: true,
         value:
-          userEntityRef !== DEFAULT_MOCK_USER_ENTITY_REF || options?.actor
+          userEntityRef !== DEFAULT_MOCK_USER_ENTITY_REF ||
+          options?.actor ||
+          options?.clientId
             ? user.token(userEntityRef, options)
             : user.token(),
       },
@@ -164,15 +169,17 @@ export namespace mockCredentials {
      */
     export function token(
       userEntityRef?: string,
-      options?: { actor?: { subject: string } },
+      options?: { actor?: { subject: string }; clientId?: string },
     ): string {
-      if (userEntityRef) {
-        validateUserEntityRef(userEntityRef);
+      if (userEntityRef || options?.actor || options?.clientId) {
+        const sub = userEntityRef ?? DEFAULT_MOCK_USER_ENTITY_REF;
+        validateUserEntityRef(sub);
         return `${MOCK_USER_TOKEN_PREFIX}${JSON.stringify({
-          sub: userEntityRef,
+          sub,
           ...(options?.actor && {
             actor: { subject: options.actor.subject },
           }),
+          ...(options?.clientId && { clientId: options.clientId }),
         } satisfies UserTokenPayload)}`;
       }
       return MOCK_USER_TOKEN;
@@ -219,10 +226,12 @@ export namespace mockCredentials {
      */
     export function token(
       userEntityRef: string = DEFAULT_MOCK_USER_ENTITY_REF,
+      options?: { clientId?: string },
     ): string {
       validateUserEntityRef(userEntityRef);
       return `${MOCK_USER_LIMITED_TOKEN_PREFIX}${JSON.stringify({
         sub: userEntityRef,
+        ...(options?.clientId && { clientId: options.clientId }),
       } satisfies UserTokenPayload)}`;
     }
 
@@ -304,12 +313,15 @@ export namespace mockCredentials {
           | BackstageNonePrincipal;
         const obo =
           oboPrincipal.type === 'user' ? oboPrincipal.userEntityRef : undefined;
+        const oboClientId =
+          oboPrincipal.type === 'user' ? oboPrincipal.clientId : undefined;
         const subject =
           oboPrincipal.type === 'service' ? oboPrincipal.subject : undefined;
 
         return `${MOCK_SERVICE_TOKEN_PREFIX}${JSON.stringify({
           sub: subject,
           obo,
+          oboClientId,
           target: targetPluginId,
         } satisfies ServiceTokenPayload)}`;
       }

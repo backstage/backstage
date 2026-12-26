@@ -201,4 +201,18 @@ describe('mockCredentials', () => {
       `"mockCredentials{nonePrincipal}"`,
     );
   });
+
+  it('creates user credentials issued to an OAuth client', () => {
+    const credentials = mockCredentials.user('user:default/mock', {
+      clientId: 'my-client',
+    });
+    expect(credentials.principal).toEqual({
+      type: 'user',
+      userEntityRef: 'user:default/mock',
+      clientId: 'my-client',
+    });
+    expect(String(credentials)).toBe(
+      'mockCredentials{userPrincipal{user:default/mock,clientId=my-client}}',
+    );
+  });
 });

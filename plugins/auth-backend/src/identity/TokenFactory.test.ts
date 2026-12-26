@@ -171,6 +171,64 @@ describe('TokenFactory', () => {
     });
   });
 
+  it('should include the OAuth client in the user identity proof when enabled', async () => {
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+      includeIssuerInProof: true,
+      includeClientIdInProof: true,
+    });
+
+    const { token } = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef], client_id: 'my-client' },
+    });
+    const keyStore = createLocalJWKSet(await factory.listPublicKeys());
+    const { payload, protectedHeader } = await jwtVerify(token, keyStore);
+    expect(payload.uipc).toEqual(['sub', 'iat', 'exp', 'iss', 'client_id']);
+
+    // Emulate the reconstruction of a limited user token
+    const verifyLimited = (claims: object) =>
+      jwtVerify(
+        [
+          base64url.encode(
+            JSON.stringify({
+              typ: tokenTypes.limitedUser.typParam,
+              alg: protectedHeader.alg,
+              kid: protectedHeader.kid!,
+            }),
+          ),
+          base64url.encode(JSON.stringify(claims)),
+          payload.uip,
+        ].join('.'),
+        keyStore,
+      );
+
+    const { sub, iat, exp, iss } = payload;
+    await expect(
+      verifyLimited({ sub, iat, exp, iss, client_id: 'my-client' }),
+    ).resolves.toMatchObject({ payload: { sub, client_id: 'my-client' } });
+    // The client can be neither replaced nor left out
+    await expect(
+      verifyLimited({ sub, iat, exp, iss, client_id: 'other-client' }),
+    ).rejects.toThrow('signature verification failed');
+    await expect(verifyLimited({ sub, iat, exp, iss })).rejects.toThrow(
+      'signature verification failed',
+    );
+
+    // Tokens that weren't issued to a client are not affected
+    const { token: interactiveToken } = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef] },
+    });
+    expect(decodeJwt(interactiveToken).uipc).toEqual([
+      'sub',
+      'iat',
+      'exp',
+      'iss',
+    ]);
+  });
+
   it('should look up the issuer for each issued token', async () => {
     let issuer = 'first-issuer';
     const factory = new TokenFactory({
