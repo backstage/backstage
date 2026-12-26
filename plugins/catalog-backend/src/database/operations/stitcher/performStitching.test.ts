@@ -807,6 +807,7 @@ describe.each(databases.eachSupportedId())(
           expect(await knex('stitch_queue')).toEqual(
             queueBefore.map(row => ({
               ...row,
+              retry_pending: true,
               failure_count: row.failure_count + 1,
             })),
           );
@@ -1215,7 +1216,13 @@ describe.each(databases.eachSupportedId())(
         performStitching({ knex, logger, ...claim }),
       ).rejects.toThrow(SyntaxError);
       const failed = await knex('stitch_queue');
-      expect(failed).toEqual([{ ...before[0], failure_count: 1 }]);
+      expect(failed).toEqual([
+        {
+          ...before[0],
+          failure_count: 1,
+          ...(databaseId.startsWith('POSTGRES') && { retry_pending: true }),
+        },
+      ]);
       await expect(knex('final_entities')).resolves.toEqual([]);
       await expect(knex('search')).resolves.toEqual([]);
       const [retry] = await getDeferredStitchableEntities({

@@ -55,6 +55,16 @@ Re-creation revives the same slot. The hash is the plain content hash while the
 slot and candidate IDs match; otherwise the candidate ID is folded in, so that
 identical content from a new candidate still publishes its new UID.
 
+## Retry delays on PostgreSQL
+
+A failed attempt increments `failure_count` and the queue trigger marks it
+`retry_pending`. A fresh request, including one from the deletion trigger,
+resets the count and makes a pending retry eligible immediately. Claiming a
+retry retains the count but clears the flag, so new requests cannot steal an
+active lease. The trigger handles both transitions for older workers too.
+Rows already waiting at upgrade keep their deadlines because they may be
+active. Other databases keep the original deadline until settlement or expiry.
+
 ## Transaction and lock order
 
 Final entity, search entries, and generation commit together. The singleton

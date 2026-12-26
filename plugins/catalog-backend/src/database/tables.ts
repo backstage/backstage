@@ -186,6 +186,8 @@ export type DbFinalEntitiesRow = {
 export type DbStitchQueueRow = {
   /** Failed attempts since the latest stitch request, used for claim backoff. */
   failure_count: number;
+  /** PostgreSQL only: the attempt finished and is waiting to retry. */
+  retry_pending?: boolean;
   /**
    * The entity ref that needs stitching (primary key).
    */
@@ -204,8 +206,8 @@ export type DbStitchQueueRow = {
    * @remarks
    *
    * A new queue row starts at the current time. Requests for an existing row
-   * replace its ticket but preserve this timestamp, so they do not interrupt
-   * an active lease.
+   * replace its ticket and preserve active leases. On PostgreSQL a new
+   * request interrupts backoff once the previous attempt has failed.
    *
    * When the stitch loop runs and picks up an entity, this timestamp is not
    * immediately reset. It's instead moved forward in time by a certain amount,

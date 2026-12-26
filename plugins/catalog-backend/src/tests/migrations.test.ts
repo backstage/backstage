@@ -2051,6 +2051,39 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     );
   });
 
+  if (databaseId.startsWith('POSTGRES')) {
+    it('20261226000000_stitch_retry_pending.js', async () => {
+      const knex = await databases.init(databaseId);
+      await migrateUntilBefore(knex, '20261226000000_stitch_retry_pending.js');
+      await knex('stitch_queue').insert({
+        entity_ref: 'k:ns/n',
+        stitch_ticket: 'claimed',
+        failure_count: 2,
+        next_stitch_at: '2099-01-01 00:00:00',
+      });
+      const before = await knex('stitch_queue').first();
+      await migrateUpOnce(knex);
+      expect(await knex('stitch_queue').first()).toEqual({
+        ...before,
+        retry_pending: false,
+      });
+      await knex('stitch_queue').update({
+        stitch_ticket: 'new',
+        failure_count: 0,
+      });
+      expect((await knex('stitch_queue').first()).next_stitch_at).toEqual(
+        before.next_stitch_at,
+      );
+      await migrateDownOnce(knex);
+      expect(await knex('stitch_queue').first()).toEqual({
+        ...before,
+        stitch_ticket: 'new',
+        failure_count: 0,
+      });
+      await migrateUpOnce(knex);
+    });
+  }
+
   it('20261221000000_locations_unique_target.js', async () => {
     const knex = await databases.init(databaseId);
     await migrateUntilBefore(knex, '20261221000000_locations_unique_target.js');

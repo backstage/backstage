@@ -30,8 +30,9 @@ const UPDATE_CHUNK_SIZE = 100; // Smaller chunks reduce contention
  *
  * If there is no existing stitch_queue entry, a new row is created with
  * next_stitch_at set to now() (immediately eligible). If an entry already
- * exists, only the stitch_ticket is updated — the timestamp is left
- * unchanged. This prevents interrupting an in-progress stitch: the worker
+ * exists, replace the ticket and reset its failure count. On PostgreSQL a
+ * trigger also clears any settled retry delay, but keeps active leases.
+ * This prevents interrupting an in-progress stitch: the worker
  * that claimed the entry pushed next_stitch_at forward by the timeout
  * duration, and we don't want to yank it back to now() which would allow
  * another worker to claim the same entity and cause overlapping stitches.

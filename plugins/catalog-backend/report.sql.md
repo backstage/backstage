@@ -51,6 +51,23 @@ AS $function$
     $function$
 ```
 
+### `stitch_queue_track_retry()`
+
+```sql
+CREATE OR REPLACE FUNCTION public.stitch_queue_track_retry()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+    BEGIN
+      IF OLD.retry_pending AND NEW.failure_count = 0 THEN
+        NEW.next_stitch_at := LEAST(OLD.next_stitch_at, CURRENT_TIMESTAMP);
+      END IF;
+      NEW.retry_pending := NEW.failure_count > OLD.failure_count;
+      RETURN NEW;
+    END
+    $function$
+```
+
 ## Table `catalog_generation_counter`
 
 | Column       | Type      | Nullable | Max Length | Default |
@@ -215,9 +232,18 @@ AS $function$
 | `entity_ref`     | `character varying`        | false    | 255        | -       |
 | `failure_count`  | `integer`                  | false    | -          | `0`     |
 | `next_stitch_at` | `timestamp with time zone` | false    | -          | -       |
+| `retry_pending`  | `boolean`                  | false    | -          | `false` |
 | `stitch_ticket`  | `character varying`        | false    | 255        | -       |
 
 ### Indices
 
 - `stitch_queue_next_stitch_at_idx` (`next_stitch_at`)
 - `stitch_queue_pkey` (`entity_ref`) unique primary
+
+### Triggers
+
+- `stitch_queue_track_retry`
+
+  ```sql
+  CREATE TRIGGER stitch_queue_track_retry BEFORE UPDATE ON public.stitch_queue FOR EACH ROW WHEN ((old.retry_pending OR (new.failure_count > old.failure_count))) EXECUTE FUNCTION stitch_queue_track_retry()
+  ```

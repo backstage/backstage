@@ -20,6 +20,7 @@ import { DbStitchQueueRow } from '../../tables';
 import { getDeferredStitchableEntities } from './getDeferredStitchableEntities';
 import { timestampToDateTime } from '../../conversion';
 import { markForStitching } from './markForStitching';
+import { markDeferredStitchFailed } from './markDeferredStitchFailed';
 
 jest.setTimeout(60_000);
 
@@ -28,6 +29,46 @@ const databases = TestDatabases.create();
 describe.each(databases.eachSupportedId())(
   'getDeferredStitchableEntities, %p',
   databaseId => {
+    if (databaseId.startsWith('POSTGRES')) {
+      it('interrupts settled backoff but not a running retry on new work or deletion', async () => {
+        const knex = await databases.init(databaseId);
+        await applyDatabaseMigrations(knex);
+        const refs = ['failed', 'deleted', 'active', 'retry'];
+        await knex('refresh_state').insert({
+          entity_ref: 'deleted',
+          entity_id: 'id',
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: knex.fn.now(),
+          last_discovery_at: knex.fn.now(),
+        });
+        await markForStitching({ knex, entityRefs: refs });
+        const claim = () =>
+          getDeferredStitchableEntities({
+            knex,
+            batchSize: 4,
+            stitchTimeout: { minutes: 1 },
+          });
+        for (const item of await claim()) {
+          await markDeferredStitchFailed({ knex, ...item });
+        }
+        expect(await claim()).toEqual([]);
+        await knex('stitch_queue')
+          .where('entity_ref', 'active')
+          .update({ next_stitch_at: knex.fn.now() });
+        const [active] = await claim();
+        expect(active.entityRef).toBe('active');
+        await markForStitching({ knex, entityRefs: ['failed', 'active'] });
+        await knex('refresh_state').where('entity_id', 'id').delete();
+        expect((await claim()).map(item => item.entityRef).sort()).toEqual([
+          'deleted',
+          'failed',
+        ]);
+        await markDeferredStitchFailed({ knex, ...active });
+        expect((await claim()).map(item => item.entityRef)).toEqual(['active']);
+      });
+    }
+
     it('backs off each failed request independently and preserves its budget across claims', async () => {
       const knex = await databases.init(databaseId);
       await applyDatabaseMigrations(knex);
