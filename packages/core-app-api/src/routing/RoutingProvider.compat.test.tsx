@@ -35,7 +35,7 @@ const mockContext = {
   getPlugins: jest.fn(),
 };
 
-describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
+describe('react-router stable', () => {
   function requireDeps() {
     return {
       ...(require('./FlatRoutes') as typeof import('./FlatRoutes')),
@@ -106,14 +106,10 @@ describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
   beforeAll(() => {
     jest.doMock('react', () => React);
     jest.doMock('react-router', () =>
-      rrVersion === 'beta'
-        ? jest.requireActual('react-router-beta')
-        : jest.requireActual('react-router-stable'),
+      jest.requireActual('react-router-stable'),
     );
     jest.doMock('react-router-dom', () =>
-      rrVersion === 'beta'
-        ? jest.requireActual('react-router-dom-beta')
-        : jest.requireActual('react-router-dom-stable'),
+      jest.requireActual('react-router-dom-stable'),
     );
 
     const {
@@ -204,7 +200,6 @@ describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
         routeParents={routing.parents}
         routeObjects={routing.objects}
         routeBindings={new Map(routeBindings)}
-        basePath=""
       >
         {root}
       </RoutingProvider>

@@ -17,20 +17,16 @@
 import { default as React } from 'react';
 import tlr, { render } from '@testing-library/react';
 
-describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
+describe('react-router stable', () => {
   beforeAll(() => {
     jest.doMock('react', () => React);
     // This has some side effects, so need this to be stable to avoid re-require
     jest.doMock('@testing-library/react', () => tlr);
     jest.doMock('react-router', () =>
-      rrVersion === 'beta'
-        ? jest.requireActual('react-router-beta')
-        : jest.requireActual('react-router-stable'),
+      jest.requireActual('react-router-stable'),
     );
     jest.doMock('react-router-dom', () =>
-      rrVersion === 'beta'
-        ? jest.requireActual('react-router-dom-beta')
-        : jest.requireActual('react-router-dom-stable'),
+      jest.requireActual('react-router-dom-stable'),
     );
   });
 
