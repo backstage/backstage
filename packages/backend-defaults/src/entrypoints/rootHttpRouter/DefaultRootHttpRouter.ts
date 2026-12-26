@@ -23,6 +23,7 @@ import {
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Handler, Router } from 'express';
+import escapeRegExp from 'lodash/escapeRegExp';
 import trimEnd from 'lodash/trimEnd';
 
 function normalizePath(path: string): string {
@@ -65,6 +66,14 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
   #webSocketHandlers = new Map<
     string,
     RootHttpRouterServiceWebSocketHandler['handler']
+  >();
+  #webSocketPatterns = new Map<
+    string,
+    {
+      regexp: RegExp;
+      names: string[];
+      handler: RootHttpRouterServiceWebSocketHandler['handler'];
+    }
   >();
   #webSockets = new Set<Duplex>();
   #webSocketServer?: Server;
@@ -142,7 +151,7 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
   }
 
   /**
-   * Registers an exact-path upgrade handler. Upgrades that match no registered
+   * Registers an upgrade handler. Upgrades that match no registered
    * path are left to other upgrade listeners when there are any. Otherwise,
    * they are handled as regular requests, for example by Express routes.
    * Multiple listeners produce a warning. Prefer registered routes over
@@ -162,7 +171,25 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
     if (this.#webSocketsStopped) {
       throw new Error('Cannot register WebSocket handlers after shutdown');
     }
-    if (this.#webSocketHandlers.has(path)) {
+    const names: string[] = [];
+    const pattern = path
+      .split('/')
+      .map(segment => {
+        if (!/^:[a-zA-Z_]\w*$/.test(segment)) {
+          return escapeRegExp(segment);
+        }
+        const name = segment.slice(1);
+        if (names.includes(name)) {
+          throw new Error(`Duplicate WebSocket parameter ${name} in ${path}`);
+        }
+        names.push(name);
+        return '([^/]+)';
+      })
+      .join('/');
+    if (
+      this.#webSocketHandlers.has(path) ||
+      this.#webSocketPatterns.has(pattern)
+    ) {
       throw new Error(`WebSocket handler already registered for ${path}`);
     }
     if (!this.#webSocketServer) {
@@ -170,7 +197,10 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
         'WebSocket routing requires an HTTP server in the router options',
       );
     }
-    if (this.#webSocketHandlers.size === 0) {
+    if (
+      this.#webSocketHandlers.size === 0 &&
+      this.#webSocketPatterns.size === 0
+    ) {
       const server = this.#webSocketServer;
       let warnedAboutOtherListeners = false;
       const warnAboutOtherListeners = () => {
@@ -203,8 +233,8 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
         if (hasOtherListeners) {
           warnAboutOtherListeners();
         }
-        const matchedHandler = this.#findWebSocketHandler(request);
-        if (!matchedHandler && hasOtherListeners) {
+        const match = this.#findWebSocketHandler(request);
+        if (!match && hasOtherListeners) {
           return;
         }
         let handlerCompleted = false;
@@ -225,7 +255,7 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
           socket.destroy();
           return;
         }
-        if (!matchedHandler) {
+        if (!match) {
           socket.end(
             'HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n',
             () => socket.destroy(),
@@ -233,14 +263,24 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
           return;
         }
         Promise.resolve()
-          .then(() => matchedHandler({ request, socket, head }))
+          .then(() =>
+            match.handler({ request, socket, head, params: match.params }),
+          )
           .then(() => {
             handlerCompleted = true;
           })
           .catch(onError);
       });
     }
-    this.#webSocketHandlers.set(path, handler);
+    if (names.length) {
+      this.#webSocketPatterns.set(pattern, {
+        regexp: new RegExp(`^${pattern}$`),
+        names,
+        handler,
+      });
+    } else {
+      this.#webSocketHandlers.set(path, handler);
+    }
   }
 
   handler(): Handler {
@@ -252,7 +292,28 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
       return undefined;
     }
     const pathName = request.url?.split('?')[0];
-    return pathName ? this.#webSocketHandlers.get(pathName) : undefined;
+    if (!pathName) {
+      return undefined;
+    }
+    const exact = this.#webSocketHandlers.get(pathName);
+    if (exact) {
+      return { handler: exact, params: {} };
+    }
+    for (const { regexp, names, handler } of this.#webSocketPatterns.values()) {
+      const match = regexp.exec(pathName);
+      if (match) {
+        try {
+          const params = Object.fromEntries(
+            names.map((name, i) => [name, decodeURIComponent(match[i + 1])]),
+          );
+          return { handler, params };
+        } catch {
+          // Malformed percent escapes must not throw from Node's upgrade callback.
+          return undefined;
+        }
+      }
+    }
+    return undefined;
   }
 
   #findConflictingPath(newPath: string): string | undefined {

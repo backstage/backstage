@@ -68,6 +68,13 @@ describe('DefaultRootHttpRouter', () => {
     expect(server.listeners('upgrade')).toContain(legacy);
     expect(server.listenerCount('upgrade')).toBe(2);
     server.off('upgrade', legacy);
+    router.addWebSocketHandler({ path: '/rooms/:id', handler });
+    expect(() =>
+      router.addWebSocketHandler({ path: '/rooms/:name', handler }),
+    ).toThrow('already registered');
+    expect(() =>
+      router.addWebSocketHandler({ path: '/:id/:id', handler }),
+    ).toThrow('Duplicate WebSocket parameter');
     router.addWebSocketHandler({ path: '/other', handler: handler });
     expect(server.listenerCount('upgrade')).toBe(1);
     expect(() =>

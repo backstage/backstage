@@ -153,6 +153,58 @@ describe('httpRouterFactory', () => {
     }
   });
 
+  it('decodes WebSocket parameters and preserves auth on literal paths', async () => {
+    const handler = jest.fn();
+    const { server } = await startTestBackend({
+      features: [
+        createBackendPlugin({
+          pluginId: 'rooms',
+          register(reg) {
+            reg.registerInit({
+              deps: { http: coreServices.httpRouter },
+              async init({ http }) {
+                http.addWebSocketHandler({
+                  path: '/:roomId/events/:eventId',
+                  authPolicy: 'unauthenticated',
+                  handler({ params, request: req, socket }) {
+                    handler(params, req.url);
+                    socket.write(
+                      'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+                    );
+                  },
+                });
+                http.addWebSocketHandler({
+                  path: '/admin/events/all',
+                  handler: jest.fn(),
+                });
+              },
+            });
+          },
+        }),
+      ],
+    });
+
+    const url = '/api/rooms/team%20one/events/a%2Fb?roomId=other';
+    const { socket } = await upgrade(server, url);
+    socket.destroy();
+    expect(handler).toHaveBeenCalledWith(
+      { roomId: 'team one', eventId: 'a/b' },
+      url,
+    );
+    await expect(
+      upgrade(server, '/api/rooms/admin/events/all'),
+    ).rejects.toThrow('401');
+    for (const path of [
+      '//events/1',
+      '/a/events/1/',
+      '/a/events/%zz',
+      '/a/events/1/2',
+    ]) {
+      await expect(upgrade(server, `/api/rooms${path}`)).rejects.toThrow('404');
+    }
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
   it('authenticates upgrades by default before invoking the raw handler', async () => {
     const handler = jest.fn();
     const backend = await startTestBackend({
@@ -188,6 +240,7 @@ describe('httpRouterFactory', () => {
       request: expect.objectContaining({ url: '/api/secure' }),
       socket: expect.any(Duplex),
       head: Buffer.alloc(0),
+      params: {},
       credentials: mockCredentials.user(),
       authProtocol: mockCredentials.user.token(),
     });
@@ -216,6 +269,7 @@ describe('httpRouterFactory', () => {
       } as IncomingMessage,
       socket,
       head: Buffer.alloc(0),
+      params: {},
     };
     const pending = upgradeHandler(context);
     expect(auth.authenticate).not.toHaveBeenCalled();
@@ -276,6 +330,7 @@ describe('httpRouterFactory', () => {
       } as IncomingMessage,
       socket,
       head: Buffer.alloc(0),
+      params: {},
     };
     await upgradeHandler(context);
     expect(end).toHaveBeenCalledWith(
@@ -358,6 +413,7 @@ describe('httpRouterFactory', () => {
         } as unknown as IncomingMessage,
         socket,
         head: Buffer.alloc(0),
+        params: {},
       });
       expect(end).toHaveBeenCalledWith(
         expect.stringContaining(status),
