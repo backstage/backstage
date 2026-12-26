@@ -976,12 +976,14 @@ export interface Config {
              */
             cluster?: {
               /**
-               * Cluster configuration options to be passed to the `@keyv/valkey` client (and node-redis under the hood)
-               * https://github.com/redis/node-redis/blob/master/docs/clustering.md
+               * Cluster startup nodes. Each entry is either a connection URL
+               * (`redis://user:pass@host:port`) or an object of iovalkey
+               * connection options (such as `host` and `port`). Passed to the
+               * iovalkey `Cluster` client used by the `@keyv/valkey` store.
                *
                * @visibility secret
                */
-              rootNodes: Array<object>;
+              rootNodes: Array<object | string>;
               /**
                * Cluster node default configuration options to be passed to the `@keyv/redis` client (and node-redis under the hood)
                * https://github.com/redis/node-redis/blob/master/docs/clustering.md
@@ -1002,6 +1004,26 @@ export interface Config {
                * The maximum number of times a command will be redirected due to `MOVED` or `ASK` errors.
                */
               maxCommandRedirections?: number;
+              /**
+               * Controls the cluster-level ready check performed when connecting.
+               * The check issues a `CLUSTER INFO` command, which may not be
+               * allowed by ACL users that only permit data-plane commands, so
+               * it can be set to `false` to skip that check for such
+               * deployments. Note that cluster topology discovery still uses
+               * `CLUSTER SLOTS`, which must remain permitted. Node-level ready
+               * checks are configured separately via `defaults.enableReadyCheck`.
+               */
+              enableReadyCheck?: boolean;
+              /**
+               * When `false`, commands sent while the cluster client is not
+               * yet ready are rejected immediately instead of being queued.
+               * Useful when cache callers prefer fast failures (or their own
+               * timeouts) over stalled requests during cluster startup and
+               * reconnection. This applies to the cluster client's own queue
+               * only; the underlying node connections always keep an offline
+               * queue.
+               */
+              enableOfflineQueue?: boolean;
             };
           };
         }
