@@ -311,18 +311,20 @@ reference (kind, namespace, and name). The location key resolves conflicts
 using these rules:
 
 - If the existing entity has no location key, the new entity wins.
-- If the existing entity has a location key, the new entity only wins when
-  the location keys match.
+- If the existing entity has a location key, the keys must match unless
+  the source that already emits the entity moves it to a new key.
 - If the entity does not already exist, the catalog inserts it with the
   provided location key.
 
 This prevents "rogue" takeovers of entities that belong to other providers.
 
-A provider or entity that already emits an entity may also move it to a new
-location key. The entity is then updated in place and keeps its ID, rather
-than being deleted and created again. This lets entities move when a
-registered location is updated to point at a new URL, while other providers
-and entities still can't take them over.
+When the same provider or parent entity changes an entity's location key
+from one non-empty value to another, the catalog updates the entity in place
+and keeps its ID. For example, a registered location can point at a new URL
+without recreating its children. If a parent emits the same child more than
+once during processing, all occurrences must agree on the new key for the
+child to move. When a provider removes a key instead of replacing it, the
+catalog removes and re-adds the entity.
 
 ## Example: User entity provider
 

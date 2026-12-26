@@ -577,10 +577,6 @@ describe.each(databases.eachSupportedId())(
               } else {
                 await db.updateProcessedEntityErrors(tx, {
                   id,
-                  processedEntity,
-                  relations: [],
-                  deferredEntities: [],
-                  refreshKeys: [],
                   resultHash: 'new-result-hash',
                   errors: '["processing error"]',
                 });
@@ -985,6 +981,7 @@ describe.each(databases.eachSupportedId())(
         // emits more than once, from different locations
         await emit(id, 'fakelocation', [
           { entity: component('a', 'new'), locationKey: 'url:new' },
+          { entity: component('a', 'new'), locationKey: 'url:new' },
           { entity: component('b', 'new'), locationKey: 'url:new' },
           { entity: component('b', 'other'), locationKey: 'url:other' },
         ]);
@@ -1118,6 +1115,55 @@ describe.each(databases.eachSupportedId())(
         });
       });
     });
+
+    it.each(['errors', 'cache'])(
+      'rejects stale %s writes after a location change',
+      async field => {
+        const { knex, db } = await createDatabase();
+        const id = uuid();
+        await insertRefreshStateRow(knex, {
+          entity_id: id,
+          entity_ref: 'location:default/fakelocation',
+          unprocessed_entity: '{}',
+          location_key: 'url:new',
+          errors: '[]',
+          result_hash: 'current',
+          cache: '{}',
+          next_update_at: '2021-04-01 13:37:00',
+          last_discovery_at: '2021-04-01 13:37:00',
+        });
+
+        const write = (locationKey: string) =>
+          db.transaction(tx =>
+            field === 'errors'
+              ? db.updateProcessedEntityErrors(tx, {
+                  id,
+                  locationKey,
+                  errors: '["error"]',
+                  resultHash: 'updated',
+                })
+              : db.updateEntityCache(tx, {
+                  id,
+                  locationKey,
+                  state: { ttl: 5 },
+                }),
+          );
+        await expect(write('url:old')).rejects.toThrow('Conflicting write');
+        const row = () =>
+          knex('refresh_state').where({ entity_id: id }).first();
+        expect(await row()).toMatchObject({
+          errors: '[]',
+          result_hash: 'current',
+          cache: '{}',
+        });
+        await write('url:new');
+        expect(await row()).toMatchObject(
+          field === 'errors'
+            ? { errors: '["error"]', result_hash: 'updated' }
+            : { cache: '{"ttl":5}' },
+        );
+      },
+    );
 
     describe('updateEntityCache', () => {
       it('updates the entityCache', async () => {

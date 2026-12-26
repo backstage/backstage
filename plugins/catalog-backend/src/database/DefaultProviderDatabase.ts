@@ -195,6 +195,8 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       );
     }
 
+    // A conflicting duplicate must not orphan an earlier successful write.
+    const writtenRefs = new Set<string>();
     if (toAdd.length) {
       // The reason for this chunking, rather than just massively batch
       // inserting the entire payload, is that we fall back to the individual
@@ -229,6 +231,9 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             })),
             BATCH_SIZE,
           );
+          for (const item of chunk) {
+            writtenRefs.add(item.entityRef);
+          }
         } catch (error) {
           if (!isDatabaseConflictError(error)) {
             throw error;
@@ -279,11 +284,14 @@ export class DefaultProviderDatabase implements ProviderDatabase {
               source_key: options.sourceKey,
               target_entity_ref: entityRef,
             });
+            writtenRefs.add(entityRef);
           } else {
-            await tx<DbRefreshStateReferencesRow>('refresh_state_references')
-              .where('target_entity_ref', entityRef)
-              .andWhere({ source_key: options.sourceKey })
-              .delete();
+            if (!writtenRefs.has(entityRef)) {
+              await tx<DbRefreshStateReferencesRow>('refresh_state_references')
+                .where('target_entity_ref', entityRef)
+                .andWhere({ source_key: options.sourceKey })
+                .delete();
+            }
 
             const conflictingKey = await checkLocationKeyConflict({
               tx,
@@ -395,7 +403,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
           } else if (
             (deferred.locationKey ?? null) !== (oldState.location_key ?? null)
           ) {
-            if (ownedRefs.has(entityRef)) {
+            if (deferred.locationKey && ownedRefs.has(entityRef)) {
               // This provider already emits the entity, so it may move it to
               // a new location key in place
               toUpsert.push({

@@ -192,6 +192,7 @@ export class DefaultCatalogProcessingEngine {
                 await this.processingDatabase.transaction(async tx => {
                   await this.processingDatabase.updateEntityCache(tx, {
                     id,
+                    locationKey,
                     state: {
                       ttl: CACHE_TTL,
                       ...result.state,
@@ -205,6 +206,7 @@ export class DefaultCatalogProcessingEngine {
               await this.processingDatabase.transaction(async tx => {
                 await this.processingDatabase.updateEntityCache(tx, {
                   id,
+                  locationKey,
                   state: ttl > 0 ? { ...state, ttl: ttl - 1 } : {},
                 });
               });
@@ -289,6 +291,7 @@ export class DefaultCatalogProcessingEngine {
                       tx,
                       {
                         id,
+                        locationKey,
                         errors: errorsString,
                         resultHash,
                       },
