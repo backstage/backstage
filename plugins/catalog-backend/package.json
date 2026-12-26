@@ -83,7 +83,6 @@
     "core-js": "^3.6.5",
     "express": "^4.22.0",
     "fast-json-stable-stringify": "^2.1.0",
-    "fs-extra": "^11.2.0",
     "git-url-parse": "^15.0.0",
     "glob": "^14.0.0",
     "knex": "^3.0.0",

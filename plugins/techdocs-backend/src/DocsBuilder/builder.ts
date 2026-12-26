@@ -29,7 +29,8 @@ import {
   PreparerBuilder,
   PublisherBase,
 } from '@backstage/plugin-techdocs-node';
-import fs from 'fs-extra';
+import { realpathSync } from 'node:fs';
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
@@ -176,7 +177,7 @@ export class DocsBuilder {
       );
       const tmpdirPath = workingDir || os.tmpdir();
       // Fixes a problem with macOS returning a path that is a symlink
-      const tmpdirResolvedPath = fs.realpathSync(tmpdirPath);
+      const tmpdirResolvedPath = realpathSync(tmpdirPath);
       outputDir = await fs.mkdtemp(
         path.join(tmpdirResolvedPath, 'techdocs-tmp-'),
       );
@@ -223,26 +224,20 @@ export class DocsBuilder {
       // Preparers can hand back the source itself rather than a copy, which must survive
       if (preparedDir && cleanPreparedDir) {
         this.logger.debug(`Removing prepared directory ${preparedDir}`);
-        try {
-          // Not a blocker hence no need to await this.
-          fs.remove(preparedDir);
-        } catch (error) {
+        fs.rm(preparedDir, { recursive: true, force: true }).catch(error => {
           this.logger.debug(
             `Error removing prepared directory ${toError(error).message}`,
           );
-        }
+        });
       }
 
       if (outputDir) {
         this.logger.debug(`Removing generated directory ${outputDir}`);
-        try {
-          // Not a blocker hence no need to await this.
-          fs.remove(outputDir);
-        } catch (error) {
+        fs.rm(outputDir, { recursive: true, force: true }).catch(error => {
           this.logger.debug(
             `Error removing generated directory ${toError(error).message}`,
           );
-        }
+        });
       }
     }
 

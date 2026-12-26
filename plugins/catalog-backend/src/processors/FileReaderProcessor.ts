@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import fs from 'fs-extra';
+import fs from 'node:fs/promises';
 import { glob } from 'glob';
 import path from 'node:path';
 import { LocationSpec } from '@backstage/plugin-catalog-common';
