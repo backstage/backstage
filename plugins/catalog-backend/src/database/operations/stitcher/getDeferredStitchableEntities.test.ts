@@ -28,6 +28,54 @@ const databases = TestDatabases.create();
 describe.each(databases.eachSupportedId())(
   'getDeferredStitchableEntities, %p',
   databaseId => {
+    if (databaseId.startsWith('POSTGRES')) {
+      it('wakes failed stitches on new input or deletion without postponing overdue work', async () => {
+        const knex = await databases.init(databaseId);
+        await applyDatabaseMigrations(knex);
+        await knex('refresh_state').insert(
+          ['updated', 'deleted'].map(ref => ({
+            entity_ref: ref,
+            entity_id: ref,
+            unprocessed_entity: '{}',
+            errors: '[]',
+            next_update_at: knex.fn.now(),
+            last_discovery_at: knex.fn.now(),
+          })),
+        );
+        await knex('stitch_queue').insert(
+          ['updated', 'deleted', 'overdue'].map(ref => ({
+            entity_ref: ref,
+            stitch_ticket: 'old',
+            failure_count: 2,
+            next_stitch_at:
+              ref === 'overdue' ? '1971-01-01 00:00:00' : '2099-01-01 00:00:00',
+          })),
+        );
+        const before = await knex('stitch_queue')
+          .where('entity_ref', 'overdue')
+          .first();
+        await markForStitching({
+          knex,
+          entityIds: ['updated'],
+          entityRefs: ['overdue'],
+        });
+        await knex('refresh_state').where('entity_id', 'deleted').delete();
+        const ready = await knex('stitch_queue')
+          .where('next_stitch_at', '<=', knex.fn.now())
+          .orderBy('next_stitch_at');
+        expect(ready.map(row => row.entity_ref).sort()).toEqual([
+          'deleted',
+          'overdue',
+          'updated',
+        ]);
+        expect(ready[0].next_stitch_at).toEqual(before.next_stitch_at);
+        for (const row of ready) {
+          expect(row.failure_count).toBe(0);
+          expect(row.stitch_ticket).not.toBe('old');
+        }
+      });
+    }
+
     it('backs off each failed request independently and preserves its budget across claims', async () => {
       const knex = await databases.init(databaseId);
       await applyDatabaseMigrations(knex);
@@ -93,7 +141,22 @@ describe.each(databases.eachSupportedId())(
           .where('entity_ref', 'twice')
           .first();
         expect(reset.failure_count).toBe(0);
-        expect(reset.next_stitch_at).toEqual(activeLease);
+        const wakesRetry = databaseId.startsWith('POSTGRES');
+        expect(
+          timestampToDateTime(reset.next_stitch_at).toMillis() <
+            timestampToDateTime(activeLease).toMillis(),
+        ).toBe(wakesRetry);
+        const claim = () =>
+          getDeferredStitchableEntities({
+            knex,
+            batchSize: 1,
+            stitchTimeout: { minutes: 1 },
+          });
+        expect((await claim()).map(item => item.entityRef)).toEqual(
+          wakesRetry ? ['twice'] : [],
+        );
+        await markForStitching({ knex, entityRefs: ['twice'] });
+        expect(await claim()).toEqual([]);
         await knex('stitch_queue').update({
           next_stitch_at: '1971-01-01 00:00:00',
         });

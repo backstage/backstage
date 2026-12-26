@@ -49,11 +49,19 @@ row.
 A trigger on `refresh_state` deletions requests a stitch for every deleted ref,
 using the same ticket contract as application code. PostgreSQL uses one
 statement-level trigger per deletion; MySQL and SQLite only have row-level
-triggers, which cost more for wide deletions but behave the same. When the stitcher then finds no candidate for a live slot, it clears the
+triggers, which cost more for wide deletions but also request a stitch. When the stitcher then finds no candidate for a live slot, it clears the
 body, deletes the search rows and assigns a generation in one publication.
 Re-creation revives the same slot. The hash is the plain content hash while the
 slot and candidate IDs match; otherwise the candidate ID is folded in, so that
 identical content from a new candidate still publishes its new UID.
+
+## Retry delays
+
+On PostgreSQL, a new request or deletion makes a failed stitch eligible
+immediately without moving overdue work to the back of the queue. This can
+interrupt a running retry. Its old ticket can no longer publish, and the
+replacement starts with zero failures, so further requests preserve its lease.
+Other databases preserve the deadline even after a failure.
 
 ## Transaction and lock order
 
