@@ -10,6 +10,7 @@ export type AnalyzeResult =
       locations: Array<{
         target: string;
         exists?: boolean;
+        previewEntityRef?: string;
         entities: import('@backstage/catalog-model').CompoundEntityRef[];
       }>;
     }
@@ -290,6 +291,7 @@ export type PrepareResult =
       type: 'locations';
       locations: Array<{
         exists?: boolean;
+        previewEntityRef?: string;
         target: string;
         entities: import('@backstage/catalog-model').CompoundEntityRef[];
       }>;
@@ -547,6 +549,7 @@ type ReviewResult =
       type: 'locations';
       locations: Array<{
         target: string;
+        entityRef?: string;
         entities: import('@backstage/catalog-model').Entity[];
       }>;
       refreshed: Array<{

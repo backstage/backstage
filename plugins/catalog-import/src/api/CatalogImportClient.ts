@@ -75,6 +75,7 @@ export class CatalogImportClient implements CatalogImportApi {
           {
             exists: location.exists,
             target: location.location.target,
+            previewEntityRef: location.location.entityRef,
             entities: location.entities.map(e => ({
               kind: e.kind,
               namespace: e.metadata.namespace ?? 'default',
