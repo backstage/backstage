@@ -232,4 +232,100 @@ describe('<MarkdownContent />', () => {
     expect(container.querySelector('script')).toBeNull();
     expect(container.querySelector('style')).toBeNull();
   });
+
+  it('removes dangerous URLs, even when a custom transform returns them', async () => {
+    // eslint-disable-next-line no-script-url
+    const dangerousUrl = 'javascript:alert(1)';
+    const { container } = await renderInTestApp(
+      <>
+        <MarkdownContent content="[plain](javascript:alert(1))" />
+        <MarkdownContent
+          content="[transformed](https://backstage.io) ![image](https://backstage.io/a.png)"
+          transformLinkUri={() => dangerousUrl}
+          transformImageUri={() => dangerousUrl}
+        />
+        <MarkdownContent
+          content='<a href="javascript:alert(1)">raw</a>'
+          dialect="gfm"
+        />
+      </>,
+    );
+
+    for (const text of ['plain', 'transformed', 'raw']) {
+      const link = await screen.findByText(text);
+      expect(link.getAttribute('href') ?? '').not.toMatch(/javascript/i);
+    }
+    expect(screen.getByAltText('image').getAttribute('src') ?? '').not.toMatch(
+      /javascript/i,
+    );
+    expect(container.innerHTML).not.toMatch(/javascript:/i);
+  });
+
+  it('render MarkdownContent component with a link target function', async () => {
+    const linkTarget = jest.fn((href: string) =>
+      new URL(href, 'http://localhost').hostname === 'example.com'
+        ? '_blank'
+        : undefined,
+    );
+    await renderInTestApp(
+      <MarkdownContent
+        content='[external](https://example.com "Example") [internal](/catalog)'
+        linkTarget={linkTarget}
+      />,
+    );
+
+    expect(
+      (await screen.findByText('external', { selector: 'a' })).getAttribute(
+        'target',
+      ),
+    ).toBe('_blank');
+    expect(
+      screen.getByText('internal', { selector: 'a' }).getAttribute('target'),
+    ).toBeNull();
+    expect(linkTarget).toHaveBeenCalledWith(
+      'https://example.com',
+      [expect.objectContaining({ type: 'text', value: 'external' })],
+      'Example',
+    );
+  });
+
+  it('keeps link targets, captions and inline code in GFM', async () => {
+    const { container } = await renderInTestApp(
+      <MarkdownContent
+        content={
+          '<a href="https://example.com" target="_self">same tab</a>\n\n' +
+          '<a href="//example.com" target="docs" rel="noopener opener">named</a>\n\n' +
+          'Run <code class="language-bash">yarn test</code> first.\n\n' +
+          '<table><caption>Owners</caption><tr><td>team-a</td></tr></table>'
+        }
+        dialect="gfm"
+      />,
+    );
+
+    expect(
+      (await screen.findByText('same tab', { selector: 'a' })).getAttribute(
+        'target',
+      ),
+    ).toBe('_self');
+    expect(
+      screen.getByText('named', { selector: 'a' }).getAttribute('rel'),
+    ).toBe('noopener');
+    expect(screen.getByText('yarn test').tagName).toBe('CODE');
+    expect(screen.getByText('yarn test').closest('p')).not.toBeNull();
+    expect(container.querySelector('caption')).toHaveTextContent('Owners');
+  });
+
+  it('keeps phone links in common mark', async () => {
+    await renderInTestApp(
+      <MarkdownContent
+        content="[Call support](tel:+15551234567)"
+        dialect="common-mark"
+      />,
+    );
+    expect(
+      (await screen.findByText('Call support', { selector: 'a' })).getAttribute(
+        'href',
+      ),
+    ).toBe('tel:+15551234567');
+  });
 });

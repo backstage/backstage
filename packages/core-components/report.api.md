@@ -19,8 +19,10 @@ import { ComponentType } from 'react';
 import { Context } from 'react';
 import { default as CSS_2 } from 'csstype';
 import { CSSProperties } from 'react';
+import type { ElementContent } from 'hast';
 import { ElementType } from 'react';
 import { ErrorInfo } from 'react';
+import { HTMLAttributeAnchorTarget } from 'react';
 import IconButton from '@material-ui/core/IconButton';
 import { IconComponent } from '@backstage/core-plugin-api';
 import { Icons } from '@material-table/core';
@@ -36,8 +38,7 @@ import { MouseEvent as MouseEvent_2 } from 'react';
 import { MouseEventHandler } from 'react';
 import { MutableRefObject } from 'react';
 import { NavLinkProps } from 'react-router-dom';
-import type { Options } from 'react-markdown';
-import { Options as Options_2 } from '@material-table/core';
+import { Options } from '@material-table/core';
 import { Overrides } from '@material-ui/core/styles/overrides';
 import { ProfileInfo } from '@backstage/core-plugin-api';
 import { ProfileInfoApi } from '@backstage/core-plugin-api';
@@ -1560,7 +1561,7 @@ export type TableHeaderClassKey = 'header';
 // Warning: (ae-missing-release-tag) "TableOptions" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
 // @public (undocumented)
-export interface TableOptions<T extends object = {}> extends Options_2<T> {}
+export interface TableOptions<T extends object = {}> extends Options<T> {}
 
 // Warning: (ae-missing-release-tag) "TableProps" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
