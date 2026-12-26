@@ -86,6 +86,9 @@ these entities using the following (optional) concepts:
 
 ![Diagram showing how Components, APIs and Resources are grouped into Systems, and Systems into Domains](../../assets/software-catalog/software-model-entities.drawio.svg)
 
+To explore and visualize these relationships interactively in Backstage, see
+[Visualizing Entity Relations](catalog-graph.md).
+
 ### System
 
 With increasing complexity in software, systems form an important abstraction
