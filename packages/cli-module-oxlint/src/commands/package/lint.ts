@@ -14,61 +14,76 @@
  * limitations under the License.
  */
 
+import path from 'node:path';
 import { cli } from 'cleye';
 import { targetPaths } from '@backstage/cli-common';
 import type { CliCommandContext } from '@backstage/cli-node';
+import { lintCommandFlags } from '@backstage/cli-node';
 import { executeOxlint } from '../../lib/executeOxlint';
+import {
+  lintFlagOptions,
+  resolveLintOptionsFromConfig,
+  resolveTargetLintOptions,
+} from '../../lib/lintTargets';
 
 export default async ({ args, info }: CliCommandContext) => {
   const { flags, _: directories } = cli(
     {
-      help: { ...info, usage: `${info.usage} [directories...]` },
       booleanFlagNegation: true,
-      parameters: ['[directories...]'],
       flags: {
         config: {
-          type: String,
           description:
             'Explicit Oxlint configuration file (defaults to discovery from the package directory)',
+          type: String,
         },
-        fix: {
-          type: Boolean,
-          description: 'Attempt to automatically fix violations',
-        },
-        fixSuggestions: {
-          type: Boolean,
-          description:
-            'Apply auto-fixable suggestions; may change program behavior',
-        },
-        fixDangerously: {
-          type: Boolean,
-          description: 'Apply fixes and suggestions Oxlint considers dangerous',
-        },
-        maxWarnings: {
-          type: Number,
-          description:
-            'Fail if more than this number of warnings are reported. -1 allows warnings. Defaults to no limit.',
-        },
+        ...lintCommandFlags,
         printConfig: {
-          type: Boolean,
           description:
             'Print the resolved Oxlint configuration instead of linting',
+          type: Boolean,
         },
       },
+      help: { ...info, usage: `${info.usage} [directories...]` },
+      parameters: ['[directories...]'],
     },
     undefined,
     args,
   );
 
+  // Only a nested-safe config needs the root-only flags: it cannot carry
+  // them itself, while a legacy .oxlintrc.js has Oxlint honor them in
+  // place. Passing the flags in both places would be a double
+  // specification. An explicit --config that is a nested config gets its
+  // flags, exactly like a discovered one.
+  // Absolutized once, relative to the package directory: both the option
+  // resolver and `oxlint -c` receive the same absolute path
+  const config = flags.config
+    ? path.resolve(targetPaths.dir, flags.config)
+    : undefined;
+  const targetOptions = await (config
+    ? resolveLintOptionsFromConfig(config)
+    : resolveTargetLintOptions(targetPaths.dir));
+  const nestedOptions = targetOptions?.nestedSafe ? targetOptions : undefined;
+
   await executeOxlint({
+    command: 'package lint',
+    cwd: targetPaths.dir,
     targets: [
       {
         configDir: targetPaths.dir,
         directories: directories.length ? directories : ['.'],
       },
     ],
-    cwd: targetPaths.dir,
-    command: 'package lint',
+    ...(nestedOptions ? lintFlagOptions(nestedOptions) : {}),
     ...flags,
+    // The absolutized form of the --config value wins over the raw flag
+    ...(config ? { config } : {}),
+    // The command line flags spread above carry unset keys as undefined,
+    // so a config max-warnings must be restored when the CLI does not set
+    // one of its own
+    ...(nestedOptions?.maxWarnings !== undefined &&
+    flags.maxWarnings === undefined
+      ? { maxWarnings: nestedOptions.maxWarnings }
+      : {}),
   });
 };

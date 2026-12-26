@@ -125,6 +125,23 @@ export interface CliCommand {
           default: (context: CliCommandContext) => Promise<void>;
         }>;
       };
+  /**
+   * An optional condition that makes the command toggleable. When several
+   * modules register the same command path, the `if` condition of each
+   * registration is evaluated against the package at the current working
+   * directory: exactly one enabled registration is run, several enabled is
+   * an error, and none falls back to the registration without `if`.
+   *
+   * The condition is also evaluated for repository-level commands, with the
+   * context of the nearest package at or above the current working directory,
+   * which is the repository itself when the command is run from the root.
+   *
+   * @example
+   * ```
+   * if: ({ packageJson }) => Boolean(packageJson.devDependencies?.vitest)
+   * ```
+   */
+  if?: (context: CliPackageContext) => boolean | Promise<boolean>;
 }
 
 /**
@@ -277,6 +294,51 @@ export interface CliRepoRunOptions {
    * included in success-cache keys, even if normally excluded as volatile.
    */
   env?: string[];
+  /**
+   * Implements the target for many packages in a single process instead of
+   * running the package command once per package.
+   *
+   * When a plain run (not `--watch` and not `--success-cache`) selects only
+   * packages whose scripts run the package command without extra arguments
+   * or environment assignments, and all of them resolve to the same command
+   * variant that declares this implementation and no `env` of its own, it is
+   * called once with the directories of those packages, relative to the
+   * repository root with forward slashes. All other selections run per
+   * package as usual.
+   *
+   * The implementation may decline some or all of the directories by
+   * returning them; every returned entry must be one of the given
+   * directories, or the run fails. Declined directories are run per package
+   * instead, so a batch never has to fall back entirely. An error thrown by
+   * the implementation fails the packages it was given, unless the error
+   * carries a `declined` string array property: those directories are then
+   * run per package first, and the error fails the run afterwards. A batch
+   * uses this to keep the per-package fallback of its declined directories
+   * when the batched process itself fails.
+   *
+   * The `flagValues` carry the parsed values of the flags that the selected
+   * variant declares, keyed by flag name, with unset flags omitted. Flags
+   * that the variant does not declare are not passed; the `packageArgs` of
+   * the variant are not passed either, since the implementation stands in
+   * for the target rather than for a package command.
+   *
+   * The `signal` is aborted when the run is interrupted, so that a batch
+   * can stop the processes it started.
+   *
+   * Uniformity is proven by object identity of the `repoRun` options: the
+   * batch is only used when every selected package resolves to the same
+   * options object of one variant. A variant whose options differ per
+   * package, resolved through a function or rebuilt on each call, silently
+   * loses batching and always runs per package.
+   */
+  batch?: (options: {
+    /** Directories of the packages to run, relative to the repository root */
+    dirs: string[];
+    /** Parsed values of the flags that the selected variant declares */
+    flagValues: Record<string, unknown>;
+    /** Aborted when the run is interrupted */
+    signal: AbortSignal;
+  }) => Promise<string[]>;
 }
 
 /**

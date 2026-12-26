@@ -2468,9 +2468,11 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
+    "@backstage/errors": "workspace:^"
     "@backstage/eslint-plugin": "workspace:^"
     cleye: "npm:^2.7.0"
     eslint-plugin-notice: "npm:^1.0.0"
+    jsonc-parser: "npm:^3.3.1"
     oxlint: "npm:^1.97.0"
     oxlint-tsgolint: "npm:^7.0.2009"
   peerDependencies:

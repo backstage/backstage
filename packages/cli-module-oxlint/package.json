@@ -57,9 +57,11 @@
   "dependencies": {
     "@backstage/cli-common": "workspace:^",
     "@backstage/cli-node": "workspace:^",
+    "@backstage/errors": "workspace:^",
     "@backstage/eslint-plugin": "workspace:^",
     "cleye": "^2.7.0",
     "eslint-plugin-notice": "^1.0.0",
+    "jsonc-parser": "^3.3.1",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009"
   },

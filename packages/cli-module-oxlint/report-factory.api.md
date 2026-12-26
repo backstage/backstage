@@ -4,6 +4,9 @@
 
 ```ts
 // @public
+export const CONFIG_NAMES: string[];
+
+// @public
 export function createConfig(
   _dir: string,
   extraConfig?: OxlintExtraConfig,
@@ -23,63 +26,57 @@ export function createPackageConfig(
 ): OxlintConfig;
 
 // @public
+export function findOxlintConfig(
+  startDir: string,
+  options?: {
+    rootDir?: string;
+  },
+): string | undefined;
+
+// @public
+export function lintOptionsFromConfigFile(
+  file: string,
+): Promise<PackageLintOptions>;
+
+// @public
+export const NESTED_CONFIG_NAMES: string[];
+
+// @public
 export interface OxlintConfig {
-  // (undocumented)
   [key: string]: unknown;
-  // (undocumented)
   categories: Record<string, OxlintSeverity>;
-  // (undocumented)
   ignorePatterns: string[];
-  // (undocumented)
   jsPlugins: (OxlintPluginReference | string)[];
-  // (undocumented)
   options: Record<string, OxlintRuleValue>;
-  // (undocumented)
   overrides: OxlintOverride[];
-  // (undocumented)
   plugins: (OxlintPluginReference | string)[];
-  // (undocumented)
   rules: Record<string, OxlintRuleSetting>;
 }
 
 // @public
 export interface OxlintExtraConfig {
-  // (undocumented)
   [key: string]: unknown;
-  // (undocumented)
   categories?: Record<string, OxlintSeverity>;
-  // (undocumented)
   ignorePatterns?: string[];
-  // (undocumented)
   jsPlugins?: (OxlintPluginReference | string)[];
-  // (undocumented)
   options?: Record<string, OxlintRuleValue>;
-  // (undocumented)
   overrides?: OxlintOverride[];
-  // (undocumented)
   plugins?: (OxlintPluginReference | string)[];
   preset?: 'backstage' | 'strict';
-  // (undocumented)
   rules?: Record<string, OxlintRuleSetting>;
 }
 
 // @public
 export interface OxlintOverride {
-  // (undocumented)
   [key: string]: unknown;
-  // (undocumented)
   files?: string[];
-  // (undocumented)
   plugins?: (string | OxlintPluginReference)[];
-  // (undocumented)
   rules?: Record<string, OxlintRuleSetting>;
 }
 
 // @public
 export interface OxlintPluginReference {
-  // (undocumented)
   name: string;
-  // (undocumented)
   specifier: string;
 }
 
@@ -101,6 +98,31 @@ export type OxlintRuleValue =
 
 // @public
 export type OxlintSeverity = 'error' | 'warn' | 'off';
+
+// @public
+export interface PackageLintOptions {
+  denyWarnings?: boolean;
+  maxWarnings?: number;
+  nestedSafe: boolean;
+  reportUnusedDisableDirectives?: string | boolean;
+  respectEslintDisableDirectives?: boolean;
+  typeAware: boolean;
+  typeCheck: boolean;
+}
+
+// @public
+export function resolvePackageLintOptions(
+  startDir: string,
+  options?: {
+    rootDir?: string;
+  },
+): Promise<PackageLintOptions | undefined>;
+
+// @public
+export const ROOT_ONLY_OPTIONS: (readonly [
+  string,
+  'boolean' | 'number' | 'string or boolean',
+])[];
 
 // (No @packageDocumentation comment for this package)
 ```
