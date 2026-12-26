@@ -53,6 +53,46 @@ describe('useImportState', () => {
     refreshed: [],
   };
 
+  it('links the registered Location instead of its preview without changing nested locations', () => {
+    const { result } = renderHook(() => useImportState());
+    const target = 'https://example.com/catalog-info.yaml';
+    const nested = { kind: 'Location', namespace: 'default', name: 'nested' };
+    const preview = {
+      type: 'locations' as const,
+      locations: [
+        {
+          target,
+          previewEntityRef: 'location:default/preview',
+          entities: [nested, { ...nested, name: 'preview' }],
+        },
+      ],
+    };
+    act(() =>
+      as(result.current, 'analyze').onAnalysis(
+        'single-location',
+        target,
+        preview,
+        { prepareResult: preview },
+      ),
+    );
+    act(() =>
+      as(result.current, 'review').onReview({
+        type: 'locations',
+        locations: [
+          { target, entityRef: 'location:default/registered', entities: [] },
+        ],
+        refreshed: [],
+      }),
+    );
+    expect(
+      as(result.current, 'finish').prepareResult.locations[0].entities,
+    ).toEqual([
+      nested,
+      { kind: 'location', namespace: 'default', name: 'registered' },
+    ]);
+    expect(preview.locations[0].entities[1].name).toBe('preview');
+  });
+
   it('should use initial url', async () => {
     const { result } = renderHook(() =>
       useImportState({ initialUrl: 'http://my-url' }),
