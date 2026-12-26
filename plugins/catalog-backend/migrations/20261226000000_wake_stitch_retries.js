@@ -16,27 +16,30 @@
 
 /** @param {import('knex').Knex} knex */
 exports.up = async knex => {
-  await replaceEnqueueFunction(
-    knex,
-    `,
-            next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
-              THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
-              ELSE stitch_queue.next_stitch_at END`,
-  );
+  await replaceEnqueueFunction(knex, { wakeRetries: true });
 };
 
 /** @param {import('knex').Knex} knex */
 exports.down = async knex => {
-  await replaceEnqueueFunction(knex, '');
+  await replaceEnqueueFunction(knex, { wakeRetries: false });
 };
 
 /**
  * @param {import('knex').Knex} knex
- * @param {string} deadlineUpdate
+ * @param {{ wakeRetries: boolean }} options
  */
-async function replaceEnqueueFunction(knex, deadlineUpdate) {
+async function replaceEnqueueFunction(knex, { wakeRetries }) {
   if (knex.client.config.client !== 'pg') {
     return;
+  }
+  const updates = [
+    'stitch_ticket = EXCLUDED.stitch_ticket',
+    'failure_count = 0',
+  ];
+  if (wakeRetries) {
+    updates.push(`next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
+              THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
+              ELSE stitch_queue.next_stitch_at END`);
   }
   await knex.raw(`
     CREATE OR REPLACE FUNCTION catalog_enqueue_stitch_for_deleted_refresh_state()
@@ -49,8 +52,7 @@ async function replaceEnqueueFunction(knex, deadlineUpdate) {
       FROM deleted_rows
       ORDER BY entity_ref
       ON CONFLICT (entity_ref) DO UPDATE
-        SET stitch_ticket = EXCLUDED.stitch_ticket,
-            failure_count = 0${deadlineUpdate};
+        SET ${updates.join(',\n            ')};
       RETURN NULL;
     END $$
   `);

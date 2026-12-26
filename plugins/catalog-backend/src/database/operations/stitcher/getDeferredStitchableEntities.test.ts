@@ -20,6 +20,8 @@ import { DbStitchQueueRow } from '../../tables';
 import { getDeferredStitchableEntities } from './getDeferredStitchableEntities';
 import { timestampToDateTime } from '../../conversion';
 import { markForStitching } from './markForStitching';
+import { markDeferredStitchCompleted } from './markDeferredStitchCompleted';
+import { markDeferredStitchFailed } from './markDeferredStitchFailed';
 
 jest.setTimeout(60_000);
 
@@ -29,6 +31,43 @@ describe.each(databases.eachSupportedId())(
   'getDeferredStitchableEntities, %p',
   databaseId => {
     if (databaseId.startsWith('POSTGRES')) {
+      it.each([
+        ['completes', markDeferredStitchCompleted],
+        ['fails', markDeferredStitchFailed],
+      ] as const)(
+        'preserves the replacement when an interrupted retry %s',
+        async (_, settle) => {
+          const knex = await databases.init(databaseId);
+          await applyDatabaseMigrations(knex);
+          const request = () =>
+            markForStitching({ knex, entityRefs: ['retry'] });
+          const claim = () =>
+            getDeferredStitchableEntities({
+              knex,
+              batchSize: 1,
+              stitchTimeout: { minutes: 1 },
+            });
+          await knex('stitch_queue').insert({
+            entity_ref: 'retry',
+            stitch_ticket: 'old',
+            failure_count: 2,
+            next_stitch_at: knex.fn.now(),
+          });
+          const [retry] = await claim();
+          await request();
+          const [replacement] = await claim();
+          const before = await knex('stitch_queue').first();
+          expect(before).toMatchObject({
+            stitch_ticket: replacement.stitchTicket,
+            failure_count: 0,
+          });
+          await settle({ knex, ...retry });
+          expect(await knex('stitch_queue').first()).toEqual(before);
+          await request();
+          expect(await claim()).toEqual([]);
+        },
+      );
+
       it('wakes failed stitches on new input or deletion without postponing overdue work', async () => {
         const knex = await databases.init(databaseId);
         await applyDatabaseMigrations(knex);
@@ -146,17 +185,7 @@ describe.each(databases.eachSupportedId())(
           timestampToDateTime(reset.next_stitch_at).toMillis() <
             timestampToDateTime(activeLease).toMillis(),
         ).toBe(wakesRetry);
-        const claim = () =>
-          getDeferredStitchableEntities({
-            knex,
-            batchSize: 1,
-            stitchTimeout: { minutes: 1 },
-          });
-        expect((await claim()).map(item => item.entityRef)).toEqual(
-          wakesRetry ? ['twice'] : [],
-        );
-        await markForStitching({ knex, entityRefs: ['twice'] });
-        expect(await claim()).toEqual([]);
+
         await knex('stitch_queue').update({
           next_stitch_at: '1971-01-01 00:00:00',
         });
