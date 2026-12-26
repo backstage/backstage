@@ -31,6 +31,7 @@ import { resolveBundlingPaths, resolveOptionalBundlingPaths } from './paths';
 import { translateLegacyProxyOptions } from './proxy';
 import { ServeOptions } from './types';
 import { createRuntimeSharedDependenciesEntryPoint } from './moduleFederation';
+import { preparePublicSources, watchPublicSources } from './publicSources';
 
 export async function serveBundle(options: ServeOptions) {
   const { signal } = options;
@@ -152,11 +153,28 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
     },
   };
 
+  // The dev server serves the public sources from here as static files
+  const publicSourcesOutputPath = resolvePath(
+    paths.targetPath,
+    'node_modules/.cache/backstage-cli/public-sources',
+  );
+
+  // Module federation remotes have no index template of their own
+  const publicSources = options.moduleFederationRemote
+    ? undefined
+    : await preparePublicSources(paths, {
+        isDev: true,
+        webpack,
+        publicPath: url.pathname.replace(/\/$/, ''),
+        outputPath: publicSourcesOutputPath,
+      });
+
   const config = await createConfig(paths, {
     ...commonConfigOptions,
     additionalEntryPoints: [...moduleFederationSharedDependenciesEntryPoint],
     deferredEntryPoints: [...detectedModulesEntryPoint],
     moduleFederationRemote: options.moduleFederationRemote,
+    publicSources: publicSources?.registry,
   });
 
   const bundler = (webpack ?? rspack) as typeof rspack;
@@ -179,15 +197,59 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
       ),
     );
   }
-  const publicConfig =
-    publicPaths && (await createConfig(publicPaths, commonConfigOptions));
+  const configs = [config];
+  if (publicPaths) {
+    configs.push(
+      await createConfig(publicPaths, {
+        ...commonConfigOptions,
+        publicSources: publicSources?.registry,
+      }),
+    );
+  }
   signal?.throwIfAborted();
-  const compiler = publicConfig
-    ? bundler([config, publicConfig])
-    : bundler(config);
+  const compiler = configs.length > 1 ? bundler(configs) : bundler(config);
+
+  // Built before the dev server starts, so that the index template can
+  // refer to their output from the first render
+  const publicSourcesWatcher = publicSources?.config
+    ? await watchPublicSources(publicSources.config, {
+        webpack,
+        // The app compilation doesn't change, so the browser has to be told
+        // to reload in both the Rspack and the legacy Webpack mode
+        onRebuild: () => {
+          devServer?.sendMessage(
+            devServer.webSocketServer?.clients ?? [],
+            'static-changed',
+          );
+        },
+      })
+    : undefined;
+
+  const staticDirectories = [
+    ...(paths.targetPublic
+      ? [
+          {
+            publicPath: config.output?.publicPath as string,
+            directory: paths.targetPublic,
+          },
+        ]
+      : []),
+    ...(publicSourcesWatcher
+      ? [
+          {
+            publicPath: config.output?.publicPath as string,
+            directory: publicSourcesOutputPath,
+            watch: false,
+          },
+        ]
+      : []),
+  ];
 
   let stopping: Promise<void> | undefined;
-  const stop = () => (stopping ??= devServer!.stop());
+  const stop = () => {
+    publicSourcesWatcher?.close();
+    return (stopping ??= devServer!.stop());
+  };
   const stopIfListening = () => {
     if (devServer?.server?.listening) {
       // The waiter below also observes stop failures.
@@ -195,107 +257,106 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
     }
   };
 
-  devServer = new DevServer(
-    {
-      setupExitSignals: !options.signal,
-      hot: !process.env.CI,
-      devMiddleware: {
-        publicPath: config.output?.publicPath as string,
-        stats: 'errors-warnings',
-      },
-      static: paths.targetPublic
-        ? {
-            publicPath: config.output?.publicPath as string,
-            directory: paths.targetPublic,
-          }
-        : undefined,
-      historyApiFallback: options.moduleFederationRemote
-        ? false
-        : {
-            // Paths with dots should still use the history fallback.
-            // See https://github.com/facebookincubator/create-react-app/issues/387.
-            disableDotRule: true,
-
-            // The index needs to be rewritten relative to the new public path, including subroutes.
-            index: `${config.output?.publicPath}index.html`,
-          },
-      // Without a certificate and key, the dev server generates a self-signed
-      // certificate with `selfsigned`, an optional peer dependency of
-      // @rspack/dev-server, which is why it's a direct dependency.
-      server:
-        url.protocol === 'https:'
-          ? {
-              type: 'https',
-              options: {
-                cert: fullConfig.getOptionalString(
-                  'app.https.certificate.cert',
-                ),
-                key: fullConfig.getOptionalString('app.https.certificate.key'),
-              },
-            }
-          : {},
-      host,
-      port,
-      // Without this middleware the `lazyCompilation` option does nothing. It
-      // goes right before the dev middleware: after the host header checks,
-      // and before the proxy entries, which could otherwise forward its
-      // trigger requests.
-      setupMiddlewares: (middlewares, server) => {
-        signal?.throwIfAborted();
-        if (signal) {
-          server.server?.once('listening', () => {
-            if (signal.aborted) setImmediate(stopIfListening);
-          });
-        }
-        if (webpack || !config.lazyCompilation) {
-          return middlewares;
-        }
-        const devMiddlewareIndex = middlewares.findIndex(
-          middleware =>
-            typeof middleware === 'object' &&
-            middleware.name === '@rspack/dev-middleware',
-        );
-        if (devMiddlewareIndex === -1) {
-          throw new Error(
-            'Failed to set up lazy compilation, as the dev server has no @rspack/dev-middleware middleware to add it before. Unset EXPERIMENTAL_LAZY_COMPILATION to start without lazy compilation.',
-          );
-        }
-        return [
-          ...middlewares.slice(0, devMiddlewareIndex),
-          lazyCompilationMiddleware(compiler),
-          ...middlewares.slice(devMiddlewareIndex),
-        ];
-      },
-      // The legacy WebPack dev server runs the `http-proxy-middleware` major
-      // that accepts the old option names, so it needs no translation.
-      proxy: webpack
-        ? targetPkg.proxy
-        : translateLegacyProxyOptions(targetPkg.proxy),
-      // When the dev server is behind a proxy, the host and public hostname differ
-      allowedHosts: [url.hostname],
-      client: {
-        webSocketURL: { hostname: host, port },
-      },
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Allow-Headers':
-          'X-Requested-With, content-type, Authorization',
-      },
-    },
-    compiler,
-  );
-
   signal?.addEventListener('abort', stopIfListening, { once: true });
   try {
+    devServer = new DevServer(
+      {
+        setupExitSignals: !options.signal,
+        hot: !process.env.CI,
+        devMiddleware: {
+          publicPath: config.output?.publicPath as string,
+          stats: 'errors-warnings',
+        },
+        static: staticDirectories.length ? staticDirectories : undefined,
+        historyApiFallback: options.moduleFederationRemote
+          ? false
+          : {
+              // Paths with dots should still use the history fallback.
+              // See https://github.com/facebookincubator/create-react-app/issues/387.
+              disableDotRule: true,
+
+              // The index needs to be rewritten relative to the new public path, including subroutes.
+              index: `${config.output?.publicPath}index.html`,
+            },
+        // Without a certificate and key, the dev server generates a self-signed
+        // certificate with `selfsigned`, an optional peer dependency of
+        // @rspack/dev-server, which is why it's a direct dependency.
+        server:
+          url.protocol === 'https:'
+            ? {
+                type: 'https',
+                options: {
+                  cert: fullConfig.getOptionalString(
+                    'app.https.certificate.cert',
+                  ),
+                  key: fullConfig.getOptionalString(
+                    'app.https.certificate.key',
+                  ),
+                },
+              }
+            : {},
+        host,
+        port,
+        // Without this middleware the `lazyCompilation` option does nothing. It
+        // goes right before the dev middleware: after the host header checks,
+        // and before the proxy entries, which could otherwise forward its
+        // trigger requests.
+        setupMiddlewares: (middlewares, server) => {
+          signal?.throwIfAborted();
+          if (signal) {
+            server.server?.once('listening', () => {
+              if (signal.aborted) setImmediate(stopIfListening);
+            });
+          }
+          if (webpack || !config.lazyCompilation) {
+            return middlewares;
+          }
+          const devMiddlewareIndex = middlewares.findIndex(
+            middleware =>
+              typeof middleware === 'object' &&
+              middleware.name === '@rspack/dev-middleware',
+          );
+          if (devMiddlewareIndex === -1) {
+            throw new Error(
+              'Failed to set up lazy compilation, as the dev server has no @rspack/dev-middleware middleware to add it before. Unset EXPERIMENTAL_LAZY_COMPILATION to start without lazy compilation.',
+            );
+          }
+          return [
+            ...middlewares.slice(0, devMiddlewareIndex),
+            lazyCompilationMiddleware(compiler),
+            ...middlewares.slice(devMiddlewareIndex),
+          ];
+        },
+        // The legacy WebPack dev server runs the `http-proxy-middleware` major
+        // that accepts the old option names, so it needs no translation.
+        proxy: webpack
+          ? targetPkg.proxy
+          : translateLegacyProxyOptions(targetPkg.proxy),
+        // When the dev server is behind a proxy, the host and public hostname differ
+        allowedHosts: [url.hostname],
+        client: {
+          webSocketURL: { hostname: host, port },
+        },
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers':
+            'X-Requested-With, content-type, Authorization',
+        },
+      },
+      compiler,
+    );
     await devServer.start();
   } catch (error) {
     signal?.removeEventListener('abort', stopIfListening);
-    if (signal?.aborted) {
+    if (signal?.aborted && devServer) {
       await stop();
       await new Promise<void>((resolve, reject) =>
         compiler.close(err => (err ? reject(err) : resolve())),
       );
+    } else {
+      // Nothing else gets a handle to stop the watcher when startup fails
+      publicSourcesWatcher?.close();
     }
     throw error;
   }
@@ -316,6 +377,7 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
 
     for (const event of ['SIGINT', 'SIGTERM'] as const) {
       process.on(event, () => {
+        publicSourcesWatcher?.close();
         devServer?.stop();
         process.exit();
       });

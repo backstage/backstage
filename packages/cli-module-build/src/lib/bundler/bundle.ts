@@ -23,12 +23,16 @@ import {
   printFileSizesAfterBuild,
 } from 'react-dev-utils/FileSizeReporter';
 import formatWebpackMessages from 'react-dev-utils/formatWebpackMessages';
-import { createConfig } from './config';
+import { createConfig, resolveBaseUrl } from './config';
 import { BuildOptions } from './types';
 import { resolveBundlingPaths, resolveOptionalBundlingPaths } from './paths';
 import chalk from 'chalk';
 import { createDetectedModulesEntryPoint } from './packageDetection';
 import { createRuntimeSharedDependenciesEntryPoint } from './moduleFederation';
+import {
+  preparePublicSources,
+  PUBLIC_SOURCES_COMPILER_NAME,
+} from './publicSources';
 
 // TODO(Rugvip): Limits from CRA, we might want to tweak these though.
 const WARN_AFTER_BUNDLE_GZIP_SIZE = 512 * 1024;
@@ -56,6 +60,9 @@ export async function buildBundle(options: BuildOptions) {
   };
 
   const configs: Configuration[] = [];
+  let publicSources:
+    | Awaited<ReturnType<typeof preparePublicSources>>
+    | undefined;
   if (options.moduleFederationRemote) {
     // Package detection is disabled for remote bundles
     configs.push(await createConfig(paths, commonConfigOptions));
@@ -70,6 +77,15 @@ export async function buildBundle(options: BuildOptions) {
         targetPath: paths.targetPath,
       });
 
+    publicSources = await preparePublicSources(paths, {
+      isDev: false,
+      webpack,
+      publicPath: resolveBaseUrl(options.frontendConfig).pathname.replace(
+        /\/$/,
+        '',
+      ),
+    });
+
     configs.push(
       await createConfig(paths, {
         ...commonConfigOptions,
@@ -78,6 +94,7 @@ export async function buildBundle(options: BuildOptions) {
         ],
         deferredEntryPoints: [...detectedModulesEntryPoint],
         appMode: publicPaths ? 'protected' : 'public',
+        publicSources: publicSources.registry,
       }),
     );
 
@@ -91,8 +108,19 @@ export async function buildBundle(options: BuildOptions) {
         await createConfig(publicPaths, {
           ...commonConfigOptions,
           appMode: 'public',
+          publicSources: publicSources.registry,
         }),
       );
+    }
+
+    // Added first, so that a failure to build a source is the first error
+    // that is reported, rather than the failure of the templates that refer
+    // to it. The app compilers depend on this one, so it also runs first.
+    if (publicSources.config) {
+      for (const config of configs) {
+        config.dependencies = [PUBLIC_SOURCES_COMPILER_NAME];
+      }
+      configs.unshift(publicSources.config);
     }
   }
 
@@ -133,10 +161,24 @@ export async function buildBundle(options: BuildOptions) {
 
   const { stats } = await build(configs, isCi, webpack);
 
+  // The public entry point is served from its own folder, including its static
+  // assets, and renders the same template. Like the public folder, the public
+  // sources are shared by both, so they're copied there too.
+  if (publicPaths && publicSources?.config) {
+    for (const file of publicSources.registry.emittedFiles) {
+      await fs.copy(
+        resolvePath(paths.targetDist, file),
+        resolvePath(publicPaths.targetDist, file),
+      );
+    }
+  }
+
   if (!stats) {
     throw new Error('No stats returned');
   }
-  const [mainStats, authStats] = stats.stats;
+  const [mainStats, authStats] = stats.stats.filter(
+    s => s.compilation.name !== PUBLIC_SOURCES_COMPILER_NAME,
+  );
 
   if (statsJsonEnabled) {
     // No @types/bfj
