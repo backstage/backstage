@@ -152,6 +152,7 @@ describe('CatalogImportClient', () => {
                 namespace: 'my-namespace',
               },
             ],
+            previewEntityRef: 'location:default/generated-id-0',
             target: 'http://example.com/folder/catalog-info.yaml',
           },
         ],
@@ -201,6 +202,7 @@ describe('CatalogImportClient', () => {
                 namespace: 'my-namespace-1',
               },
             ],
+            previewEntityRef: 'location:default/generated-id-0',
             target:
               'https://dev.azure.com/any-org/any-project/_git/any-repository?path=%2Fcatalog-info.yaml',
           },
@@ -251,6 +253,7 @@ describe('CatalogImportClient', () => {
                 namespace: 'my-namespace',
               },
             ],
+            previewEntityRef: 'location:default/generated-id-0',
             target: 'http://example.com/folder/catalog-info.yaml?branch=test',
           },
         ],

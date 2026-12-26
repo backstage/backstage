@@ -37,6 +37,7 @@ export type AnalyzeResult =
       locations: Array<{
         target: string;
         exists?: boolean;
+        previewEntityRef?: string;
         entities: CompoundEntityRef[];
       }>;
     }
@@ -332,6 +333,7 @@ export type PrepareResult =
       type: 'locations';
       locations: Array<{
         exists?: boolean;
+        previewEntityRef?: string;
         target: string;
         entities: CompoundEntityRef[];
       }>;
@@ -460,5 +462,5 @@ export type UnpackNestedValue<T> = T extends NestedValue<infer U>
 
 // Warnings were encountered during analysis:
 //
-// src/api/CatalogImportApi.d.ts:25:5 - (ae-forgotten-export) The symbol "PartialEntity" needs to be exported by the entry point index.d.ts
+// src/api/CatalogImportApi.d.ts:27:5 - (ae-forgotten-export) The symbol "PartialEntity" needs to be exported by the entry point index.d.ts
 ```
