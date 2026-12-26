@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import {
   mockApis,
   renderInTestApp,
@@ -173,5 +173,55 @@ describe('KubernetesContent', () => {
     expect(screen.getAllByText('cluster-1')).toHaveLength(6);
     expect(screen.getByText('12 pods')).toBeInTheDocument();
     expect(screen.getByText('2 pods with errors')).toBeInTheDocument();
+  });
+
+  it('groups cluster resources using the group-by annotation', async () => {
+    (useKubernetesObjects as any).mockReturnValue({
+      kubernetesObjects: {
+        items: [
+          {
+            cluster: { name: 'cluster-1' },
+            resources: [
+              {
+                type: 'deployments',
+                resources: oneDeployment.deployments,
+              },
+              {
+                type: 'replicasets',
+                resources: oneDeployment.replicaSets,
+              },
+              {
+                type: 'pods',
+                resources: oneDeployment.pods,
+              },
+            ],
+            podMetrics: [],
+            errors: [],
+          },
+        ],
+      },
+      error: undefined,
+    });
+    await renderInTestApp(
+      <TestApiProvider apis={[[permissionApiRef, mockApis.permission()]]}>
+        <KubernetesContent
+          entity={
+            {
+              metadata: {
+                name: 'some-entity',
+                annotations: {
+                  'backstage.io/kubernetes-group-by': 'type',
+                },
+              },
+            } as any
+          }
+        />
+      </TestApiProvider>,
+    );
+
+    fireEvent.click(screen.getByText('cluster-1'));
+
+    expect(await screen.findByText('Workloads')).toBeInTheDocument();
+    expect(screen.getByText('1 resource')).toBeInTheDocument();
   });
 });

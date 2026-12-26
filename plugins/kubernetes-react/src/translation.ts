@@ -29,6 +29,17 @@ export const kubernetesReactTranslationRef = createTranslationRef({
       podsWithErrors_one: '{{count}} pod with errors',
       podsWithErrors_other: '{{count}} pods with errors',
       noPodsWithErrors: 'No pods with errors',
+      namespace: 'Namespace',
+      clusterScoped: 'Cluster-scoped',
+      resources: 'resources',
+      resources_one: '{{count}} resource',
+      resources_other: '{{count}} resources',
+      resourceTypeGroups: {
+        workloads: 'Workloads',
+        networking: 'Networking',
+        configuration: 'Configuration',
+        storage: 'Storage',
+      },
     },
     podsTable: {
       columns: {
