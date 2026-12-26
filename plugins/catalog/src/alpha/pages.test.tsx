@@ -730,7 +730,7 @@ describe('Entity page', () => {
       await userEvent.click(
         screen.getByRole('link', { name: 'Open pending route' }),
       );
-      expect(await screen.findByTestId('progress')).toBeInTheDocument();
+      expect(await screen.findByRole('progressbar')).toBeInTheDocument();
       expect(screen.queryByText('Pending content')).not.toBeInTheDocument();
       expect(screen.queryByText(/not found/i)).not.toBeInTheDocument();
       await act(async () =>
