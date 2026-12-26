@@ -21,6 +21,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
+import { createDeferred } from '@backstage/types';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import {
@@ -2527,6 +2528,57 @@ describe.each(databases.eachSupportedId())(
           ).toHaveLength(1);
           expect(await knex('relations')).toHaveLength(1);
           expect(await knex('stitch_queue')).toEqual([]);
+        });
+      }
+      if (databaseId === 'MYSQL_8') {
+        it('queues a peer added while deletion waits for the processor', async () => {
+          await createDatabase();
+          const entity = (name: string) => ({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+          });
+          await addEntity(entity('peer'), []);
+          const uid = await addEntity(entity('root'), []);
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+
+          const pending = await knex.transaction(async processor => {
+            await processor('refresh_state')
+              .where('entity_id', uid)
+              .forUpdate()
+              .first();
+            await processor('relations').insert({
+              originating_entity_id: uid,
+              type: 't',
+              source_entity_ref: 'k:default/root',
+              target_entity_ref: 'k:default/peer',
+            });
+
+            // Commit when deletion issues its locking read, after any earlier
+            // consistent read would have taken a snapshot without the relation.
+            const lockingRead = createDeferred();
+            const onQuery = ({ sql }: { sql: string }) => {
+              if (/for update/i.test(sql)) {
+                lockingRead.resolve();
+              }
+            };
+            knex.on('query', onQuery);
+            try {
+              const deletion = catalog.removeEntityByUid(uid);
+              await Promise.race([lockingRead, deletion]);
+              return { deletion };
+            } finally {
+              knex.removeListener('query', onQuery);
+            }
+          });
+          await pending.deletion;
+          expect(await knex('relations')).toHaveLength(0);
+          expect(await knex('stitch_queue').pluck('entity_ref')).toContain(
+            'k:default/peer',
+          );
         });
       }
       it('also clears parent hashes', async () => {

@@ -707,6 +707,13 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     const remove = async (tx: Knex.Transaction) => {
       const dbConfig = tx.client.config;
 
+      // Wait for any processor replacing this entity's relations before the
+      // parent lookup establishes MySQL's repeatable-read snapshot.
+      await tx('refresh_state')
+        .where('entity_id', uid)
+        .forUpdate()
+        .first('entity_id');
+
       // Clear the hashed state of the immediate parents of the deleted entity.
       // This makes sure that when they get reprocessed, their output is written
       // down again. The reason for wanting to do this, is that if the user
@@ -763,12 +770,6 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
           });
       }
 
-      // Wait for any processor replacing this entity's relations before
-      // reading the peers that will be affected by the cascade.
-      await tx('refresh_state')
-        .where('entity_id', uid)
-        .forUpdate()
-        .first('entity_id');
       const relationPeers = await tx
         .from<DbRelationsRow>('relations')
         .innerJoin<DbRefreshStateRow>('refresh_state', {
