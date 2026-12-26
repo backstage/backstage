@@ -25,7 +25,7 @@ import {
 import { Location } from '@backstage/catalog-client';
 import { CatalogProcessingOrchestrator } from '../processing/types';
 import { LocationInput, LocationService, LocationStore } from './types';
-import { generateLocationEntityRef } from '../util/conversion';
+import { generateLocationEntityName } from '../util/conversion';
 import { InputError } from '@backstage/errors';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { FilterPredicate } from '@backstage/filter-predicates';
@@ -168,13 +168,15 @@ export class DefaultLocationService implements LocationService {
     const existing = (await this.store.listLocations()).find(
       l => l.type === spec.type && l.target === spec.target,
     );
-    // A new location would get a random ref, so this one is only a preview
-    const entityRef = existing?.entityRef ?? generateLocationEntityRef();
+    // A new location would get a random name, so this one is only a preview
+    const name = existing
+      ? parseEntityRef(existing.entityRef).name
+      : generateLocationEntityName();
     const entity = {
       apiVersion: 'backstage.io/v1alpha1',
       kind: 'Location',
       metadata: {
-        name: parseEntityRef(entityRef).name,
+        name,
         namespace: 'default',
         annotations: {
           [ANNOTATION_LOCATION]: `${spec.type}:${spec.target}`,
@@ -196,7 +198,7 @@ export class DefaultLocationService implements LocationService {
       location: {
         ...spec,
         id: `${spec.type}:${spec.target}`,
-        entityRef,
+        entityRef: stringifyEntityRef(entity),
       },
       entities,
     };

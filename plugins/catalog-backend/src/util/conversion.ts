@@ -34,22 +34,18 @@ export function locationSpecToMetadataName(location: LocationSpec) {
 }
 
 /**
- * Generates a new entity ref for the Location kind entity of a location that is
- * being registered, e.g. `location:default/generated-<random hex>`.
+ * Generates a new name for the Location kind entity of a location that is
+ * being registered, e.g. `generated-<random hex>`.
  *
  * @remarks
  *
- * The ref is random rather than derived from the target, since the target of a
- * registered location can change while its ref stays the same. Deriving it
+ * The name is random rather than derived from the target, since the target of a
+ * registered location can change while its name stays the same. Deriving it
  * from the target would let a new location at an old target reuse the ref of
  * the location that moved away from it.
  */
-export function generateLocationEntityRef(): string {
-  return stringifyEntityRef({
-    kind: 'Location',
-    namespace: 'default',
-    name: `generated-${randomBytes(20).toString('hex')}`,
-  });
+export function generateLocationEntityName(): string {
+  return `generated-${randomBytes(20).toString('hex')}`;
 }
 
 export function locationSpecToLocationEntity(opts: {
