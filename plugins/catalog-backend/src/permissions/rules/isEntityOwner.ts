@@ -18,6 +18,7 @@ import { RELATION_OWNED_BY } from '@backstage/catalog-model';
 import { createPermissionRule } from '@backstage/plugin-permission-node';
 import { z } from 'zod/v3';
 import { catalogEntityPermissionResourceRef } from '@backstage/plugin-catalog-node/alpha';
+import { matchesOwner } from './ownerMatching';
 
 /**
  * A catalog {@link @backstage/plugin-permission-node#PermissionRule} which
@@ -36,15 +37,8 @@ export const isEntityOwner = createPermissionRule({
         `List of claims to match at least one on within ${RELATION_OWNED_BY}`,
       ),
   }),
-  apply: (resource, { claims }) => {
-    if (!resource.relations) {
-      return false;
-    }
-
-    return resource.relations
-      .filter(relation => relation.type === RELATION_OWNED_BY)
-      .some(relation => claims.includes(relation.targetRef));
-  },
+  apply: (resource, { claims }) =>
+    matchesOwner(resource.relations ?? [], claims, RELATION_OWNED_BY),
   toQuery: ({ claims }) => ({
     key: 'relations.ownedBy',
     values: claims,

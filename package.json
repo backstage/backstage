@@ -64,7 +64,8 @@
     "test:all": "NODE_OPTIONS='--experimental-vm-modules' backstage-cli repo test --coverage",
     "test:e2e": "playwright test",
     "tsc": "NODE_OPTIONS='--max-old-space-size=8192' tsc",
-    "tsc:full": "backstage-cli repo clean && NODE_OPTIONS='--max-old-space-size=8192' tsc --skipLibCheck false --incremental false"
+    "tsc:full": "backstage-cli repo clean && NODE_OPTIONS='--max-old-space-size=8192' tsc --skipLibCheck false --incremental false",
+    "verify:lemmascript": "lsc gen --backend=lean && lake build"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs}": [
@@ -161,6 +162,7 @@
     "jest": "^30.5.0",
     "js-yaml": "^5.0.0",
     "jsdom": "^27",
+    "lemmascript": "^0.6.24",
     "lint-staged": "^16.0.0",
     "minimist": "^1.2.5",
     "node-gyp": "^12.0.0",
