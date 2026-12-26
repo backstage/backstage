@@ -22,7 +22,10 @@ import { PropsWithChildren } from 'react';
 import { CopyTextButton } from '../CopyTextButton';
 import { WarningPanel } from '../WarningPanel';
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use the [ErrorPanel theming classes](https://ui.backstage.io/components/error-panel) instead.
+ */
 export type ErrorPanelClassKey = 'text' | 'divider';
 
 const useStyles = makeStyles(
@@ -92,7 +95,10 @@ const ErrorList = ({
   );
 };
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use ErrorPanelProps from `@backstage/ui-dx` instead.
+ */
 export type ErrorPanelProps = {
   error: Error;
   defaultExpanded?: boolean;
@@ -104,6 +110,9 @@ export type ErrorPanelProps = {
  * Renders a warning panel as the effect of an error.
  *
  * @public
+ * @deprecated Use [ErrorPanel](https://ui.backstage.io/components/error-panel)
+ * from `@backstage/ui-dx`. Keep `error`, `defaultExpanded`, and children.
+ * Supply a plain text `title` and remove `titleFormat`.
  */
 export function ErrorPanel(props: PropsWithChildren<ErrorPanelProps>) {
   const { title, error, defaultExpanded, titleFormat, children } = props;

@@ -285,7 +285,7 @@ describe('AppRouteSwitch', () => {
         screen.queryByRole('heading', { name: 'Page not found' }),
       ).not.toBeInTheDocument();
       expect(
-        screen.getByRole('heading', { name: 'Error: Error in test' }),
+        screen.getByRole('heading', { name: 'Error in test' }),
       ).toBeVisible();
       await act(async () => appHistory.navigate('/catalog/healthy'));
       expect(await screen.findByText('Entity healthy')).toBeInTheDocument();
@@ -359,7 +359,7 @@ describe('AppRouteSwitch', () => {
       // the ancestor extension boundary of the app plugin catches it, where
       // the per-page boundary would have attributed it to the 'test' plugin.
       expect(
-        screen.getByRole('heading', { name: 'Error: Error in app' }),
+        screen.getByRole('heading', { name: 'Error in app' }),
       ).toBeVisible();
       expect(screen.queryByText('Other page')).not.toBeInTheDocument();
 
@@ -422,7 +422,7 @@ describe('AppRouteSwitch', () => {
       });
       expect(await screen.findByText('Temporary page failure')).toBeVisible();
       expect(
-        screen.getByRole('heading', { name: 'Error: Error in test' }),
+        screen.getByRole('heading', { name: 'Error in test' }),
       ).toBeVisible();
       shouldThrow = false;
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

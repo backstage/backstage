@@ -23,6 +23,7 @@ import { CodeSnippet } from '../CodeSnippet';
 import { CopyTextButton } from '../CopyTextButton';
 import { ErrorPanel, ErrorPanelProps } from '../ErrorPanel';
 
+/** @deprecated Use the [ErrorPanel theming classes](https://ui.backstage.io/components/error-panel) instead. */
 export type ResponseErrorPanelClassKey = 'text' | 'divider';
 
 const useStyles = makeStyles(
@@ -46,6 +47,10 @@ const useStyles = makeStyles(
  * @remarks
  * Has special treatment for ResponseError errors, to display rich
  * server-provided information about what happened.
+ *
+ * @deprecated Use [ErrorPanel](https://ui.backstage.io/components/error-panel)
+ * from `@backstage/ui-dx`. Pass the same `error`, `title`, and `defaultExpanded`.
+ * HTTP diagnostics are included automatically for a ResponseError.
  */
 export function ResponseErrorPanel(props: ErrorPanelProps) {
   const { title, error, defaultExpanded } = props;

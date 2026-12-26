@@ -19,7 +19,11 @@ import { makeStyles } from '@material-ui/core/styles';
 import Typography from '@material-ui/core/Typography';
 import { EmptyStateImage } from './EmptyStateImage';
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui-dx` instead.
+ * See https://ui.backstage.io/components/empty-state
+ */
 export type EmptyStateClassKey = 'root' | 'action' | 'imageContainer';
 
 const useStyles = makeStyles(
@@ -49,7 +53,12 @@ type Props = {
  * Various placeholder views for empty state pages
  *
  * @public
- *
+ * @deprecated Use `EmptyState` from `@backstage/ui-dx` instead. It uses a compact
+ * layout in narrow containers and centers the content in wide ones.
+ * Render any full-page illustration separately.
+ * Keep `title`, `description` and `action`. Remove `missing` and optionally
+ * pass an icon such as `icon={<RiSearchLine />}`.
+ * See https://ui.backstage.io/components/empty-state
  */
 export function EmptyState(props: Props) {
   const { title, description, missing, action } = props;

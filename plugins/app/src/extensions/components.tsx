@@ -22,17 +22,14 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { useRouteMatches, normalizeBasePath } from '@internal/frontend';
 import { SwappableComponentBlueprint } from '@backstage/plugin-app-react';
-import {
-  ErrorPanel,
-  Progress as ProgressComponent,
-} from '@backstage/core-components';
+import { Progress as ProgressComponent } from '@backstage/core-components';
 import {
   BreadcrumbEntry,
   useBreadcrumbEntries,
 } from '@backstage/frontend-plugin-api';
 
-import { PluginHeader } from '@backstage/ui';
-import Button from '@material-ui/core/Button';
+import { Button, PluginHeader } from '@backstage/ui';
+import { ErrorPanel } from '@backstage/ui-dx';
 import { DefaultNotFoundPage } from '../components/DefaultNotFoundPage';
 import { useMemo } from 'react';
 
@@ -61,10 +58,10 @@ export const ErrorDisplay = SwappableComponentBlueprint.make({
       component: SwappableErrorDisplay,
       loader: () => props => {
         const { plugin, error, resetError } = props;
-        const title = `Error in ${plugin?.pluginId}`;
+        const title = plugin ? `Error in ${plugin.pluginId}` : undefined;
         return (
           <ErrorPanel title={title} error={error} defaultExpanded>
-            <Button variant="outlined" onClick={resetError}>
+            <Button variant="secondary" onPress={resetError}>
               Retry
             </Button>
           </ErrorPanel>

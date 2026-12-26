@@ -1,0 +1,45 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { PageTitle } from '@/components/PageTitle';
+import { Theming } from '@/components/Theming';
+import { EmptyStateDefinition } from '../../../utils/definitions';
+import { emptyStatePropDefs } from './props-definition';
+import { defaultSnippet } from './snippets';
+import { Default } from './components';
+
+<PageTitle
+  title="EmptyState"
+  description="Explain why a view has no content and give people a way to get started."
+/>
+
+<Snippet preview={<Default />} code={defaultSnippet} />
+
+## Usage
+
+Use a short title that names what's missing. Add an action when the reader can
+resolve the empty state, such as clearing filters or registering a component.
+If content will appear automatically, explain when to expect it in the description.
+
+The title renders as a level-two heading. The icon is decorative, so include
+any information it conveys in the title or description.
+
+The layout adapts to the width of the container. In narrow panels the icon
+sits beside the text. At 48rem or wider, the content is centered with the
+icon above it. If the panel is too shallow to stack the icon and text,
+they wrap side by side.
+
+Give the parent a height to center the content vertically in a wide panel.
+Otherwise, the component grows with its content.
+
+## Migrating from `@backstage/core-components`
+
+Import `EmptyState` from `@backstage/ui-dx` and keep `title`, `description` and
+`action`. Remove `missing` and use the optional `icon` prop for a decorative
+icon. If your page relies on a full-page illustration, render it separately
+alongside the new component.
+
+## API reference
+
+<PropsTable data={emptyStatePropDefs} />
+
+<Theming definition={EmptyStateDefinition} />
