@@ -28,7 +28,7 @@ export const CommandPalette = ({
   onOpenChange,
 }: CommandPaletteProps) => {
   const router = useRouter();
-  const { contains } = useFilter({ sensitivity: 'base' });
+  const { contains, startsWith } = useFilter({ sensitivity: 'base' });
 
   return (
     <ModalOverlay
@@ -39,7 +39,17 @@ export const CommandPalette = ({
     >
       <Modal className={styles.modal}>
         <Dialog aria-label="Command palette" className={styles.dialog}>
-          <Autocomplete filter={contains}>
+          <Autocomplete
+            filter={(text, input) => {
+              const [title, packageName] = text.split(' ');
+              const query = input.trim();
+              return (
+                contains(title, query) ||
+                startsWith(packageName, query) ||
+                startsWith(packageName.split('/')[1], query)
+              );
+            }}
+          >
             <SearchField
               autoFocus
               aria-label="Search components"
@@ -63,8 +73,15 @@ export const CommandPalette = ({
               )}
             >
               {item => (
-                <MenuItem id={item.slug} className={styles.menuItem}>
+                <MenuItem
+                  id={item.slug}
+                  className={styles.menuItem}
+                  textValue={`${item.title} ${
+                    item.packageName ?? '@backstage/ui'
+                  }`}
+                >
                   {item.title}
+                  <small>{item.packageName ?? '@backstage/ui'}</small>
                 </MenuItem>
               )}
             </Menu>

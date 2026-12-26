@@ -5286,6 +5286,7 @@ __metadata:
     "@backstage/plugin-permission-react": "workspace:^"
     "@backstage/test-utils": "workspace:^"
     "@backstage/ui": "workspace:^"
+    "@backstage/ui-devx": "workspace:^"
     "@material-ui/core": "npm:^4.9.13"
     "@material-ui/icons": "npm:^4.9.1"
     "@material-ui/lab": "npm:^4.0.0-alpha.57"
@@ -7674,6 +7675,33 @@ __metadata:
     "@types/zen-observable": "npm:^0.8.0"
     luxon: "npm:^3.0.0"
     zen-observable: "npm:^0.10.0"
+  languageName: unknown
+  linkType: soft
+
+"@backstage/ui-devx@workspace:^, @backstage/ui-devx@workspace:packages/ui-devx":
+  version: 0.0.0-use.local
+  resolution: "@backstage/ui-devx@workspace:packages/ui-devx"
+  dependencies:
+    "@backstage/cli": "workspace:^"
+    "@backstage/ui": "workspace:^"
+    "@remixicon/react": "npm:>=4.6.0 <4.9.0"
+    "@storybook/react-vite": "npm:^10.4.0"
+    "@testing-library/dom": "npm:^10.0.0"
+    "@testing-library/jest-dom": "npm:^6.0.0"
+    "@testing-library/react": "npm:^16.0.0"
+    "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    clsx: "npm:^2.1.1"
+    react: "npm:^18.0.2"
+    react-dom: "npm:^18.0.2"
+    storybook: "npm:^10.4.0"
+  peerDependencies:
+    "@types/react": ^18.0.0
+    react: ^18.0.0
+    react-dom: ^18.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
   languageName: unknown
   linkType: soft
 

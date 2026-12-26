@@ -10,3 +10,5 @@
  * directives while still working correctly in the Next.js App Router.
  */
 export * from '../../../packages/ui/src/definitions';
+export { EmptyStateDefinition } from '../../../packages/ui-devx/src/components/EmptyState/definition';
+export { StatusDefinition } from '../../../packages/ui-devx/src/components/Status/definition';
