@@ -126,6 +126,12 @@ the server, for example in the RDS DB parameter group, before upgrading.
 Otherwise startup fails with an error that explains this, and succeeds on a
 retry once the setting is in place.
 
+On PostgreSQL, new stitch requests and entity deletions can interrupt running
+retries. During a rolling upgrade, an older instance may still publish the
+result of an interrupted retry, leaving stale data visible until the next
+stitch request. To avoid this risk, you can stop older catalog instances
+before running the migrations.
+
 During a rolling upgrade, older instances can delay some catalog changes:
 
 - An older instance can handle an entity's deletion without removing it from
