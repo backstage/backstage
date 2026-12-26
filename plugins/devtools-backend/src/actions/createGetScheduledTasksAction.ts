@@ -26,6 +26,11 @@ import {
   TaskApiTasksResponse,
 } from '@backstage/plugin-devtools-common/alpha';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { z as zod } from 'zod/v3';
+import {
+  createScheduledTaskSchema,
+  createScheduledTasksResponseSchema,
+} from './scheduledTaskSchema';
 
 export const createGetScheduledTasksAction = ({
   auth,
@@ -49,6 +54,7 @@ export const createGetScheduledTasksAction = ({
       idempotent: true,
     },
     description: `Returns the scheduled tasks registered by backend plugins, including each task's schedule settings, current state, and last run error.
+Each plugin's response is checked against the expected task format; a plugin that returns an unexpected format is reported in the errors list.
 If no plugin IDs are given, the plugins listed in the "devTools.scheduledTasks.plugins" configuration are queried.
 A failure to reach one plugin is reported in the errors list and does not fail the whole request.
 Requires the "devtools.scheduler.read" permission.`,
@@ -65,37 +71,7 @@ Requires the "devtools.scheduler.read" permission.`,
       output: z =>
         z.object({
           tasks: z
-            .array(
-              z
-                .object({
-                  taskId: z.string().describe('The ID of the task'),
-                  pluginId: z
-                    .string()
-                    .describe('The ID of the plugin that owns the task'),
-                  scope: z
-                    .enum(['global', 'local'])
-                    .describe(
-                      'Whether the task runs on one instance (global) or on every instance (local)',
-                    ),
-                  settings: z
-                    .object({})
-                    .passthrough()
-                    .describe('The schedule settings of the task'),
-                  taskState: z
-                    .object({})
-                    .passthrough()
-                    .nullable()
-                    .describe(
-                      'The run state of the task, such as its status, next start time, and last run error',
-                    ),
-                  workerState: z
-                    .object({})
-                    .passthrough()
-                    .nullable()
-                    .describe('The state of the worker running the task'),
-                })
-                .passthrough(),
-            )
+            .array(createScheduledTaskSchema(z))
             .describe('The scheduled tasks'),
           errors: z
             .array(
@@ -144,10 +120,15 @@ Requires the "devtools.scheduler.read" permission.`,
             if (!response.ok) {
               throw await ResponseError.fromResponse(response);
             }
-            const body = (await response.json()) as {
-              tasks: TaskApiTasksResponse[];
-            };
-            tasks.push(...body.tasks);
+            const parsed = createScheduledTasksResponseSchema(zod).safeParse(
+              await response.json(),
+            );
+            if (!parsed.success) {
+              throw new Error(
+                `Unexpected scheduled tasks response format: ${parsed.error.message}`,
+              );
+            }
+            tasks.push(...parsed.data.tasks);
           } catch (error) {
             errors.push({
               pluginId,

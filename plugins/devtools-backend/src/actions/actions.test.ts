@@ -78,6 +78,24 @@ describe('createDevToolsActions', () => {
   it('returns the config, optionally narrowed to a path', async () => {
     const invoke = setup();
 
+    const validationError = Object.assign(new Error('Config is invalid'), {
+      messages: ['app.title must be a string'],
+    });
+    jest.mocked(devToolsBackendApi.listConfig).mockResolvedValueOnce({
+      config: configInfo.config,
+      error: validationError,
+    } as any);
+    await expect(invoke('get-config')).resolves.toEqual({
+      output: {
+        config: configInfo.config,
+        error: {
+          name: 'Error',
+          message: 'Config is invalid',
+          messages: ['app.title must be a string'],
+        },
+      },
+    });
+
     await expect(invoke('get-config')).resolves.toEqual({
       output: configInfo,
     });
@@ -96,24 +114,36 @@ describe('createDevToolsActions', () => {
   });
 
   it('returns scheduled tasks and per-plugin errors', async () => {
-    fetchSpy.mockImplementation(async url =>
-      String(url).includes('/catalog/')
-        ? new Response(JSON.stringify({ tasks: [catalogTask] }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          })
-        : new Response('nope', { status: 404, statusText: 'Not Found' }),
-    );
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    fetchSpy.mockImplementation(async url => {
+      if (String(url).includes('/catalog/')) {
+        return json({ tasks: [catalogTask] });
+      }
+      if (String(url).includes('/search/')) {
+        return json({ tasks: [{ ...catalogTask, scope: 'everywhere' }] });
+      }
+      return new Response('nope', { status: 404, statusText: 'Not Found' });
+    });
 
-    const result = await setup({ plugins: ['catalog', 'missing'] })(
+    const result = await setup({ plugins: ['catalog', 'search', 'missing'] })(
       'get-scheduled-tasks',
     );
 
     expect(result.output).toEqual({
       tasks: [catalogTask],
-      errors: [
+      errors: expect.arrayContaining([
         { pluginId: 'missing', message: expect.stringContaining('404') },
-      ],
+        {
+          pluginId: 'search',
+          message: expect.stringContaining(
+            'Unexpected scheduled tasks response format',
+          ),
+        },
+      ]),
     });
     expect(fetchSpy).toHaveBeenCalledWith(
       'http://localhost:0/api/catalog/.backstage/scheduler/v1/tasks',

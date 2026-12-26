@@ -66,7 +66,6 @@ Requires the "devtools.config.read" permission.`,
               name: z.string(),
               message: z.string(),
               messages: z.array(z.string()).optional(),
-              stack: z.string().optional(),
             })
             .optional()
             .describe('Present if the configuration failed schema validation'),
@@ -81,7 +80,14 @@ Requires the "devtools.config.read" permission.`,
         throw new NotAllowedError('Unauthorized');
       }
 
-      const { config, error } = await devToolsBackendApi.listConfig();
+      const { config, error: fullError } =
+        await devToolsBackendApi.listConfig();
+      // Leave out the stack trace, clients only need the validation details
+      const error = fullError && {
+        name: fullError.name,
+        message: fullError.message,
+        messages: fullError.messages,
+      };
       if (!input.path) {
         return { output: { config, error } };
       }
