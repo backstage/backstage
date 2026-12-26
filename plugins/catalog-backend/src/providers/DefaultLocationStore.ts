@@ -25,6 +25,7 @@ import {
   DbRefreshStateRow,
   DbSearchRow,
 } from '../database/tables';
+import { retryOnDeadlock } from '../database/util';
 import { getEntityLocationRef } from '../processing/util';
 import {
   EntityProvider,
@@ -484,20 +485,17 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
         action: 'delete',
       });
     }
-    if (exactLocationsToMove.size > 0) {
-      const count = await this.#moveLocations(exactLocationsToMove);
+    // Resolve every source before moving any of them. An explicit file move
+    // takes precedence over a move of its enclosing repository.
+    const moves = await this.#resolveRepositoryMoves(locationPrefixesToMove);
+    for (const [from, to] of exactLocationsToMove) {
+      moves.set(from, to);
+    }
+    if (moves.size) {
+      const count = await this.#moveLocations(moves);
       if (count) {
         this.scmEvents.markEventActionTaken({ count, action: 'move' });
       }
-    }
-    if (locationPrefixesToMove.size > 0) {
-      const count = await this.#moveLocationsByUrlPrefix(
-        locationPrefixesToMove,
-      );
-      this.scmEvents.markEventActionTaken({
-        count,
-        action: 'move',
-      });
     }
   }
 
@@ -578,11 +576,12 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       });
 
     // A new registration can win the unique index race after the lookup.
-    const { moved, removed } = await move().catch(error => {
+    const attempt = () => retryOnDeadlock(move, this.db);
+    const { moved, removed } = await attempt().catch(error => {
       if (!isDatabaseConflictError(error)) {
         throw error;
       }
-      return move();
+      return attempt();
     });
     if (moved.length || removed.length) {
       await this.#applyLocationChanges(moved, removed);
@@ -619,10 +618,10 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
     return matches.length;
   }
 
-  async #moveLocationsByUrlPrefix(
+  async #resolveRepositoryMoves(
     urlPrefixes: Map<string, string>,
-  ): Promise<number> {
-    let count = 0;
+  ): Promise<Map<string, string>> {
+    const moves = new Map<string, string>();
 
     for (const [fromPrefix, toPrefix] of urlPrefixes) {
       if (fromPrefix === toPrefix) {
@@ -640,7 +639,6 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       const matches = await this.#findLocationsByPrefixOrExactMatch([
         fromPrefix,
       ]);
-      const moves = new Map<string, string>();
       for (const { row } of matches) {
         const remainder = row.target
           .slice(fromPrefix.length)
@@ -650,12 +648,9 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
           remainder ? `${toPrefix.replace(/\/+$/, '')}/${remainder}` : toPrefix,
         );
       }
-      if (moves.size) {
-        count += await this.#moveLocations(moves);
-      }
     }
 
-    return count;
+    return moves;
   }
 
   async #deleteLocations(rows: DbLocationsRow[]): Promise<void> {

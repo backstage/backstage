@@ -771,9 +771,10 @@ Gets a location by its registration ID.
 When the catalog handles a `location.moved` or `repository.moved` event from
 source control management (SCM), it updates each affected registration's
 `target` URL in place. The registration keeps its `id` and the same `Location`
-entity reference. If the destination URL is already registered, the catalog
-keeps that registration instead and removes only the redundant source
-registration.
+entity reference. For example, if A moves to B and B moves to C in the same
+batch, both registrations survive at their new URLs. If the destination is
+already registered and isn't moving, the catalog keeps that registration
+and removes only the redundant source registration.
 
 Response type is JSON, on the form
 

@@ -668,26 +668,50 @@ describe.each(databases.eachSupportedId())(
         expect(await store.listLocations()).toEqual([destination]);
       });
 
-      it('moves overlapping targets without dropping a registration', async () => {
-        const { store } = await createLocationStore();
-        const [a, b, c] = ['a', 'b', 'c'].map(
-          name => `https://example.com/${name}.yaml`,
-        );
-        const first = await store.createLocation({ type: 'url', target: a });
-        const second = await store.createLocation({ type: 'url', target: b });
-        await subscriber!.onEvents([
-          { type: 'location.moved', fromUrl: a, toUrl: b },
-          { type: 'location.moved', fromUrl: b, toUrl: c },
-        ]);
-        expect(await store.getLocation(first.id)).toEqual({
-          ...first,
-          target: b,
-        });
-        expect(await store.getLocation(second.id)).toEqual({
-          ...second,
-          target: c,
-        });
-      });
+      it.each([
+        ['location.moved', 'location.moved'],
+        ['repository.moved', 'repository.moved'],
+        ['location.moved', 'repository.moved'],
+        ['repository.moved', 'location.moved'],
+      ] as const)(
+        'preserves both registrations across overlapping %s and %s events',
+        async (firstType, secondType) => {
+          const { store, connection } = await createLocationStore();
+          const [a, b, c] = ['a', 'b', 'c'].map(
+            name => `https://github.com/backstage/${name}`,
+          );
+          const file = (repo: string) => `${repo}/blob/main/catalog-info.yaml`;
+          const first = await store.createLocation({
+            type: 'url',
+            target: file(a),
+          });
+          const second = await store.createLocation({
+            type: 'url',
+            target: file(b),
+          });
+          connection.applyMutation.mockClear();
+          await subscriber!.onEvents([
+            firstType === 'location.moved'
+              ? { type: firstType, fromUrl: file(a), toUrl: file(b) }
+              : { type: firstType, fromUrl: a, toUrl: b },
+            secondType === 'location.moved'
+              ? { type: secondType, fromUrl: file(b), toUrl: file(c) }
+              : { type: secondType, fromUrl: b, toUrl: c },
+          ]);
+          expect(await store.getLocation(first.id)).toEqual({
+            ...first,
+            target: file(b),
+          });
+          expect(await store.getLocation(second.id)).toEqual({
+            ...second,
+            target: file(c),
+          });
+          expect(connection.applyMutation).toHaveBeenCalledTimes(1);
+          const [mutation] = connection.applyMutation.mock.lastCall!;
+          expect(mutation.removed).toEqual([]);
+          expect(mutation.added).toHaveLength(2);
+        },
+      );
 
       it('ignores location.moved for untracked locations', async () => {
         const { store, knex, connection } = await createLocationStore();

@@ -291,9 +291,9 @@ export interface Config {
           /**
            * Update registered URLs in place on `location.moved` and
            * `repository.moved` events, preserving the registration ID and
-           * `Location` entity reference. If the destination URL is already
-           * registered, keep that registration and remove only the redundant
-           * source registration.
+           * `Location` entity reference. If the destination registration is
+           * not moving in the same batch, keep it and remove only the
+           * redundant source registration.
            *
            * @defaultValue true
            */
