@@ -387,10 +387,9 @@ export class GitLabClient {
       }
 
       if (!response.data.group?.groupMembers?.nodes) {
-        this.logger.warn(
+        throw new Error(
           `Couldn't get members for group ${groupPath}. The provided token might not have sufficient permissions`,
         );
-        continue;
       }
 
       for (const userItem of response.data.group.groupMembers.nodes.filter(

@@ -394,17 +394,16 @@ describe('GitLabClient', () => {
       expect(saasMembers.length).toEqual(2);
       expect(saasMembers).toEqual(mock.expectedSaasMember);
     });
-    it('gets all users with token without full permissions', async () => {
+    it('rejects when the membership response omits nodes', async () => {
       const client = new GitLabClient({
         integration: new GitLabIntegration(
           readGitLabIntegrationConfig(new ConfigReader(mock.config_saas)),
         ),
         logger: mockServices.logger.mock(),
       });
-      const saasMembers = (
-        await client.getGroupMembers('', ['DIRECT, DESCENDANTS'])
-      ).items;
-      expect(saasMembers).toEqual([]);
+      await expect(
+        client.getGroupMembers('', ['DIRECT, DESCENDANTS']),
+      ).rejects.toThrow("Couldn't get members");
     });
     it('rejects when GraphQL returns errors', async () => {
       const client = new GitLabClient({
@@ -533,7 +532,7 @@ describe('GitLabClient', () => {
       expect(members.items).toEqual([user]);
     });
 
-    it('gets member IDs with token without full permissions', async () => {
+    it('distinguishes unavailable membership data from an empty group', async () => {
       const client = new GitLabClient({
         integration: new GitLabIntegration(
           readGitLabIntegrationConfig(
@@ -543,11 +542,12 @@ describe('GitLabClient', () => {
         logger: mockServices.logger.mock(),
       });
 
-      const members = await client.getGroupMembers('non-existing-group', [
-        'DIRECT',
-      ]);
-
-      expect(members.items).toEqual([]);
+      await expect(
+        client.getGroupMembers('non-existing-group', ['DIRECT']),
+      ).rejects.toThrow("Couldn't get members for group non-existing-group");
+      await expect(
+        client.getGroupMembers('empty-group', ['DIRECT']),
+      ).resolves.toEqual({ items: [] });
     });
 
     // TODO: is this one really necessary?
