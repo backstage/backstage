@@ -69,10 +69,12 @@ export async function deleteOrphanedEntities(options: {
       .whereIn('entity_id', orphanIds)
       .forUpdate();
 
+    const lockedIds = locked.map(row => row.entity_id);
+
     // Processing locks the originator before replacing its relations. Read
     // them after taking that lock, before the delete cascades to relations.
     const relationQuery = tx('relations')
-      .whereIn('originating_entity_id', orphanIds)
+      .whereIn('originating_entity_id', lockedIds)
       .distinct('originating_entity_id', 'source_entity_ref');
 
     // MySQL's repeatable read would otherwise reuse the pre-lock snapshot.
@@ -86,7 +88,7 @@ export async function deleteOrphanedEntities(options: {
     const deleted = await tx
       .table<DbRefreshStateRow>('refresh_state')
       .delete()
-      .whereIn('entity_id', orphanIds)
+      .whereIn('entity_id', lockedIds)
       .whereNotExists(references =>
         references
           .select(tx.raw('1'))
@@ -101,29 +103,23 @@ export async function deleteOrphanedEntities(options: {
       return { deleted, done: true };
     }
 
-    let deletedIds: Set<string>;
-    if (deleted === orphanIds.length) {
-      deletedIds = new Set(orphanIds);
-    } else {
-      const remaining = await tx<DbRefreshStateRow>('refresh_state')
-        .select('entity_id')
-        .whereIn('entity_id', orphanIds);
-      const remainingIds = new Set(remaining.map(row => row.entity_id));
-      deletedIds = new Set(orphanIds.filter(id => !remainingIds.has(id)));
-    }
-
-    const deletedRefs = new Set(
-      locked
-        .filter(row => deletedIds.has(row.entity_id))
-        .map(row => row.entity_ref),
+    const sparedIds = new Set(
+      deleted === locked.length
+        ? []
+        : await tx<DbRefreshStateRow>('refresh_state')
+            .whereIn('entity_id', lockedIds)
+            .pluck('entity_id'),
     );
     const sources = new Set<string>();
     for (const relation of relations) {
-      if (
-        deletedIds.has(relation.originating_entity_id) &&
-        !deletedRefs.has(relation.source_entity_ref)
-      ) {
+      if (!sparedIds.has(relation.originating_entity_id)) {
         sources.add(relation.source_entity_ref);
+      }
+    }
+    // The deletion trigger already queued the deleted entities themselves.
+    for (const row of locked) {
+      if (!sparedIds.has(row.entity_id)) {
+        sources.delete(row.entity_ref);
       }
     }
     await markForStitching({ knex: tx, entityRefs: sources });

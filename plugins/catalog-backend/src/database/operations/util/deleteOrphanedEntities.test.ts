@@ -139,6 +139,40 @@ describe.each(databases.eachSupportedId())(
     }
 
     if (databaseId.startsWith('MYSQL_')) {
+      it('preserves a reattached orphan and only invalidates sources of deleted relations', async () => {
+        const knex = await createDatabase();
+        await insertEntity(knex, 'A', 'X', 'Y');
+        await insertReference(knex, {
+          source_key: 'P1',
+          target_entity_ref: 'A',
+        });
+        await insertRelation(knex, 'A', 'X');
+        await insertRelation(knex, 'X', 'Y');
+
+        await knex.transaction(
+          async tx => {
+            // Both X and Y look orphaned in this snapshot. A different
+            // connection reattaches X before cleanup takes its locks.
+            await tx('refresh_state_references').select('target_entity_ref');
+            await insertReference(knex, {
+              source_key: 'P1',
+              target_entity_ref: 'X',
+            });
+            await expect(deleteOrphanedEntities({ knex: tx })).resolves.toBe(1);
+          },
+          { isolationLevel: 'repeatable read' },
+        );
+
+        expect(
+          await knex('refresh_state').orderBy('entity_ref').pluck('entity_ref'),
+        ).toEqual(['A', 'X']);
+        // X lost its relation to Y, but A's relation to X is intact.
+        expect(await stitchQueue(knex)).toEqual([
+          { entity_ref: 'X' },
+          { entity_ref: 'Y' },
+        ]);
+      });
+
       it('restitches a source committed after the transaction snapshot', async () => {
         const knex = await createDatabase();
         await insertEntity(knex, 'A', 'X');
