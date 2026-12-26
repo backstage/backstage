@@ -14,30 +14,18 @@
  * limitations under the License.
  */
 
-import Button from '@material-ui/core/Button';
-import { makeStyles } from '@material-ui/core/styles';
-import ArrowBackIosIcon from '@material-ui/icons/ArrowBackIos';
-import ArrowForwardIosIcon from '@material-ui/icons/ArrowForwardIos';
+import { Button, Flex } from '@backstage/ui';
+import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 
 import { useSearch } from '../../context';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { searchReactTranslationRef } from '../../translation';
-
-const useStyles = makeStyles(theme => ({
-  root: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    gap: theme.spacing(2),
-    margin: theme.spacing(2, 0),
-  },
-}));
 
 /**
  * @public
  */
 export const SearchResultPager = () => {
   const { fetchNextPage, fetchPreviousPage } = useSearch();
-  const classes = useStyles();
   const { t } = useTranslationRef(searchReactTranslationRef);
 
   if (!fetchNextPage && !fetchPreviousPage) {
@@ -45,24 +33,28 @@ export const SearchResultPager = () => {
   }
 
   return (
-    <nav aria-label="pagination navigation" className={classes.root}>
-      <Button
-        aria-label="previous page"
-        disabled={!fetchPreviousPage}
-        onClick={fetchPreviousPage}
-        startIcon={<ArrowBackIosIcon />}
-      >
-        {t('searchResultPager.previous')}
-      </Button>
+    <nav aria-label="pagination navigation">
+      <Flex justify="between" gap="4" my="4">
+        <Button
+          variant="tertiary"
+          aria-label="previous page"
+          isDisabled={!fetchPreviousPage}
+          onPress={fetchPreviousPage}
+          iconStart={<RiArrowLeftSLine />}
+        >
+          {t('searchResultPager.previous')}
+        </Button>
 
-      <Button
-        aria-label="next page"
-        disabled={!fetchNextPage}
-        onClick={fetchNextPage}
-        endIcon={<ArrowForwardIosIcon />}
-      >
-        {t('searchResultPager.next')}
-      </Button>
+        <Button
+          variant="tertiary"
+          aria-label="next page"
+          isDisabled={!fetchNextPage}
+          onPress={fetchNextPage}
+          iconEnd={<RiArrowRightSLine />}
+        >
+          {t('searchResultPager.next')}
+        </Button>
+      </Flex>
     </nav>
   );
 };

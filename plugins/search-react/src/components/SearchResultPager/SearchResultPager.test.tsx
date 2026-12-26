@@ -53,4 +53,28 @@ describe('SearchResultPager', () => {
 
     expect(fetchNextPage).toHaveBeenCalled();
   });
+
+  it('disables previous on the first page', async () => {
+    (useSearch as jest.Mock).mockReturnValue({
+      result: { loading: false, value: [] },
+      fetchNextPage: jest.fn(),
+    });
+
+    const { getByLabelText } = await renderInTestApp(<SearchResultPager />);
+
+    expect(getByLabelText('previous page')).toBeDisabled();
+    expect(getByLabelText('next page')).toBeEnabled();
+  });
+
+  it('disables next on the last page', async () => {
+    (useSearch as jest.Mock).mockReturnValue({
+      result: { loading: false, value: [] },
+      fetchPreviousPage: jest.fn(),
+    });
+
+    const { getByLabelText } = await renderInTestApp(<SearchResultPager />);
+
+    expect(getByLabelText('previous page')).toBeEnabled();
+    expect(getByLabelText('next page')).toBeDisabled();
+  });
 });
