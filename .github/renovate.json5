@@ -15,6 +15,13 @@
     // These need to stay pinned to match the React/Node versions we support
     '@types/react',
     '@types/node',
+    // Pinned to exact versions that must match @microsoft/api-documenter's
+    // internal dependencies, with a vendored MarkdownDocumenter copy that
+    // must be regenerated on every bump, see
+    // packages/cli-module-report-api/scripts/sync-api-documenter-vendor.mts
+    '@microsoft/api-documenter',
+    '@microsoft/api-extractor-model',
+    '@rushstack/node-core-library',
   ],
   packageRules: [
     {

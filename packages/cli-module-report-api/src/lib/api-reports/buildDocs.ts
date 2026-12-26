@@ -35,7 +35,7 @@ import {
 import {
   IMarkdownDocumenterOptions,
   MarkdownDocumenter,
-} from '@microsoft/api-documenter/lib/documenters/MarkdownDocumenter';
+} from './vendor/MarkdownDocumenter';
 import { DocTable } from '@microsoft/api-documenter/lib/nodes/DocTable';
 import { DocTableRow } from '@microsoft/api-documenter/lib/nodes/DocTableRow';
 import { DocHeading } from '@microsoft/api-documenter/lib/nodes/DocHeading';
@@ -496,7 +496,7 @@ export async function buildDocs({
     }
   }
 
-  class CustomMarkdownDocumenter extends (MarkdownDocumenter as any) {
+  class CustomMarkdownDocumenter extends MarkdownDocumenter {
     constructor(options: IMarkdownDocumenterOptions) {
       super(options);
 
@@ -533,7 +533,7 @@ export async function buildDocs({
       this._markdownEmitter = new CustomCustomMarkdownEmitter(newModel);
     }
 
-    private _getFilenameForApiItem(apiItem: ApiItem): string {
+    _getFilenameForApiItem(apiItem: ApiItem): string {
       let filename: string = super._getFilenameForApiItem(apiItem);
 
       if (filename !== 'index.md') {
