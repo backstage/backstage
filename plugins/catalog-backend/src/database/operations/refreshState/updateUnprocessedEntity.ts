@@ -30,8 +30,13 @@ export async function updateUnprocessedEntity(options: {
   entityRef?: string;
   hash: string;
   locationKey?: string;
+  /**
+   * Replace this location key, in addition to accepting a matching one. Used
+   * when the source that already emits the entity moves it to a new location.
+   */
+  replacedLocationKey?: string;
 }): Promise<boolean> {
-  const { tx, entity, hash, locationKey } = options;
+  const { tx, entity, hash, locationKey, replacedLocationKey } = options;
 
   const entityRef = options.entityRef ?? stringifyEntityRef(entity);
   const serializedEntity = JSON.stringify(entity);
@@ -49,6 +54,16 @@ export async function updateUnprocessedEntity(options: {
     })
     .where('entity_ref', entityRef)
     .andWhere(inner => {
+      if (replacedLocationKey !== undefined) {
+        // An earlier write in the same batch may already have moved it, or
+        // cleared its key, which anyone may claim as usual
+        return inner
+          .whereIn('location_key', [
+            replacedLocationKey,
+            ...(locationKey ? [locationKey] : []),
+          ])
+          .orWhereNull('location_key');
+      }
       if (!locationKey) {
         return inner.whereNull('location_key');
       }

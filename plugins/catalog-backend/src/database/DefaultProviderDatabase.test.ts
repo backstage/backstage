@@ -631,8 +631,9 @@ describe.each(databases.eachSupportedId())(
       it('should update the location key during full replace', async () => {
         const { knex, db } = await createDatabase();
         await createLocations(knex, ['location:default/removed']);
+        const replacedId = uuid();
         await insertRefreshStateRow(knex, {
-          entity_id: uuid(),
+          entity_id: replacedId,
           entity_ref: 'location:default/replaced',
           unprocessed_entity: '{}',
           processed_entity: '{}',
@@ -675,6 +676,8 @@ describe.each(databases.eachSupportedId())(
         ).select();
         expect(currentRefreshState).toEqual([
           expect.objectContaining({
+            // Moved in place, rather than removed and added
+            entity_id: replacedId,
             entity_ref: 'location:default/replaced',
             location_key: 'file:///tmp/foobar',
           }),
@@ -689,6 +692,126 @@ describe.each(databases.eachSupportedId())(
             target_entity_ref: 'location:default/replaced',
           }),
         ]);
+      });
+
+      it.each(['full', 'delta'] as const)(
+        'keeps the winning reference for repeated entities in a %s mutation',
+        async type => {
+          const { knex, db } = await createDatabase();
+          const sourceKey = 'my-provider';
+          const cases = [
+            { name: 'same', keys: ['url:new', 'url:new'] },
+            { name: 'different', keys: ['url:new', 'url:other'] },
+            { name: 'key-first', keys: ['url:new', undefined] },
+            { name: 'key-last', keys: [undefined, 'url:new'] },
+          ];
+          const items = cases.flatMap(({ name, keys }) =>
+            keys.map(locationKey => ({
+              entity: {
+                apiVersion: '1.0.0',
+                kind: 'Component',
+                metadata: { name },
+              },
+              locationKey,
+            })),
+          );
+          for (const { name } of cases) {
+            const ref = `component:default/${name}`;
+            await insertRefreshStateRow(knex, {
+              entity_id: name,
+              entity_ref: ref,
+              unprocessed_entity: '{}',
+              errors: '[]',
+              next_update_at: '2021-04-01 13:37:00',
+              last_discovery_at: '2021-04-01 13:37:00',
+              location_key: 'url:old',
+            });
+            await insertRefRow(knex, {
+              source_key: sourceKey,
+              target_entity_ref: ref,
+            });
+          }
+
+          await db.transaction(tx =>
+            db.replaceUnprocessedEntities(
+              tx,
+              type === 'full'
+                ? { sourceKey, type, items }
+                : { sourceKey, type, added: items, removed: [] },
+            ),
+          );
+
+          const rows = await knex<DbRefreshStateRow>('refresh_state').select(
+            'entity_ref',
+            'entity_id',
+            'location_key',
+          );
+          const refs = await knex<DbRefreshStateReferencesRow>(
+            'refresh_state_references',
+          )
+            .where({ source_key: sourceKey })
+            .pluck('target_entity_ref');
+          expect(refs.sort()).toEqual(
+            cases.map(({ name }) => `component:default/${name}`).sort(),
+          );
+          for (const { name, keys } of cases) {
+            const row = rows.find(
+              r => r.entity_ref === `component:default/${name}`,
+            );
+            expect(row?.location_key).toBe('url:new');
+            // Dropping the key still goes through removal and re-creation.
+            expect(row?.entity_id === name).toBe(!keys.includes(undefined));
+          }
+        },
+      );
+
+      it('should not move entities that another provider emits', async () => {
+        const { knex, db } = await createDatabase();
+        await insertRefreshStateRow(knex, {
+          entity_id: 'theirs',
+          entity_ref: 'component:default/taken',
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: '2021-04-01 13:37:00',
+          last_discovery_at: '2021-04-01 13:37:00',
+          location_key: 'url:theirs',
+        });
+        await insertRefRow(knex, {
+          source_key: 'other-provider',
+          target_entity_ref: 'component:default/taken',
+        });
+
+        const entity = {
+          apiVersion: '1.0.0',
+          kind: 'Component',
+          metadata: { name: 'taken' },
+        } as Entity;
+        for (const mutation of [
+          {
+            type: 'delta' as const,
+            added: [{ entity, locationKey: 'url:mine' }],
+            removed: [],
+          },
+          {
+            type: 'full' as const,
+            items: [{ entity, locationKey: 'url:mine' }],
+          },
+        ]) {
+          await db.transaction(tx =>
+            db.replaceUnprocessedEntities(tx, {
+              sourceKey: 'my-provider',
+              ...mutation,
+            }),
+          );
+          await expect(
+            knex<DbRefreshStateRow>('refresh_state').select(
+              'entity_id',
+              'location_key',
+            ),
+          ).resolves.toEqual([
+            { entity_id: 'theirs', location_key: 'url:theirs' },
+          ]);
+        }
       });
 
       it('should support replacing modified entities during a full update', async () => {
@@ -1128,6 +1251,13 @@ describe.each(databases.eachSupportedId())(
             location_key: 'new', // managed to update only the location key
           },
         ]);
+
+        // The entity moved in place, rather than being removed and added
+        await expect(
+          knex<DbRefreshStateRow>('refresh_state')
+            .where({ entity_ref: stringifyEntityRef(entity6) })
+            .first(),
+        ).resolves.toEqual(expect.objectContaining({ entity_id: 'id6' }));
       });
 
       it('can handle large deltas without exploding', async () => {

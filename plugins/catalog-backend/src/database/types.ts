@@ -44,11 +44,13 @@ export type UpdateProcessedEntityOptions = {
 
 export type UpdateEntityCacheOptions = {
   id: string;
+  locationKey?: string;
   state?: JsonObject;
 };
 
 export type UpdateProcessedEntityErrorsOptions = {
   id: string;
+  locationKey?: string;
   errors?: string;
   resultHash: string;
 };
@@ -151,7 +153,7 @@ export interface ProcessingDatabase {
   ): Promise<{ relationsChange: SyncRelationsResult }>;
 
   /**
-   * Updates the cache associated with an entity.
+   * Updates the cache only if the entity's location key has not changed.
    */
   updateEntityCache(
     txOpaque: Transaction,
@@ -159,7 +161,7 @@ export interface ProcessingDatabase {
   ): Promise<void>;
 
   /**
-   * Updates only the errors of a processed entity
+   * Updates errors and the result hash only if the location key has not changed.
    */
   updateProcessedEntityErrors(
     txOpaque: Transaction,

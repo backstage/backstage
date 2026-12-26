@@ -1,0 +1,1 @@
+Fixed entities being deleted and created again when a registered location is updated to point at a new URL. They now move in place and keep their IDs

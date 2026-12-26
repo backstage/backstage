@@ -35,9 +35,11 @@ import {
   RefreshStateItem,
   Transaction,
   UpdateEntityCacheOptions,
+  UpdateProcessedEntityErrorsOptions,
   UpdateProcessedEntityOptions,
 } from './types';
 import { checkLocationKeyConflict } from './operations/refreshState/checkLocationKeyConflict';
+import { isEmittedBySource } from './operations/refreshState/isEmittedBySource';
 import { insertUnprocessedEntity } from './operations/refreshState/insertUnprocessedEntity';
 import { updateUnprocessedEntity } from './operations/refreshState/updateUnprocessedEntity';
 import { generateStableHash, generateTargetKey, whereInArray } from './util';
@@ -157,29 +159,38 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
   async updateProcessedEntityErrors(
     txOpaque: Transaction,
-    options: UpdateProcessedEntityOptions,
+    options: UpdateProcessedEntityErrorsOptions,
   ): Promise<void> {
-    const tx = txOpaque as Knex.Transaction;
-    const { id, errors, resultHash } = options;
-
-    await tx<DbRefreshStateRow>('refresh_state')
-      .update({
-        errors,
-        result_hash: resultHash,
-      })
-      .where('entity_id', id);
+    await this.updateProcessingState(txOpaque, options, {
+      errors: options.errors,
+      result_hash: options.resultHash,
+    });
   }
 
   async updateEntityCache(
     txOpaque: Transaction,
     options: UpdateEntityCacheOptions,
   ): Promise<void> {
-    const tx = txOpaque as Knex.Transaction;
-    const { id, state } = options;
+    await this.updateProcessingState(txOpaque, options, {
+      cache: JSON.stringify(options.state ?? {}),
+    });
+  }
 
-    await tx<DbRefreshStateRow>('refresh_state')
-      .update({ cache: JSON.stringify(state ?? {}) })
-      .where('entity_id', id);
+  private async updateProcessingState(
+    txOpaque: Transaction,
+    { id, locationKey }: { id: string; locationKey?: string },
+    changes: Partial<DbRefreshStateRow>,
+  ): Promise<void> {
+    const tx = txOpaque as Knex.Transaction;
+    const updated = await tx<DbRefreshStateRow>('refresh_state')
+      .where('entity_id', id)
+      .where('location_key', locationKey ?? null)
+      .update(changes);
+    if (updated === 0) {
+      throw new ConflictError(
+        `Conflicting write of processing result for ${id} with location key '${locationKey}'`,
+      );
+    }
   }
 
   async getProcessableEntities(
@@ -336,7 +347,18 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     const tx = txOpaque as Knex.Transaction;
 
     // Keeps track of the entities that we end up inserting to update refresh_state_references afterwards
-    const stateReferences = new Array<string>();
+    const stateReferences = new Set<string>();
+
+    // Only move a child if all occurrences agree on its new key.
+    const moveKeys = new Map<string, string | undefined>();
+    for (const { entity, locationKey } of options.entities) {
+      const entityRef = stringifyEntityRef(entity);
+      if (!moveKeys.has(entityRef)) {
+        moveKeys.set(entityRef, locationKey);
+      } else if (moveKeys.get(entityRef) !== locationKey) {
+        moveKeys.set(entityRef, undefined);
+      }
+    }
 
     // Upsert all of the unprocessed entities into the refresh_state table, by
     // their entity ref.
@@ -351,7 +373,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         locationKey,
       });
       if (updated) {
-        stateReferences.push(entityRef);
+        stateReferences.add(entityRef);
         continue;
       }
 
@@ -363,7 +385,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         logger: this.options.logger,
       });
       if (inserted) {
-        stateReferences.push(entityRef);
+        stateReferences.add(entityRef);
         continue;
       }
 
@@ -375,6 +397,34 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         entityRef,
         locationKey,
       });
+      if (
+        conflictingKey &&
+        locationKey &&
+        moveKeys.get(entityRef) === locationKey &&
+        (await isEmittedBySource({
+          tx,
+          sourceEntityRef: options.sourceEntityRef,
+          entityRef,
+        }))
+      ) {
+        // The source that already emits this entity now emits it from a new
+        // location, for example after its registration was moved. It owned
+        // the entity before and still does, so it may replace the key.
+        const replaced = await updateUnprocessedEntity({
+          tx,
+          entity,
+          hash,
+          locationKey,
+          replacedLocationKey: conflictingKey,
+        });
+        if (replaced) {
+          this.options.logger.info(
+            `Moved entityRef ${entityRef} from ${conflictingKey} to ${locationKey}, since both were emitted by ${options.sourceEntityRef}`,
+          );
+          stateReferences.add(entityRef);
+          continue;
+        }
+      }
       if (conflictingKey) {
         this.options.logger.warn(
           `Detected conflicting entityRef ${entityRef} already referenced by ${conflictingKey} and now also ${locationKey}`,
@@ -395,16 +445,17 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       }
     }
 
+    const targets = [...stateReferences];
     // Lastly, replace refresh state references for the originating entity and any successfully added entities
     await tx<DbRefreshStateReferencesRow>('refresh_state_references')
       // Remove all existing references from the originating entity
       .where({ source_entity_ref: options.sourceEntityRef })
       // And remove any existing references to entities that we're inserting new references for
-      .orWhereIn('target_entity_ref', stateReferences)
+      .orWhereIn('target_entity_ref', targets)
       .delete();
     await tx.batchInsert(
       'refresh_state_references',
-      stateReferences.map(entityRef => ({
+      targets.map(entityRef => ({
         source_entity_ref: options.sourceEntityRef,
         target_entity_ref: entityRef,
       })),

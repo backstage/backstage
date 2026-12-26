@@ -1296,6 +1296,70 @@ describe('Catalog Backend Integration', () => {
     });
   });
 
+  it('should move provided and processed entities when their source emits them from a new location', async () => {
+    const annotations = {
+      'backstage.io/managed-by-location': 'url:.',
+      'backstage.io/managed-by-origin-location': 'url:.',
+    };
+    const location = (target: string) => ({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: { name: 'location', annotations },
+      spec: { target },
+      locationKey: `url:${target}`,
+    });
+    const child = (target: string) => ({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: { name: 'child', annotations },
+      spec: { target },
+    });
+
+    const harness = await TestHarness.create({
+      db: await databases.init('SQLITE_3'),
+      async processEntity(entity, loc, emit) {
+        if (entity.metadata.name === 'location') {
+          const target = entity.spec!.target as string;
+          emit(
+            processingResult.entity(loc, child(target), {
+              locationKey: `url:${target}`,
+            }),
+          );
+        }
+        return entity;
+      },
+    });
+
+    await harness.setInputEntities([location('old')]);
+    await expect(harness.process()).resolves.toEqual({});
+    const before = await harness.getOutputEntities();
+
+    // The provider moves the location, and the location then emits its child
+    // from the new place, so both get new location keys
+    await harness.setInputEntities([location('new')]);
+    await expect(harness.process()).resolves.toEqual({});
+
+    // Both moved in place, rather than being deleted and created again
+    const output = await harness.getOutputEntities();
+    for (const ref of [
+      'component:default/location',
+      'component:default/child',
+    ]) {
+      expect(output[ref].spec).toEqual({ target: 'new' });
+      expect(output[ref].metadata.uid).toBe(before[ref].metadata.uid);
+    }
+    await expect(harness.getRefreshState()).resolves.toEqual(
+      expect.objectContaining({
+        'component:default/location': expect.objectContaining({
+          locationKey: 'url:new',
+        }),
+        'component:default/child': expect.objectContaining({
+          locationKey: 'url:new',
+        }),
+      }),
+    );
+  });
+
   it('should resolve handle location key conflicts across processed and provided entities', async () => {
     const baseEntity = {
       apiVersion: 'backstage.io/v1alpha1',

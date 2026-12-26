@@ -239,6 +239,7 @@ describe('DefaultCatalogProcessingEngine', () => {
             id: '1',
             unprocessedEntity: entity,
             resultHash: 'old-result-hash',
+            locationKey: 'url:test',
             state: {},
             nextUpdateAt: DateTime.now(),
           },
@@ -252,7 +253,11 @@ describe('DefaultCatalogProcessingEngine', () => {
       expect(db.updateProcessedEntityErrors).toHaveBeenNthCalledWith(
         1,
         tx1,
-        expect.objectContaining({ id: '1', resultHash: 'new-result-hash' }),
+        expect.objectContaining({
+          id: '1',
+          locationKey: 'url:test',
+          resultHash: 'new-result-hash',
+        }),
       );
       expect(mockMarkForStitching).toHaveBeenNthCalledWith(1, {
         knex: tx1,
@@ -437,7 +442,13 @@ describe('DefaultCatalogProcessingEngine', () => {
     db.getProcessableEntities
       .mockReset()
       .mockResolvedValueOnce({
-        items: [{ ...refreshState, state: { something: 'different' } }],
+        items: [
+          {
+            ...refreshState,
+            locationKey: 'url:test',
+            state: { something: 'different' },
+          },
+        ],
       })
       .mockResolvedValue({ items: [] });
 
@@ -452,6 +463,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     });
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
       id: '',
+      locationKey: 'url:test',
       state: { ttl: 5 },
     });
     await engine.stop();
@@ -469,6 +481,7 @@ describe('DefaultCatalogProcessingEngine', () => {
       entityRef: '',
       unprocessedEntity: entity,
       resultHash: 'the matching hash',
+      locationKey: 'url:test',
       state: { some: 'value', ttl: 1 },
       nextUpdateAt: DateTime.now(),
       lastDiscoveryAt: DateTime.now(),
@@ -512,6 +525,7 @@ describe('DefaultCatalogProcessingEngine', () => {
 
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
       id: '',
+      locationKey: 'url:test',
       state: { some: 'value', ttl: 0 },
     });
 
@@ -534,6 +548,7 @@ describe('DefaultCatalogProcessingEngine', () => {
 
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
       id: '',
+      locationKey: 'url:test',
       state: {},
     });
 
