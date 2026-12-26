@@ -255,7 +255,9 @@ auth:
 
 The client ID must be unique and must not be a URL. When configuring the client, use `<backend-url>/api/auth/v1/authorize` as the authorization URL and `<backend-url>/api/auth/v1/token` as the token URL. Prefer CIMD for clients that support it, and use pre-registered clients for those that don't.
 
-All static clients must use PKCE, including clients with a secret. Configure the client to send a fresh PKCE challenge with each authorization request and the matching verifier when exchanging the code. The `S256` challenge method is required for all clients, including CIMD clients. The `plain` method is not supported.
+All static clients must use PKCE by default, including clients with a secret. Configure the client to send a fresh PKCE challenge with each authorization request and the matching verifier when exchanging the code. The `S256` challenge method is required for all clients, including CIMD clients. The `plain` method is not supported.
+
+Some integrations can't send a PKCE challenge. For a client with a `clientSecret`, you can set `requirePkce: false` to make PKCE optional. Without PKCE, a stolen authorization code is protected only by the client secret and the exact redirect URI, so only use this when the integration doesn't support PKCE. A challenge that the client does send is still verified and must use `S256`. Public clients without a secret can't disable PKCE.
 
 Static clients use the same scopes as CIMD clients: `openid`, and `offline_access` when refresh tokens are enabled.
 
