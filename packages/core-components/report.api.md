@@ -286,6 +286,9 @@ export const coreComponentsTranslationRef: TranslationRef<
     readonly 'logViewer.searchField.placeholder': 'Search';
     readonly 'logViewer.downloadBtn.tooltip': 'Download logs';
     readonly 'logViewer.copyBtn.tooltip': 'Copy logs to clipboard';
+    readonly 'logViewer.previousResultBtn.tooltip': 'Previous search result';
+    readonly 'logViewer.nextResultBtn.tooltip': 'Next search result';
+    readonly 'logViewer.filterBtn.tooltip': 'Toggle filter';
   }
 >;
 
