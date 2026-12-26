@@ -5,6 +5,9 @@ remain null until a changed publication. Deletions are tracked as tombstones
 (see below). On PostgreSQL, writes from older instances during a rolling upgrade
 get generations too; on MySQL and SQLite they are untracked. See [upgrade guidance](https://github.com/backstage/backstage/blob/master/plugins/catalog-backend/README.md#upgrading-large-installations).
 
+On PostgreSQL the slot read waits for any pending update before comparing
+hashes. Otherwise a reclaimed stitch could see the old hash, settle as
+unchanged, and leave a late publication with no follow-up work.
 The existing hash check skips unchanged output in ordinary operation. Overlapping
 attempts may still publish identical content with distinct generations. Consumers
 must tolerate repeated content and gaps: rows retain only their latest generation,

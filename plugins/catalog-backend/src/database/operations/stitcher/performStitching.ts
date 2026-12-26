@@ -115,6 +115,12 @@ export async function performStitching(options: {
         .crossJoin(knex.raw('incoming_references')),
       knex<DbFinalEntitiesRow>('final_entities')
         .where('entity_ref', entityRef)
+        // A previous claimant may have passed its ownership check but not
+        // committed yet. Wait for its update before comparing hashes. This
+        // autocommit lock is released before taking any publication locks.
+        .modify(qb => {
+          if (knex.client.config.client === 'pg') qb.forShare();
+        })
         .select({
           slotId: 'entity_id',
           previousHash: 'hash',

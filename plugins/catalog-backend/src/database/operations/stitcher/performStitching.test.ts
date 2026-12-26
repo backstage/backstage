@@ -751,6 +751,64 @@ describe.each(databases.eachSupportedId())(
       });
     }
     if (databaseId.startsWith('POSTGRES')) {
+      it('waits for a superseded publication before deciding nothing changed', async () => {
+        const knex = await databases.init(databaseId);
+        await applyDatabaseMigrations(knex);
+        const logger = mockServices.logger.mock();
+        const entityRef = 'k:ns/n';
+        await knex('refresh_state').insert({
+          entity_id: 'my-id',
+          entity_ref: entityRef,
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: knex.fn.now(),
+          last_discovery_at: knex.fn.now(),
+        });
+        const claim = async (description: string) => {
+          await knex.transaction(async tx => {
+            await tx('refresh_state').update({
+              processed_entity: JSON.stringify({
+                apiVersion: 'a',
+                kind: 'k',
+                metadata: { name: 'n', namespace: 'ns', description },
+              }),
+            });
+            await markForStitching({ knex: tx, entityRefs: [entityRef] });
+          });
+          const [item] = await getDeferredStitchableEntities({
+            knex,
+            batchSize: 1,
+            stitchTimeout: { seconds: 0 },
+          });
+          return { knex, logger, ...item };
+        };
+        await performStitching(await claim('original'));
+
+        // Pause after the ownership check, with the updated slot still uncommitted.
+        const gate = await knex.transaction();
+        let first: Promise<string> | undefined;
+        let second: Promise<string> | undefined;
+        try {
+          await gate('catalog_generation_counter').forUpdate().first();
+          first = performStitching(await claim('intermediate'));
+          await waitForLockWait(knex, databaseId);
+          second = performStitching(await claim('original'));
+          await expectStillWaiting(second, knex, databaseId);
+          await gate.commit();
+          await expect(first).resolves.toBe('changed');
+          await expect(second).resolves.toBe('changed');
+        } finally {
+          if (!gate.isCompleted()) await gate.rollback();
+          await Promise.allSettled([first, second]);
+        }
+        const row = await knex('final_entities').first();
+        expect(JSON.parse(row.final_entity).metadata.description).toBe(
+          'original',
+        );
+        expect(String(row.generation)).toBe('3');
+        expect(await knex('stitch_queue')).toEqual([]);
+      });
+
       it('rolls back body, search, and counter when generation assignment fails', async () => {
         const knex = await databases.init(databaseId);
         await applyDatabaseMigrations(knex);
