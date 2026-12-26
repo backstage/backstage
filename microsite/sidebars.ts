@@ -942,6 +942,7 @@ export default {
             'tutorials/yarn-migration',
             'tutorials/auth-service-migration',
             'tutorials/jsx-transform-migration',
+            'tutorials/http-router-handle-migration',
           ],
         ),
       ],

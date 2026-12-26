@@ -97,7 +97,11 @@ export default createBackendPlugin({
         httpAuth: coreServices.httpAuth,
       },
       async init({ config, logger, httpRouter, auth, httpAuth }) {
-        httpRouter.use(await createRouter({ config, logger, auth, httpAuth }));
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({ config, logger, auth, httpAuth }),
+          ),
+        );
 
         // highlight-add-start
         httpRouter.addAuthPolicy({

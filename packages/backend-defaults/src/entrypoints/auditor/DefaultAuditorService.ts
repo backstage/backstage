@@ -26,7 +26,31 @@ import type {
 } from '@backstage/backend-plugin-api';
 import { ForwardedError } from '@backstage/errors';
 import type { JsonObject } from '@backstage/types';
-import type { Request } from 'express';
+import type { IncomingMessage } from 'node:http';
+
+// Express adds ip, hostname and originalUrl to requests, taking the
+// `trust proxy` setting into account. They are used when present, until the
+// framework resolves client details itself.
+type MaybeExpressRequest = IncomingMessage & {
+  ip?: string;
+  hostname?: string;
+  originalUrl?: string;
+};
+
+function getRequestActorDetails(request?: MaybeExpressRequest) {
+  if (!request) {
+    return { ip: undefined, hostname: undefined, userAgent: undefined };
+  }
+  return {
+    ip: request.ip ?? request.socket?.remoteAddress,
+    hostname: request.hostname ?? request.headers.host?.replace(/:\d+$/, ''),
+    userAgent: request.headers['user-agent'],
+  };
+}
+
+function getOriginalUrl(request: MaybeExpressRequest): string {
+  return request.originalUrl ?? request.url ?? '';
+}
 
 /** @public */
 export type AuditorEventActorDetails = {
@@ -67,7 +91,7 @@ export type AuditorEventOptions<TMeta extends JsonObject> = {
   severityLevel?: AuditorServiceEventSeverityLevel;
 
   /** (Optional) The associated HTTP request, if applicable. */
-  request?: Request<any, any, any, any, any>;
+  request?: IncomingMessage;
 
   /** (Optional) Additional metadata relevant to the event, structured as a JSON object. */
   meta?: TMeta;
@@ -163,14 +187,12 @@ export class DefaultAuditorService implements AuditorService {
       severityLevel,
       actor: {
         actorId: await this.getActorId(request),
-        ip: request?.ip,
-        hostname: request?.hostname,
-        userAgent: request?.get('user-agent'),
+        ...getRequestActorDetails(request),
       },
       request: request
         ? {
-            url: request?.originalUrl,
-            method: request?.method,
+            url: getOriginalUrl(request),
+            method: request.method ?? '',
           }
         : undefined,
       meta: Object.keys(meta ?? {}).length === 0 ? undefined : meta,
@@ -204,7 +226,7 @@ export class DefaultAuditorService implements AuditorService {
   }
 
   private async getActorId(
-    request?: Request<any, any, any, any, any>,
+    request?: IncomingMessage,
   ): Promise<string | undefined> {
     let credentials: BackstageCredentials =
       await this.auth.getOwnServiceCredentials();

@@ -28,6 +28,7 @@ import { migrateBackendTasks } from '../database/migrateBackendTasks';
 import { PluginTaskSchedulerImpl } from './PluginTaskSchedulerImpl';
 import { PluginTaskSchedulerJanitor } from './PluginTaskSchedulerJanitor';
 import { MetricsService } from '@backstage/backend-plugin-api/alpha';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 
 /**
  * Default implementation of the task scheduler service.
@@ -73,7 +74,7 @@ export class DefaultSchedulerService {
       options.rootLifecycle,
     );
 
-    options.httpRouter.use(scheduler.getRouter());
+    options.httpRouter.handle(createExpressHandler(scheduler.getRouter()));
 
     return scheduler;
   }

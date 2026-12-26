@@ -19,6 +19,14 @@ import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import { createRequest, createResponse } from 'node-mocks-http';
 import { AuthenticationError } from '@backstage/errors';
 
+function getSetCookies(response: { getHeader(name: string): unknown }) {
+  const header = response.getHeader('set-cookie');
+  if (header === undefined) {
+    return [];
+  }
+  return Array.isArray(header) ? header : [String(header)];
+}
+
 function limitedUserCredentials(userEntityRef: string, expiresAt: Date) {
   return {
     ...mockCredentials.user(userEntityRef),
@@ -123,15 +131,17 @@ describe('DefaultHttpAuthService issueUserCookie', () => {
               new Date(Date.now() + 60 * 60 * 1000),
             ),
     });
-    const cookieSpy = jest.spyOn(response, 'cookie');
-
     const { expiresAt } = await httpAuthService.issueUserCookie(response);
 
-    expect(cookieSpy).toHaveBeenCalledWith(
-      'backstage-auth',
-      'limited-token-for-user:default/attacker-b',
-      expect.objectContaining({ expires: expect.any(Date) }),
+    const [cookie, ...rest] = getSetCookies(response);
+    expect(rest).toEqual([]);
+    expect(cookie).toMatch(
+      /^backstage-auth=limited-token-for-user%3Adefault%2Fattacker-b; /,
     );
+    expect(cookie).toContain('; Path=/;');
+    expect(cookie).toContain('; Expires=');
+    expect(cookie).toContain('; HttpOnly');
+    expect(cookie).toContain('; Priority=High');
     expect(auth.getLimitedUserToken).toHaveBeenCalledWith(
       mockCredentials.user('user:default/attacker-b'),
     );
@@ -148,11 +158,9 @@ describe('DefaultHttpAuthService issueUserCookie', () => {
           ? mockCredentials.user('user:default/victim-a')
           : limitedUserCredentials('user:default/victim-a', expiresAt),
     });
-    const cookieSpy = jest.spyOn(response, 'cookie');
-
     const result = await httpAuthService.issueUserCookie(response);
 
-    expect(cookieSpy).not.toHaveBeenCalled();
+    expect(getSetCookies(response)).toEqual([]);
     expect(auth.getLimitedUserToken).not.toHaveBeenCalled();
     expect(result).toEqual({ expiresAt });
   });
@@ -169,11 +177,9 @@ describe('DefaultHttpAuthService issueUserCookie', () => {
               new Date(Date.now() + 2 * 60 * 1000),
             ),
     });
-    const cookieSpy = jest.spyOn(response, 'cookie');
-
     await httpAuthService.issueUserCookie(response);
 
-    expect(cookieSpy).toHaveBeenCalled();
+    expect(getSetCookies(response)).toHaveLength(1);
     expect(auth.getLimitedUserToken).toHaveBeenCalled();
   });
 
@@ -188,15 +194,33 @@ describe('DefaultHttpAuthService issueUserCookie', () => {
         throw new AuthenticationError('invalid token');
       },
     });
-    const cookieSpy = jest.spyOn(response, 'cookie');
-
     await httpAuthService.issueUserCookie(response);
 
-    expect(cookieSpy).toHaveBeenCalledWith(
-      'backstage-auth',
-      'limited-token-for-user:default/attacker-b',
-      expect.anything(),
-    );
+    expect(getSetCookies(response)).toEqual([
+      expect.stringMatching(
+        /^backstage-auth=limited-token-for-user%3Adefault%2Fattacker-b; /,
+      ),
+    ]);
     expect(auth.getLimitedUserToken).toHaveBeenCalled();
+  });
+
+  it('clears the cookie without replacing other cookies on the response', async () => {
+    const { httpAuthService, response } = setup({
+      bearerToken: 'token-b',
+      authenticate: () => mockCredentials.user('user:default/b'),
+    });
+    response.appendHeader('Set-Cookie', 'other=value; Path=/');
+
+    const result = await httpAuthService.issueUserCookie(response, {
+      credentials: mockCredentials.none(),
+    });
+
+    expect(getSetCookies(response)).toEqual([
+      'other=value; Path=/',
+      expect.stringMatching(
+        /^backstage-auth=; .*Path=\/;.*Expires=Thu, 01 Jan 1970 00:00:00 GMT/,
+      ),
+    ]);
+    expect(result.expiresAt).toBeInstanceOf(Date);
   });
 });

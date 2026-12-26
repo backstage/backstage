@@ -63,6 +63,7 @@
     "test": "backstage-cli package test"
   },
   "dependencies": {
+    "@backstage/backend-adapter-express-v4": "workspace:^",
     "@backstage/backend-openapi-utils": "workspace:^",
     "@backstage/backend-plugin-api": "workspace:^",
     "@backstage/catalog-client": "workspace:^",

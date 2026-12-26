@@ -10,11 +10,11 @@ import type { AuditorServiceEventSeverityLevel } from '@backstage/backend-plugin
 import type { AuthService } from '@backstage/backend-plugin-api';
 import { Config } from '@backstage/config';
 import type { HttpAuthService } from '@backstage/backend-plugin-api';
+import type { IncomingMessage } from 'node:http';
 import type { JsonObject } from '@backstage/types';
 import { LoggerFormat } from '@backstage/backend-defaults/rootLogger';
 import { LoggerTransport } from '@backstage/backend-defaults/rootLogger';
 import type { PluginMetadataService } from '@backstage/backend-plugin-api';
-import type { Request as Request_2 } from 'express';
 import { ServiceFactory } from '@backstage/backend-plugin-api';
 import { WinstonLoggerOptions } from '@backstage/backend-defaults/rootLogger';
 
@@ -40,7 +40,7 @@ export type AuditorEventActorDetails = {
 export type AuditorEventOptions<TMeta extends JsonObject> = {
   eventId: string;
   severityLevel?: AuditorServiceEventSeverityLevel;
-  request?: Request_2<any, any, any, any, any>;
+  request?: IncomingMessage;
   meta?: TMeta;
 } & AuditorEventStatus;
 

@@ -25,8 +25,7 @@ import { PermissionRuleset } from '@backstage/plugin-permission-node';
 import { QueryPermissionRequest } from '@backstage/plugin-permission-common';
 import { QueryPermissionResponse } from '@backstage/plugin-permission-common';
 import { Readable } from 'node:stream';
-import type { Request as Request_2 } from 'express';
-import type { Response as Response_2 } from 'express';
+import type { ServerResponse } from 'node:http';
 
 // @public
 export interface AuditorService {
@@ -40,7 +39,7 @@ export interface AuditorService {
 export type AuditorServiceCreateEventOptions = {
   eventId: string;
   severityLevel?: AuditorServiceEventSeverityLevel;
-  request?: Request_2<any, any, any, any, any>;
+  request?: IncomingMessage;
   meta?: JsonObject;
 };
 
@@ -418,14 +417,14 @@ export interface ExtensionPointFactoryContext {
 // @public
 export interface HttpAuthService {
   credentials<TAllowed extends keyof BackstagePrincipalTypes = 'unknown'>(
-    req: Request_2<any, any, any, any, any>,
+    req: IncomingMessage,
     options?: {
       allow?: Array<TAllowed>;
       allowLimitedAccess?: boolean;
     },
   ): Promise<BackstageCredentials<BackstagePrincipalTypes[TAllowed]>>;
   issueUserCookie(
-    res: Response_2,
+    res: ServerResponse,
     options?: {
       credentials?: BackstageCredentials;
     },
@@ -435,9 +434,20 @@ export interface HttpAuthService {
 }
 
 // @public
+export type HttpRequestListener = ((
+  req: IncomingMessage,
+  res: ServerResponse,
+  next: (error?: unknown) => void,
+) => void) & {
+  locals?: never;
+};
+
+// @public
 export interface HttpRouterService {
   addAuthPolicy(policy: HttpRouterServiceAuthPolicy): void;
   addWebSocketHandler(options: HttpRouterServiceWebSocketHandler): void;
+  handle(listener: HttpRequestListener): void;
+  // @deprecated
   use(handler: Handler): void;
 }
 

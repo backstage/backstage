@@ -2,6 +2,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { createRouter } from './router';
 import { todoListServiceRef } from './services/TodoListService';
 
@@ -20,11 +21,13 @@ export const {{pluginVar}} = createBackendPlugin({
         todoList: todoListServiceRef,
       },
       async init({ httpAuth, httpRouter, todoList }) {
-        httpRouter.use(
-          await createRouter({
-            httpAuth,
-            todoList,
-          }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({
+              httpAuth,
+              todoList,
+            }),
+          ),
         );
       },
     });
