@@ -24,7 +24,10 @@ import SnackbarContent from '@material-ui/core/SnackbarContent';
 import IconButton from '@material-ui/core/IconButton';
 import Close from '@material-ui/icons/Close';
 
-/** @public */
+/**
+ * @public
+ * @deprecated Legacy banner styling. See {@link DismissableBanner} for migration guidance.
+ */
 export type DismissableBannerClassKey =
   | 'root'
   | 'topPosition'
@@ -36,7 +39,7 @@ export type DismissableBannerClassKey =
 
 /**
  * @public
- * @deprecated This type contained a typo, please use DismissableBannerClassKey instead
+ * @deprecated Legacy banner styling. See {@link DismissableBanner} for migration guidance.
  */
 export type DismissbleBannerClassKey = DismissableBannerClassKey;
 
@@ -96,7 +99,14 @@ export type Props = {
   fixed?: boolean;
 };
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use `Alert` from `@backstage/ui` with a dismiss button in
+ * `customActions`. To preserve existing dismissals, use the Storage API
+ * to read and update the `dismissedBanners` array in the `notifications`
+ * bucket. Keep the same banner ID and render only after storage has loaded.
+ * See https://ui.backstage.io/components/alert
+ */
 export const DismissableBanner = (props: Props) => {
   const { variant, message, id, fixed = false } = props;
   const classes = useStyles();

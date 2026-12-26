@@ -621,6 +621,7 @@ export const kubernetesReactTranslationRef: TranslationRef<
     readonly 'errorReporting.columns.namespace': 'namespace';
     readonly 'errorReporting.columns.cluster': 'cluster';
     readonly 'errorReporting.title': 'Error Reporting';
+    readonly 'podErrorAlert.dismiss': 'Permanently dismiss this message';
     readonly 'podLogs.title': 'No logs emitted';
     readonly 'podLogs.description': 'No logs were emitted by the container';
     readonly 'podLogs.buttonText': 'Logs';

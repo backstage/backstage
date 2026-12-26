@@ -474,10 +474,10 @@ export namespace DependencyGraphTypes {
 
 // Warning: (ae-forgotten-export) The symbol "Props" needs to be exported by the entry point index.d.ts
 //
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export const DismissableBanner: (props: Props) => JSX_2.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type DismissableBannerClassKey =
   | 'root'
   | 'topPosition'

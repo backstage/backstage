@@ -14,14 +14,11 @@
  * limitations under the License.
  */
 
-import {
-  DismissableBanner,
-  EmptyState,
-  LogViewer,
-} from '@backstage/core-components';
+import { EmptyState, LogViewer } from '@backstage/core-components';
 import Paper from '@material-ui/core/Paper';
 import Skeleton from '@material-ui/lab/Skeleton';
 
+import { PodErrorAlert } from '../PodErrorAlert';
 import { ContainerScope } from './types';
 import { usePodLogs } from './usePodLogs';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
@@ -51,16 +48,7 @@ export function PodLogs({ containerScope, previous }: PodLogsProps) {
 
   return (
     <>
-      {error && (
-        <DismissableBanner
-          {...{
-            message: error.message,
-            variant: 'error',
-            fixed: false,
-          }}
-          id="pod-logs"
-        />
-      )}
+      {error && <PodErrorAlert id="pod-logs" message={error.message} />}
       <Paper
         elevation={1}
         style={{ height: '100%', width: '100%', minHeight: '55rem' }}
