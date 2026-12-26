@@ -22,13 +22,23 @@ import {
 import { ApiProvider } from '@backstage/core-app-api';
 import {
   EntityKindFilter,
+  EntityTypeFilter,
   entityRouteRef,
   MockStarredEntitiesApi,
   starredEntitiesApiRef,
   UserListFilter,
 } from '@backstage/plugin-catalog-react';
 import { MockEntityListContextProvider } from '@backstage/plugin-catalog-react/testUtils';
-import { renderInTestApp, TestApiRegistry } from '@backstage/test-utils';
+import {
+  appLanguageApiRef,
+  translationApiRef,
+} from '@backstage/core-plugin-api/alpha';
+import {
+  renderInTestApp,
+  TestApiProvider,
+  TestApiRegistry,
+  mockApis as testUtilsMockApis,
+} from '@backstage/test-utils';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { CatalogTable } from './CatalogTable';
@@ -485,5 +495,236 @@ describe('CatalogTable component', () => {
 
     const rowAfter = screen.getByText('component1').closest('tr');
     expect(rowAfter).toBe(rowBefore);
+  });
+
+  it('supports translating the full CatalogTable title via catalogTranslationRef', async () => {
+    const baseTranslationApi = testUtilsMockApis.translation();
+    const customTranslationApi = testUtilsMockApis.translation.mock({
+      translation$: ref => baseTranslationApi.translation$(ref),
+      getTranslation: ref => {
+        const snapshot = baseTranslationApi.getTranslation(ref);
+        if (!snapshot.ready) {
+          return snapshot;
+        }
+        return {
+          ready: true as const,
+          t: (key: string, options?: { kind?: string; count?: number }) => {
+            if (key === 'catalogTable.title.owned') {
+              return `${options?.kind ?? ''} (${
+                options?.count ?? 0
+              }) Owned Custom`.trim();
+            }
+            return (snapshot.t as any)(key, options);
+          },
+        } as any;
+      },
+    });
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [starredEntitiesApiRef, new MockStarredEntitiesApi()],
+          [translationApiRef, customTranslationApi],
+        ]}
+      >
+        <MockEntityListContextProvider
+          value={{
+            entities,
+            filters: {
+              user: new UserListFilter(
+                'owned',
+                () => false,
+                () => false,
+              ),
+              kind: new EntityKindFilter('component', 'Component'),
+            },
+          }}
+        >
+          <CatalogTable />
+        </MockEntityListContextProvider>
+      </TestApiProvider>,
+      {
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    expect(
+      await screen.findByText(/Components \(3\) Owned Custom/),
+    ).toBeInTheDocument();
+  });
+
+  it('translates built-in kinds, skips English pluralization for non-English locales, and falls back to raw custom kinds', async () => {
+    const baseTranslationApi = testUtilsMockApis.translation();
+    const createMockLanguageApi = (language: string) => ({
+      getLanguage: () => ({ language }),
+      setLanguage: jest.fn(),
+      getAvailableLanguages: () => ({ languages: ['en', 'ko'] }),
+      language$: () => ({
+        subscribe: () => ({ unsubscribe: () => {} }),
+      }),
+    });
+    const customTranslationApi = testUtilsMockApis.translation.mock({
+      translation$: ref => baseTranslationApi.translation$(ref),
+      getTranslation: ref => {
+        const snapshot = baseTranslationApi.getTranslation(ref);
+        if (!snapshot.ready) {
+          return snapshot;
+        }
+        return {
+          ready: true as const,
+          t: (key: string, options?: { kind?: string; count?: number }) => {
+            if (key === 'catalogTable.kinds.component') {
+              return '컴포넌트';
+            }
+            if (key === 'catalogTable.title.starred') {
+              const suffix = options?.count === 1 ? 'single' : 'many';
+              return `별표 ${options?.kind ?? ''} (${
+                options?.count ?? 0
+              } ${suffix})`.trim();
+            }
+            if (key === 'catalogTable.title.all') {
+              return `전체 ${options?.kind ?? ''} (${
+                options?.count ?? 0
+              })`.trim();
+            }
+            return (snapshot.t as any)(key, options);
+          },
+        } as any;
+      },
+    });
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [starredEntitiesApiRef, new MockStarredEntitiesApi()],
+          [appLanguageApiRef, createMockLanguageApi('ko') as any],
+          [translationApiRef, customTranslationApi],
+        ]}
+      >
+        <MockEntityListContextProvider
+          value={{
+            entities: [entities[0]],
+            filters: {
+              user: new UserListFilter(
+                'starred',
+                () => false,
+                () => false,
+              ),
+              kind: new EntityKindFilter('component', 'Component'),
+            },
+          }}
+        >
+          <CatalogTable />
+        </MockEntityListContextProvider>
+      </TestApiProvider>,
+      {
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    expect(
+      await screen.findByText('별표 컴포넌트 (1 single)'),
+    ).toBeInTheDocument();
+
+    const customKindEntity: Entity = {
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Widget',
+      metadata: { name: 'widget1' },
+    };
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [starredEntitiesApiRef, new MockStarredEntitiesApi()],
+          [appLanguageApiRef, createMockLanguageApi('ko') as any],
+          [translationApiRef, customTranslationApi],
+        ]}
+      >
+        <MockEntityListContextProvider
+          value={{
+            entities: [customKindEntity],
+            filters: {
+              kind: new EntityKindFilter('widget', 'Widget'),
+              type: new EntityTypeFilter('hardware'),
+            },
+          }}
+        >
+          <CatalogTable />
+        </MockEntityListContextProvider>
+      </TestApiProvider>,
+      {
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    expect(
+      await screen.findByText('전체 hardware Widget (1)'),
+    ).toBeInTheDocument();
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [starredEntitiesApiRef, new MockStarredEntitiesApi()],
+          [appLanguageApiRef, createMockLanguageApi('en-US') as any],
+        ]}
+      >
+        <MockEntityListContextProvider
+          value={{
+            entities: [customKindEntity],
+            filters: {
+              user: new UserListFilter(
+                'team' as UserListFilter['value'],
+                () => false,
+                () => false,
+              ),
+              kind: new EntityKindFilter('widget', 'Widget'),
+            },
+          }}
+        >
+          <CatalogTable />
+        </MockEntityListContextProvider>
+      </TestApiProvider>,
+      {
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    expect(await screen.findByText('Team Widgets (1)')).toBeInTheDocument();
+  });
+
+  it('hides stale count while totalItems is still loading after rows load', async () => {
+    await renderInTestApp(
+      <ApiProvider apis={mockApis}>
+        <MockEntityListContextProvider
+          value={{
+            entities,
+            loading: false,
+            totalItemsLoading: true,
+            filters: {
+              kind: new EntityKindFilter('component', 'Component'),
+            },
+          }}
+        >
+          <CatalogTable />
+        </MockEntityListContextProvider>
+      </ApiProvider>,
+      {
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    expect(await screen.findByText('All Components')).toBeInTheDocument();
+    expect(screen.queryByText(/\(0\)|\(3\)/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('loading-indicator')).toBeInTheDocument();
   });
 });
