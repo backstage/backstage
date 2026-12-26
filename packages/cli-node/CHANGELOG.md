@@ -1,5 +1,12 @@
 # @backstage/cli-node
 
+## 0.5.0-next.1
+
+### Patch Changes
+
+- d98c371: Deprecated the `Lockfile` class. Use `detectPackageManager` from `@backstage/cli-node/alpha` to read lockfiles instead. The `YarnLockfile` export from `1.59.0-next.0` is removed.
+- d98c371: Fixed `--since` missing packages in pnpm workspaces when a lockfile update only changes which versions their dependencies resolve to.
+
 ## 0.5.0-next.0
 
 ### Minor Changes

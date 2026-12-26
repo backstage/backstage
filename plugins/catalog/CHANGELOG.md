@@ -1,5 +1,15 @@
 # @backstage/plugin-catalog
 
+## 2.2.1-next.1
+
+### Patch Changes
+
+- 3f245fb: Use the Catalog Presentation API for `EntityHeader` titles and breadcrumbs, ensuring entity display names and titles are consistently resolved.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+
 ## 2.2.1-next.0
 
 ### Patch Changes

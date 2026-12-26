@@ -1,5 +1,15 @@
 # @backstage/core-components
 
+## 0.18.18-next.1
+
+### Patch Changes
+
+- b3007ac: Deprecated `InfoCard`, `InfoCardVariants`, `InfoCardClassKey` and `CardActionsTopRightClassKey`. Use `Card`, `CardHeader`, `CardBody` and `CardFooter` from `@backstage/ui`. The new card does not provide an error boundary.
+- 3464a50: Fixed horizontal padding on the action buttons in `OAuthRequestDialog` so the `REJECT ALL` button is no longer flush against the right edge of the dialog.
+- 6d66ec5: Fixed `LogViewer` dropping the browser's text selection whenever the surrounding component re-rendered with the same log text. The row component was recreated on every render, which made React remount the visible rows and replace their DOM nodes. It is now defined once, so re-rendering the viewer no longer replaces the rows.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+
 ## 0.18.18-next.0
 
 ### Patch Changes

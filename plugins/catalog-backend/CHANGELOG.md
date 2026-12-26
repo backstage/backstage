@@ -1,5 +1,12 @@
 # @backstage/plugin-catalog-backend
 
+## 4.1.1-next.1
+
+### Patch Changes
+
+- 02b4401: Fixed a bug that could leave entities missing from the catalog after a move between locations. Once orphan cleanup removes the old entry, the next refresh of the new location imports the entity even if the file is unchanged.
+- 47942ab: Registered locations are now unique per type and target, enforced by the database. Concurrent registrations of the same target no longer create duplicate locations, and existing duplicates are removed when the database is migrated, keeping one of each. Location types and targets are also compared exactly on MySQL, where they used to be compared case-insensitively.
+
 ## 4.1.1-next.0
 
 ### Patch Changes

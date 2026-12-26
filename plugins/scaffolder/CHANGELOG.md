@@ -1,5 +1,15 @@
 # @backstage/plugin-scaffolder
 
+## 1.41.2-next.1
+
+### Patch Changes
+
+- 7f8f920: Fixed a bug in the BUI `EntityPicker` where blurring the field replaced the selected entity ref with its display label when `allowArbitraryValues` was enabled.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+
 ## 1.41.2-next.0
 
 ### Patch Changes

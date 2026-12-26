@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-backend-module-msgraph
 
+## 0.10.10-next.1
+
+### Patch Changes
+
+- 885e7ee: Fixed user and group photos exceeding the requested maximum height when Microsoft
+  Graph returns larger photos first. Both size-limited photo APIs now omit the photo
+  when no available size fits. This keeps imported user photos within their
+  120-pixel height limit.
+
 ## 0.10.10-next.0
 
 ### Patch Changes
