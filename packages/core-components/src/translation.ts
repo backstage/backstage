@@ -134,6 +134,9 @@ export const coreComponentsTranslationRef = createTranslationRef({
       copyBtn: {
         tooltip: 'Copy logs to clipboard',
       },
+      previousResultBtn: { tooltip: 'Previous search result' },
+      nextResultBtn: { tooltip: 'Next search result' },
+      filterBtn: { tooltip: 'Toggle filter' },
       searchField: {
         placeholder: 'Search',
       },
