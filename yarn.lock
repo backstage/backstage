@@ -2152,7 +2152,7 @@ __metadata:
     chalk: "npm:^4.0.0"
     cleye: "npm:^2.6.0"
     git-url-parse: "npm:^15.0.0"
-    skills: "npm:1.7.0"
+    skills: "npm:1.10.1"
     yaml: "npm:^2.0.0"
   bin:
     cli-module-ai: bin/backstage-cli-module-ai
@@ -36393,6 +36393,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"nostics@npm:^1.4.0":
+  version: 1.4.0
+  resolution: "nostics@npm:1.4.0"
+  checksum: 10/f17e00dd20ec28b221613fd3259b5d3fb4ee132083b9ae5786dc0379beb51739469251b6f9af0334351c4e0e3dcc6e5ad64e3b71eaf3c8dae25d899842c5bdbd
+  languageName: node
+  linkType: hard
+
 "notistack@npm:^3.0.1":
   version: 3.0.2
   resolution: "notistack@npm:3.0.2"
@@ -42341,16 +42348,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"skills@npm:1.7.0":
-  version: 1.7.0
-  resolution: "skills@npm:1.7.0"
+"skills@npm:1.10.1":
+  version: 1.10.1
+  resolution: "skills@npm:1.10.1"
   dependencies:
-    tar: "npm:^7.5.20"
-    yaml: "npm:^2.8.3"
+    nostics: "npm:^1.4.0"
+    tar: "npm:^7.5.22"
+    yaml: "npm:^2.9.1"
   bin:
     add-skill: bin/cli.mjs
     skills: bin/cli.mjs
-  checksum: 10/0cb4ea95705850cf0ec4937a68feacaee4562d4926168bbe60392a28c7dd1d840739cfc6ebb7fce27a554dc6afa9ebab7cf79536436903a954418a047aeb7b97
+  checksum: 10/7f714889c2b2e2bc36c8e620832d493d98a5415c630a6238f96f834b073b5ddd8ac8e6067f11d1d646aa0588e35e753ba4544492ac31589821440eb47aaf52ec
   languageName: node
   linkType: hard
 
@@ -43833,7 +43841,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:^7.4.3, tar@npm:^7.5.20, tar@npm:^7.5.3, tar@npm:^7.5.4, tar@npm:^7.5.7":
+"tar@npm:^7.4.3, tar@npm:^7.5.22, tar@npm:^7.5.3, tar@npm:^7.5.4, tar@npm:^7.5.7":
   version: 7.5.24
   resolution: "tar@npm:7.5.24"
   dependencies:
@@ -46487,7 +46495,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yaml@npm:^2.0.0, yaml@npm:^2.0.0-10, yaml@npm:^2.1.1, yaml@npm:^2.2.1, yaml@npm:^2.2.2, yaml@npm:^2.3.3, yaml@npm:^2.7.0, yaml@npm:^2.8.2, yaml@npm:^2.8.3, yaml@npm:^2.9.0":
+"yaml@npm:^2.0.0, yaml@npm:^2.0.0-10, yaml@npm:^2.1.1, yaml@npm:^2.2.1, yaml@npm:^2.2.2, yaml@npm:^2.3.3, yaml@npm:^2.7.0, yaml@npm:^2.8.2, yaml@npm:^2.8.3, yaml@npm:^2.9.0, yaml@npm:^2.9.1":
   version: 2.9.1
   resolution: "yaml@npm:2.9.1"
   bin:
