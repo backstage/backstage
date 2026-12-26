@@ -117,6 +117,160 @@ describe('DefaultCatalogProcessingOrchestrator', () => {
       });
     });
 
+    it('forwards the abort signal to all processor stages', async () => {
+      const controller = new AbortController();
+      const seen = new Array<string>();
+      const capturingProcessor: CatalogProcessor = {
+        getProcessorName: () => 'capture-signal',
+        async preProcessEntity(e, _location, _emit, _origin, _cache, signal) {
+          seen.push(`pre:${signal === controller.signal}`);
+          return e;
+        },
+        async validateEntityKind(_e, signal) {
+          seen.push(`validate:${signal === controller.signal}`);
+          return true;
+        },
+        async postProcessEntity(e, _location, _emit, _cache, signal) {
+          seen.push(`post:${signal === controller.signal}`);
+          return e;
+        },
+      };
+      const capturingOrchestrator = new DefaultCatalogProcessingOrchestrator({
+        processors: [capturingProcessor],
+        integrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+        logger: mockServices.logger.mock(),
+        parser: defaultEntityDataParser,
+        policy: EntityPolicies.allOf([]),
+        rulesEnforcer: { isAllowed: () => true },
+      });
+
+      await expect(
+        capturingOrchestrator.process({
+          entity,
+          signal: controller.signal,
+        }),
+      ).resolves.toMatchObject({ ok: true });
+      expect(seen).toEqual(['pre:true', 'validate:true', 'post:true']);
+    });
+
+    it('forwards the abort signal to location readers', async () => {
+      const controller = new AbortController();
+      const seen = new Array<string>();
+      const capturingProcessor: CatalogProcessor = {
+        getProcessorName: () => 'capture-signal',
+        async validateEntityKind() {
+          return true;
+        },
+        async readLocation(
+          _location,
+          _optional,
+          _emit,
+          _parser,
+          _cache,
+          signal,
+        ) {
+          seen.push(`read:${signal === controller.signal}`);
+          return true;
+        },
+      };
+      const capturingOrchestrator = new DefaultCatalogProcessingOrchestrator({
+        processors: [capturingProcessor],
+        integrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+        logger: mockServices.logger.mock(),
+        parser: defaultEntityDataParser,
+        policy: EntityPolicies.allOf([]),
+        rulesEnforcer: { isAllowed: () => true },
+      });
+      const locationEntity = {
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Location',
+        metadata: {
+          name: 'test-location',
+          annotations: {
+            [ANNOTATION_LOCATION]: 'url:https://example.com/catalog-info.yaml',
+            [ANNOTATION_ORIGIN_LOCATION]:
+              'url:https://example.com/catalog-info.yaml',
+          },
+        },
+        spec: {
+          type: 'url',
+          target: 'https://example.com/catalog-info.yaml',
+        },
+      };
+
+      await expect(
+        capturingOrchestrator.process({
+          entity: locationEntity,
+          signal: controller.signal,
+        }),
+      ).resolves.toMatchObject({ ok: true });
+      expect(seen).toEqual(['read:true']);
+    });
+
+    it('lets a processor stop cooperatively when the signal is aborted', async () => {
+      const controller = new AbortController();
+      controller.abort();
+      let sawAbort = false;
+
+      const cooperativeProcessor: CatalogProcessor = {
+        getProcessorName: () => 'cooperative',
+        async preProcessEntity(e, _location, _emit, _origin, _cache, signal) {
+          sawAbort = signal?.aborted === true;
+          if (sawAbort) {
+            throw new Error('processing was cancelled');
+          }
+          return e;
+        },
+      };
+      const cooperativeOrchestrator = new DefaultCatalogProcessingOrchestrator({
+        processors: [cooperativeProcessor],
+        integrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+        logger: mockServices.logger.mock(),
+        parser: defaultEntityDataParser,
+        policy: EntityPolicies.allOf([]),
+        rulesEnforcer: { isAllowed: () => true },
+      });
+
+      const result = await cooperativeOrchestrator.process({
+        entity,
+        signal: controller.signal,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        errors: [
+          expect.objectContaining({
+            message: expect.stringContaining('processing was cancelled'),
+          }),
+        ],
+      });
+      expect(sawAbort).toBe(true);
+    });
+
+    it('keeps processors that do not accept a signal working', async () => {
+      const controller = new AbortController();
+      const legacyProcessor: CatalogProcessor = {
+        getProcessorName: () => 'legacy',
+        async validateEntityKind() {
+          return true;
+        },
+        async postProcessEntity(e) {
+          return e;
+        },
+      };
+      const legacyOrchestrator = new DefaultCatalogProcessingOrchestrator({
+        processors: [legacyProcessor],
+        integrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+        logger: mockServices.logger.mock(),
+        parser: defaultEntityDataParser,
+        policy: EntityPolicies.allOf([]),
+        rulesEnforcer: { isAllowed: () => true },
+      });
+
+      await expect(
+        legacyOrchestrator.process({ entity, signal: controller.signal }),
+      ).resolves.toMatchObject({ ok: true });
+    });
+
     it('emits some things', async () => {
       await expect(
         orchestrator.process({

@@ -207,15 +207,21 @@ describe('UrlReaderProcessor', () => {
 
     const emit = jest.fn();
 
+    const controller = new AbortController();
     await processor.readLocation(
       { type: 'url', target: 'https://github.com/a/b/blob/x/b.yaml' },
       false,
       emit,
       defaultEntityDataParser,
       mockCache,
+      controller.signal,
     );
 
     expect(reader.search).toHaveBeenCalledTimes(1);
+    expect(reader.search).toHaveBeenCalledWith(expect.any(String), {
+      etag: undefined,
+      signal: controller.signal,
+    });
   });
 
   it('reads files in the async context of the caller even when queued', async () => {
@@ -257,5 +263,103 @@ describe('UrlReaderProcessor', () => {
 
     expect(seen).toHaveLength(12);
     expect(seen.filter(s => s.caller !== s.store)).toEqual([]);
+  });
+
+  it('does not read file contents when the signal is already aborted', async () => {
+    const logger = mockServices.logger.mock();
+
+    const content = jest.fn().mockResolvedValue(Buffer.from('content'));
+    const reader = mockServices.urlReader.mock({
+      search: jest.fn().mockResolvedValue({
+        files: [{ url: 'https://example.com/component.yaml', content }],
+        etag: 'my-etag',
+      }),
+    });
+
+    const processor = new UrlReaderProcessor({ reader, logger });
+
+    const controller = new AbortController();
+    controller.abort(new Error('Processing timed out after 30ms'));
+
+    const emitted = new Array<CatalogProcessorResult>();
+    await processor.readLocation(
+      { type: 'url', target: 'https://github.com/a/b/blob/x/b.yaml' },
+      false,
+      result => emitted.push(result),
+      defaultEntityDataParser,
+      mockCache,
+      controller.signal,
+    );
+
+    expect(content).not.toHaveBeenCalled();
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].type).toBe('error');
+    expect((emitted[0] as CatalogProcessorErrorResult).error.message).toContain(
+      'Processing timed out after 30ms',
+    );
+  });
+
+  it('does not read file contents queued behind the limiter after abort', async () => {
+    const logger = mockServices.logger.mock();
+
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const started = new Array<string>();
+    const blockingFiles = Array.from({ length: 5 }, (_, i) => {
+      const url = `https://example.com/blocking-${i}.yaml`;
+      return {
+        url,
+        content: jest.fn(async () => {
+          started.push(url);
+          await gate;
+          return Buffer.from(url);
+        }),
+      };
+    });
+    const queuedContent = jest
+      .fn()
+      .mockResolvedValue(Buffer.from('queued content'));
+    const reader = mockServices.urlReader.mock({
+      search: jest.fn().mockResolvedValue({
+        files: [
+          ...blockingFiles,
+          { url: 'https://example.com/queued.yaml', content: queuedContent },
+        ],
+        etag: 'my-etag',
+      }),
+    });
+
+    const processor = new UrlReaderProcessor({ reader, logger });
+    const controller = new AbortController();
+
+    const emitted = new Array<CatalogProcessorResult>();
+    const readPromise = processor.readLocation(
+      { type: 'url', target: 'https://github.com/a/b/blob/x/b.yaml' },
+      false,
+      result => emitted.push(result),
+      defaultEntityDataParser,
+      mockCache,
+      controller.signal,
+    );
+
+    // The shared limiter runs five contents at a time, so the sixth file
+    // stays queued until one of the blocking contents settles.
+    for (let i = 0; i < 50 && started.length < 5; i++) {
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    expect(started).toHaveLength(5);
+
+    controller.abort(new Error('Processing timed out after 30ms'));
+    release();
+    await readPromise;
+
+    expect(queuedContent).not.toHaveBeenCalled();
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].type).toBe('error');
+    expect((emitted[0] as CatalogProcessorErrorResult).error.message).toContain(
+      'Processing timed out after 30ms',
+    );
   });
 });

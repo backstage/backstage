@@ -145,7 +145,10 @@ export class BitbucketCloudUrlReader implements UrlReaderService {
   ): Promise<UrlReaderServiceReadTreeResponse> {
     const { filepath } = parseGitUrlSafe(url);
 
-    const lastCommitShortHash = await this.getLastCommitShortHash(url);
+    const lastCommitShortHash = await this.getLastCommitShortHash(
+      url,
+      options?.signal,
+    );
     if (options?.etag && options.etag === lastCommitShortHash) {
       throw new NotModifiedError();
     }
@@ -154,10 +157,10 @@ export class BitbucketCloudUrlReader implements UrlReaderService {
       url,
       this.integration.config,
     );
-    const archiveResponse = await fetch(
-      downloadUrl,
-      await getBitbucketCloudRequestOptions(this.integration.config),
-    );
+    const archiveResponse = await fetch(downloadUrl, {
+      ...(await getBitbucketCloudRequestOptions(this.integration.config)),
+      ...(options?.signal && { signal: options.signal as any }),
+    });
     if (!archiveResponse.ok) {
       const message = `Failed to read tree from ${url}, ${archiveResponse.status} ${archiveResponse.statusText}`;
       if (archiveResponse.status === 404) {
@@ -226,6 +229,7 @@ export class BitbucketCloudUrlReader implements UrlReaderService {
     const tree = await this.readTree(treeUrl, {
       etag: options?.etag,
       filter: path => matcher.match(path),
+      signal: options?.signal,
     });
     const files = await tree.files();
 
@@ -250,7 +254,10 @@ export class BitbucketCloudUrlReader implements UrlReaderService {
     return `bitbucketCloud{host=${host},authed=${authed}}`;
   }
 
-  private async getLastCommitShortHash(url: string): Promise<string> {
+  private async getLastCommitShortHash(
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
     const { name: repoName, owner: project, ref } = parseGitUrlSafe(url);
 
     let branch = ref;
@@ -263,10 +270,10 @@ export class BitbucketCloudUrlReader implements UrlReaderService {
 
     const commitsApiUrl = `${this.integration.config.apiBaseUrl}/repositories/${project}/${repoName}/commits/${branch}`;
 
-    const commitsResponse = await fetch(
-      commitsApiUrl,
-      await getBitbucketCloudRequestOptions(this.integration.config),
-    );
+    const commitsResponse = await fetch(commitsApiUrl, {
+      ...(await getBitbucketCloudRequestOptions(this.integration.config)),
+      ...(signal && { signal: signal as any }),
+    });
     if (!commitsResponse.ok) {
       const message = `Failed to retrieve commits from ${commitsApiUrl}, ${commitsResponse.status} ${commitsResponse.statusText}`;
       if (commitsResponse.status === 404) {

@@ -136,7 +136,7 @@ export class HarnessUrlReader implements UrlReaderService {
     url: string,
     options?: UrlReaderServiceReadTreeOptions,
   ): Promise<UrlReaderServiceReadTreeResponse> {
-    const lastCommitHash = await this.getLastCommitHash(url);
+    const lastCommitHash = await this.getLastCommitHash(url, options?.signal);
 
     if (options?.etag && options.etag === lastCommitHash) {
       throw new NotModifiedError();
@@ -261,10 +261,13 @@ export class HarnessUrlReader implements UrlReaderService {
     }
   }
 
-  private async getLastCommitHash(url: string): Promise<string> {
+  private async getLastCommitHash(
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
     const commitUri = getHarnessLatestCommitUrl(this.integration.config, url);
 
-    const response = await this.fetchUrl(commitUri);
+    const response = await this.fetchUrl(commitUri, signal);
     if (!response.ok) {
       const message = `Failed to retrieve latest commit information from ${commitUri}, ${response.status} ${response.statusText}`;
       if (response.status === 404) {

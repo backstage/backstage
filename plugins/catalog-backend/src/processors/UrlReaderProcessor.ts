@@ -67,6 +67,7 @@ export class UrlReaderProcessor implements CatalogProcessor {
     emit: CatalogProcessorEmit,
     parser: CatalogProcessorParser,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<boolean> {
     if (location.type !== 'url') {
       return false;
@@ -78,6 +79,7 @@ export class UrlReaderProcessor implements CatalogProcessor {
       const { response, etag: newEtag } = await this.doRead(
         location.target,
         cacheItem?.etag,
+        signal,
       );
 
       if (response.length === 0 && !optional) {
@@ -134,14 +136,29 @@ export class UrlReaderProcessor implements CatalogProcessor {
   private async doRead(
     location: string,
     etag?: string,
+    signal?: AbortSignal,
   ): Promise<{ response: { data: Buffer; url: string }[]; etag?: string }> {
-    const response = await this.options.reader.search(location, { etag });
+    // Keep the old call shape when there is no signal, so existing readers and
+    // tests that do not know about cancellation are unaffected.
+    const response = await this.options.reader.search(
+      location,
+      signal ? { etag, signal } : { etag },
+    );
 
     const output = response.files.map(async file => ({
       url: file.url,
-      // The shared limiter would otherwise start queued reads in the async
-      // context of whichever caller freed up the slot.
-      data: await this.#limiter(AsyncLocalStorage.bind(file.content)),
+      // The limiter is shared across reads, so a file may only start
+      // loading long after its search returned. Check the signal at that
+      // point, immediately before doing the actual content work, rather
+      // than consuming a limiter slot for timed-out processing. Binding
+      // to the caller's async context keeps queued reads in that context
+      // instead of whichever caller freed up the slot.
+      data: await this.#limiter(
+        AsyncLocalStorage.bind(() => {
+          signal?.throwIfAborted();
+          return file.content();
+        }),
+      ),
     }));
 
     return { response: await Promise.all(output), etag: response.etag };

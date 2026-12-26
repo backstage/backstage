@@ -25,6 +25,7 @@ import yaml from 'yaml';
 import { LocationSpec } from '@backstage/plugin-catalog-common';
 import {
   CatalogProcessor,
+  CatalogProcessorCache,
   CatalogProcessorEmit,
   PlaceholderResolver,
   PlaceholderResolverParams,
@@ -59,6 +60,9 @@ export class PlaceholderProcessor implements CatalogProcessor {
     entity: Entity,
     location: LocationSpec,
     emit: CatalogProcessorEmit,
+    _originLocation?: LocationSpec,
+    _cache?: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<Entity> {
     // The first resolver error, in the order the errors happened. Every level
     // of the traversal waits for all of its children to finish, so that no
@@ -116,7 +120,12 @@ export class PlaceholderProcessor implements CatalogProcessor {
         // repository as the entity's own location. The check runs here so
         // that it applies to every read that a resolver makes
         assertSameRepository(url, location.target, this.options.integrations);
-        const response = await this.options.reader.readUrl(url);
+        // Pass the cancellation signal on to the reader when one is available.
+        // Readers that do not support cancellation ignore the signal and
+        // simply run to completion.
+        const response = signal
+          ? await this.options.reader.readUrl(url, { signal })
+          : await this.options.reader.readUrl(url);
         const buffer = await response.buffer();
         return buffer;
       };
