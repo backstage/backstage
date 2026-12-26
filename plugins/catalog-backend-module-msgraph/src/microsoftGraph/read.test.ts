@@ -16,6 +16,7 @@
 
 import { GroupEntity, UserEntity } from '@backstage/catalog-model';
 import merge from 'lodash/merge';
+import { setImmediate } from 'node:timers/promises';
 import { GroupMember, MicrosoftGraphClient } from './client';
 import {
   readMicrosoftGraphGroups,
@@ -101,7 +102,29 @@ describe('read microsoft graph', () => {
     };
   }
 
+  // Keep paging open for one event loop turn so that Node would report
+  // an unhandled rejection before the reader reaches Promise.all.
+  async function* delayedPage<T>(items: AsyncIterable<T>) {
+    yield* items;
+    await setImmediate();
+  }
+
   describe('readMicrosoftGraphUsers', () => {
+    it('propagates a user transformation failure while still paging', async () => {
+      const error = new Error('user transformation failed');
+      client.getUsers.mockImplementation(() => delayedPage(getExampleUsers()));
+
+      await expect(
+        readMicrosoftGraphUsers(client, {
+          logger: mockServices.logger.mock(),
+          loadUserPhotos: false,
+          transformer: async () => {
+            throw error;
+          },
+        }),
+      ).rejects.toBe(error);
+    });
+
     it('should read users', async () => {
       client.getUsers.mockImplementation(getExampleUsers);
       client.getUserPhotoWithSizeLimit.mockResolvedValue(
@@ -453,22 +476,21 @@ describe('read microsoft graph', () => {
     });
 
     it('should reject when a group fails while still paging', async () => {
-      client.getGroups.mockImplementation(async function* () {
-        yield { id: 'group1', displayName: 'Group 1' };
-        // Keep paging for a while, so that the failure below happens
-        // before anything awaits the queued work
-        await new Promise(resolve => setTimeout(resolve, 50));
-        yield { id: 'group2', displayName: 'Group 2' };
-      });
-      client.getGroupUserMembers.mockImplementation(async function* () {
-        throw new Error('member fetch failed');
-      });
+      const error = new Error('member fetch failed');
+      client.getGroups.mockImplementation(() =>
+        delayedPage(getExampleGroups()),
+      );
+      client.getGroupUserMembers.mockImplementation(
+        async function* failUserMembers() {
+          throw error;
+        },
+      );
 
       await expect(
         readMicrosoftGraphUsersInGroups(client, {
           logger: mockServices.logger.mock(),
         }),
-      ).rejects.toThrow('member fetch failed');
+      ).rejects.toBe(error);
     });
 
     it('should skip disabled users fetched via group membership', async () => {
@@ -802,6 +824,24 @@ describe('read microsoft graph', () => {
   });
 
   describe('readMicrosoftGraphGroups', () => {
+    it('propagates a group member failure while still paging', async () => {
+      const error = new Error('group member fetch failed');
+      client.getOrganization.mockResolvedValue({
+        id: 'tenantid',
+        displayName: 'Organization Name',
+      });
+      client.getGroups.mockImplementation(() =>
+        delayedPage(getExampleGroups()),
+      );
+      client.getGroupMembers.mockImplementation(async function* failMembers() {
+        throw error;
+      });
+
+      await expect(readMicrosoftGraphGroups(client, 'tenantid')).rejects.toBe(
+        error,
+      );
+    });
+
     it('should read groups', async () => {
       client.getGroups.mockImplementation(getExampleGroups);
       client.getGroupMembers.mockImplementation(getExampleGroupMembers);
