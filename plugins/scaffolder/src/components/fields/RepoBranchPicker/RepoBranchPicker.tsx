@@ -38,8 +38,6 @@ import { Flex, Separator, Text } from '@backstage/ui';
 /**
  * The underlying component that is rendered in the form for the `RepoBranchPicker`
  * field extension.
- *
- * @public
  */
 export const RepoBranchPicker = (props: RepoBranchPickerProps) => {
   const scaffolderTheme = useScaffolderTheme();

@@ -75,9 +75,6 @@ export interface CreateSpecializedBackendOptions {
   instanceId?: string;
 }
 
-/**
- * @public
- */
 export type ServiceOrExtensionPoint<T = unknown> =
   | ExtensionPoint<T>
   | ServiceRef<T>;

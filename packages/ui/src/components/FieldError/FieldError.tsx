@@ -22,8 +22,6 @@ import { FieldErrorDefinition } from './definition';
 
 /**
  * Displays a validation error message associated with a form field.
- *
- * @public
  */
 export const FieldError = forwardRef<HTMLDivElement, FieldErrorProps>(
   (props: FieldErrorProps, ref) => {

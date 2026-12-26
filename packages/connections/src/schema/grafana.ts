@@ -18,7 +18,6 @@ import { createConnectionType } from '../system/createConnectionType';
 import { connectionBaseUrlSchema } from '../system/connectionBaseUrlSchema';
 import { withBaseUrl } from '../system/withBaseUrl';
 
-/** @public */
 export const GrafanaConnectionType = createConnectionType({
   type: 'grafana',
   title: 'Grafana',

@@ -37,8 +37,6 @@ const tenMinutes = 1000 * 60 * 10;
 
 /**
  * A credentials provider that caches the credentials for as long as it is valid.
- *
- * @public
  */
 export class CachedAzureDevOpsCredentialsProvider
   implements AzureDevOpsCredentialsProvider

@@ -24,8 +24,6 @@ import {
  * Subscribes to the generic `bitbucketServer` topic
  * and publishes the events under the more concrete sub-topic
  * depending on the `x-event-key` provided.
- *
- * @public
  */
 export class BitbucketServerEventRouter extends SubTopicEventRouter {
   constructor(options: { events: EventsService }) {

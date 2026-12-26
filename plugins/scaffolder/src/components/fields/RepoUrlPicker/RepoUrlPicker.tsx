@@ -43,8 +43,6 @@ export { RepoUrlPickerSchema } from './schema';
 /**
  * The underlying component that is rendered in the form for the `RepoUrlPicker`
  * field extension.
- *
- * @public
  */
 export const RepoUrlPicker = (
   props: typeof RepoUrlPickerFieldSchema.TProps,

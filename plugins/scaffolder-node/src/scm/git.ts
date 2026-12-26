@@ -34,8 +34,6 @@ function isAuthCallbackOptions(
 
 /**
  * Configure static credential for authentication
- *
- * @public
  */
 export type StaticAuthOptions = {
   username?: string;
@@ -46,8 +44,6 @@ export type StaticAuthOptions = {
 
 /**
  * Configure an authentication callback that can provide credentials on demand
- *
- * @public
  */
 export type AuthCallbackOptions = {
   onAuth: AuthCallback;
@@ -70,8 +66,6 @@ instead of Basic Auth (e.g., Bitbucket Server).
 
 /**
  * A convenience wrapper around the `isomorphic-git` library.
- *
- * @public
  */
 
 export class Git {

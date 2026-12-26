@@ -20,8 +20,6 @@ import { createConnectionType } from '../system/createConnectionType';
 
 /**
  * An Argo CD deployment with API token authentication.
- *
- * @public
  */
 export const ArgoCdConnectionType = createConnectionType({
   type: 'argocd',

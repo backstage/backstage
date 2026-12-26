@@ -132,8 +132,6 @@ function resolveComboboxStateProps<T extends CollectionItem>({
  * `allowsCustomValue`, unmatched typed text can remain in the input without
  * selecting an option. The suggestions open when the input receives focus by
  * default. Use `menuTrigger` to customize this behavior.
- *
- * @public
  */
 function ComboboxImpl<T extends CollectionItem = NormalizedOption>(
   props: ComboboxProps<T>,

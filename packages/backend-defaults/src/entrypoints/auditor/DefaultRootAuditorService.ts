@@ -31,7 +31,6 @@ import { MESSAGE, stringifyLogValue } from '../rootLogger/formats';
 import { DefaultAuditorService } from './DefaultAuditorService';
 import { getSeverityLogLevelMappings } from './utils';
 
-/** @public */
 export const defaultFormatter: LoggerFormat = {
   transform(info) {
     const date = new Date();
@@ -48,8 +47,6 @@ export const defaultFormatter: LoggerFormat = {
 
 /**
  * Adds the `isAuditEvent` field to a log entry.
- *
- * @public
  */
 export const auditorFieldFormat: LoggerFormat = {
   transform(info) {

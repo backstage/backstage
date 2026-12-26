@@ -54,11 +54,6 @@ const ContentGrid = () => {
   );
 };
 
-/**
- *
- *
- * @public
- */
 export const KubernetesClusterContent = () => {
   const { t } = useTranslationRef(kubernetesClusterTranslationRef);
 

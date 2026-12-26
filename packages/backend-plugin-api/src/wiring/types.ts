@@ -221,9 +221,6 @@ export interface InternalBackendModuleRegistrationV1_1 {
   };
 }
 
-/**
- * @public
- */
 export interface InternalBackendFeatureLoader extends BackendFeature {
   version: 'v1';
   featureType: 'loader';

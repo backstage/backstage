@@ -21,8 +21,6 @@ import { GitlabProviderConfig } from '../lib';
 /**
  * Extracts the gitlab config from a config object
  *
- * @public
- *
  * @param id - The provider key
  * @param config - The config object to extract from
  */
@@ -114,8 +112,6 @@ function readGitlabConfig(id: string, config: Config): GitlabProviderConfig {
 
 /**
  * Extracts the gitlab config from a config object array
- *
- * @public
  *
  * @param config - The config object to extract from
  */

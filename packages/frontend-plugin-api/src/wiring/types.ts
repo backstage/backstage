@@ -31,7 +31,6 @@ export type FeatureFlagConfig = {
   description?: string;
 };
 
-/** @public */
 export type ExtensionMap<
   TExtensionMap extends { [id in string]: ExtensionDefinition },
 > = {

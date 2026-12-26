@@ -26,8 +26,6 @@ import { Config } from '@backstage/config';
  * Reads a single FilterBy config.
  *
  * @param config - The single config object
- *
- * @public
  */
 
 export function readFilterConfig(config: Config):
@@ -69,8 +67,6 @@ function getValue(config: Config) {
  * Reads a set of filter by configs.
  *
  * @param configs - All of the config objects
- *
- * @public
  */
 export function createFilterByQueryParamFromConfig(
   configs: Config[],

@@ -36,7 +36,6 @@ import { OctokitProviderService } from '../util/octokitProviderService';
  *
  * @param config - root config
  * @param logger - logger used to report the module's authentication setup at startup
- * @public
  */
 export function createGithubSignatureValidator(
   config: Config,

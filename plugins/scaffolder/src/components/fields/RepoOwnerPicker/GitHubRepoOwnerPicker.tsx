@@ -33,9 +33,6 @@ import type { Key } from 'react-aria-components';
 /**
  * The underlying component that is rendered in the form for the `GitHubRepoOwnerPicker`
  * field extension.
- *
- * @public
- *
  */
 export const GitHubRepoOwnerPicker = ({
   onChange,

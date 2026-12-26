@@ -49,8 +49,6 @@ export function resolveUrlToRelative(url: string, baseUrl: string) {
  *
  * @returns Navigation function that is a wrapper over `react-router-dom`'s
  *  to support passing full URLs for navigation.
- *
- * @public
  */
 export function useNavigateUrl() {
   // useRef prevents useNavigate from causing unnecessary re-renders

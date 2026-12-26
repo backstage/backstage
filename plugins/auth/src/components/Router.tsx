@@ -18,7 +18,6 @@ import { ConsentPage } from './ConsentPage';
 
 /**
  * Router component for the auth plugin
- * @public
  */
 export const Router = () => {
   return (

@@ -55,7 +55,6 @@ export type authorizeConditionsOptions = {
 
 /**
  * Does a basic check on permissions. Throws 403 error if any permission responds with AuthorizeResult.DENY
- * @public
  */
 export async function checkPermission(options: checkPermissionOptions) {
   const { permissions, permissionService, credentials } = options;
@@ -79,7 +78,6 @@ export async function checkPermission(options: checkPermissionOptions) {
 /**
  * Does a conditional permission check for scaffolder task reading and cancellation.
  * Throws 403 error if permission responds with AuthorizeResult.DENY, or does not resolve to true during the conditional rule check
- * @public
  */
 export async function checkTaskPermission(options: checkTaskPermissionOptions) {
   const {
@@ -109,7 +107,6 @@ export async function checkTaskPermission(options: checkTaskPermissionOptions) {
 }
 
 /** Fetches and transforms authorization conditions into filters, throws for denied decisions, or returns `undefined` if allowed.
- * @public
  */
 export const getAuthorizeConditions = async (
   options: authorizeConditionsOptions,
