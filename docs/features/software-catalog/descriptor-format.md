@@ -954,7 +954,8 @@ Describes the following entity kind:
 
 A group describes an organizational entity, such as for example a team, a
 business unit, or a loose collection of people in an interest group. Members of
-these groups are modeled in the catalog as kind [`User`](#kind-user).
+these groups are modeled in the catalog as kind [`User`](#kind-user). See
+[Organization and Profiles](org.md) for configuring group cards in the UI.
 
 Descriptor files for this kind may look as follows.
 
@@ -1060,7 +1061,8 @@ Describes the following entity kind:
 | `kind`       | `User`                  |
 
 A user describes a person, such as an employee, a contractor, or similar. Users
-belong to [`Group`](#kind-group) entities in the catalog.
+belong to [`Group`](#kind-group) entities in the catalog. See
+[Organization and Profiles](org.md) for configuring user profile cards in the UI.
 
 These catalog user entries are connected to the way that authentication within
 the Backstage ecosystem works. See the [auth](https://backstage.io/docs/auth)
