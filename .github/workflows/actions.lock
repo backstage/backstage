@@ -85,7 +85,7 @@ workflows:
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
         - 'backstage/actions@v0.8.1'
-        - 'github/gh-aw-actions@v1.4.13'
+        - 'github/gh-aw-actions@v1.5.6'
     '.github/workflows/issue.yaml':
         - 'actions/checkout@v7'
         - 'github/issue-labeler@v3.5'
@@ -376,9 +376,9 @@ dependencies:
         commit: 'sha1-33d7b85da1a04171e211befe2c739303b9a4c066'
         owner_id: 9919
         repo_id: 259445878
-    'github/gh-aw-actions@v1.4.13':
-        ref: 'v1.4.13'
-        commit: 'sha1-af0aa03bca285c651a1fc31f3b2840c1f0516627'
+    'github/gh-aw-actions@v1.5.6':
+        ref: 'v1.5.6'
+        commit: 'sha1-29b01478ccbdb65ea27177feaa565e847ff2c698'
         owner_id: 9919
         repo_id: 1156386970
     'github/issue-labeler@v3.5':
