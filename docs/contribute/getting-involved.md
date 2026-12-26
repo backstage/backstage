@@ -8,7 +8,7 @@ We encourage contributions of all kinds, from documentation to code to design, h
 
 ### Report bugs
 
-No one likes bugs. Report bugs as an issue [here](https://github.com/backstage/backstage/issues/new?template=bug_template.md).
+No one likes bugs. Report bugs as an issue [here](https://github.com/backstage/backstage/issues/new?template=01_bug.yaml).
 
 ### Fix bugs or build new features
 
