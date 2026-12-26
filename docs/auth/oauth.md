@@ -92,6 +92,12 @@ previous response, preventing concurrent exchanges of a rotating refresh token.
 Web Locks require a secure context, such as HTTPS or localhost. In browsers
 without Web Locks, refresh requests can still run concurrently across tabs.
 
+Some providers, such as GitLab, revoke the previous access token when a session
+is refreshed. To keep other tabs from using a revoked token, a refreshed or
+newly created session is shared through a `BroadcastChannel` with other tabs on
+the same frontend origin that already hold a session for the same provider. The
+session is shared in memory only and is never written to browser storage.
+
 To protect against certain attacks, the above flow also includes a simple nonce
 check and a lightweight CSRF protection header. The nonce check is done to
 protect against attacks where an attacker tricks a user to log in with an

@@ -416,4 +416,148 @@ describe('RefreshingAuthSessionManager', () => {
     });
     expect(createSession).toHaveBeenCalledTimes(1);
   });
+
+  describe('with a session channel', () => {
+    it('should post refreshed and created sessions', async () => {
+      const postMessage = jest.fn();
+      global.BroadcastChannel = jest.fn().mockImplementation(() => ({
+        postMessage,
+        addEventListener() {},
+        removeEventListener() {},
+        close() {},
+      }));
+
+      const createSession = jest
+        .fn()
+        .mockResolvedValue({ scopes: new Set(['a', 'b']), expired: false });
+      const refreshSession = jest
+        .fn()
+        .mockResolvedValueOnce({
+          scopes: new Set(['a']),
+          expired: false,
+          id: 1,
+        })
+        .mockResolvedValueOnce({
+          scopes: new Set(['a']),
+          expired: false,
+          id: 2,
+        });
+      const manager = new RefreshingAuthSessionManager({
+        connector: { createSession, refreshSession },
+        sessionChannel: 'test',
+        ...defaultOptions,
+      } as any);
+
+      await manager.getSession({ scopes: new Set(['a']) });
+
+      expect(global.BroadcastChannel).toHaveBeenCalledWith('test');
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      expect(postMessage).toHaveBeenCalledWith({
+        action: 'SESSION_UPDATED',
+        payload: { scopes: new Set(['a']), expired: false, id: 1 },
+      });
+
+      await manager.getSession({ scopes: new Set(['b']) });
+
+      expect(postMessage).toHaveBeenCalledTimes(3);
+      expect(postMessage).toHaveBeenNthCalledWith(2, {
+        action: 'SESSION_UPDATED',
+        payload: { scopes: new Set(['a']), expired: false, id: 2 },
+      });
+      expect(postMessage).toHaveBeenNthCalledWith(3, {
+        action: 'SESSION_UPDATED',
+        payload: { scopes: new Set(['a', 'b']), expired: false },
+      });
+    });
+
+    it('should adopt a received session with comparable scopes', async () => {
+      let messageListener: undefined | ((params: any) => void) = undefined;
+      global.BroadcastChannel = jest.fn().mockImplementation(() => ({
+        postMessage() {},
+        addEventListener: jest.fn().mockImplementation((type, listener) => {
+          expect(type).toBe('message');
+          messageListener = listener;
+        }),
+        removeEventListener() {},
+        close() {},
+      }));
+
+      const refreshSession = jest
+        .fn()
+        .mockResolvedValue({ scopes: new Set(['a', 'b']), expired: false });
+      const manager = new RefreshingAuthSessionManager({
+        connector: { refreshSession },
+        sessionChannel: 'test',
+        ...defaultOptions,
+      } as any);
+      await manager.getSession({ scopes: new Set(['a', 'b']) });
+
+      for (const scopes of [['a', 'b'], ['a', 'b', 'c'], ['a']]) {
+        const session = { scopes: new Set(scopes), expired: false };
+        messageListener!({
+          data: { action: 'SESSION_UPDATED', payload: session },
+        });
+        expect(await manager.getSession({ scopes: new Set(['a']) })).toBe(
+          session,
+        );
+      }
+      expect(refreshSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('should ignore a received session without holding one or with unrelated scopes', async () => {
+      let messageListener: undefined | ((params: any) => void) = undefined;
+      global.BroadcastChannel = jest.fn().mockImplementation(() => ({
+        postMessage() {},
+        addEventListener: jest.fn().mockImplementation((type, listener) => {
+          expect(type).toBe('message');
+          messageListener = listener;
+        }),
+        removeEventListener() {},
+        close() {},
+      }));
+
+      const ownSession = {
+        scopes: new Set(['User.Read', 'offline_access']),
+        expired: false,
+      };
+      const refreshSession = jest.fn().mockResolvedValue(ownSession);
+      const manager = new RefreshingAuthSessionManager({
+        connector: { refreshSession },
+        sessionChannel: 'test',
+        ...defaultOptions,
+      } as any);
+      const stateSubscriber = jest.fn();
+      manager.sessionState$().subscribe(stateSubscriber);
+      await Promise.resolve();
+
+      messageListener!({
+        data: {
+          action: 'SESSION_UPDATED',
+          payload: {
+            scopes: new Set(['User.Read', 'offline_access']),
+            expired: false,
+          },
+        },
+      });
+      expect(stateSubscriber.mock.calls).toEqual([[SessionState.SignedOut]]);
+      expect(await manager.getSession({ scopes: new Set(['User.Read']) })).toBe(
+        ownSession,
+      );
+      expect(refreshSession).toHaveBeenCalledTimes(1);
+
+      messageListener!({
+        data: {
+          action: 'SESSION_UPDATED',
+          payload: {
+            scopes: new Set(['azure-resource/scope', 'offline_access']),
+            expired: false,
+          },
+        },
+      });
+      expect(await manager.getSession({ scopes: new Set(['User.Read']) })).toBe(
+        ownSession,
+      );
+      expect(refreshSession).toHaveBeenCalledTimes(1);
+    });
+  });
 });

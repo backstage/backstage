@@ -15,3 +15,10 @@
  */
 
 import '@testing-library/jest-dom';
+
+global.BroadcastChannel = jest.fn().mockImplementation(() => ({
+  postMessage() {},
+  addEventListener() {},
+  removeEventListener() {},
+  close() {},
+}));

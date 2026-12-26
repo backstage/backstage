@@ -31,6 +31,8 @@ type Options<T> = {
   sessionScopes: SessionScopesFunc<T>;
   /** Used to check if the session needs to be refreshed */
   sessionShouldRefresh: SessionShouldRefreshFunc<T>;
+  /** The ID of the BroadcastChannel used to share sessions with other managers, defaults to not sharing. */
+  sessionChannel?: string;
   /** The default scopes that should always be present in a session, defaults to none. */
   defaultScopes?: Set<string>;
 };
@@ -44,6 +46,7 @@ export class RefreshingAuthSessionManager<T> implements SessionManager<T> {
   private readonly helper: SessionScopeHelper<T>;
   private readonly sessionScopesFunc: SessionScopesFunc<T>;
   private readonly sessionShouldRefreshFunc: SessionShouldRefreshFunc<T>;
+  private readonly sessionChannel: BroadcastChannel | undefined;
   private readonly stateTracker = new SessionStateTracker();
 
   private refreshPromise?: Promise<T>;
@@ -55,12 +58,14 @@ export class RefreshingAuthSessionManager<T> implements SessionManager<T> {
       defaultScopes = new Set(),
       sessionScopes,
       sessionShouldRefresh,
+      sessionChannel,
     } = options;
 
     this.connector = connector;
     this.sessionScopesFunc = sessionScopes;
     this.sessionShouldRefreshFunc = sessionShouldRefresh;
     this.helper = new SessionScopeHelper({ sessionScopes, defaultScopes });
+    this.sessionChannel = this.openSessionChannel(sessionChannel);
   }
 
   async getSession(options: GetSessionOptions): Promise<T | undefined> {
@@ -146,6 +151,10 @@ export class RefreshingAuthSessionManager<T> implements SessionManager<T> {
       ...options,
       scopes: this.helper.getExtendedScope(this.currentSession, options.scopes),
     });
+    this.sessionChannel?.postMessage({
+      action: 'SESSION_UPDATED',
+      payload: this.currentSession,
+    });
     this.stateTracker.setIsSignedIn(true);
     return this.currentSession;
   }
@@ -183,6 +192,10 @@ export class RefreshingAuthSessionManager<T> implements SessionManager<T> {
 
     try {
       const session = await this.refreshPromise;
+      this.sessionChannel?.postMessage({
+        action: 'SESSION_UPDATED',
+        payload: session,
+      });
       if (!this.helper.sessionExistsAndHasScope(session, scopes)) {
         throw new Error(
           'Refreshed session did not receive the required scopes',
@@ -193,5 +206,30 @@ export class RefreshingAuthSessionManager<T> implements SessionManager<T> {
     } finally {
       delete this.refreshPromise;
     }
+  }
+
+  private openSessionChannel(id?: string) {
+    let channel;
+    if (id && 'BroadcastChannel' in window) channel = new BroadcastChannel(id);
+
+    const listener = (event: MessageEvent<{ action: string; payload: T }>) => {
+      const { action, payload } = event.data;
+      if (action === 'SESSION_UPDATED' && this.currentSession) {
+        const currentScopes = this.sessionScopesFunc(this.currentSession);
+        const receivedScopes = this.sessionScopesFunc(payload);
+        // Fewer scopes are adopted too, since a provider that rotates tokens has
+        // revoked the current session. Unrelated scopes are not, since they come
+        // from a manager for another audience of the same provider.
+        if (
+          hasScopes(receivedScopes, currentScopes) ||
+          hasScopes(currentScopes, receivedScopes)
+        ) {
+          this.currentSession = payload;
+        }
+      }
+    };
+
+    channel?.addEventListener('message', listener);
+    return channel;
   }
 }
