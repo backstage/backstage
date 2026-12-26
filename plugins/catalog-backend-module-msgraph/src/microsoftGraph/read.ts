@@ -256,8 +256,12 @@ export async function readMicrosoftGraphGroups(
 
   const transformer = options?.groupTransformer ?? defaultGroupTransformer;
   const promises: Promise<void>[] = [];
+  const queriedGroups = new Map<string, MicrosoftGraph.Group>();
+  const includedSubGroups = new Set<string>();
 
-  for await (const group of client.getGroups(
+  let groupsToRead:
+    | Iterable<MicrosoftGraph.Group>
+    | AsyncIterable<MicrosoftGraph.Group> = client.getGroups(
     {
       expand: options?.groupExpand,
       filter: options?.groupFilter,
@@ -268,7 +272,18 @@ export async function readMicrosoftGraphGroups(
     options?.queryMode,
     options?.groupPath,
     options?.signal,
-  )) {
+  );
+
+  if (options?.groupIncludeSubGroups) {
+    // Identify all directly queried groups before expanding memberships, so their
+    // selected fields take precedence over the group objects returned as members.
+    for await (const group of groupsToRead) {
+      queriedGroups.set(group.id!, group);
+    }
+    groupsToRead = queriedGroups.values();
+  }
+
+  for await (const group of groupsToRead) {
     // Process all groups in parallel, otherwise it can take quite some time
     promises.push(
       limiter(async () => {
@@ -306,7 +321,14 @@ export async function readMicrosoftGraphGroups(
           if (member['@odata.type'] === '#microsoft.graph.group') {
             ensureItem(groupMember, group.id!, member.id);
 
-            if (options?.groupIncludeSubGroups) {
+            if (
+              options?.groupIncludeSubGroups &&
+              !queriedGroups.has(member.id) &&
+              !includedSubGroups.has(member.id)
+            ) {
+              // Claim the subgroup before awaiting its transformer, since it may
+              // be discovered concurrently through multiple parents.
+              includedSubGroups.add(member.id);
               const groupMemberEntity = await transformer(member);
 
               if (groupMemberEntity) {
