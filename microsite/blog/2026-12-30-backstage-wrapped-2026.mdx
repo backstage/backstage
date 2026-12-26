@@ -1,0 +1,128 @@
+---
+title: 'Backstage Wrapped 2026: Frontend 1.0, AI skills, and a world premiere'
+author: André Wanlin, Spotify
+authorURL: https://github.com/awanlin
+authorImageURL: https://avatars.githubusercontent.com/awanlin
+---
+
+![Backstage Wrapped 2026: the Backstage beaver peeks out from behind a big 2026 surrounded by fireworks](assets/2026-12-30/wrapped2026.png)
+
+What a year. The New Frontend System hit 1.0, Backstage UI spread across the catalog and plugin pages, and AI kept turning up in new places, all the way to skills you can install straight from the catalog. We also met up in Amsterdam and Salt Lake City and premiered a documentary. Here's a quick look back before we ring in 2027.
+
+{/* truncate */}
+
+---
+
+## Busy beavers here, there, and everywhere
+
+Every year we turn the commit history into a video, and here are this year's. Can you spot your name?
+
+<iframe
+  src="https://www.youtube.com/embed/hC2x_2zgsFw"
+  width="100%"
+  height="440"
+  allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+  allowFullScreen
+></iframe>
+
+_All 7.2k commits to `backstage/backstage` from v1.47.0 to v1.58.0_
+
+<iframe
+  src="https://www.youtube.com/embed/TfT44fHQQ9I"
+  width="100%"
+  height="440"
+  allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+  allowFullScreen
+></iframe>
+
+_All 4.3k commits to `backstage/community-plugins` in 2026_
+
+Still can't find yourself? Here's everyone who contributed to Backstage (from v1.47.0 to v1.58.0) and to Community Plugins in 2026. Click either picture to zoom in.
+
+<div
+  style={{
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '1rem',
+    alignItems: 'flex-start',
+  }}
+>
+  <figure style={{ flex: '1 1 280px', margin: 0 }}>
+    <img
+      src={
+        require('./assets/2026-12-30/contributors-backstage-2026.jpg').default
+      }
+      alt="Backstage 2026 contributors"
+      data-zoomable
+    />
+    <figcaption>
+      <em>`backstage/backstage`</em>
+    </figcaption>
+  </figure>
+  <figure style={{ flex: '1 1 280px', margin: 0 }}>
+    <img
+      src={
+        require('./assets/2026-12-30/contributors-community-plugins-2026.jpg')
+          .default
+      }
+      alt="Community Plugins 2026 contributors"
+      data-zoomable
+    />
+    <figcaption>
+      <em>`backstage/community-plugins`</em>
+    </figcaption>
+  </figure>
+</div>
+
+## Six years old and now on the big screen
+
+Backstage turned six this year. It was open sourced in March 2020, and this March, the [Backstage Documentary](https://www.youtube.com/watch?v=gJHYTlO0VwA&list=PLf1KFlSkDLIClkq80u8EBijuxHklONfo0) had its world premiere at KubeCon + CloudNativeCon Europe in Amsterdam. It follows Backstage from an internal tool at Spotify to one of the most active projects in the cloud native ecosystem, with a few stories even long-time contributors hadn't heard. Haven't seen it yet? Grab a snack and watch it right here.
+
+<iframe
+  src="https://www.youtube.com/embed/gJHYTlO0VwA"
+  width="100%"
+  height="440"
+  allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+  allowFullScreen
+></iframe>
+
+_The Backstage Documentary, which premiered at KubeCon + CloudNativeCon Europe 2026 in Amsterdam_
+
+## The twelve releases of Backstage
+
+We shipped twelve minor releases in 2026, one for every day of a very nerdy Christmas carol. Sing along:
+
+_On the twelfth release of Backstage, the maintainers gave to me..._
+
+1. 🎯 **[v1.47.0](https://backstage.io/docs/releases/v1.47.0):** Action filtering, so you choose which actions are exposed to MCP and other consumers
+2. 🧪 **[v1.48.0](https://backstage.io/docs/releases/v1.48.0):** Testing utilities for the New Frontend System
+3. 🚀 **[v1.49.0](https://backstage.io/docs/releases/v1.49.0):** The New Frontend System 1.0 release candidate
+4. 🎨 **[v1.50.0](https://backstage.io/docs/releases/v1.50.0):** TechDocs, Notifications, and more plugin pages moved to [Backstage UI](https://ui.backstage.io/)
+5. 🤖 **[v1.51.0](https://backstage.io/docs/releases/v1.51.0):** The `AiResource` catalog entity kind
+6. 🔌 **[v1.52.0](https://backstage.io/docs/releases/v1.52.0):** Connections, an experimental new way to configure external hosts and their credentials
+7. 💾 **[v1.53.0](https://backstage.io/docs/releases/v1.53.0):** User settings that follow you across devices
+8. 📜 **[v1.54.0](https://backstage.io/docs/releases/v1.54.0):** Audit logging for Kubernetes and MCP actions
+9. 🩹 **[v1.55.0](https://backstage.io/docs/releases/v1.55.0):** Scaffolder task recovery
+10. 🔍 **[v1.56.0](https://backstage.io/docs/releases/v1.56.0):** Catalog filters with predicate queries
+11. 🎉 **[v1.57.0](https://backstage.io/docs/releases/v1.57.0):** The New Frontend System 1.0!
+12. 🎁 **[v1.58.0](https://backstage.io/docs/releases/v1.58.0):** AI skills installed from your catalog into Claude Code, Codex, or Cursor
+
+_...and a partridge in a pear tree._ 🌲
+
+The biggest gift of all is the New Frontend System reaching 1.0. If you've been waiting for the right moment to migrate, this is it: start with the [frontend system docs](https://backstage.io/docs/frontend-system/).
+
+A few more stocking stuffers: Backstage now publishes [official codemods](https://backstage.io/blog/2026/10/02/automating-backstage-upgrades-with-codemods) to automate the cleanup in your plugins at upgrade time, and since June, an [AI assistant](https://backstage.io/blog/2026/12/15/ai-assistant-backstage-support) has answered over 15,000 questions on backstage.io.
+
+## Around the world with the community
+
+We got together twice at BackstageCon and KubeCon + CloudNativeCon this year. In [Amsterdam](https://backstage.io/blog/2026/04/20/backstagecon-kubecon-26-amsterdam), the State of Backstage talk drew over 600 people, with more turned away at the door, and ContribFest launched its own [web app](https://backstage.io/blog/2026/02/25/get-a-jump-on-contribfest). In [Salt Lake City](https://backstage.io/blog/2026/12/01/backstagecon-kubecon-na-26-salt-lake-city), AI was on almost every agenda, alongside talks on decade-long migrations and automating catalog ownership. Missed a talk? Catch every BackstageCon talk and the maintainers' talk in the [Amsterdam playlist](https://www.youtube.com/watch?v=93M6jStFEf4&list=PL8iP9yIjU0Q0eZv3LncHLG3g5itFec995) and the [Salt Lake City playlist](https://www.youtube.com/watch?v=luQugrv4NUI&list=PLFQuv3EmE-eo).
+
+## Already cooking for 2027
+
+The maintainers already have plenty in the oven for 2027.
+
+Our next chance to get together is [KubeCon + CloudNativeCon Europe 2027](https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/) in Barcelona, March 15–18. Keep an eye on the [BackstageCon schedule](https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/co-located-events/cncf-hosted-co-located-schedule/?all-sessions=backstagecon) for a full day of community talks, and join us at the [maintainers' talk](https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id=1358804) and [ContribFest](https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id=1356966), where you can work alongside maintainers to land your next contribution.
+
+## See you in 2027!
+
+Happy New Year, Backstage Community! See you in the repos!
