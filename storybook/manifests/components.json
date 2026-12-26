@@ -8026,14 +8026,10 @@
         }
       ],
       "import": "import { FieldError } from \"@backstage/ui\";\nimport { Form, Input, TextField } from \"react-aria-components\";",
-      "jsDocTags": {
-        "public": [
-          " "
-        ]
-      },
+      "jsDocTags": {},
       "description": "Displays a validation error message associated with a form field.",
       "reactDocgen": {
-        "description": "Displays a validation error message associated with a form field.\n\n@public",
+        "description": "Displays a validation error message associated with a form field.",
         "methods": [],
         "displayName": "FieldError",
         "definedInFile": "/home/runner/work/backstage/backstage/packages/ui/src/components/FieldError/FieldError.tsx",
@@ -19595,6 +19591,6 @@
   },
   "meta": {
     "docgen": "react-docgen",
-    "durationMs": 3709
+    "durationMs": 3482
   }
 }
