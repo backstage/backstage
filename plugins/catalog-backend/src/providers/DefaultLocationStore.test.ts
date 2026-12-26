@@ -145,18 +145,21 @@ describe.each(databases.eachSupportedId())(
             store.createLocation(spec, { onConflict: 'refresh' }),
           ),
         );
-        const ids = await knex<DbLocationsRow>('locations')
+        const rows = await knex<DbLocationsRow>('locations')
           .where({ type: 'url' })
-          .pluck('id');
-        expect(ids).toHaveLength(1);
-        expect(refreshing.map(l => l.id)).toEqual(Array(5).fill(ids[0]));
+          .select('id', 'location_entity_ref');
+        expect(rows).toHaveLength(1);
+        expect(refreshing.map(l => l.id)).toEqual(Array(5).fill(rows[0].id));
+        expect(refreshing.map(l => l.entityRef)).toEqual(
+          Array(5).fill(rows[0].location_entity_ref),
+        );
 
         // Targets are matched exactly, including on MySQL
         const upper = await store.createLocation({
           type: 'url',
           target: target.toUpperCase(),
         });
-        expect(upper.id).not.toBe(ids[0]);
+        expect(upper.id).not.toBe(rows[0].id);
         expect(await store.listLocations()).toHaveLength(2);
       });
 
