@@ -6,7 +6,7 @@ description: Information on Experimental Features that are currently available i
 
 ## Introduction
 
-This section contains information and guides on the experimental features that are currently available in the Scaffolder. Be advised that these features are still in development and may not be fully stable or complete, and are subject to change at any time.
+This section contains information and guides on the experimental features that are currently available in the [Scaffolder](../../references/glossary.md#scaffolder). Be advised that these features are still in development and may not be fully stable or complete, and are subject to change at any time.
 
 Please leave feedback on these features in the [Backstage Discord](https://discord.com/invite/MUpMjP2) or by [creating an issue](https://github.com/backstage/backstage/issues/new/choose) on the Backstage GitHub repository.
 
@@ -24,7 +24,7 @@ The experimental flags (`EXPERIMENTAL_recoverTasks`, `EXPERIMENTAL_workspaceSeri
 
 ## Form Decorators
 
-Form decorators provide the ability to run arbitrary code before the form is submitted along with secrets to the `scaffolder-backend` plugin.
+Form decorators provide the ability to run arbitrary code before the form is submitted along with secrets to the `scaffolder-backend` [plugin](../../references/glossary.md#plugin).
 
 #### Configuring templates
 
