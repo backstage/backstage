@@ -61,6 +61,8 @@ export async function deleteWithEagerPruningOfChildren(options: {
       // Lock it first, then read the committed relations in a fresh statement.
       const ids = await knex('refresh_state')
         .whereIn('entity_ref', refsToDelete)
+        // Match orphan cleanup's lock order within each batch.
+        .orderBy('entity_id')
         .forUpdate()
         .pluck('entity_id');
       const sourceQuery = knex('relations')

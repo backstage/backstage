@@ -67,6 +67,8 @@ export async function deleteOrphanedEntities(options: {
     const locked = await tx<DbRefreshStateRow>('refresh_state')
       .select('entity_id', 'entity_ref')
       .whereIn('entity_id', orphanIds)
+      // Match the candidate lock order used by provider pruning.
+      .orderBy('entity_id')
       .forUpdate();
 
     const lockedIds = locked.map(row => row.entity_id);
