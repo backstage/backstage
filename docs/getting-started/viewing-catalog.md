@@ -9,14 +9,14 @@ Audience: All
 
 ## Overview
 
-Initially, when you log into your standalone Backstage App, `Home` is selected in the sidebar, which displays the Catalog in the main panel.
+Initially, when you log into your standalone [Backstage App](../references/glossary.md#app), `Home` is selected in the sidebar, which displays the [Catalog](../references/glossary.md#software-catalog) in the main panel.
 
-There are four main entities that you should become familiar with:
+There are four main [entities](../references/glossary.md#entity) that you should become familiar with:
 
-- `Components` - Individual pieces of software that can be tracked in source control and can implement APIs for other components to consume.
-- `Resources` - The physical or virtual infrastructure needed to operate a component.
-- `Systems` - A collection of resources and components that cooperate to perform a function by exposing one or several public APIs. It hides the resources and private APIs between the components from the consumer.
-- `Domains` - A collection of systems that share terminology, domain models, metrics, KPIs, business purpose, or documentation.
+- [`Components`](../references/glossary.md#component-catalog-plugin) - Individual pieces of software that can be tracked in source control and can implement [APIs](../references/glossary.md#api) for other components to consume.
+- [`Resources`](../references/glossary.md#resource-catalog-plugin) - The physical or virtual infrastructure needed to operate a component.
+- [`Systems`](../references/glossary.md#system-catalog-plugin) - A collection of resources and components that cooperate to perform a function by exposing one or several public APIs. It hides the resources and private APIs between the components from the consumer.
+- [`Domains`](../references/glossary.md#domain) - A collection of systems that share terminology, domain models, metrics, KPIs, business purpose, or documentation.
 
 The [Technical Overview](../overview/technical-overview.md#software-catalog-system-model) provides a description of all of the types of entities displayed in the Catalog.
 
@@ -35,7 +35,7 @@ You can change the initial setting for the [Owner](../features/software-catalog/
 
 ## Informational columns for each entity
 
-For each kind of entity, a set of columns display information regarding the entity. For example, the default set of information for a `Component` is:
+For each [kind](../references/glossary.md#kind) of entity, a set of columns display information regarding the entity. For example, the default set of information for a `Component` is:
 
 - `Name` - the name of the component
 - `System` - an optional field that references the system to which the component belongs
