@@ -242,6 +242,12 @@ export class GiteaEntityProvider implements EntityProvider {
               url: repo.html_url,
               defaultBranch: repo.default_branch,
             });
+          } else if (res.status >= 500 || res.status === 429) {
+            // Skipping the repository on transient errors would delete its
+            // location, so fail the refresh instead.
+            throw new Error(
+              `Failed to check for ${this.config.catalogPath} in repo ${repo.html_url}, status: ${res.status}`,
+            );
           } else {
             logger.warn(
               `Repo ${repo.html_url} does not contain a catalog-info.yaml file`,

@@ -404,24 +404,18 @@ export class MicrosoftGraphIncrementalEntityProvider
     const entities: DeferredEntity[] = [];
 
     // Emit the tenant root group on the very first groups page
+    // A failure here fails the ingestion burst, since leaving the root group
+    // out would delete it at the end of the ingestion cycle.
     if (!nextLink) {
-      try {
-        const organization = await client.getOrganization(provider.tenantId);
-        const orgTransformer =
-          this.options.organizationTransformer ??
-          defaultOrganizationTransformer;
-        const rootGroup = await orgTransformer(organization);
-        if (rootGroup) {
-          entities.push({
-            locationKey: `msgraph-org-provider:${this.options.id}`,
-            entity: withLocations(this.options.id, rootGroup),
-          });
-        }
-      } catch (e) {
-        this.options.logger.warn(
-          `${this.getProviderName()}: failed to read organization root group`,
-          { error: e },
-        );
+      const organization = await client.getOrganization(provider.tenantId);
+      const orgTransformer =
+        this.options.organizationTransformer ?? defaultOrganizationTransformer;
+      const rootGroup = await orgTransformer(organization);
+      if (rootGroup) {
+        entities.push({
+          locationKey: `msgraph-org-provider:${this.options.id}`,
+          entity: withLocations(this.options.id, rootGroup),
+        });
       }
     }
 

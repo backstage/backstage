@@ -823,6 +823,43 @@ describe('BitbucketServerEntityProvider', () => {
     });
   });
 
+  it.each([503, 429, 'network error'])(
+    'aborts the refresh when location validation fails with %s',
+    async status => {
+      const config = new ConfigReader({
+        integrations: { bitbucketServer: [{ host }] },
+        catalog: {
+          providers: {
+            bitbucketServer: { host, validateLocationsExist: true },
+          },
+        },
+      });
+      const provider = BitbucketServerEntityProvider.fromConfig(config, {
+        logger,
+        schedule: new PersistingTaskRunner(),
+      })[0];
+      const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+      setupStubs(
+        [{ key: 'project-test', repos: [{ name: 'repo-test' }] }],
+        `https://${host}`,
+        'master',
+      );
+      server.use(
+        http.get(
+          `https://${host}/rest/api/1.0/projects/project-test/repos/repo-test/raw/catalog-info.yaml`,
+          () =>
+            typeof status === 'number'
+              ? new HttpResponse(null, { status })
+              : HttpResponse.error(),
+        ),
+      );
+      await provider.connect(connection);
+
+      await expect(provider.refresh(logger)).rejects.toThrow();
+      expect(connection.applyMutation).not.toHaveBeenCalled();
+    },
+  );
+
   it('Multiple location entities to deferred entities', async () => {
     const schedule = new PersistingTaskRunner();
     const config = new ConfigReader({
