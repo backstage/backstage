@@ -1,5 +1,11 @@
 # @backstage/backend-defaults
 
+## 0.20.1-next.1
+
+### Patch Changes
+
+- 99003e0: Fixed scheduled tasks with `scope: 'local'` and `frequency: { trigger: 'manual' }`, which used to run once a second instead of waiting to be triggered.
+
 ## 0.20.1-next.0
 
 ### Patch Changes

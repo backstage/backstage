@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-react
 
+## 4.1.1-next.1
+
+### Patch Changes
+
+- 6fcf5b3: Fixed the "Owned" and "Starred" filter labels in the catalog's personal filter being cut off when the filter column is narrow, for example in a 1280px wide window.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/core-components@0.18.18-next.1
+
 ## 4.1.1-next.0
 
 ### Patch Changes

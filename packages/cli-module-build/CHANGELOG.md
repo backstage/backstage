@@ -1,5 +1,13 @@
 # @backstage/cli-module-build
 
+## 0.2.1-next.1
+
+### Patch Changes
+
+- d98c371: Patch files and pnpmfiles that are symbolic links are now copied into dist workspaces as the files they point to.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+
 ## 0.2.1-next.0
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @backstage/repo-tools
 
+## 0.20.1-next.1
+
+### Patch Changes
+
+- d98c371: Internal update to how `package-docs` reads the lockfile.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+
 ## 0.20.1-next.0
 
 ### Patch Changes
