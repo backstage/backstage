@@ -17,7 +17,7 @@ This page answers frequently asked questions about [TechDocs](README.md).
 
 #### What static site generator is TechDocs using?
 
-TechDocs is using [MkDocs](https://www.mkdocs.org/) to build project
+[TechDocs](../../references/glossary.md#techdocs) is using [MkDocs](https://www.mkdocs.org/) to build project
 documentation under the hood. Documentation built with the
 [techdocs-container](https://github.com/backstage/techdocs-container) is using
 the MkDocs [Material Theme](https://github.com/squidfunk/mkdocs-material).
@@ -25,7 +25,7 @@ the MkDocs [Material Theme](https://github.com/squidfunk/mkdocs-material).
 #### What is the mkdocs-techdocs-core plugin?
 
 The [mkdocs-techdocs-core](https://github.com/backstage/mkdocs-techdocs-core)
-package is a MkDocs Plugin that works like a wrapper around multiple MkDocs
+[package](../../references/glossary.md#package) is a MkDocs Plugin that works like a wrapper around multiple MkDocs
 plugins (e.g.
 [MkDocs Monorepo Plugin](https://github.com/spotify/mkdocs-monorepo-plugin)) as
 well as a selection of Python Markdown extensions that TechDocs supports.
@@ -44,8 +44,8 @@ The value of
 metadata annotation is used in the build process of TechDocs. But when
 [`techdocs.builder`](./configuration.md) is set to `'external'` in
 `app-config.yaml`, the value of the annotation remains unused. However the
-annotation should still be present in entity descriptor file (e.g.
-`catalog-info.yaml`) for Backstage to know that TechDocs is enabled for the
+annotation should still be present in [entity](../../references/glossary.md#entity) descriptor file (e.g.
+`catalog-info.yaml`) for [Backstage](../../references/glossary.md#backstage) to know that TechDocs is enabled for the
 entity.
 
 #### What happens when you navigate to a TechDocs URL for an entity uses the `backstage.io/techdocs-entity` annotation?

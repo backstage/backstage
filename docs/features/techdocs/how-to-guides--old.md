@@ -6,14 +6,14 @@ description: TechDocs How-To guides related to TechDocs
 ---
 
 ::::info
-This documentation is for Backstage apps that still use the old frontend
-system. If your app uses the new frontend system, read the
+This documentation is for [Backstage](../../references/glossary.md#backstage) apps that still use the old frontend
+system. If your [app](../../references/glossary.md#app) uses the new frontend system, read the
 [current guide](./how-to-guides.md) instead.
 ::::
 
 ## How to migrate from TechDocs Basic to Recommended deployment approach?
 
-The main difference between TechDocs Basic and Recommended deployment approach
+The main difference between [TechDocs](../../references/glossary.md#techdocs) Basic and Recommended deployment approach
 is where the docs are generated and stored. In Basic or the out-of-the-box
 setup, docs are generated and stored at the server running your Backstage
 instance. But the recommended setup is to generate docs on CI/CD and store the
@@ -45,11 +45,11 @@ docs. Look at [TechDocs configuration](configuration.md) for reference.
 
 If TechDocs is configured to generate docs, it will first download source files
 based on the value of the `backstage.io/techdocs-ref` annotation defined in the
-Entity's `catalog-info.yaml` file. This is also called the
+[Entity](../../references/glossary.md#entity)'s `catalog-info.yaml` file. This is also called the
 [Prepare](./concepts.md#techdocs-preparer) step.
 
 We strongly recommend that the `backstage.io/techdocs-ref` annotation in each
-documented catalog entity's `catalog-info.yaml` be set to `dir:.` in almost all
+documented [catalog](../../references/glossary.md#catalog) entity's `catalog-info.yaml` be set to `dir:.` in almost all
 situations. This is because TechDocs is aligned with the "docs like code"
 philosophy, whereby documentation should be authored and managed alongside the
 source code of the underlying software itself.
@@ -113,14 +113,14 @@ much data git clone has to transfer.
 
 ## How to customize the TechDocs home page?
 
-TechDocs uses a composability pattern similar to the Search and Catalog plugins
+TechDocs uses a composability pattern similar to the [Search](../../references/glossary.md#search) and Catalog plugins
 in Backstage. While a default table experience, similar to the one provided by
-the Catalog plugin, is made available for ease-of-use, it's possible for you to
+the Catalog [plugin](../../references/glossary.md#plugin), is made available for ease-of-use, it's possible for you to
 provide a completely custom experience, tailored to the needs of your
 organization. For example, TechDocs comes with an alternative grid based layout
 (`<EntityListDocsGrid>`) and panel layout (`TechDocsCustomHome`).
 
-This is done in your `app` package. By default, you might see something like
+This is done in your `app` [package](../../references/glossary.md#package). By default, you might see something like
 this in your `App.tsx`:
 
 ```tsx
@@ -452,7 +452,7 @@ export class TechDocsCustomApiClient implements TechDocsApi {
 }
 ```
 
-2. Override the API refs `techdocsStorageApiRef` and `techdocsApiRef` with your
+2. Override the [API](../../references/glossary.md#api) refs `techdocsStorageApiRef` and `techdocsApiRef` with your
    new implemented APIs in the `App.tsx` using `ApiFactories`.
    [Read more about App APIs](https://backstage.io/docs/api/utility-apis#app-apis).
 
@@ -940,7 +940,7 @@ To make a mkdocs plugin available for all your TechDocs components you can eithe
 
 ## Reference another components TechDocs
 
-In systems where you might have multiple entities for example a System with a Website and an API, when served from a Monorepo you might want to keep the TechDocs in one location in the repository.
+In systems where you might have multiple entities for example a System with a Website and an API, when served from a [Monorepo](../../references/glossary.md#monorepo) you might want to keep the TechDocs in one location in the repository.
 
 In this case you can add the `backstage.io/techdocs-entity` annotation and point to the owners `entityRef` and use its TechDocs. This allows the Subcomponents to read the parents docs, filling the TechDocs link on the `AboutCard` element and the Techdocs tab
 

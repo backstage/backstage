@@ -9,16 +9,16 @@ description: TechDocs is Spotify’s homegrown docs-like-code solution built dir
 
 <!-- Intro, backstory, etc.: -->
 
-TechDocs is Spotify’s homegrown docs-like-code solution built directly into Backstage. Engineers write their documentation in Markdown files which live together with their code - and with little configuration get a nice-looking doc site in Backstage.
+[TechDocs](../../references/glossary.md#techdocs) is Spotify’s homegrown docs-like-code solution built directly into [Backstage](../../references/glossary.md#backstage). Engineers write their documentation in Markdown files which live together with their code - and with little configuration get a nice-looking doc site in Backstage.
 
-Today, it is one of the core products in Spotify’s developer experience offering with 5000+ documentation sites and around 10000 average daily hits. Read more about TechDocs in its
+Today, it is one of the core products in Spotify’s [developer](../../references/glossary.md#developer) experience offering with 5000+ documentation sites and around 10000 average daily hits. Read more about TechDocs in its
 [announcement blog post](https://backstage.io/blog/2020/09/08/announcing-tech-docs).
 🎉
 
 ## Features
 
 - Deploy TechDocs no matter how your software environment is set up.
-- Discover your Service's technical documentation from the Service's page in Backstage Catalog.
+- Discover your Service's technical documentation from the Service's page in Backstage [Catalog](../../references/glossary.md#catalog).
 - Create documentation-only sites for any purpose by just writing Markdown.
 - Take advantage of the [TechDocs Addon Framework](addons.md) to add features on top of the base docs-like-code experience.
 - Explore and take advantage of the large ecosystem of
@@ -122,7 +122,7 @@ Reach out to us in the **#techdocs** channel of our
 
 **v1.0**
 
-TechDocs promoted to v1.0! To understand how this change affects the package, check out our [versioning policy](https://backstage.io/docs/overview/versioning-policy).
+TechDocs promoted to v1.0! To understand how this change affects the [package](../../references/glossary.md#package), check out our [versioning policy](https://backstage.io/docs/overview/versioning-policy).
 
 TechDocs packages:
 
