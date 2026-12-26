@@ -23,6 +23,7 @@ import {
   DbRefreshStateRow,
   DbRelationsRow,
 } from '../../tables';
+import { deleteWithEagerPruningOfChildren } from '../provider/deleteWithEagerPruningOfChildren';
 import { markForStitching } from '../stitcher/markForStitching';
 import { deleteOrphanedEntities } from './deleteOrphanedEntities';
 
@@ -270,52 +271,105 @@ describe.each(databases.eachSupportedId())(
     });
 
     if (databaseId.startsWith('POSTGRES_')) {
+      const deleteWhileBlocked = async (
+        knex: Knex,
+        writer: Knex.Transaction,
+        remove: (tx: Knex.Transaction) => Promise<number>,
+      ) => {
+        return knex.transaction(async tx => {
+          const {
+            rows: [cleanup],
+          } = await tx.raw('SELECT pg_backend_pid() AS pid');
+          const deletion = remove(tx);
+          // Handle early rejection while waiting for the lock below.
+          void deletion.catch(() => {});
+          try {
+            for (let attempt = 0; attempt < 500; ++attempt) {
+              const {
+                rows: [status],
+              } = await writer.raw(
+                'SELECT pg_backend_pid() = ANY(pg_blocking_pids(?)) AS blocked',
+                [cleanup.pid],
+              );
+              if (status.blocked) {
+                await writer.commit();
+                return await deletion;
+              }
+              await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            throw new Error('Deletion did not wait for the writer');
+          } finally {
+            if (!writer.isCompleted()) await writer.rollback();
+          }
+        });
+      };
+
+      it.each(['provider removal', 'orphan cleanup'])(
+        'renews the source ticket when processing commits while %s waits',
+        async path => {
+          const knex = await createDatabase();
+          await insertEntity(knex, 'A', 'B', 'X');
+          await insertReference(
+            knex,
+            { source_key: 'P1', target_entity_ref: 'A' },
+            { source_key: 'P1', target_entity_ref: 'B' },
+          );
+          if (path === 'provider removal') {
+            await insertReference(knex, {
+              source_key: 'P1',
+              target_entity_ref: 'X',
+            });
+          }
+          const writer = await knex.transaction();
+          try {
+            await writer('refresh_state')
+              .where('entity_ref', 'X')
+              .update({ result_hash: 'processed' });
+            await writer<DbRelationsRow>('relations').insert({
+              originating_entity_id: 'id-X',
+              source_entity_ref: 'A',
+              target_entity_ref: 'B',
+              type: 'fake',
+            });
+            await markForStitching({ knex: writer, entityRefs: ['A'] });
+            const previous = await writer('stitch_queue')
+              .where('entity_ref', 'A')
+              .first();
+            const deleted = await deleteWhileBlocked(knex, writer, tx =>
+              path === 'provider removal'
+                ? deleteWithEagerPruningOfChildren({
+                    knex: tx,
+                    entityRefs: ['X'],
+                    sourceKey: 'P1',
+                  })
+                : deleteOrphanedEntities({ knex: tx }),
+            );
+            expect(deleted).toBe(1);
+            expect(await knex('relations')).toEqual([]);
+            const renewed = await knex('stitch_queue')
+              .where('entity_ref', 'A')
+              .first();
+            expect(renewed.stitch_ticket).not.toBe(previous.stitch_ticket);
+          } finally {
+            if (!writer.isCompleted()) await writer.rollback();
+          }
+        },
+      );
+
       it('preserves an entity when a reference is committed during cleanup', async () => {
         const knex = await createDatabase();
         await insertEntity(knex, 'E1');
-
         const referenceTx = await knex.transaction();
-        const cleanupTx = await knex.transaction();
-
         try {
           await insertReference(referenceTx, {
             source_key: 'P1',
             target_entity_ref: 'E1',
           });
-
-          const {
-            rows: [{ pid: referencePid }],
-          } = await referenceTx.raw<{ rows: [{ pid: number }] }>(
-            'SELECT pg_backend_pid() AS pid',
-          );
-          const {
-            rows: [{ pid: cleanupPid }],
-          } = await cleanupTx.raw<{ rows: [{ pid: number }] }>(
-            'SELECT pg_backend_pid() AS pid',
-          );
-
-          const cleanup = deleteOrphanedEntities({ knex: cleanupTx });
-
-          let isBlockedByReference = false;
-          for (let attempt = 0; attempt < 500; ++attempt) {
-            const { rows } = await knex.raw<{
-              rows: Array<{ is_blocked: boolean }>;
-            }>('SELECT ?::integer = ANY(pg_blocking_pids(?)) AS is_blocked', [
-              referencePid,
-              cleanupPid,
-            ]);
-            if (rows[0]?.is_blocked) {
-              isBlockedByReference = true;
-              break;
-            }
-            await new Promise(resolve => setTimeout(resolve, 10));
-          }
-          expect(isBlockedByReference).toBe(true);
-
-          await referenceTx.commit();
-          await expect(cleanup).resolves.toBe(0);
-          await cleanupTx.commit();
-
+          await expect(
+            deleteWhileBlocked(knex, referenceTx, tx =>
+              deleteOrphanedEntities({ knex: tx }),
+            ),
+          ).resolves.toBe(0);
           await expect(refreshState(knex)).resolves.toEqual([
             { entity_ref: 'E1', result_hash: 'original' },
           ]);
@@ -325,12 +379,7 @@ describe.each(databases.eachSupportedId())(
             ).select('source_key', 'target_entity_ref'),
           ).resolves.toEqual([{ source_key: 'P1', target_entity_ref: 'E1' }]);
         } finally {
-          if (!referenceTx.isCompleted()) {
-            await referenceTx.rollback();
-          }
-          if (!cleanupTx.isCompleted()) {
-            await cleanupTx.rollback();
-          }
+          if (!referenceTx.isCompleted()) await referenceTx.rollback();
         }
       });
     }

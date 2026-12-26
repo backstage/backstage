@@ -4,7 +4,7 @@ Readable representative `EXPLAIN (ANALYZE, BUFFERS)` output is recorded in
 [`plans.md`](./plans.md), with the exact canonical final-run JSON output in
 [`plans.json`](./plans.json).
 
-**Date**: 2026-09-12
+**Date**: 2026-09-12 unless otherwise noted
 **Database**: Production-scale staging replica
 **Catalog size**: ~739K `final_entities`, ~21.9M planner-estimated `search`
 rows, ~6.1M `relations`, ~739K `refresh_state_references`, and ~739K
@@ -167,7 +167,9 @@ The full battery was run on the same production-scale staging replica on
 primary followed by `ANALYZE search`, and was verified on the replica before
 measurement. Each result below is the median of three measured warm runs after
 one warm-up run. The corrected-statistics run also followed a manual vacuum of
-`search`. The representative SQL is recorded in `queries.md`.
+`search`. The representative SQL is recorded in `queries.md`, which now
+shows the December query for scenario 11 rather than September's `LIMIT 100`
+query.
 
 The corrected value, `-0.0429023`, was calculated from the staging data. The
 legacy value, `-1`, tells PostgreSQL to treat every search row as having a
@@ -203,8 +205,8 @@ effects of this setting.
 Scenario 11 is excluded from this controlled comparison because both runs used
 an unrelated stale `refresh_state` row estimate of 1.28M for 739K actual rows.
 That state produced a Nested Loop Anti Join taking approximately 10-13s. After
-`ANALYZE refresh_state`, the canonical plan is a Parallel Hash Anti Join with a
-1.60s median runtime.
+`ANALYZE refresh_state`, the September query used a Parallel Hash Anti Join
+with a 1.60s median runtime.
 
 ---
 
@@ -222,7 +224,7 @@ That state produced a Nested Loop Anti Join taking approximately 10-13s. After
 | 8. Relations traversal             | 0.134 ms       | Excellent                                         |
 | 9. Stitching ref count             | 0.215 ms       | Excellent                                         |
 | 10. Unfiltered count               | 514.0 ms       | OK; efficient parallel aggregate                  |
-| 11. Orphan detection               | 1.60s          | Needs work; scans the 10GB `refresh_state` heap   |
+| 11. Orphan detection               | 449 ms         | Median below 500 ms; 213 indexed ID lookups       |
 | 12. Ordered selective disjunction  | 2.76s          | Known slow case; branches are individually faster |
 
 ---
@@ -257,10 +259,11 @@ changes.
 - **Scenario 1** (paginated component list): 22.6ms versus 12.5ms. It remains
   well below the 50ms anti-pattern threshold and retains its healthy ordered
   LIMIT plan.
-- **Scenario 11** (orphan detection): 1.60s versus 255.7ms. The current
-  Parallel Hash Anti Join avoids nested-loop amplification but scans the full
-  10GB `refresh_state` heap. This remains the main regression in the current
-  battery.
+- **Scenario 11** (orphan detection): September's `LIMIT 100` query took
+  1.60s versus 255.7ms in May. Its parallel hash anti-join scanned the full
+  10GB `refresh_state` heap. On 2026-12-26, the revised query avoided that
+  full scan and returned all 213 orphan IDs in a median of 449 ms. The
+  December timing is not directly comparable to the earlier limited runs.
 
 ### Plan shape changes (no performance impact)
 
