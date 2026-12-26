@@ -5,6 +5,7 @@
   "compilerOptions": {
     "outDir": "dist-types",
     "rootDir": ".",
+    "types": ["node"],
     "jsx": "react-jsx"
   }
 }
