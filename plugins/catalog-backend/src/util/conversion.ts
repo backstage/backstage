@@ -23,7 +23,7 @@ import {
   stringifyEntityRef,
   stringifyLocationRef,
 } from '@backstage/catalog-model';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { LocationSpec } from '@backstage/plugin-catalog-common';
 
 export function locationSpecToMetadataName(location: LocationSpec) {
@@ -34,14 +34,21 @@ export function locationSpecToMetadataName(location: LocationSpec) {
 }
 
 /**
- * Computes the full entity ref for the Location kind entity corresponding to a
- * stored location row, e.g. `location:default/generated-<sha1hex>`.
+ * Generates a new entity ref for the Location kind entity of a location that is
+ * being registered, e.g. `location:default/generated-<random hex>`.
+ *
+ * @remarks
+ *
+ * The ref is random rather than derived from the target, since the target of a
+ * registered location can change while its ref stays the same. Deriving it
+ * from the target would let a new location at an old target reuse the ref of
+ * the location that moved away from it.
  */
-export function computeLocationEntityRef(type: string, target: string): string {
+export function generateLocationEntityRef(): string {
   return stringifyEntityRef({
     kind: 'Location',
     namespace: 'default',
-    name: locationSpecToMetadataName({ type, target }),
+    name: `generated-${randomBytes(20).toString('hex')}`,
   });
 }
 

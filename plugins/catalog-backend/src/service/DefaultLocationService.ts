@@ -25,10 +25,7 @@ import {
 import { Location } from '@backstage/catalog-client';
 import { CatalogProcessingOrchestrator } from '../processing/types';
 import { LocationInput, LocationService, LocationStore } from './types';
-import {
-  computeLocationEntityRef,
-  locationSpecToMetadataName,
-} from '../util/conversion';
+import { generateLocationEntityRef } from '../util/conversion';
 import { InputError } from '@backstage/errors';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { FilterPredicate } from '@backstage/filter-predicates';
@@ -168,21 +165,16 @@ export class DefaultLocationService implements LocationService {
   private async dryRunCreateLocation(
     spec: LocationInput,
   ): Promise<{ location: Location; entities: Entity[]; exists?: boolean }> {
-    // Run the existence check in parallel with the processing
-    const existsPromise = this.store
-      .listLocations()
-      .then(locations =>
-        locations.some(l => l.type === spec.type && l.target === spec.target),
-      );
-
+    const existing = (await this.store.listLocations()).find(
+      l => l.type === spec.type && l.target === spec.target,
+    );
+    // A new location would get a random ref, so this one is only a preview
+    const entityRef = existing?.entityRef ?? generateLocationEntityRef();
     const entity = {
       apiVersion: 'backstage.io/v1alpha1',
       kind: 'Location',
       metadata: {
-        name: locationSpecToMetadataName({
-          type: spec.type,
-          target: spec.target,
-        }),
+        name: parseEntityRef(entityRef).name,
         namespace: 'default',
         annotations: {
           [ANNOTATION_LOCATION]: `${spec.type}:${spec.target}`,
@@ -200,11 +192,11 @@ export class DefaultLocationService implements LocationService {
     const entities: Entity[] = await this.processEntities(unprocessedEntities);
 
     return {
-      exists: await existsPromise,
+      exists: Boolean(existing),
       location: {
         ...spec,
         id: `${spec.type}:${spec.target}`,
-        entityRef: computeLocationEntityRef(spec.type, spec.target),
+        entityRef,
       },
       entities,
     };
