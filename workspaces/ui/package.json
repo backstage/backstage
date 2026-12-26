@@ -32,7 +32,7 @@
     "packages/*"
   ],
   "devDependencies": {
-    "@backstage/cli": "^0.36.1",
+    "@backstage/cli": "^0.37.0",
     "@backstage/cli-defaults": "^0.1.1",
     "@jest/environment-jsdom-abstract": "^30",
     "@types/jest": "^30",
