@@ -21,6 +21,7 @@ import {
 } from '@backstage/catalog-model';
 import { ConflictError } from '@backstage/errors';
 import { randomUUID as uuid } from 'node:crypto';
+import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../database/migrations';
 import {
   DbFinalEntitiesRow,
@@ -652,6 +653,116 @@ describe.each(databases.eachSupportedId())(
           source.entityRef,
         );
       });
+
+      it('repairs a move published after its successor', async () => {
+        const { store, connection } = await createLocationStore();
+        const [a, b, c] = ['a', 'b', 'c'].map(
+          name => `https://example.com/${name}`,
+        );
+        const source = await store.createLocation({ type: 'url', target: a });
+        const move = (fromUrl: string, toUrl: string) =>
+          subscriber!.onEvents([{ type: 'location.moved', fromUrl, toUrl }]);
+        let published: string | undefined;
+        connection.applyMutation
+          .mockImplementationOnce(async mutation => {
+            await move(b, c);
+            published = mutation.added[0].entity.spec.target;
+          })
+          .mockImplementation(mutation => {
+            published = mutation.added[0].entity.spec.target;
+          });
+        await move(a, b);
+        expect(await store.getLocation(source.id)).toEqual({
+          ...source,
+          target: c,
+        });
+        expect(published).toBe(c);
+      });
+
+      if (databaseId.startsWith('POSTGRES')) {
+        const waitForBlockedWriter = async (tx: Knex.Transaction) => {
+          await waitFor(async () => {
+            const { rows } = await tx.raw(`SELECT EXISTS (
+              SELECT 1 FROM pg_locks WHERE NOT granted
+              AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+            ) AS blocked`);
+            expect(rows[0].blocked).toBe(true);
+          });
+        };
+
+        it('does not unregister a location that moved while deletion waited', async () => {
+          const { store, knex, connection } = await createLocationStore();
+          const url = 'https://example.com/old';
+          const target = 'https://example.com/new';
+          const source = await store.createLocation({
+            type: 'url',
+            target: url,
+          });
+          connection.applyMutation.mockClear();
+          const tx = await knex.transaction();
+          try {
+            await tx('locations').where({ id: source.id }).update({ target });
+            const deleting = subscriber!.onEvents([
+              { type: 'location.deleted', url },
+            ]);
+            await waitForBlockedWriter(tx);
+            await tx.commit();
+            await deleting;
+          } finally {
+            if (!tx.isCompleted()) await tx.rollback();
+          }
+          expect(await store.listLocations()).toEqual([{ ...source, target }]);
+          expect(connection.applyMutation).not.toHaveBeenCalled();
+        });
+
+        it('retries successive destination conflicts and publishes only the committed batch', async () => {
+          const { store, knex, connection } = await createLocationStore();
+          const [a, b, c, d, e, f] = ['a', 'b', 'c', 'd', 'e', 'f'].map(
+            name => `https://example.com/${name}`,
+          );
+          for (const target of [a, c, e]) {
+            await store.createLocation({ type: 'url', target });
+          }
+          connection.applyMutation.mockClear();
+          const first = await knex.transaction();
+          const second = await knex.transaction();
+          try {
+            // Invisible to the lookup, but each insert blocks the corresponding update.
+            for (const [tx, target] of [
+              [first, b],
+              [second, d],
+            ] as const) {
+              await tx('locations').insert({
+                id: uuid(),
+                type: 'url',
+                target,
+                location_entity_ref: `location:default/${uuid()}`,
+              });
+            }
+            const moving = subscriber!.onEvents([
+              { type: 'location.moved', fromUrl: a, toUrl: b },
+              { type: 'location.moved', fromUrl: c, toUrl: d },
+              { type: 'location.moved', fromUrl: e, toUrl: f },
+            ]);
+            for (const tx of [first, second]) {
+              await waitForBlockedWriter(tx);
+              await tx.commit();
+            }
+            await moving;
+          } finally {
+            if (!first.isCompleted()) await first.rollback();
+            if (!second.isCompleted()) await second.rollback();
+          }
+          expect(
+            (await store.listLocations()).map(row => row.target).sort(),
+          ).toEqual([b, d, f]);
+          expect(connection.applyMutation).toHaveBeenCalledTimes(1);
+          const [mutation] = connection.applyMutation.mock.lastCall!;
+          expect(mutation.added).toHaveLength(1);
+          expect(mutation.added[0].entity.spec.target).toBe(f);
+          expect(mutation.removed).toHaveLength(2);
+        });
+      }
 
       it('agrees on a single destination when registration races a move', async () => {
         const { store } = await createLocationStore();

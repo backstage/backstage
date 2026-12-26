@@ -575,18 +575,55 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
         return { moved, removed };
       });
 
-    // A new registration can win the unique index race after the lookup.
-    const attempt = () => retryOnDeadlock(move, this.db);
-    const { moved, removed } = await attempt().catch(error => {
-      if (!isDatabaseConflictError(error)) {
-        throw error;
+    // Each destination can be registered independently after the lookup.
+    // Retry the whole batch, but bound retries in case of persistent conflicts.
+    let retries = new Set(moves.values()).size;
+    for (;;) {
+      let result;
+      try {
+        result = await retryOnDeadlock(move, this.db);
+      } catch (error) {
+        if (!isDatabaseConflictError(error) || retries === 0) {
+          throw error;
+        }
+        retries--;
+        continue;
       }
-      return attempt();
-    });
-    if (moved.length || removed.length) {
-      await this.#applyLocationChanges(moved, removed);
+      await this.#publishMoves(result.moved, result.removed);
+      return result.moved.length + result.removed.length;
     }
-    return moved.length + removed.length;
+  }
+
+  async #publishMoves(
+    initialMoves: DbLocationsRow[],
+    initialRemovals: DbLocationsRow[],
+  ) {
+    let moved = initialMoves;
+    let removed = initialRemovals;
+    // Another instance can commit and publish a later move or deletion while
+    // this delta is in flight. Reconcile only registrations that changed.
+    while (moved.length || removed.length) {
+      await this.#applyLocationChanges(moved, removed);
+      const changed: DbLocationsRow[] = [];
+      const deleted: DbLocationsRow[] = [];
+      for (const batch of chunk(moved, 100)) {
+        const rows = await this.db<DbLocationsRow>('locations').whereIn(
+          'id',
+          batch.map(row => row.id),
+        );
+        const current = new Map(rows.map(row => [row.id, row]));
+        for (const row of batch) {
+          const latest = current.get(row.id);
+          if (!latest) {
+            deleted.push(row);
+          } else if (latest.target !== row.target || latest.type !== row.type) {
+            changed.push(latest);
+          }
+        }
+      }
+      moved = changed;
+      removed = deleted;
+    }
   }
 
   async #deleteLocationsByExactUrl(urls: Iterable<string>): Promise<number> {
@@ -600,9 +637,7 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       ).select();
 
       if (rows.length) {
-        await this.#deleteLocations(rows);
-
-        count += rows.length;
+        count += await this.#deleteLocations(rows);
       }
     }
 
@@ -611,11 +646,7 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
 
   async #deleteLocationsByUrlPrefix(urls: Iterable<string>): Promise<number> {
     const matches = await this.#findLocationsByPrefixOrExactMatch(urls);
-    if (matches.length) {
-      await this.#deleteLocations(matches.map(l => l.row));
-    }
-
-    return matches.length;
+    return this.#deleteLocations(matches.map(l => l.row));
   }
 
   async #resolveRepositoryMoves(
@@ -653,19 +684,37 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
     return moves;
   }
 
-  async #deleteLocations(rows: DbLocationsRow[]): Promise<void> {
-    // Delete the location table entries (in chunks so as not to overload the
-    // knex query builder)
-    for (const ids of chunk(
-      rows.map(l => l.id),
-      100,
-    )) {
-      await this.db<DbLocationsRow>('locations').whereIn('id', ids).delete();
+  async #deleteLocations(rows: DbLocationsRow[]): Promise<number> {
+    const removed: DbLocationsRow[] = [];
+    for (const batch of chunk(rows, 100)) {
+      // A move keeps the registration ID. Only delete rows still at the
+      // original URL once we hold the lock.
+      const remove = () =>
+        this.db.transaction(async tx => {
+          const current = await tx<DbLocationsRow>('locations')
+            .where('type', 'url')
+            .whereIn(
+              ['id', 'target'],
+              batch.map(row => [row.id, row.target]),
+            )
+            .orderBy('id')
+            .forUpdate();
+          if (current.length) {
+            await tx('locations')
+              .whereIn(
+                'id',
+                current.map(row => row.id),
+              )
+              .delete();
+          }
+          return current;
+        });
+      removed.push(...(await retryOnDeadlock(remove, this.db)));
     }
-
-    // Delete the corresponding Location kind entities (this is efficiently
-    // chunked internally in the catalog)
-    await this.#applyLocationChanges([], rows);
+    if (removed.length) {
+      await this.#applyLocationChanges([], removed);
+    }
+    return removed.length;
   }
 
   /**
