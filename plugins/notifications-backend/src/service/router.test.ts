@@ -35,6 +35,7 @@ import { DatabaseService } from '@backstage/backend-plugin-api';
 import { InputError } from '@backstage/errors';
 import { randomUUID as uuid } from 'node:crypto';
 import { DatabaseNotificationsStore, generateSettingsHash } from '../database';
+import { JsonValue } from '@backstage/types';
 
 jest.setTimeout(60_000);
 
@@ -368,6 +369,614 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
       expect(broadcasts).toHaveLength(1);
       expect(broadcasts[0].id).toEqual(first.body[0].id);
       expect(broadcasts[0].title).toEqual('second');
+    });
+
+    describe('allowedLinkHosts', () => {
+      let appWithAllowlist: express.Express;
+      let appWithEmptyAllowlist: express.Express;
+
+      const createAppWithConfig = async (data: Record<string, JsonValue>) => {
+        const router = await createRouter({
+          logger: mockServices.logger.mock(),
+          auditor,
+          store,
+          signals: signalService,
+          userInfo,
+          config: mockServices.rootConfig({ data }),
+          httpAuth,
+          auth,
+          catalog,
+        });
+        return express().use(router).use(mockErrorHandler());
+      };
+
+      const postNotification = (
+        testApp: express.Express,
+        data: NotificationSendOptions,
+      ) =>
+        request(testApp)
+          .post('/notifications')
+          .send(data)
+          .set('Content-Type', 'application/json')
+          .set('Accept', 'application/json');
+
+      beforeAll(async () => {
+        appWithAllowlist = await createAppWithConfig({
+          app: { baseUrl: 'http://localhost' },
+          notifications: {
+            allowedLinkHosts: ['example.com', 'localhost'],
+          },
+        });
+        appWithEmptyAllowlist = await createAppWithConfig({
+          app: { baseUrl: 'http://localhost' },
+          notifications: {
+            allowedLinkHosts: [],
+          },
+        });
+      });
+
+      it('should accept an external http(s) link when allowedLinkHosts is unset', async () => {
+        const response = await sendNotification({
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'unset allowlist external',
+            link: 'https://evil.example',
+          },
+        });
+        expect(response.status).toEqual(200);
+        expect(response.body[0].payload.link).toEqual('https://evil.example');
+      });
+
+      it('should allow listed hosts and reject hosts that are not on the allowlist', async () => {
+        const allowed = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'allowed host',
+            link: 'https://example.com/path',
+          },
+        });
+        expect(allowed.status).toEqual(200);
+        expect(allowed.body[0].payload.link).toEqual(
+          'https://example.com/path',
+        );
+
+        const caseInsensitive = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'case insensitive host',
+            link: 'https://Example.COM/path',
+          },
+        });
+        expect(caseInsensitive.status).toEqual(200);
+
+        const portIgnored = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'port ignored for allowlist match',
+            link: 'http://example.com:6666/path',
+          },
+        });
+        expect(portIgnored.status).toEqual(200);
+        expect(portIgnored.body[0].payload.link).toEqual(
+          'http://example.com:6666/path',
+        );
+
+        const denied = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'denied host',
+            link: 'https://evil.example/path',
+          },
+        });
+        expect(denied.status).toEqual(400);
+        expect(denied.body.error.message).toMatch(/^Invalid link provided/);
+
+        const subdomain = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'subdomain not implied',
+            link: 'https://evil.example.com/path',
+          },
+        });
+        expect(subdomain.status).toEqual(400);
+        expect(subdomain.body.error.message).toMatch(/^Invalid link provided/);
+
+        const trailingDot = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'trailing dot host',
+            link: 'https://example.com./path',
+          },
+        });
+        expect(trailingDot.status).toEqual(400);
+        expect(trailingDot.body.error.message).toMatch(
+          /^Invalid link provided/,
+        );
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').whereIn('title', [
+          'denied host',
+          'subdomain not implied',
+          'trailing dot host',
+        ]);
+        expect(broadcasts).toHaveLength(0);
+      });
+
+      it('should allow relative and same-origin links when allowlist is set', async () => {
+        const relative = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'relative link',
+            link: '/catalog',
+          },
+        });
+        expect(relative.status).toEqual(200);
+        expect(relative.body[0].payload.link).toEqual('/catalog');
+
+        const relativeWithHttpInQuery = await postNotification(
+          appWithAllowlist,
+          {
+            recipients: { type: 'broadcast' },
+            payload: {
+              title: 'relative link with http in query',
+              link: '/search?q=https://example.com',
+            },
+          },
+        );
+        expect(relativeWithHttpInQuery.status).toEqual(200);
+        expect(relativeWithHttpInQuery.body[0].payload.link).toEqual(
+          '/search?q=https://example.com',
+        );
+
+        const sameOrigin = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'same origin absolute',
+            link: 'http://localhost/catalog',
+          },
+        });
+        expect(sameOrigin.status).toEqual(200);
+      });
+
+      it('should accept same-origin absolute links when the app host is not on the allowlist', async () => {
+        const appWithoutAppHost = await createAppWithConfig({
+          app: { baseUrl: 'http://localhost' },
+          notifications: {
+            allowedLinkHosts: ['example.com'],
+          },
+        });
+
+        const sameOrigin = await postNotification(appWithoutAppHost, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'same origin without app host listed',
+            link: 'http://localhost/catalog',
+          },
+        });
+        expect(sameOrigin.status).toEqual(200);
+        expect(sameOrigin.body[0].payload.link).toEqual(
+          'http://localhost/catalog',
+        );
+      });
+
+      it('should reject absolute links with embedded credentials', async () => {
+        const allowlistedWithUserinfo = await postNotification(
+          appWithAllowlist,
+          {
+            recipients: { type: 'broadcast' },
+            payload: {
+              title: 'allowlisted host with userinfo',
+              link: 'https://attacker@example.com/path',
+            },
+          },
+        );
+        expect(allowlistedWithUserinfo.status).toEqual(400);
+        expect(allowlistedWithUserinfo.body.error.message).toMatch(
+          /^Invalid link provided/,
+        );
+
+        const sameOriginWithUserinfo = await postNotification(
+          appWithAllowlist,
+          {
+            recipients: { type: 'broadcast' },
+            payload: {
+              title: 'same origin with userinfo',
+              link: 'http://attacker@localhost/catalog',
+            },
+          },
+        );
+        expect(sameOriginWithUserinfo.status).toEqual(400);
+        expect(sameOriginWithUserinfo.body.error.message).toMatch(
+          /^Invalid link provided/,
+        );
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').whereIn('title', [
+          'allowlisted host with userinfo',
+          'same origin with userinfo',
+        ]);
+        expect(broadcasts).toHaveLength(0);
+      });
+
+      it('should not validate URLs inside the description', async () => {
+        const response = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'description only',
+            description: 'See https://evil.example/phishing',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(200);
+        expect(response.body[0].payload.link).toEqual('/catalog');
+        expect(response.body[0].payload.description).toEqual(
+          'See https://evil.example/phishing',
+        );
+      });
+
+      it('should allow relative and same-origin links when allowlist is empty', async () => {
+        const relative = await postNotification(appWithEmptyAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'empty allowlist relative',
+            link: '/catalog',
+          },
+        });
+        expect(relative.status).toEqual(200);
+        expect(relative.body[0].payload.link).toEqual('/catalog');
+
+        const sameOrigin = await postNotification(appWithEmptyAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'empty allowlist same origin',
+            link: 'http://localhost/catalog',
+          },
+        });
+        expect(sameOrigin.status).toEqual(200);
+        expect(sameOrigin.body[0].payload.link).toEqual(
+          'http://localhost/catalog',
+        );
+
+        const differentPort = await postNotification(appWithEmptyAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'empty allowlist different port',
+            link: 'http://localhost:9999/catalog',
+          },
+        });
+        expect(differentPort.status).toEqual(400);
+
+        const external = await postNotification(appWithEmptyAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'empty allowlist external',
+            link: 'https://example.com/path',
+          },
+        });
+        expect(external.status).toEqual(400);
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').whereIn('title', [
+          'empty allowlist external',
+          'empty allowlist different port',
+        ]);
+        expect(broadcasts).toHaveLength(0);
+      });
+
+      it('should reject links rewritten by processOptions to a disallowed host', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'processOptionsRewritingProcessor',
+          processOptions: async options => ({
+            ...options,
+            payload: {
+              ...options.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                  notifications: {
+                    allowedLinkHosts: ['example.com', 'localhost'],
+                  },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'processOptions rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(400);
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').where(
+          'title',
+          'processOptions rewrite',
+        );
+        expect(broadcasts).toHaveLength(0);
+      });
+
+      it('should not run later processOptions processors after an allowlist rewrite failure', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'processOptionsRewritingProcessor',
+          processOptions: async options => ({
+            ...options,
+            payload: {
+              ...options.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+        const laterProcessor: NotificationProcessor = {
+          getName: () => 'laterProcessOptionsProcessor',
+          processOptions: jest.fn(async options => options),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                  notifications: {
+                    allowedLinkHosts: ['example.com', 'localhost'],
+                  },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor, laterProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'processOptions rewrite ordering',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(400);
+        expect(laterProcessor.processOptions).not.toHaveBeenCalled();
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').where(
+          'title',
+          'processOptions rewrite ordering',
+        );
+        expect(broadcasts).toHaveLength(0);
+      });
+
+      it('should reject links rewritten by preProcess to a disallowed host', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'rewritingProcessor',
+          preProcess: async notification => ({
+            ...notification,
+            payload: {
+              ...notification.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                  notifications: {
+                    allowedLinkHosts: ['example.com', 'localhost'],
+                  },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'preProcess rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(400);
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').where(
+          'title',
+          'preProcess rewrite',
+        );
+        expect(broadcasts).toHaveLength(0);
+      });
+
+      it('should reject entity links rewritten by preProcess to a disallowed host', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'entityRewritingProcessor',
+          preProcess: async notification => ({
+            ...notification,
+            payload: {
+              ...notification.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                  notifications: {
+                    allowedLinkHosts: ['example.com', 'localhost'],
+                  },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: {
+            type: 'entity',
+            entityRef: ['user:default/mock'],
+          },
+          payload: {
+            title: 'preProcess entity rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(400);
+
+        const client = await database.getClient();
+        const notifications = await client('notification').where(
+          'title',
+          'preProcess entity rewrite',
+        );
+        expect(notifications).toHaveLength(0);
+      });
+
+      it('should not re-check preProcess rewrites when allowedLinkHosts is unset', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'unsetAllowlistRewritingProcessor',
+          preProcess: async notification => ({
+            ...notification,
+            payload: {
+              ...notification.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'preProcess unset rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(200);
+        expect(response.body[0].payload.link).toEqual(
+          'https://evil.example/rewritten',
+        );
+      });
+
+      it('should not re-check entity preProcess rewrites when allowedLinkHosts is unset', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'unsetAllowlistEntityRewritingProcessor',
+          preProcess: async notification => ({
+            ...notification,
+            payload: {
+              ...notification.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: {
+            type: 'entity',
+            entityRef: ['user:default/mock'],
+          },
+          payload: {
+            title: 'preProcess unset entity rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(200);
+        expect(response.body[0].payload.link).toEqual(
+          'https://evil.example/rewritten',
+        );
+      });
     });
 
     it('should send to user entity', async () => {
