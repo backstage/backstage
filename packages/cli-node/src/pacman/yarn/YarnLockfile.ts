@@ -18,6 +18,7 @@ import { parseSyml, stringifySyml } from '@yarnpkg/parsers';
 import { stringify as legacyStringifyLockfile } from '@yarnpkg/lockfile';
 import crypto from 'node:crypto';
 import fs from 'fs-extra';
+import type { ResolvedLockfilePackage } from '../PackageManagerLockfile';
 
 const ENTRY_PATTERN = /^((?:@[^/]+\/)?[^@/]+)@(.+)$/;
 
@@ -168,6 +169,88 @@ export class YarnLockfile {
   /** Returns the names of all packages available in the lockfile */
   keys(): IterableIterator<string> {
     return this.packages.keys();
+  }
+
+  /**
+   * Returns the entries that a dependency on `name` at `range` resolves to,
+   * with their own dependencies. Returns every entry of the package if no
+   * range is given or no entry matches it, for example because of a
+   * `resolutions` override.
+   *
+   * @internal
+   */
+  resolve(
+    name: string,
+    range?: string,
+  ): Array<{
+    key: string;
+    version: string;
+    checksum?: string;
+    dependencies: { [name: string]: string };
+  }> {
+    const queries = this.packages.get(name) ?? [];
+    const normalized = range?.startsWith('npm:') ? range.slice(4) : range;
+    const exact = queries.filter(q => q.range === normalized);
+    const matches = exact.length > 0 ? exact : queries;
+    const keys = new Set(matches.map(q => q.dataKey));
+    return Array.from(keys, key => {
+      const data = this.data[key];
+      return {
+        key,
+        version: data?.version,
+        checksum: data?.integrity || data?.checksum,
+        dependencies: data?.dependencies ?? {},
+      };
+    });
+  }
+
+  /**
+   * Returns every package that the given packages resolve to, directly or
+   * transitively, including the given packages themselves.
+   *
+   * @internal
+   */
+  getResolvedPackages(
+    names: Iterable<string>,
+  ): Map<string, ResolvedLockfilePackage> {
+    // Workspace entries are identified by their key. Other entries are
+    // identified by what they resolve to, since yarn classic renames a key
+    // when a new range dedupes onto it.
+    const idOf = (
+      name: string,
+      entry: { key: string; version: string; checksum?: string },
+    ) =>
+      entry.version === '0.0.0-use.local'
+        ? entry.key
+        : `${name}@${entry.version}#${entry.checksum}`;
+
+    const result = new Map<string, ResolvedLockfilePackage>();
+    const queue = Array.from(names).flatMap(name =>
+      this.resolve(name).map(entry => ({ name, entry })),
+    );
+    for (let item = queue.pop(); item; item = queue.pop()) {
+      const { name, entry } = item;
+      if (result.has(entry.key)) {
+        continue;
+      }
+      const dependencies: ResolvedLockfilePackage['dependencies'] = [];
+      for (const [dep, range] of Object.entries(entry.dependencies)) {
+        const matches = this.resolve(dep, range);
+        if (matches.length === 0) {
+          dependencies.push({ name: dep, id: `${dep}@${range}#unresolved` });
+        }
+        for (const match of matches) {
+          dependencies.push({
+            name: dep,
+            key: match.key,
+            id: idOf(dep, match),
+          });
+          queue.push({ name: dep, entry: match });
+        }
+      }
+      result.set(entry.key, { name, id: idOf(name, entry), dependencies });
+    }
+    return result;
   }
 
   /**

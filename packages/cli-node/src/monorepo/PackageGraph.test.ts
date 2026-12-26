@@ -476,7 +476,7 @@ c@^1:
     ).resolves.toEqual(['b']);
   });
 
-  it('ignores lockfile ranges that resolve to a version present in both lockfiles', async () => {
+  it('does not mark other dependents when a new range resolves to a version present in both lockfiles', async () => {
     const graph = PackageGraph.fromPackages(testPackages);
 
     mockListChangedFiles.mockResolvedValueOnce(['yarn.lock']);
@@ -517,7 +517,7 @@ c@^1:
           analyzeLockfile: true,
         })
         .then(pkgs => pkgs.map(pkg => pkg.name)),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual(['c']);
   });
 
   it('still detects a new range that resolves to a new version', async () => {
@@ -564,7 +564,149 @@ shared@^2.0.0:
           analyzeLockfile: true,
         })
         .then(pkgs => pkgs.map(pkg => pkg.name).sort()),
-    ).resolves.toEqual(['a', 'c']);
+    ).resolves.toEqual(['c']);
+  });
+
+  it('only marks packages whose resolved version changed', async () => {
+    const graph = PackageGraph.fromPackages(testPackages);
+
+    mockListChangedFiles.mockResolvedValueOnce(['yarn.lock']);
+    mockReadFileAtRef.mockResolvedValueOnce(`
+a@^1:
+  version: "1.0.0"
+  dependencies:
+      lodash: ^4.0.0
+
+c@^1:
+  version: "1.0.0"
+  dependencies:
+      lodash: ^3.0.0
+
+lodash@^3.0.0:
+  version: "3.10.0"
+  integrity: sha512-lodash-3.10.0
+
+lodash@^4.0.0:
+  version: "4.17.20"
+  integrity: sha512-lodash-4.17.20
+`);
+    mockYarn(`
+a@^1:
+  version: "1.0.0"
+  dependencies:
+      lodash: ^4.0.0
+
+c@^1:
+  version: "1.0.0"
+  dependencies:
+      lodash: ^3.0.0
+
+lodash@^3.0.0:
+  version: "3.10.1"
+  integrity: sha512-lodash-3.10.1
+
+lodash@^4.0.0:
+  version: "4.17.20"
+  integrity: sha512-lodash-4.17.20
+`);
+
+    await expect(
+      graph
+        .listChangedPackages({
+          ref: 'origin/master',
+          analyzeLockfile: true,
+        })
+        .then(pkgs => pkgs.map(pkg => pkg.name)),
+    ).resolves.toEqual(['c']);
+  });
+
+  describe('includeDevDependencies', () => {
+    const devPackages = [
+      {
+        dir: '/packages/app',
+        packageJson: {
+          name: 'app',
+          version: '1.0.0',
+          dependencies: { lib: '^1.0.0' },
+          devDependencies: { typescript: '^5.0.0' },
+        },
+      },
+      {
+        dir: '/packages/tool',
+        packageJson: {
+          name: 'tool',
+          version: '1.0.0',
+          devDependencies: { typescript: '^5.0.0' },
+        },
+      },
+    ];
+
+    const lockfile = (lib: string, typescript: string) => `
+"app@workspace:packages/app":
+  version: "0.0.0-use.local"
+  dependencies:
+      lib: ^1.0.0
+      typescript: ^5.0.0
+
+"tool@workspace:packages/tool":
+  version: "0.0.0-use.local"
+  dependencies:
+      typescript: ^5.0.0
+
+lib@^1.0.0:
+  version: "${lib}"
+  checksum: lib-${lib}
+
+typescript@^5.0.0:
+  version: "${typescript}"
+  checksum: typescript-${typescript}
+`;
+
+    const listChanged = async (
+      before: string,
+      after: string,
+      includeDevDependencies?: boolean,
+    ) => {
+      mockListChangedFiles.mockResolvedValueOnce(['yarn.lock']);
+      mockReadFileAtRef.mockResolvedValueOnce(before);
+      mockYarn(after);
+      const pkgs = await PackageGraph.fromPackages(
+        devPackages,
+      ).listChangedPackages({
+        ref: 'origin/master',
+        analyzeLockfile:
+          includeDevDependencies === undefined
+            ? true
+            : { includeDevDependencies },
+      });
+      return pkgs.map(pkg => pkg.name).sort();
+    };
+
+    it('includes devDependencies by default', async () => {
+      await expect(
+        listChanged(lockfile('1.0.0', '5.0.0'), lockfile('1.0.0', '5.1.0')),
+      ).resolves.toEqual(['app', 'tool']);
+    });
+
+    it('ignores lockfile changes that only reach a package through devDependencies', async () => {
+      await expect(
+        listChanged(
+          lockfile('1.0.0', '5.0.0'),
+          lockfile('1.0.0', '5.1.0'),
+          false,
+        ),
+      ).resolves.toEqual([]);
+    });
+
+    it('still detects changes to dependencies', async () => {
+      await expect(
+        listChanged(
+          lockfile('1.0.0', '5.0.0'),
+          lockfile('1.1.0', '5.1.0'),
+          false,
+        ),
+      ).resolves.toEqual(['app']);
+    });
   });
 
   it('assumes that all packages changed when the lockfile cannot be diffed', async () => {

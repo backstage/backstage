@@ -22,6 +22,7 @@ import type { LockfileDiff } from '@backstage/cli-node';
 import {
   PackageManagerLockfile,
   LockfileEntry,
+  ResolvedLockfilePackage,
 } from '../PackageManagerLockfile';
 import { ParseLockfileOptions } from '../PackageManager';
 
@@ -501,6 +502,59 @@ export class PnpmLockfile implements PackageManagerLockfile {
     }
 
     return hash.digest('hex');
+  }
+
+  /** {@inheritDoc PackageManagerLockfile.getResolvedPackages} */
+  getResolvedPackages(
+    names: Iterable<string>,
+  ): Map<string, ResolvedLockfilePackage> {
+    if (this.hasUnnamedWorkspacePackages) {
+      throw new Error(
+        'The workspace packages in pnpm-lock.yaml could not be named, so the changes cannot be attributed to them',
+      );
+    }
+    // Nodes are keyed by their dependency path, which includes the version
+    // and peer resolutions, and workspace packages by their directory
+    const idOf = (key: string) => {
+      const node = this.nodes.get(key);
+      return key.startsWith('importer:')
+        ? key
+        : `${key}#${node?.integrity ?? node?.source ?? ''}#${
+            node?.patchHash ?? ''
+          }`;
+    };
+
+    const result = new Map<string, ResolvedLockfilePackage>();
+    const queue = Array.from(names).flatMap(name =>
+      (this.entries.get(name) ?? []).flatMap(e =>
+        e.node ? [{ name, key: e.node }] : [],
+      ),
+    );
+    for (let item = queue.pop(); item; item = queue.pop()) {
+      const { name, key } = item;
+      if (result.has(key)) {
+        continue;
+      }
+      const dependencies: ResolvedLockfilePackage['dependencies'] = [];
+      for (const dependency of this.nodes.get(key)?.dependencies ?? []) {
+        if (dependency.node) {
+          dependencies.push({
+            name: dependency.name,
+            key: dependency.node,
+            id: idOf(dependency.node),
+          });
+          queue.push({ name: dependency.name, key: dependency.node });
+        } else {
+          // In case of missing optional dependencies
+          dependencies.push({
+            name: dependency.name,
+            id: `${dependency.name}@${dependency.version}#unresolved`,
+          });
+        }
+      }
+      result.set(key, { name, id: idOf(key), dependencies });
+    }
+    return result;
   }
 
   private getNode(entry: PnpmEntry | PnpmDependency): PnpmNode | undefined {

@@ -280,6 +280,7 @@ snapshots:
         createSimplifiedDependencyGraph: () => new Map(),
         diff: () => ({ added: [], changed: [], removed: [] }),
         getDependencyTreeHash: () => '',
+        getResolvedPackages: () => new Map(),
       }),
     ).toThrow('A pnpm-lock.yaml file can only be diffed with another one');
 
@@ -325,6 +326,121 @@ snapshots:
 
     expect(() => pinned.getDependencyTreeHash('nonexistent')).toThrow(
       "Package 'nonexistent' not found in lockfile",
+    );
+  });
+
+  it('lists the packages that workspace packages resolve to', async () => {
+    const lockfile = await PnpmLockfile.parse(
+      `
+lockfileVersion: '9.0'
+
+importers:
+
+  packages/a:
+    dependencies:
+      '@fixture/b':
+        specifier: workspace:^
+        version: link:../b
+      is-odd:
+        specifier: ^3.0.0
+        version: 3.0.1
+
+  packages/b:
+    devDependencies:
+      is-number:
+        specifier: ^7.0.0
+        version: 7.0.0
+
+packages:
+
+  is-number@6.0.0:
+    resolution: {integrity: sha512-number6}
+
+  is-number@7.0.0:
+    resolution: {integrity: sha512-number7}
+
+  is-odd@3.0.1:
+    resolution: {integrity: sha512-odd301}
+
+snapshots:
+
+  is-number@6.0.0: {}
+
+  is-number@7.0.0: {}
+
+  is-odd@3.0.1:
+    dependencies:
+      is-number: 6.0.0
+`,
+      namedByDir,
+    );
+
+    expect(lockfile.getResolvedPackages(['@fixture/a'])).toEqual(
+      new Map([
+        [
+          'importer:packages/a',
+          {
+            name: '@fixture/a',
+            id: 'importer:packages/a',
+            dependencies: [
+              {
+                name: '@fixture/b',
+                key: 'importer:packages/b',
+                id: 'importer:packages/b',
+              },
+              {
+                name: 'is-odd',
+                key: 'is-odd@3.0.1',
+                id: 'is-odd@3.0.1#sha512-odd301#',
+              },
+            ],
+          },
+        ],
+        [
+          'is-odd@3.0.1',
+          {
+            name: 'is-odd',
+            id: 'is-odd@3.0.1#sha512-odd301#',
+            dependencies: [
+              {
+                name: 'is-number',
+                key: 'is-number@6.0.0',
+                id: 'is-number@6.0.0#sha512-number6#',
+              },
+            ],
+          },
+        ],
+        [
+          'is-number@6.0.0',
+          {
+            name: 'is-number',
+            id: 'is-number@6.0.0#sha512-number6#',
+            dependencies: [],
+          },
+        ],
+        [
+          'importer:packages/b',
+          {
+            name: '@fixture/b',
+            id: 'importer:packages/b',
+            dependencies: [
+              {
+                name: 'is-number',
+                key: 'is-number@7.0.0',
+                id: 'is-number@7.0.0#sha512-number7#',
+              },
+            ],
+          },
+        ],
+        [
+          'is-number@7.0.0',
+          {
+            name: 'is-number',
+            id: 'is-number@7.0.0#sha512-number7#',
+            dependencies: [],
+          },
+        ],
+      ]),
     );
   });
 

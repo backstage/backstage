@@ -24,6 +24,7 @@ export {
 export type {
   PackageManagerLockfile,
   LockfileEntry,
+  ResolvedLockfilePackage,
 } from './PackageManagerLockfile';
 export { Pnpm, type PnpmCreateOptions } from './pnpm';
 export {

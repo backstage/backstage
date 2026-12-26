@@ -264,7 +264,11 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
   static fromPackages(packages: Package[]): PackageGraph;
   listChangedPackages(options: {
     ref: string;
-    analyzeLockfile?: boolean;
+    analyzeLockfile?:
+      | boolean
+      | {
+          includeDevDependencies?: boolean;
+        };
   }): Promise<PackageGraphNode[]>;
   static listTargetPackages(): Promise<BackstagePackage[]>;
 }

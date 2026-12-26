@@ -34,6 +34,26 @@ export type LockfileEntry = {
 };
 
 /**
+ * A package that a lockfile resolves to, with the packages that it depends on.
+ *
+ * @alpha
+ */
+export type ResolvedLockfilePackage = {
+  name: string;
+  /**
+   * Stays the same across lockfiles as long as the package resolves to the
+   * same contents. Workspace packages are identified by their location.
+   */
+  id: string;
+  /**
+   * The packages that this one depends on, by their key in the map returned
+   * from `getResolvedPackages`. A dependency without a key could not be
+   * resolved, and its `id` describes what was asked for.
+   */
+  dependencies: Array<{ name: string; key?: string; id: string }>;
+};
+
+/**
  * Represents the lockfile for a package manager.
  *
  * @alpha
@@ -66,4 +86,12 @@ export interface PackageManagerLockfile {
    * Generates a sha1 hex hash of the dependency graph for a package.
    */
   getDependencyTreeHash(startName: string): string;
+
+  /**
+   * Returns every package that the given packages resolve to, directly or
+   * transitively, including the given packages themselves.
+   */
+  getResolvedPackages(
+    names: Iterable<string>,
+  ): Map<string, ResolvedLockfilePackage>;
 }

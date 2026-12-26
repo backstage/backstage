@@ -20,11 +20,7 @@ import { isChildPath, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
 import { readFilesAtRef } from '../git/GitUtils';
-import {
-  detectPackageManager,
-  PackageManagerLockfile,
-  LockfileDiff,
-} from '../pacman';
+import { detectPackageManager, PackageManagerLockfile } from '../pacman';
 import { listWorkspacePackages } from './listWorkspacePackages';
 import { JsonValue } from '@backstage/types';
 
@@ -350,12 +346,16 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
    *
    * @remarks
    *
-   * If the `analyzeLockfile` option is set to true, the change detection will
-   * also consider changes to the dependency management lockfile.
+   * If the `analyzeLockfile` option is set, the change detection will also
+   * consider changes to the dependency management lockfile. A package is
+   * considered changed if any external package version that it depends on,
+   * directly or transitively, has changed. Set `includeDevDependencies` to
+   * false to ignore changes that only reach a package through its
+   * `devDependencies`.
    */
   async listChangedPackages(options: {
     ref: string;
-    analyzeLockfile?: boolean;
+    analyzeLockfile?: boolean | { includeDevDependencies?: boolean };
   }) {
     const changedFiles = await GitUtils.listChangedFiles(options.ref);
 
@@ -408,7 +408,6 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       // which packages are affected, so we assume that all of them are.
       let thisLockfile: PackageManagerLockfile;
       let otherLockfile: PackageManagerLockfile;
-      let diff: LockfileDiff;
       try {
         const packageManager = await detectPackageManager();
         const lockfileName = packageManager.lockfileName();
@@ -440,7 +439,6 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
             },
           },
         );
-        diff = thisLockfile.diff(otherLockfile);
       } catch (error) {
         console.warn(
           `Failed to diff lockfiles, assuming all packages have changed, ${error}`,
@@ -448,79 +446,94 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
         return Array.from(this.values());
       }
 
-      // Create a simplified dependency graph only keeps track of package names
-      const graph = thisLockfile.createSimplifiedDependencyGraph();
+      const includeDevDependencies =
+        typeof options.analyzeLockfile !== 'object' ||
+        options.analyzeLockfile.includeDevDependencies !== false;
 
-      // Merge the dependency graph from the other lockfile into this one in
-      // order to be able to detect removals accurately.
-      {
-        const otherGraph = otherLockfile.createSimplifiedDependencyGraph();
-        for (const [name, dependencies] of otherGraph) {
-          const node = graph.get(name);
-          if (node) {
-            dependencies.forEach(d => node.add(d));
-          } else {
-            graph.set(name, dependencies);
-          }
+      // Builds the dependency graph of a lockfile once, from the local
+      // packages. Each package gets a signature of what it resolves to and
+      // what its dependencies resolve to.
+      const buildGraph = (lockfile: PackageManagerLockfile) => {
+        const packages = lockfile.getResolvedPackages(this.keys());
+        const entries = new Map<
+          string,
+          { name: string; id: string; signature: string; deps: string[] }
+        >();
+        for (const [key, pkg] of packages) {
+          const local = this.get(pkg.name)?.packageJson;
+          const dependencies = pkg.dependencies.filter(
+            dep =>
+              !local ||
+              includeDevDependencies ||
+              !local.devDependencies?.[dep.name] ||
+              Boolean(
+                local.dependencies?.[dep.name] ||
+                  local.optionalDependencies?.[dep.name] ||
+                  local.peerDependencies?.[dep.name],
+              ),
+          );
+          entries.set(key, {
+            name: pkg.name,
+            id: pkg.id,
+            signature: [pkg.id, ...dependencies.map(d => d.id).sort()].join(
+              ' ',
+            ),
+            deps: dependencies.flatMap(d => (d.key ? [d.key] : [])),
+          });
         }
-      }
-
-      // Skip an added or removed range if the version it resolves to is
-      // installed both before and after the change. The resolved version stays
-      // the same, so no code is added or dropped. For example, a new `^1.2.0`
-      // range that resolves to the already installed 1.2.3.
-      const resolvesInBoth = (
-        name: string,
-        range: string,
-        from: PackageManagerLockfile,
-      ) => {
-        const version = from.get(name)?.find(q => q.range === range)?.version;
-        return (
-          version !== undefined &&
-          [thisLockfile, otherLockfile].every(lockfile =>
-            lockfile.get(name)?.some(q => q.version === version),
-          )
+        const signatures = new Map(
+          Array.from(entries.values(), e => [e.id, e.signature]),
         );
+        return { entries, signatures };
       };
 
-      // The check is simplified by only considering the package names rather
-      // than the exact version range queries that were changed.
-      // TODO(Rugvip): Use a more exact check
-      const changedPackages = new Set(
-        [
-          ...diff.added.filter(
-            e => !resolvesInBoth(e.name, e.range, thisLockfile),
-          ),
-          ...diff.changed,
-          ...diff.removed.filter(
-            e => !resolvesInBoth(e.name, e.range, otherLockfile),
-          ),
-        ].map(e => e.name),
-      );
-
-      // Starting with our set of changed packages from the diff, we loop through
-      // the full graph and add any package that has a dependency on a changed package.
-      // We keep looping until all transitive dependencies have been detected.
-      let changed = false;
-      do {
-        changed = false;
-        for (const [name, dependencies] of graph) {
-          if (changedPackages.has(name)) {
-            continue;
-          }
-          for (const dep of dependencies) {
-            if (changedPackages.has(dep)) {
-              changed = true;
-              changedPackages.add(name);
-              break;
+      // A package is dirty if the other lockfile lacks it, or resolves it or
+      // its dependencies differently. A local package has changed if it
+      // reaches a dirty package in either lockfile. Each lockfile is walked
+      // once, however many local packages share parts of it.
+      let thisGraph: ReturnType<typeof buildGraph>;
+      let otherGraph: ReturnType<typeof buildGraph>;
+      try {
+        thisGraph = buildGraph(thisLockfile);
+        otherGraph = buildGraph(otherLockfile);
+      } catch (error) {
+        console.warn(
+          `Failed to diff lockfiles, assuming all packages have changed, ${error}`,
+        );
+        return Array.from(this.values());
+      }
+      const changedNames = new Set<string>();
+      for (const [graph, other] of [
+        [thisGraph, otherGraph],
+        [otherGraph, thisGraph],
+      ]) {
+        const dependents = new Map<string, string[]>();
+        for (const [key, { deps }] of graph.entries) {
+          for (const dep of deps) {
+            const list = dependents.get(dep);
+            if (list) {
+              list.push(key);
+            } else {
+              dependents.set(dep, [key]);
             }
           }
         }
-      } while (changed);
+        const reached = new Set<string>();
+        const queue = Array.from(graph.entries)
+          .filter(([, e]) => other.signatures.get(e.id) !== e.signature)
+          .map(([key]) => key);
+        for (let key = queue.pop(); key; key = queue.pop()) {
+          if (reached.has(key)) {
+            continue;
+          }
+          reached.add(key);
+          changedNames.add(graph.entries.get(key)!.name);
+          queue.push(...(dependents.get(key) ?? []));
+        }
+      }
 
-      // Add all local packages that had a transitive dependency change to the result set
       for (const node of this.values()) {
-        if (changedPackages.has(node.name) && !result.includes(node)) {
+        if (!result.includes(node) && changedNames.has(node.name)) {
           result.push(node);
         }
       }
