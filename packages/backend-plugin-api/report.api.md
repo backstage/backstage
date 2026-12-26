@@ -603,6 +603,16 @@ export interface PluginServiceFactoryOptions<
 // @public
 export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
   config: Config,
+  options: {
+    allowContinuous: boolean;
+  },
+):
+  | SchedulerServiceTaskScheduleDefinition
+  | SchedulerServiceContinuousTaskScheduleDefinition;
+
+// @public
+export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
+  config: Config,
 ): SchedulerServiceTaskScheduleDefinition;
 
 // @public
@@ -708,14 +718,42 @@ export interface RootSystemMetadataServicePluginInfo {
 export interface SchedulerService {
   cancelTask(id: string): Promise<void>;
   createScheduledTaskRunner(
-    schedule: SchedulerServiceTaskScheduleDefinition,
+    schedule:
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition,
   ): SchedulerServiceTaskRunner;
   getScheduledTasks(): Promise<SchedulerServiceTaskDescriptor[]>;
   scheduleTask(
-    task: SchedulerServiceTaskScheduleDefinition &
+    task: (
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition
+    ) &
       SchedulerServiceTaskInvocationDefinition,
   ): Promise<void>;
   triggerTask(id: string): Promise<void>;
+}
+
+// @public
+export interface SchedulerServiceContinuousTaskScheduleDefinition
+  extends Omit<SchedulerServiceTaskScheduleDefinition, 'frequency' | 'scope'> {
+  frequency: {
+    trigger: 'continuous';
+  };
+  scope?: 'global';
+  timeout: Duration | HumanDuration;
+}
+
+// @public
+export interface SchedulerServiceContinuousTaskScheduleDefinitionConfig
+  extends Omit<
+    SchedulerServiceTaskScheduleDefinitionConfig,
+    'frequency' | 'scope'
+  > {
+  frequency: {
+    trigger: 'continuous';
+  };
+  scope?: 'global';
+  timeout: string | HumanDuration;
 }
 
 // @public

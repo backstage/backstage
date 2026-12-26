@@ -250,6 +250,49 @@ export interface SchedulerServiceTaskScheduleDefinitionConfig {
 }
 
 /**
+ * Options for sequential callbacks that retain distributed ownership between invocations.
+ *
+ * @public
+ */
+export interface SchedulerServiceContinuousTaskScheduleDefinition
+  extends Omit<SchedulerServiceTaskScheduleDefinition, 'frequency' | 'scope'> {
+  /** Repeatedly invoke the callback while this backend owns the lease. */
+  frequency: { trigger: 'continuous' };
+  /**
+   * The renewable lease duration, at least five seconds. This does not limit
+   * callback duration or total ownership lifetime. Callbacks must stop when
+   * their abort signal is triggered by cancellation, shutdown, or lost ownership.
+   */
+  timeout: Duration | HumanDuration;
+  /**
+   * Continuous execution requires global scope.
+   * @defaultValue 'global'
+   */
+  scope?: 'global';
+}
+
+/**
+ * Config options for {@link SchedulerServiceContinuousTaskScheduleDefinition}.
+ *
+ * @public
+ */
+export interface SchedulerServiceContinuousTaskScheduleDefinitionConfig
+  extends Omit<
+    SchedulerServiceTaskScheduleDefinitionConfig,
+    'frequency' | 'scope'
+  > {
+  /** Repeatedly invoke the callback while this backend owns the lease. */
+  frequency: { trigger: 'continuous' };
+  /** The renewable lease duration, at least five seconds. */
+  timeout: string | HumanDuration;
+  /**
+   * Continuous execution requires global scope.
+   * @defaultValue 'global'
+   */
+  scope?: 'global';
+}
+
+/**
  * Options that apply to the invocation of a given task.
  *
  * @public
@@ -328,7 +371,10 @@ export interface SchedulerService {
    * @param task - The task definition
    */
   scheduleTask(
-    task: SchedulerServiceTaskScheduleDefinition &
+    task: (
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition
+    ) &
       SchedulerServiceTaskInvocationDefinition,
   ): Promise<void>;
 
@@ -345,7 +391,9 @@ export interface SchedulerService {
    * @param schedule - The task schedule
    */
   createScheduledTaskRunner(
-    schedule: SchedulerServiceTaskScheduleDefinition,
+    schedule:
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition,
   ): SchedulerServiceTaskRunner;
 
   /**
@@ -365,16 +413,16 @@ export interface SchedulerService {
 function readFrequency(
   config: Config,
   key: string,
-): { cron: string } | HumanDuration | { trigger: 'manual' } {
+): { cron: string } | HumanDuration | { trigger: 'manual' | 'continuous' } {
   const value = config.get(key);
   if (typeof value === 'object' && (value as { cron?: string }).cron) {
     return value as { cron: string };
   }
   if (
     typeof value === 'object' &&
-    (value as { trigger?: string }).trigger === 'manual'
+    ['manual', 'continuous'].includes((value as { trigger: string }).trigger)
   ) {
-    return { trigger: 'manual' };
+    return value as { trigger: 'manual' | 'continuous' };
   }
 
   return readDurationFromConfig(config, { key });
@@ -384,13 +432,41 @@ function readFrequency(
  * Reads a {@link SchedulerServiceTaskScheduleDefinition} from config. Expects
  * the config not to be the root config, but the config for the definition.
  *
+ * Pass `{ allowContinuous: true }` to also accept continuous schedules. Without
+ * that opt-in, continuous schedules are rejected and the legacy return type is preserved.
+ *
+ * @param config - config for a TaskScheduleDefinition.
+ * @param options - whether continuous schedules are accepted
+ * @public
+ */
+export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
+  config: Config,
+  options: { allowContinuous: boolean },
+):
+  | SchedulerServiceTaskScheduleDefinition
+  | SchedulerServiceContinuousTaskScheduleDefinition;
+// Keep the legacy overload last so reflected return types retain the same contract.
+/**
+ * Reads a scheduled task definition from config, excluding continuous tasks.
+ *
  * @param config - config for a TaskScheduleDefinition.
  * @public
  */
 export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
   config: Config,
-): SchedulerServiceTaskScheduleDefinition {
+): SchedulerServiceTaskScheduleDefinition;
+export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
+  config: Config,
+  options?: { allowContinuous: boolean },
+):
+  | SchedulerServiceTaskScheduleDefinition
+  | SchedulerServiceContinuousTaskScheduleDefinition {
   const frequency = readFrequency(config, 'frequency');
+  const continuous =
+    'trigger' in frequency && frequency.trigger === 'continuous';
+  if (continuous && !options?.allowContinuous) {
+    throw new Error('Continuous schedules require allowContinuous: true');
+  }
   const timeout = readDurationFromConfig(config, { key: 'timeout' });
 
   const initialDelay = config.has('initialDelay')
@@ -404,8 +480,20 @@ export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
     );
   }
 
+  if (continuous && scope === 'local') {
+    throw new Error('Continuous tasks require global scope');
+  }
+
+  if (continuous) {
+    return {
+      frequency: { trigger: 'continuous' },
+      timeout,
+      initialDelay,
+      scope: scope as 'global' | undefined,
+    };
+  }
   return {
-    frequency,
+    frequency: frequency as SchedulerServiceTaskScheduleDefinition['frequency'],
     timeout,
     initialDelay,
     scope: scope as 'global' | 'local' | undefined,

@@ -54,6 +54,40 @@ export function nowPlus(duration: Duration | undefined, knex: Knex) {
   return knex.raw(`now() + interval '${seconds} seconds'`);
 }
 
+/** Timing policy shared by continuous claims and renewals. */
+export function continuousTaskTiming(timeoutAfterDuration: string) {
+  const lease = Duration.fromISO(timeoutAfterDuration);
+  const leaseMs = lease.as('milliseconds');
+  if (!Number.isFinite(leaseMs) || leaseMs < 5_000) {
+    throw new Error(
+      'Continuous task timeout must be a finite duration of at least 5 seconds',
+    );
+  }
+  const safetyMs = leaseMs - 500;
+  const heartbeatMs = Math.min(
+    3_600_000,
+    Math.max(1_000, Math.floor(safetyMs * 0.3)),
+  );
+  return { lease, safetyMs, heartbeatMs };
+}
+
+/** Round up on second-precision stores so the local 500 ms margin remains safe. */
+export function continuousTaskExpiresAt(lease: Duration, knex: Knex): Knex.Raw {
+  const seconds = lease.as('seconds');
+  if (knex.client.config.client.includes('sqlite3')) {
+    return knex.raw("datetime('now', ?, '+0.999 seconds')", [
+      `${seconds} seconds`,
+    ]);
+  }
+  if (knex.client.config.client.includes('mysql')) {
+    return knex.raw(
+      'timestampadd(second, ceil(? + microsecond(now(6)) * 0.000001), now())',
+      [seconds],
+    );
+  }
+  return nowPlus(lease, knex);
+}
+
 // Node.js setTimeout uses a 32-bit signed integer internally, so timeouts
 // longer than 2^31-1 ms (~24.8 days) fire immediately. We cap each individual
 // wait at 2^30 ms (~12.4 days) and loop until the full duration has elapsed.

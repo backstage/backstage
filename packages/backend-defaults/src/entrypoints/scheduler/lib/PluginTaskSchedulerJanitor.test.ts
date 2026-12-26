@@ -21,6 +21,7 @@ import waitForExpect from 'wait-for-expect';
 import { migrateBackendTasks } from '../database/migrateBackendTasks';
 import { DB_TASKS_TABLE, DbTasksRow } from '../database/tables';
 import { PluginTaskSchedulerJanitor } from './PluginTaskSchedulerJanitor';
+import { nowPlus } from './util';
 import { createTestScopedSignal } from './__testUtils__/createTestScopedSignal';
 
 const insertTask = async (knex: Knex, task: DbTasksRow) => {
@@ -54,6 +55,54 @@ describe.each(databases.eachSupportedId())(
 
     beforeEach(() => {
       jest.resetAllMocks();
+    });
+
+    it('does not clear ownership renewed or replaced after the expiration read', async () => {
+      const knex = await databases.init(databaseId);
+      await migrateBackendTasks(knex);
+      await insertTask(knex, {
+        id: 'task1',
+        settings_json: '',
+        current_run_ticket: 'expired',
+        current_run_expires_at: new Date(Date.now() - 60_000),
+      });
+      const controller = new AbortController();
+      const originalQuery = knex.client.query.bind(knex.client);
+      let replaced = false;
+      // Interleave on the same connection so this also exercises SQLite's
+      // single-connection pool without depending on timing between queries.
+      const query = jest
+        .spyOn(knex.client, 'query')
+        .mockImplementation(async (connection, statement: any) => {
+          if (!replaced && /^update /i.test(statement.sql)) {
+            replaced = true;
+            const replacement = knex<DbTasksRow>(DB_TASKS_TABLE)
+              .where('id', 'task1')
+              .update({
+                current_run_ticket: 'replacement',
+                current_run_expires_at: nowPlus(
+                  Duration.fromObject({ minutes: 1 }),
+                  knex,
+                ),
+              })
+              .toSQL();
+            await originalQuery(connection, replacement);
+            controller.abort();
+          }
+          return originalQuery(connection, statement);
+        });
+      try {
+        await new PluginTaskSchedulerJanitor({
+          knex,
+          logger,
+          waitBetweenRuns: Duration.fromObject({ seconds: 1 }),
+        }).start(controller.signal);
+        expect(replaced).toBe(true);
+        expect((await getTask(knex)).current_run_ticket).toBe('replacement');
+      } finally {
+        query.mockRestore();
+        controller.abort();
+      }
     });
 
     it('Should update date if current_run_expires_at expires', async () => {

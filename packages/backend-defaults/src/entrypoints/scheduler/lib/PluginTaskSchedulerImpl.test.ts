@@ -76,6 +76,58 @@ describe.each(databases.eachSupportedId())(
   databaseId => {
     setup(databaseId);
 
+    it('runs continuous tasks with a lease timeout and aborts them on root shutdown', async () => {
+      const { manager } = await init(databaseId);
+      const started = createDeferred<AbortSignal>();
+      const finished = createDeferred<void>();
+      await manager
+        .createScheduledTaskRunner({
+          frequency: { trigger: 'continuous' },
+          timeout: { seconds: 15 },
+        })
+        .run({
+          id: 'continuous',
+          fn: async signal => {
+            started.resolve(signal);
+            await new Promise<void>(resolve =>
+              signal.addEventListener('abort', () => resolve(), { once: true }),
+            );
+            finished.resolve();
+          },
+        });
+      const signal = await started;
+      expect(signal.aborted).toBe(false);
+      addShutdownHook.mock.calls[0][0]();
+      await finished;
+      expect(signal.aborted).toBe(true);
+      await expect(manager.getScheduledTasks()).resolves.toEqual([
+        expect.objectContaining({
+          scope: 'global',
+          settings: expect.objectContaining({ cadence: 'continuous' }),
+        }),
+      ]);
+    });
+
+    it('requires a timeout for scheduled tasks and global scope for continuous tasks', async () => {
+      const { manager } = await init(databaseId);
+      await expect(
+        manager.scheduleTask({
+          id: 'scheduled',
+          frequency: { seconds: 1 },
+          fn: jest.fn(),
+        } as any),
+      ).rejects.toThrow('Task timeout is required');
+      await expect(
+        manager.scheduleTask({
+          id: 'continuous',
+          frequency: { trigger: 'continuous' },
+          timeout: { seconds: 15 },
+          scope: 'local',
+          fn: jest.fn(),
+        } as any),
+      ).rejects.toThrow('Continuous tasks require global scope');
+    });
+
     // This is just to test the wrapper code; most of the actual tests are in
     // TaskWorker.test.ts
     describe('scheduleTask with global scope', () => {
@@ -481,6 +533,8 @@ describe('parseDuration', () => {
     expect(parseDuration(Duration.fromMillis(5000))).toEqual('PT5S');
     expect(parseDuration({ cron: '1 * * * *' })).toEqual('1 * * * *');
     expect(parseDuration({ trigger: 'manual' })).toEqual('manual');
+    expect(parseDuration({ trigger: 'continuous' })).toEqual('continuous');
+    expect(() => parseDuration({ cron: 'continuous' })).toThrow(/Invalid cron/);
   });
 });
 
