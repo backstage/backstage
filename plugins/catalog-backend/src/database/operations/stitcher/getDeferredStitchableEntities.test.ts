@@ -33,7 +33,7 @@ describe.each(databases.eachSupportedId())(
       it('interrupts settled backoff but not a running retry on new work or deletion', async () => {
         const knex = await databases.init(databaseId);
         await applyDatabaseMigrations(knex);
-        const refs = ['failed', 'deleted', 'active', 'retry'];
+        const refs = ['failed', 'deleted', 'retry'];
         await knex('refresh_state').insert({
           entity_ref: 'deleted',
           entity_id: 'id',
@@ -53,9 +53,14 @@ describe.each(databases.eachSupportedId())(
           await markDeferredStitchFailed({ knex, ...item });
         }
         expect(await claim()).toEqual([]);
-        await knex('stitch_queue')
-          .where('entity_ref', 'active')
-          .update({ next_stitch_at: knex.fn.now() });
+
+        await markForStitching({ knex, entityRefs: ['active'] });
+        const [expired] = await getDeferredStitchableEntities({
+          knex,
+          batchSize: 1,
+          stitchTimeout: { seconds: 0 },
+        });
+        await markDeferredStitchFailed({ knex, ...expired });
         const [active] = await claim();
         expect(active.entityRef).toBe('active');
         await markForStitching({ knex, entityRefs: ['failed', 'active'] });
