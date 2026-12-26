@@ -53,13 +53,14 @@ describe.each(databases.eachSupportedId())(
 
     async function insertRelation(
       knex: Knex,
-      ...relations: { from: string; to: string }[]
+      ...relations: { from: string; to: string; origin?: string }[]
     ) {
       for (const rel of relations) {
         await knex<DbRelationsRow>('relations').insert({
           originating_entity_id: await knex<DbRefreshStateRow>('refresh_state')
+            .where('entity_ref', rel.origin ?? rel.to)
             .select('entity_id')
-            .then(rows => rows[0].entity_id), // doesn't matter which one, this is consumed pre-deletion
+            .then(rows => rows[0].entity_id),
           source_entity_ref: rel.from,
           target_entity_ref: rel.to,
           type: 'fake',
@@ -195,6 +196,23 @@ describe.each(databases.eachSupportedId())(
         spec: { reintroduced: true },
       });
       await expect(knex('stitch_queue')).resolves.toEqual([]);
+    });
+
+    it('restitches a relation source when a third entity emitted the relation', async () => {
+      const knex = await createDatabase();
+      await insertEntity(knex, 'A', 'B', 'X');
+      await insertReference(knex, {
+        source_key: 'provider',
+        target_entity_ref: 'X',
+      });
+      await insertRelation(knex, { from: 'A', to: 'B', origin: 'X' });
+      await deleteWithEagerPruningOfChildren({
+        knex,
+        entityRefs: ['X'],
+        sourceKey: 'provider',
+      });
+      expect(await knex('relations')).toEqual([]);
+      expect(await entitiesMarkedForStitching(knex)).toEqual(['A', 'X']);
     });
 
     it('works for the simple path', async () => {

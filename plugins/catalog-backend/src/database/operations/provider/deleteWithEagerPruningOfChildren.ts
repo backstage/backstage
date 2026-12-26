@@ -46,14 +46,19 @@ export async function deleteWithEagerPruningOfChildren(options: {
 
     // Chunk again - these can be many more than the outer chunk size
     for (const refsToDelete of lodash.chunk(orphanEntityRefs, 1000)) {
-      await markEntitiesAffectedByDeletionForStitching({
-        knex: options.knex,
-        entityRefs: refsToDelete,
-      });
-      await knex
-        .delete()
-        .from('refresh_state')
-        .whereIn('entity_ref', refsToDelete);
+      // Processing updates the originator before replacing its relations.
+      // Lock it first, then read the committed relations in a fresh statement.
+      const ids = await knex('refresh_state')
+        .whereIn('entity_ref', refsToDelete)
+        .forUpdate()
+        .pluck('entity_id');
+      const sources = await knex('relations')
+        .whereIn('originating_entity_id', ids)
+        .whereNotIn('source_entity_ref', refsToDelete)
+        .distinct()
+        .pluck('source_entity_ref');
+      await knex('refresh_state').whereIn('entity_id', ids).delete();
+      await markForStitching({ knex, entityRefs: sources });
       // Leave pending stitches intact. The stitcher safely settles missing
       // entities, while a concurrent reintroduction may still need this work.
     }
@@ -224,32 +229,4 @@ async function findDescendantsThatWouldHaveBeenOrphanedByDeletion(options: {
       .then(rows => rows.map(row => row.entity_ref));
 
   return { orphanEntityRefs: orphans };
-}
-
-async function markEntitiesAffectedByDeletionForStitching(options: {
-  knex: Knex | Knex.Transaction;
-  entityRefs: string[];
-}) {
-  const { knex, entityRefs } = options;
-
-  // We want to re-stitch anything that has a relation pointing to the
-  // soon-to-be-deleted entity. In many circumstances we also re-stitch children
-  // in the refresh_state_references graph because their orphan state might
-  // change, but not here - this code by its very definition is meant to not
-  // leave any orphans behind, so we can simplify away that.
-  const affectedIds = await knex
-    .distinct('refresh_state.entity_id AS entity_id')
-    .from('relations')
-    .join(
-      'refresh_state',
-      'relations.source_entity_ref',
-      'refresh_state.entity_ref',
-    )
-    .whereIn('relations.target_entity_ref', entityRefs)
-    .then(rows => rows.map(row => row.entity_id));
-
-  await markForStitching({
-    knex,
-    entityIds: affectedIds,
-  });
 }

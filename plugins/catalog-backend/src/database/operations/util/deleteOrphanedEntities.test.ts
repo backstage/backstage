@@ -97,7 +97,7 @@ describe.each(databases.eachSupportedId())(
       const orig = await knex
         .select('entity_id')
         .from('refresh_state')
-        .where('entity_ref', fromRef);
+        .where('entity_ref', toRef);
       await knex<DbRelationsRow>('relations').insert({
         originating_entity_id: orig[0].entity_id,
         type: 'fake',
@@ -137,6 +137,28 @@ describe.each(databases.eachSupportedId())(
           next_stitch_at: 'stitch_queue.next_stitch_at',
         });
     }
+
+    it('restitches a relation source when its originator is orphaned', async () => {
+      const knex = await createDatabase();
+      await insertEntity(knex, 'A', 'B', 'X');
+      await insertReference(
+        knex,
+        { source_key: 'provider', target_entity_ref: 'A' },
+        { source_key: 'provider', target_entity_ref: 'B' },
+      );
+      await knex('relations').insert({
+        originating_entity_id: 'id-X',
+        source_entity_ref: 'A',
+        target_entity_ref: 'B',
+        type: 'fake',
+      });
+      expect(await run(knex)).toBe(1);
+      expect(await knex('relations')).toEqual([]);
+      expect(await stitchQueue(knex)).toEqual([
+        { entity_ref: 'A' },
+        { entity_ref: 'X' },
+      ]);
+    });
 
     it('discovers orphan candidates with a narrow CTE', async () => {
       const knex = await createDatabase();
@@ -361,7 +383,7 @@ describe.each(databases.eachSupportedId())(
                E10
 
           Result: E3, E4, E5, E6, and E10 deleted; others remain
-                  Entities that had relations pointing at orphans are marked for reprocessing
+                  Surviving sources of inverse relations emitted by orphans are restitched
        */
         const knex = await createDatabase();
         await insertEntity(
