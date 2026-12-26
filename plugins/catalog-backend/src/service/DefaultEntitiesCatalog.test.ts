@@ -2494,6 +2494,41 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('removeEntityByUid', () => {
+      if (databaseId.startsWith('POSTGRES')) {
+        it('rolls back the deletion if a peer cannot be queued', async () => {
+          await createDatabase();
+          const entity = (name: string) => ({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+          });
+          await addEntity(entity('peer'), []);
+          const uid = await addEntity(entity('root'), [
+            { entity: entity('peer') },
+          ]);
+          await knex('relations').insert({
+            originating_entity_id: uid,
+            type: 't',
+            source_entity_ref: 'k:default/peer',
+            target_entity_ref: 'k:default/root',
+          });
+          await knex.raw(
+            `ALTER TABLE stitch_queue ADD CONSTRAINT reject_peer CHECK (entity_ref <> 'k:default/peer')`,
+          );
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+          await expect(catalog.removeEntityByUid(uid)).rejects.toThrow(
+            'reject_peer',
+          );
+          expect(
+            await knex('refresh_state').where('entity_id', uid),
+          ).toHaveLength(1);
+          expect(await knex('relations')).toHaveLength(1);
+          expect(await knex('stitch_queue')).toEqual([]);
+        });
+      }
       it('also clears parent hashes', async () => {
         await createDatabase();
 
