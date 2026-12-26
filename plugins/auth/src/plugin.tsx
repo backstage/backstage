@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 import {
+  AppRootElementBlueprint,
   createFrontendPlugin,
   PageBlueprint,
 } from '@backstage/frontend-plugin-api';
+import { z } from 'zod/v4';
+import { AutoLogout } from './components/AutoLogout/AutoLogout';
 import { rootRouteRef } from './routes';
 
 export const AuthPage = PageBlueprint.make({
@@ -27,9 +30,28 @@ export const AuthPage = PageBlueprint.make({
   },
 });
 
+const autoLogout = AppRootElementBlueprint.makeWithOverrides({
+  name: 'auto-logout',
+  disabled: true,
+  configSchema: {
+    idleTimeoutMinutes: z.number().min(0.5).default(0.5),
+    promptBeforeIdleSeconds: z.number().nonnegative().default(10),
+    useWorkerTimers: z.boolean().default(true),
+    logoutIfDisconnected: z.boolean().default(true),
+  },
+  factory(originalFactory, { config }) {
+    if (config.promptBeforeIdleSeconds >= config.idleTimeoutMinutes * 60) {
+      throw new Error(
+        'promptBeforeIdleSeconds must be less than the idle timeout in seconds (idleTimeoutMinutes × 60)',
+      );
+    }
+    return originalFactory({ element: <AutoLogout {...config} /> });
+  },
+});
+
 export default createFrontendPlugin({
   pluginId: 'auth',
-  extensions: [AuthPage],
+  extensions: [AuthPage, autoLogout],
   routes: {
     root: rootRouteRef,
   },

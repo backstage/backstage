@@ -21,6 +21,27 @@ const _default: OverridableFrontendPlugin<
   },
   {},
   {
+    'app-root-element:auth/auto-logout': OverridableExtensionDefinition<{
+      config: {
+        idleTimeoutMinutes: number;
+        promptBeforeIdleSeconds: number;
+        useWorkerTimers: boolean;
+        logoutIfDisconnected: boolean;
+      };
+      configInput: {
+        idleTimeoutMinutes?: number | undefined;
+        promptBeforeIdleSeconds?: number | undefined;
+        useWorkerTimers?: boolean | undefined;
+        logoutIfDisconnected?: boolean | undefined;
+      };
+      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
+      inputs: {};
+      kind: 'app-root-element';
+      name: 'auto-logout';
+      params: {
+        element: JSX.Element;
+      };
+    }>;
     'page:auth': OverridableExtensionDefinition<{
       kind: 'page';
       name: undefined;

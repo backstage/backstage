@@ -27,7 +27,7 @@ export interface Config {
 
       /**
        * Number of minutes after which the inactive user is logged out automatically.
-       * Default is 60 minutes (1 hour)
+       * Default is 0.5 minutes (30 seconds)
        * @visibility frontend
        */
       idleTimeoutMinutes?: number;

@@ -4293,6 +4293,7 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@backstage/frontend-defaults": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
+    "@backstage/frontend-test-utils": "workspace:^"
     "@backstage/test-utils": "workspace:^"
     "@backstage/theme": "workspace:^"
     "@backstage/ui": "workspace:^"
@@ -4303,9 +4304,12 @@ __metadata:
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
     react: "npm:^18.0.2"
+    react-aria-components: "npm:~1.22.0"
     react-dom: "npm:^18.0.2"
+    react-idle-timer: "npm:5.7.3"
     react-router-dom: "npm:^6.30.2"
     react-use: "npm:^17.2.4"
+    zod: "npm:^4.0.0"
   peerDependencies:
     "@types/react": ^18.0.0
     react: ^18.0.0
