@@ -67,7 +67,7 @@ steps:
         - jinja2_custom_filters_extension.string_filters_extension.StringFilterExtension
       url: https://github.com/spotify/cookiecutter-golang
       values:
-        name: '{{ parameters.name }}'
+        name: ${{ parameters.name }}
 ```
 
 Cookiecutter enables a few extensions by default. See the official Cookiecutter documentation for [Template Extensions](https://cookiecutter.readthedocs.io/en/1.7.2/advanced/template_extensions.html) for a list of such extensions, and more information.
