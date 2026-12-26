@@ -628,7 +628,8 @@ export const spec = {
           "failed",
           "open",
           "processing",
-          "skipped"
+          "skipped",
+          "waiting"
         ],
         "description": "The status of each step of the Task"
       },

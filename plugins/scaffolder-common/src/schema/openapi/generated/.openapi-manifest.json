@@ -3,12 +3,12 @@
   "kind": "client",
   "spec": {
     "path": "../../../../../scaffolder-backend/src/schema/openapi.yaml",
-    "sha256": "5cda8f734bba5a5f8ead776c8257da133128110d6ba80230f8fa056e11a46c7c"
+    "sha256": "60a51bd0a238e056a87b08acf7e386618dc73382c642ae54f7d876e08b786ba8"
   },
   "generator": {
     "openapiGenerator": "7.18.0",
     "templateSha256": "9abbd38f3c962a29d5f264f41984445ef2a0386042ab5e9b0b5789fd4abbae15"
   },
   "additionalProperties": null,
-  "filesSha256": "35657460f7291bf3e9be929a3c7241ea4d41a76804d008550f7531d3bc6f11d0"
+  "filesSha256": "74e53821667ce0269106a64a0fa4447f99a3b6a976bc5eed0854c0fd56dfbf26"
 }
