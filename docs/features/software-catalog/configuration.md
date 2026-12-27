@@ -242,10 +242,9 @@ overloaded and cannot process all entities during the interval, the time taken
 between processing runs of any given entity may also be longer than specified
 here.
 
-Choose an interval longer than the time your processors need to finish. If
-another worker starts processing the same entity, the catalog discards the
-earlier run's remaining output. Repeated overlaps can prevent the entity
-from updating.
+If processing takes longer than the interval, periodic runs may overlap.
+Starting another periodic run does not invalidate an earlier run. Both can
+publish results if the input stays the same and no refresh is requested.
 
 Setting this value too low risks exhausting rate limits on external systems that
 are queried by processors, such as version control systems housing catalog-info

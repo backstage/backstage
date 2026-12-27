@@ -288,7 +288,11 @@ export class DefaultCatalogProcessingEngine {
                   unreferencedChildren,
                 ));
               if (!missingChildren) {
-                publishErrors();
+                // Unchanged results may have skipped all guarded writes.
+                if (result.errors.length) {
+                  await this.processingDatabase.assertProcessingClaim(claim);
+                  publishErrors();
+                }
                 track.markSuccessfulWithNoChanges();
                 return;
               }

@@ -139,6 +139,8 @@ export type ListParentsResult = {
 export interface ProcessingDatabase {
   transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>;
 
+  assertProcessingClaim(claim: ProcessingClaim): Promise<void>;
+
   getProcessableEntities(
     txOpaque: Transaction | Knex,
     request: { processBatchSize: number },

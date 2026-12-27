@@ -46,12 +46,7 @@ import {
   moveOwnedEntities,
   updateUnprocessedEntity,
 } from './operations/refreshState/updateUnprocessedEntity';
-import {
-  generateStableHash,
-  generateTargetKey,
-  processingSchedule,
-  whereInArray,
-} from './util';
+import { generateStableHash, generateTargetKey, whereInArray } from './util';
 import {
   syncRelations,
   SyncRelationsResult,
@@ -168,13 +163,11 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     });
   }
 
-  private async updateProcessingState(
-    txOpaque: Transaction,
+  private currentClaim(
+    db: Knex,
     { id, locationKey, processingRevision }: ProcessingClaim,
-    changes: Partial<DbRefreshStateRow>,
-  ): Promise<void> {
-    const tx = txOpaque as Knex.Transaction;
-    const query = tx<DbRefreshStateRow>('refresh_state').where({
+  ) {
+    const query = db<DbRefreshStateRow>('refresh_state').where({
       entity_id: id,
       processing_revision: processingRevision,
     });
@@ -182,7 +175,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     // during a rolling upgrade.
     if (typeof locationKey !== 'string') {
       query.whereNull('location_key');
-    } else if (tx.client.config.client.includes('mysql')) {
+    } else if (db.client.config.client.includes('mysql')) {
       // MySQL's default collation would accept a stale claim after a case-only move.
       query.whereRaw('CAST(location_key AS BINARY) = CAST(? AS BINARY)', [
         locationKey,
@@ -190,10 +183,30 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     } else {
       query.where('location_key', locationKey);
     }
-    const updated = await query.update(changes);
+    return query;
+  }
+
+  async assertProcessingClaim(claim: ProcessingClaim): Promise<void> {
+    const row = await this.currentClaim(this.options.database, claim).first(
+      'entity_id',
+    );
+    if (!row) {
+      throw new StaleProcessingError(`Stale processing result for ${claim.id}`);
+    }
+  }
+
+  private async updateProcessingState(
+    txOpaque: Transaction,
+    claim: ProcessingClaim,
+    changes: Partial<DbRefreshStateRow>,
+  ): Promise<void> {
+    const updated = await this.currentClaim(
+      txOpaque as Knex.Transaction,
+      claim,
+    ).update(changes);
     if (updated === 0) {
       throw new StaleProcessingError(
-        `Conflicting write of processing result for ${id} with location key '${locationKey}'`,
+        `Conflicting write of processing result for ${claim.id} with location key '${claim.locationKey}'`,
       );
     }
   }
@@ -210,27 +223,18 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     const interval = this.options.refreshInterval();
     const sqlite = knex.client.config.client.includes('sqlite3');
     const mysql = knex.client.config.client.includes('mysql');
-    // SQLite datetime() truncates subsecond leases, allowing an immediate reclaim.
-    const fractional = sqlite && !Number.isInteger(interval);
     const nextUpdateAt = (tx: Knex) => {
       if (sqlite) {
-        const sql = fractional
-          ? `strftime('%Y-%m-%d %H:%M:%f', 'now', ?)`
-          : `datetime('now', ?)`;
-        return tx.raw(sql, [`${interval} seconds`]);
+        return tx.raw(`datetime('now', ?)`, [`${interval} seconds`]);
       } else if (mysql) {
         return tx.raw(`now() + interval ${interval} second`);
       }
       return tx.raw(`now() + interval '${interval} seconds'`);
     };
 
-    // Claim the input and its next revision under the same lock. Projecting
-    // the increment as text avoids losing BIGINT precision in JS and doesn't
-    // require UPDATE RETURNING, which is unavailable on MySQL.
+    // Periodic claims must not invalidate slower runs over the same input.
+    // Read the revision as text to preserve BIGINT precision across drivers.
     const run = async (tx: Knex | Knex.Transaction) => {
-      const now = fractional
-        ? tx.raw(`strftime('%Y-%m-%d %H:%M:%f', 'now')`)
-        : tx.fn.now();
       const items: (DbRefreshStateRow & { claimed_revision: string })[] =
         await tx('refresh_state')
           .select([
@@ -243,12 +247,12 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
             'location_key',
             'next_update_at',
             tx.raw(
-              `cast(processing_revision + 1 as ${
+              `cast(processing_revision as ${
                 mysql ? 'char' : 'text'
               }) as claimed_revision`,
             ),
           ])
-          .where('next_update_at', '<=', now)
+          .where('next_update_at', '<=', tx.fn.now())
           .limit(request.processBatchSize)
           .orderBy('next_update_at', 'asc')
           .modify(qb => {
@@ -265,7 +269,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
               items.map(i => i.entity_id),
             ),
           )
-          .update(processingSchedule(tx, nextUpdateAt(tx)));
+          .update({ next_update_at: nextUpdateAt(tx) });
       }
 
       return items;

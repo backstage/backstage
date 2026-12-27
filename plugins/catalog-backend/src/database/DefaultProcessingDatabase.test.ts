@@ -22,6 +22,7 @@ import { Logger } from 'winston';
 import { DateTime } from 'luxon';
 import { applyDatabaseMigrations } from './migrations';
 import { StaleProcessingError } from './types';
+import { DefaultCatalogDatabase } from './DefaultCatalogDatabase';
 import { DefaultProcessingDatabase } from './DefaultProcessingDatabase';
 import { markForStitching } from './operations/stitcher/markForStitching';
 import { DefaultProviderDatabase } from './DefaultProviderDatabase';
@@ -75,6 +76,29 @@ describe.each(databases.eachSupportedId())(
     const insertRefreshStateRow = async (db: Knex, ref: DbRefreshStateRow) => {
       await db<DbRefreshStateRow>('refresh_state').insert(ref);
     };
+
+    it('validates the revision and location key for unchanged errors', async () => {
+      const { knex, db } = await createDatabase();
+      const id = uuid();
+      await insertRefreshStateRow(knex, {
+        entity_id: id,
+        entity_ref: 'location:default/unchanged',
+        location_key: 'A',
+        processing_revision: '2',
+        unprocessed_entity: '{}',
+        errors: '["unchanged"]',
+        next_update_at: '2021-04-01 13:37:00',
+        last_discovery_at: '2021-04-01 13:37:00',
+      });
+      const claim = { id, locationKey: 'A', processingRevision: '2' };
+      await expect(db.assertProcessingClaim(claim)).resolves.toBeUndefined();
+      await expect(
+        db.assertProcessingClaim({ ...claim, processingRevision: '1' }),
+      ).rejects.toThrow(StaleProcessingError);
+      await expect(
+        db.assertProcessingClaim({ ...claim, locationKey: 'B' }),
+      ).rejects.toThrow(StaleProcessingError);
+    });
 
     describe('updateProcessedEntity', () => {
       let id: string;
@@ -156,7 +180,7 @@ describe.each(databases.eachSupportedId())(
 
       it.each([
         { scenario: 'a move from A to B and back to A', moves: ['B', 'A'] },
-        { scenario: 'a newer claim', moves: [] },
+        { scenario: 'an explicit refresh', moves: [] },
       ])(
         'rejects stale processing writes after $scenario',
         async ({ moves }) => {
@@ -205,9 +229,13 @@ describe.each(databases.eachSupportedId())(
             );
             expect((await parent().first())?.location_key).toBe(locationKey);
           }
-          await parent().update({ next_update_at: due });
-          // A move must invalidate the first claim even before another worker claims it.
-          const second = moves.length === 0 ? await claim() : undefined;
+          if (moves.length === 0) {
+            const catalog = new DefaultCatalogDatabase({
+              database: knex,
+              logger: defaultLogger,
+            });
+            await catalog.transaction(tx => catalog.refresh(tx, { entityRef }));
+          }
           const stale = {
             id,
             locationKey: 'A',
@@ -237,7 +265,8 @@ describe.each(databases.eachSupportedId())(
           });
           expect(await knex('refresh_state').select()).toEqual([before]);
 
-          const current = second ?? (await claim());
+          await parent().update({ next_update_at: due });
+          const current = await claim();
           expect(current.processingRevision).not.toBe(first.processingRevision);
           await db.transaction(tx =>
             db.updateProcessedEntity(tx, {
@@ -255,6 +284,51 @@ describe.each(databases.eachSupportedId())(
           );
         },
       );
+
+      it('allows a slow worker to commit after another periodic claim of the same input', async () => {
+        const { knex, db } = await createDatabase();
+        const due = '2021-04-01 13:37:00';
+        await insertRefreshStateRow(knex, {
+          entity_id: id,
+          entity_ref: stringifyEntityRef(processedEntity),
+          unprocessed_entity: JSON.stringify(processedEntity),
+          errors: '[]',
+          next_update_at: due,
+          last_discovery_at: due,
+        });
+        const claim = () =>
+          db.transaction(tx =>
+            db.getProcessableEntities(tx, { processBatchSize: 1 }),
+          );
+        const {
+          items: [first],
+        } = await claim();
+        await knex('refresh_state')
+          .where({ entity_id: id })
+          .update({ next_update_at: due });
+        const {
+          items: [second],
+        } = await claim();
+        expect(first.processingRevision).toBe('0');
+        expect(second.processingRevision).toBe(first.processingRevision);
+
+        await db.transaction(tx =>
+          db.updateProcessedEntity(tx, {
+            id: first.id,
+            processingRevision: first.processingRevision,
+            processedEntity,
+            resultHash: 'slow',
+            relations: [],
+            deferredEntities: [],
+            refreshKeys: [],
+          }),
+        );
+        expect(
+          await knex('refresh_state').where({ entity_id: id }).first(),
+        ).toMatchObject({
+          result_hash: 'slow',
+        });
+      });
 
       it('updates the refresh state entry with the cache, processed entity and errors', async () => {
         const { knex, db } = await createDatabase();
@@ -1315,7 +1389,7 @@ describe.each(databases.eachSupportedId())(
       });
 
       if (databaseId !== 'SQLITE_3') {
-        it('skips a concurrent claim and rolls back its revision and schedule together', async () => {
+        it('skips a concurrent claim and rolls back the schedule without changing the revision', async () => {
           const { knex, db } = await createDatabase();
           const due = '2021-04-01 13:37:00';
           await insertRefreshStateRow(knex, {
@@ -1333,13 +1407,13 @@ describe.each(databases.eachSupportedId())(
             const first = await db.getProcessableEntities(tx, {
               processBatchSize: 1,
             });
-            expect(first.items[0].processingRevision).toBe('1');
+            expect(first.items[0].processingRevision).toBe('0');
             await expect(claim()).resolves.toEqual({ items: [] });
           } finally {
             await tx.rollback();
           }
           const afterRollback = await claim();
-          expect(afterRollback.items[0].processingRevision).toBe('1');
+          expect(afterRollback.items[0].processingRevision).toBe('0');
         });
       }
 
@@ -1350,7 +1424,7 @@ describe.each(databases.eachSupportedId())(
           entity_id: id,
           entity_ref: 'location:default/large',
           unprocessed_entity: '{}',
-          processing_revision: '9007199254740992',
+          processing_revision: '9007199254740993',
           errors: '[]',
           next_update_at: '2021-04-01 13:37:00',
           last_discovery_at: '2021-04-01 13:37:00',

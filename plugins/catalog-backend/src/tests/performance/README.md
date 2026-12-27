@@ -20,10 +20,9 @@ versions, including on SQLite. The zero refresh interval allows repeated claims,
 so 10,000 claims need not represent 10,000 distinct entities.
 
 The due-row selection adds `processing_revision` (`BIGINT NOT NULL DEFAULT 0`)
-to the existing columns. The same update that advances `next_update_at`
-increments the revision atomically, using `whereInArray` on `entity_id`
-instead of `entity_ref`. The claim returns the new `processingRevision` as a
-string. On PostgreSQL, check that the due-row lookup still uses the
+to the existing columns. The claim returns the current `processingRevision`
+as a string. The update advances only `next_update_at`, using `whereInArray`
+on `entity_id` instead of `entity_ref`. On PostgreSQL, check that the due-row lookup still uses the
 `next_update_at` index and the update probes `refresh_state_pkey` with
 `entity_id = ANY(...::text[])`, without an extra query per batch.
 
@@ -36,14 +35,14 @@ wrapper as the candidate.
 
 | Engine        | Batch | Before | With revisions |
 | ------------- | ----: | -----: | -------------: |
-| PostgreSQL 18 |     2 |  1,736 |          1,749 |
-| PostgreSQL 18 |     5 |  4,243 |          4,195 |
-| PostgreSQL 18 |    10 |  7,746 |          7,698 |
-| SQLite        |     2 | 18,832 |         17,794 |
-| SQLite        |     5 | 38,610 |         37,313 |
-| SQLite        |    10 | 58,824 |         58,480 |
+| PostgreSQL 18 |     2 |  1,788 |          1,795 |
+| PostgreSQL 18 |     5 |  3,986 |          4,325 |
+| PostgreSQL 18 |    10 |  7,837 |          7,868 |
+| SQLite        |     2 | 19,763 |         18,349 |
+| SQLite        |     5 | 42,373 |         39,063 |
+| SQLite        |    10 | 65,359 |         60,241 |
 
-PostgreSQL throughput stayed within 1.2% of the baseline. SQLite throughput
-was 0.6–5.5% lower, with the largest difference at batch size 2. On a separate
+PostgreSQL medians were 0.4–8.5% higher, with substantial variation between
+runs. SQLite medians were 7.2–7.8% lower. On a separate
 500,000-row PostgreSQL table, a ten-row claim used the due-time index and the
 primary key as described above.

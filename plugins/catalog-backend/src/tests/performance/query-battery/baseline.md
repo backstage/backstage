@@ -920,5 +920,5 @@ cost of incrementing the revision.
 The exact queries still used the refresh key and search indexes. The miss
 skipped the outer primary key lookup. The prefix scanned `refresh_keys` and
 used the search index, then probed `refresh_state_pkey` for the 20 matches.
-There were no temporary file writes. See the [claim benchmark](../README.md)
-for the separate write measurements.
+There were no temporary file writes. The [claim benchmark](../README.md)
+measures periodic scheduling, not the cost of SCM refresh writes.

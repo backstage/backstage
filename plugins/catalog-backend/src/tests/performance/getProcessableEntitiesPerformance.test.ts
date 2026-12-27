@@ -25,6 +25,8 @@ import { metricsServiceMock } from '@backstage/backend-test-utils/alpha';
 
 jest.setTimeout(600_000);
 
+const seededRevision = '42';
+
 const databases = TestDatabases.create({
   ids: [/* 'MYSQL_8', */ 'POSTGRES_18', /* 'POSTGRES_14',*/ 'SQLITE_3'],
   disableDocker: false,
@@ -51,6 +53,7 @@ async function setupDatabase(knex: Knex): Promise<void> {
         unprocessed_entity: largeEntity,
         processed_entity: largeEntity,
         errors: '{}',
+        processing_revision: seededRevision,
         next_update_at: now,
         last_discovery_at: now,
       })),
@@ -100,13 +103,13 @@ describePerformanceTest('getProcessableEntities', () => {
           `${databaseId} claimed ${perSecond} entities per second at a batch size of ${processBatchSize}`,
         );
 
-        // Check the final claim outside the timed loop, before it can be reclaimed.
+        // Check the final claim outside the timed loop.
         const item = result.items[0];
         const row = await knex('refresh_state')
           .where('entity_id', item.id)
           .first('processing_revision');
-        expect(item.processingRevision).toMatch(/^[1-9]\d*$/);
-        expect(item.processingRevision).toBe(String(row.processing_revision));
+        expect(item.processingRevision).toBe(seededRevision);
+        expect(String(row.processing_revision)).toBe(seededRevision);
       },
     );
   });

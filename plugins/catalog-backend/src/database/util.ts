@@ -22,9 +22,9 @@ import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 /** Rescheduling and superseding the previous claim must be one atomic write. */
-export function processingSchedule(knex: Knex, nextUpdateAt = knex.fn.now()) {
+export function processingSchedule(knex: Knex) {
   return {
-    next_update_at: nextUpdateAt,
+    next_update_at: knex.fn.now(),
     processing_revision: knex.raw('processing_revision + 1'),
   };
 }

@@ -1228,7 +1228,7 @@ The SCM update sets `next_update_at` and increments `processing_revision`
 atomically for each matching candidate. The target predicates are unchanged.
 To measure the write cost, time the event handler separately on a disposable
 writable database with the same three inputs. The [claim benchmark](../README.md)
-exercises the same increment but uses a different target lookup.
+reads `processing_revision` without incrementing it.
 
 **Read-only SQL (PostgreSQL)**: Run `EXPLAIN (ANALYZE, BUFFERS)` on the
 `SELECT` below in a read-only transaction. Do not call the event handler or

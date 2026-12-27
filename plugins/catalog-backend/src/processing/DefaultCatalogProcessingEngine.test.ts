@@ -43,6 +43,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     updateProcessedEntity: jest.fn(),
     updateProcessedEntityErrors: jest.fn(),
     updateEntityCache: jest.fn(),
+    assertProcessingClaim: jest.fn(),
     listParents: jest.fn(),
     hasMissingEntities: jest.fn(),
     setRefreshKeys: jest.fn(),
@@ -142,6 +143,7 @@ describe('DefaultCatalogProcessingEngine', () => {
   });
 
   it.each([
+    'assertProcessingClaim',
     'updateEntityCache',
     'updateProcessedEntityErrors',
     'updateProcessedEntity',
@@ -152,6 +154,10 @@ describe('DefaultCatalogProcessingEngine', () => {
       metadata: { name: 'test' },
     };
     const errors = [new Error('obsolete error')];
+    const unchanged = write === 'assertProcessingClaim';
+    hash.digest.mockReturnValue(
+      unchanged ? 'old-result-hash' : 'new-result-hash',
+    );
     orchestrator.process.mockResolvedValue(
       write === 'updateProcessedEntityErrors'
         ? { ok: false, errors }
@@ -161,7 +167,7 @@ describe('DefaultCatalogProcessingEngine', () => {
             relations: [],
             errors,
             deferredEntities: [],
-            state: { changed: true },
+            state: unchanged ? {} : { changed: true },
             refreshKeys: [],
           },
     );
@@ -206,6 +212,7 @@ describe('DefaultCatalogProcessingEngine', () => {
         );
       });
       expect(db[write]).toHaveBeenCalledTimes(1);
+      expect(db.updateEntityCache).toHaveBeenCalledTimes(unchanged ? 0 : 1);
       expect(add).toHaveBeenCalledTimes(1);
       expect(add).toHaveBeenCalledWith(1, { result: 'stale' });
       expect(logger.warn).not.toHaveBeenCalled();
@@ -701,6 +708,7 @@ describe('DefaultCatalogProcessingEngine', () => {
       expect(db.updateEntityCache).toHaveBeenCalledTimes(1);
       expect(db.listParents).toHaveBeenCalledTimes(2);
       expect(db.hasMissingEntities).not.toHaveBeenCalled();
+      expect(db.assertProcessingClaim).not.toHaveBeenCalled();
       expect(mockMarkForStitching).toHaveBeenCalledTimes(1);
     });
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
