@@ -15,7 +15,7 @@
  */
 
 import { renderInTestApp } from '@backstage/test-utils';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { entityRouteRef } from '../../routes';
 import { EntityRefLinks } from './EntityRefLinks';
 
@@ -66,5 +66,27 @@ describe('<EntityRefLinks />', () => {
       'href',
       '/catalog/default/api/interface',
     );
+  });
+
+  it('collapses links beyond max behind a toggle', async () => {
+    const entityNames = ['one', 'two', 'three'].map(name => ({
+      kind: 'Component',
+      namespace: 'default',
+      name,
+    }));
+    await renderInTestApp(<EntityRefLinks entityRefs={entityNames} max={2} />, {
+      mountedRoutes: {
+        '/catalog/:namespace/:kind/:name/*': entityRouteRef,
+      },
+    });
+    expect(screen.getByText('one')).toBeInTheDocument();
+    expect(screen.getByText('two')).toBeInTheDocument();
+    expect(screen.queryByText('three')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('+1 more'));
+    expect(screen.getByText('three')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('show less'));
+    expect(screen.queryByText('three')).not.toBeInTheDocument();
   });
 });
