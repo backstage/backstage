@@ -292,6 +292,51 @@ describe('CatalogImportClient', () => {
       );
     });
 
+    it('identifies the root Location preview when analyzing a GitHub repository', async () => {
+      const repo = 'https://github.com/backstage/backstage';
+      const target = `${repo}/blob/main/catalog-info.yaml`;
+      const location = { type: 'url', target };
+      const preview = (name: string, spec: typeof location) => ({
+        location,
+        isRegistered: false,
+        entity: {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Location',
+          metadata: { name },
+          spec,
+        },
+      });
+      server.use(
+        http.post(`${mockBaseUrl}/analyze-location`, () =>
+          HttpResponse.json({
+            generateEntities: [],
+            existingEntityFiles: [
+              preview('root', location),
+              preview('nested', {
+                type: 'url',
+                target: `${repo}/blob/main/child.yaml`,
+              }),
+            ],
+          }),
+        ),
+      );
+
+      await expect(catalogImportClient.analyzeUrl(repo)).resolves.toEqual({
+        type: 'locations',
+        locations: [
+          {
+            target,
+            exists: false,
+            previewEntityRef: 'location:default/root',
+            entities: [
+              { kind: 'Location', namespace: 'default', name: 'root' },
+              { kind: 'Location', namespace: 'default', name: 'nested' },
+            ],
+          },
+        ],
+      });
+    });
+
     it('should find locations from github', async () => {
       (new Octokit().search.code as any as jest.Mock).mockResolvedValueOnce({
         data: {
