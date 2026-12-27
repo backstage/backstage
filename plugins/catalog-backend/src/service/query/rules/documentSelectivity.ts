@@ -59,6 +59,8 @@ const DEFAULT_THRESHOLDS: SearchDocumentThresholds = {
 };
 
 const COUNT_TTL_MS = 10 * 60 * 1000;
+const COUNT_RETRY_MS = 30_000;
+const MAX_PROBES_PER_REQUEST = 16;
 
 /** The most condition counts kept in memory. */
 const MAX_CACHED_COUNTS = 10_000;
@@ -151,19 +153,19 @@ function leafOf(key: string, value: unknown): Leaf | undefined {
   return undefined;
 }
 
-function collectLeaves(filter: FilterPredicate, out: Leaf[]) {
+function* leavesOf(filter: FilterPredicate): Generator<Leaf> {
   if (!isObject(filter)) {
     return;
   }
   for (const op of ['$all', '$any']) {
     if (op in filter) {
       for (const sub of (filter as any)[op] as FilterPredicate[]) {
-        collectLeaves(sub, out);
+        yield* leavesOf(sub);
       }
     }
   }
   if ('$not' in filter) {
-    collectLeaves(filter.$not as FilterPredicate, out);
+    yield* leavesOf(filter.$not as FilterPredicate);
   }
   for (const [k, v] of Object.entries(filter)) {
     if (k.startsWith('$')) {
@@ -171,7 +173,7 @@ function collectLeaves(filter: FilterPredicate, out: Leaf[]) {
     }
     const leaf = leafOf(k.toLowerCase(), v);
     if (leaf && !(leaf.values && leaf.values.length === 0)) {
-      out.push(leaf);
+      yield leaf;
     }
   }
 }
@@ -207,22 +209,29 @@ export class SearchDocumentCounts {
     return this.count(leaf) <= this.thresholds.selectiveMax;
   }
 
-  /**
-   * Makes sure that every condition of the filter has a count: waits for
-   * those without one, and refreshes expired ones in the background.
-   */
+  /** Discard small estimates after prefetching more IDs than expected. */
+  invalidate(filter: FilterPredicate): void {
+    for (const leaf of leavesOf(filter)) {
+      const id = leafId(leaf);
+      const cached = this.#counts.get(id);
+      if (cached && cached.n <= this.thresholds.smallResultMax) {
+        this.#counts.delete(id);
+        this.#inFlight.delete(id);
+      }
+    }
+  }
+
+  /** Wait for missing counts within budget and refresh expired ones. */
   async prime(knex: Knex, filter: FilterPredicate | undefined): Promise<void> {
-    if (!filter) {
+    if (!filter || columnsOnly(filter)) {
       return;
     }
-    const leaves: Leaf[] = [];
-    collectLeaves(filter, leaves);
     const now = Date.now();
     const seen = new Set<string>();
     const waitFor = new Set<Promise<unknown>>();
-    const unknown: Leaf[] = [];
-    const expired: Leaf[] = [];
-    for (const leaf of leaves) {
+    const probes: Leaf[] = [];
+    let hasUnknown = false;
+    for (const leaf of leavesOf(filter)) {
       const id = leafId(leaf);
       if (seen.has(id)) {
         continue;
@@ -232,24 +241,23 @@ export class SearchDocumentCounts {
       const inFlight = this.#inFlight.get(id);
       if (inFlight) {
         if (!cached) {
-          waitFor.add(inFlight.catch(() => {}));
+          waitFor.add(inFlight);
         }
-      } else if (!cached) {
-        unknown.push(leaf);
-      } else if (now >= cached.expiresAt) {
-        expired.push(leaf);
+      } else if (!cached || now >= cached.expiresAt) {
+        probes.push(leaf);
+        hasUnknown ||= !cached;
+      }
+      // Share the same budget across concurrent requests for this filter.
+      // Unprobed leaves stay unknown, including in the bound for an OR.
+      if (seen.size >= MAX_PROBES_PER_REQUEST) {
+        break;
       }
     }
-    if (unknown.length > 0) {
-      // Expired ones go along, since a statement is being sent anyway. The
-      // counts only shape the query, so a failure leaves these leaves
-      // without a count, which counts as not selective, rather than failing
-      // the request.
-      waitFor.add(this.#fetch(knex, [...unknown, ...expired]).catch(() => {}));
-    } else if (expired.length > 0) {
-      // A failed refresh leaves the expired counts, and a later request
-      // tries again
-      this.#fetch(knex, expired).catch(() => {});
+    if (probes.length) {
+      const fetching = this.#fetch(knex, probes);
+      if (hasUnknown) {
+        waitFor.add(fetching);
+      }
     }
     await Promise.all(waitFor);
   }
@@ -260,20 +268,37 @@ export class SearchDocumentCounts {
    */
   #fetch(knex: Knex, leaves: Leaf[]): Promise<void> {
     const ids = leaves.map(leafId);
-    const fetching: Promise<void> = this.#query(knex, leaves).finally(() => {
-      for (const id of ids) {
-        if (this.#inFlight.get(id) === fetching) {
+    const fetching: Promise<void> = this.#query(knex, leaves)
+      .catch(() => undefined)
+      .then(rows => {
+        for (const [i, id] of ids.entries()) {
+          // An overflow may have invalidated this refresh in the meantime.
+          if (this.#inFlight.get(id) !== fetching) {
+            continue;
+          }
           this.#inFlight.delete(id);
+          // On failure keep a stale estimate, or assume broad until retry.
+          const n = rows?.get(i) ?? this.count(leaves[i]);
+          this.#counts.delete(id);
+          this.#counts.set(id, {
+            n,
+            expiresAt: Date.now() + (rows ? countTtlMs() : COUNT_RETRY_MS),
+          });
         }
-      }
-    });
+        for (const id of this.#counts.keys()) {
+          if (this.#counts.size <= MAX_CACHED_COUNTS) {
+            break;
+          }
+          this.#counts.delete(id);
+        }
+      });
     for (const id of ids) {
       this.#inFlight.set(id, fetching);
     }
     return fetching;
   }
 
-  async #query(knex: Knex, leaves: Leaf[]): Promise<void> {
+  async #query(knex: Knex, leaves: Leaf[]): Promise<Map<number, number>> {
     const parts: string[] = [];
     const bindings: Knex.Value[] = [];
     leaves.forEach((leaf, i) => {
@@ -295,23 +320,8 @@ export class SearchDocumentCounts {
       }
     });
     const result = await knex.raw(parts.join(' union all '), bindings);
-    for (const row of result.rows as Array<{ i: number; n: string }>) {
-      const id = leafId(leaves[Number(row.i)]);
-      // Re-inserted, so that the map stays in the order of lookup
-      this.#counts.delete(id);
-      this.#counts.set(id, {
-        n: Number(row.n),
-        expiresAt: Date.now() + countTtlMs(),
-      });
-    }
-    // Conditions such as the claims of permission filters vary by user, so
-    // the oldest entries are dropped beyond a fixed size
-    for (const id of this.#counts.keys()) {
-      if (this.#counts.size <= MAX_CACHED_COUNTS) {
-        break;
-      }
-      this.#counts.delete(id);
-    }
+    const rows = result.rows as Array<{ i: number; n: string }>;
+    return new Map(rows.map(row => [Number(row.i), Number(row.n)]));
   }
 }
 
@@ -458,11 +468,9 @@ export function sortsDocumentsAfterMatching(
     const key = k.toLowerCase();
     return (
       isObject(v) &&
-      '$in' in v &&
-      Array.isArray(v.$in) &&
-      key !== KEYS_KEY &&
+      ('$in' in v || ('$contains' in v && isObject(v.$contains))) &&
       !columnFor(key, v) &&
-      matchableValues(v.$in).length > counts.thresholds.longList
+      (leafOf(key, v)?.values?.length ?? 0) > counts.thresholds.longList
     );
   });
 }

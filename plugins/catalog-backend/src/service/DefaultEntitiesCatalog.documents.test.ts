@@ -321,13 +321,13 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
       new SearchDocuments({ knex, logger, enabled: false }).isActive(),
     ).resolves.toBe(false);
 
-    // A stale row does not hold back readiness, and is rewritten
+    // A stale row must be rewritten before activation
     await knex('search_documents')
       .where('entity_id', stale)
       .update({ hash: 'older', doc: JSON.stringify(marker) });
     await expect(
       new SearchDocuments({ knex, logger, enabled: true }).isActive(),
-    ).resolves.toBe(true);
+    ).resolves.toBe(false);
     await expect(documents.backfill()).resolves.toBe(1);
     const [rewritten] = await knex('search_documents').where(
       'entity_id',
@@ -335,6 +335,36 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     );
     expect(rewritten.hash).toBe('h');
     expect(rewritten.doc).not.toEqual(marker);
+  });
+
+  it('matches literal names and skips selectivity probes for set facets', async () => {
+    const searchDocuments = new SearchDocuments({
+      knex,
+      logger,
+      enabled: true,
+    });
+    await searchDocuments.backfill();
+    const counts = new SearchDocumentCounts();
+    const catalog = new DefaultEntitiesCatalog({
+      database: knex,
+      logger,
+      searchDocuments,
+      searchDocumentCounts: counts,
+    });
+    await expect(
+      walk(catalog, {
+        orderFields: name,
+        fullTextFilter: { term: 'COMPONENT_' },
+      }),
+    ).resolves.toEqual({ ids: [], totalItems: 0 });
+    const prime = jest.spyOn(counts, 'prime');
+    const result = await catalog.facets({
+      credentials: mockCredentials.none(),
+      facets: ['kind'],
+      filter: { $any: [{ 'spec.lifecycle': 'production' }, { kind: 'api' }] },
+    });
+    expect(result.facets.kind).toHaveLength(2);
+    expect(prime).not.toHaveBeenCalled();
   });
 
   it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
@@ -386,9 +416,23 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
             walk(documents, { filter: { kind: 'moved' }, orderFields }),
           ).resolves.toEqual({ ids: [], totalItems: 0 });
         }
-        // Totals agree with the lists while it has no document, except for
-        // the set-based counts of `$any` and `$not` filters
-        for (const filter of [undefined, { kind: formerKind }]) {
+        // Equivalent set and document predicates must see the same entities
+        // even while the document is missing.
+        const membershipFilters: FilterPredicate[] = [
+          { kind: { $in: ['component', 'moved'] } },
+          { $any: [{ kind: 'component' }, { kind: 'moved' }] },
+          { $not: { kind: 'api' } },
+          { 'spec.missing': { $exists: false } },
+        ];
+        for (const filter of membershipFilters) {
+          const result = await documents.facets({
+            filter,
+            facets: ['kind'],
+            credentials: mockCredentials.none(),
+          });
+          expect(result.facets.kind.map(f => f.value)).not.toContain('Moved');
+        }
+        for (const filter of [undefined, ...membershipFilters]) {
           for (const orderFields of orders) {
             const page = await walk(documents, {
               ...(filter ? { filter } : {}),

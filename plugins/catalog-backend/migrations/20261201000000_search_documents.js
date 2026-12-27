@@ -75,6 +75,12 @@ exports.up = async function up(knex) {
     return;
   }
 
+  // Bound the wait for writers on final_entities. Knex may run subsequent
+  // migrations in this transaction, so restore the caller's setting below.
+  const {
+    rows: [settings],
+  } = await knex.raw('SHOW lock_timeout');
+  await knex.raw("SET LOCAL lock_timeout = '5s'");
   await knex.schema.createTable('search_documents', table => {
     table.comment(
       'The search index of each published entity as one document, for the document query engine',
@@ -151,6 +157,9 @@ exports.up = async function up(knex) {
           OR (NEW.final_entity IS NULL AND OLD.final_entity IS NOT NULL))
     EXECUTE FUNCTION search_documents_invalidate()
   `);
+  await knex.raw("SELECT set_config('lock_timeout', ?, true)", [
+    settings.lock_timeout,
+  ]);
 };
 
 /** @param {import('knex').Knex} knex */

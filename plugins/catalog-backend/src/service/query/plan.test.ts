@@ -176,19 +176,31 @@ describe('planEntityQuery', () => {
       ).toBe(false);
     });
 
-    it('counts $any and $not filters as sets on final_entities', () => {
+    it('counts $any and $not filters as sets on search_documents', () => {
       const p = plan({
         documents: broad,
         filter: { $any: [{ kind: 'api' }, { 'spec.x': 'y' }] },
       });
       expect(p.list.filter).toBe('documents');
-      expect(p.count).toMatchObject({ source: 'entities', filter: 'set' });
+      expect(p.count).toMatchObject({ source: 'documents', filter: 'set' });
     });
 
     it('sorts after matching a long list that it matches as a set', () => {
       // more than the 50 values of the default `longList` threshold
       const many = Array.from({ length: 60 }, (_, i) => `group:default/g${i}`);
       const filter = { 'relations.ownedBy': { $in: many } };
+      const nested = {
+        relations: {
+          $contains: { type: 'ownedBy', targetRef: { $in: many } },
+        },
+      };
+      expect(
+        plan({
+          documents: broad,
+          sortKey: 'metadata.name',
+          filter: { $all: [nested] },
+        }).list.sortAfterMatching,
+      ).toBe(true);
       expect(
         plan({ documents: broad, sortKey: 'metadata.name', filter }).list
           .sortAfterMatching,

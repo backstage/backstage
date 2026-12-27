@@ -15,7 +15,10 @@
  */
 
 import { Knex } from 'knex';
-import { SearchDocumentCounts } from './documentSelectivity';
+import {
+  isSmallDocumentResult,
+  SearchDocumentCounts,
+} from './documentSelectivity';
 
 const leaf = { key: 'spec.owner', values: ['a'] };
 const filter = { 'spec.owner': 'a' };
@@ -64,6 +67,48 @@ describe('SearchDocumentCounts', () => {
     expect(counts.count(leaf)).toBe(1);
   });
 
+  it('skips counts for filters answered by fixed columns alone', async () => {
+    const counts = new SearchDocumentCounts();
+    const { knex, raw, release } = fakeKnex();
+    const primed = counts.prime(knex, { kind: 'component' });
+    await release();
+    await primed;
+    expect(raw).not.toHaveBeenCalled();
+  });
+
+  it('bounds cold probes without treating a partial union as small', async () => {
+    const counts = new SearchDocumentCounts();
+    const { knex, raw, release } = fakeKnex();
+    const many = Array.from({ length: 51 }, (_, i) => ({
+      'spec.owner': String(i),
+    }));
+    const first = counts.prime(knex, { $any: many });
+    const second = counts.prime(knex, { $any: many });
+    await release();
+    await Promise.all([first, second]);
+    expect(raw).toHaveBeenCalledTimes(1);
+    expect(raw.mock.calls[0][1]).toHaveLength(16 * 4);
+    expect(isSmallDocumentResult({ $any: many }, counts)).toBe(false);
+    expect(isSmallDocumentResult({ $all: many }, counts)).toBe(true);
+  });
+
+  it('drops a disproven count even during a background refresh', async () => {
+    const counts = new SearchDocumentCounts();
+    const { knex, release } = fakeKnex();
+    const primed = counts.prime(knex, filter);
+    await release();
+    await primed;
+    jest.advanceTimersByTime(12 * 60_000);
+    await counts.prime(knex, filter);
+    counts.invalidate(filter);
+    await release();
+    expect(counts.isSelective(leaf)).toBe(false);
+    const retried = counts.prime(knex, filter);
+    await release();
+    await retried;
+    expect(counts.count(leaf)).toBe(3);
+  });
+
   it('uses an expired count while refreshing it once in the background', async () => {
     const counts = new SearchDocumentCounts();
     const { knex, raw, release } = fakeKnex();
@@ -100,7 +145,9 @@ describe('SearchDocumentCounts', () => {
     await new Promise(process.nextTick);
     expect(counts.count(leaf)).toBe(1);
 
-    // and a later request tries again
+    await counts.prime(knex, filter);
+    expect(raw).toHaveBeenCalledTimes(2);
+    jest.advanceTimersByTime(30_000);
     await counts.prime(knex, filter);
     expect(raw).toHaveBeenCalledTimes(3);
     await release();
@@ -121,7 +168,11 @@ describe('SearchDocumentCounts', () => {
     await expect(second).resolves.toBeUndefined();
     expect(counts.isSelective(leaf)).toBe(false);
 
-    // and a later request tries again
+    const immediate = counts.prime(knex, filter);
+    await release();
+    await immediate;
+    expect(raw).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(30_000);
     const primed = counts.prime(knex, filter);
     await release();
     await primed;

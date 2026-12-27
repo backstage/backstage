@@ -1,0 +1,101 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
+import { applyDatabaseMigrations } from '../database/migrations';
+import { SearchDocuments } from './SearchDocuments';
+
+jest.setTimeout(60_000);
+
+const databases = TestDatabases.create({ ids: ['POSTGRES_18'] });
+
+describe.each(databases.eachSupportedId())(
+  'SearchDocuments, %p',
+  databaseId => {
+    async function setup(count: number) {
+      const knex = await databases.init(databaseId);
+      await applyDatabaseMigrations(knex);
+      await knex.raw(
+        `
+      insert into refresh_state (entity_id, entity_ref, unprocessed_entity,
+        errors, next_update_at, last_discovery_at)
+      select lpad(i::text, 8, '0'), 'component:default/test-' || i,
+        '{}', '[]', now(), now() from generate_series(1, ?) i`,
+        [count],
+      );
+      await knex.raw(`
+      insert into final_entities (entity_id, entity_ref, final_entity, hash)
+      select entity_id, entity_ref, '{}', 'h' from refresh_state`);
+      const documents = new SearchDocuments({
+        knex,
+        enabled: true,
+        logger: mockServices.logger.mock(),
+      });
+      return { knex, documents };
+    }
+
+    it('stops between scan windows even when there is no full batch', async () => {
+      const { knex, documents } = await setup(5001);
+      await documents.backfill();
+      const controller = new AbortController();
+      const queries = jest.fn();
+      knex.on('query', queries);
+      knex.once('query-response', () => controller.abort());
+      await expect(documents.backfill(controller.signal)).resolves.toBe(0);
+      expect(queries).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not write if cancelled while reading search rows', async () => {
+      const { knex, documents } = await setup(1);
+      const controller = new AbortController();
+      knex.once('query-response', () => {
+        knex.once('query-response', () => controller.abort());
+      });
+      await expect(documents.backfill(controller.signal)).resolves.toBe(0);
+      expect(await knex('search_documents')).toHaveLength(0);
+    });
+
+    it('writes later batches but reports the failed pass to the scheduler', async () => {
+      const { knex, documents } = await setup(501);
+      await knex.raw(`alter table search_documents add constraint poison
+      check (entity_id <> '00000001')`);
+      const scheduler = mockServices.scheduler.mock();
+      await documents.start(scheduler);
+      const { fn } = scheduler.scheduleTask.mock.calls[0][0];
+      const { signal } = new AbortController();
+      await expect(fn(signal)).rejects.toThrow('poison');
+      expect(await knex('search_documents').pluck('entity_id')).toContain(
+        '00000501',
+      );
+      await knex.raw('alter table search_documents drop constraint poison');
+      await fn(signal);
+      expect(await knex('search_documents').pluck('entity_id')).toHaveLength(
+        501,
+      );
+    });
+
+    it('bounds write attempts when every batch fails', async () => {
+      const { knex, documents } = await setup(5000);
+      await knex.raw(
+        'alter table search_documents add constraint outage check (false)',
+      );
+      const failures = jest.fn();
+      knex.on('query-error', failures);
+      await expect(documents.backfill()).rejects.toThrow('outage');
+      expect(failures).toHaveBeenCalledTimes(3);
+    });
+  },
+);

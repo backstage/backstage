@@ -1309,7 +1309,10 @@ and the full-text filter keep their `search` table probes. A `$in` list of
 more than 50 values on a field without a column becomes
 `entity_id in (select entity_id from search where key = :key and value = any(:values))`.
 Sorting by `metadata.name` is driven by `search_documents_name_idx`. The engine
-first counts each leaf of the filter, capped, with one statement per request:
+probes up to 16 distinct conditions per request in one statement, reusing
+cached counts. Conditions without an estimate are treated as broad. Fixed-column
+filters and set-based facets do not need probes. Set-based counts and facets
+still restrict membership to `search_documents` rather than `final_entities`:
 
 ```sql
 select :i as i, (select count(*) from (
@@ -1328,7 +1331,10 @@ with matching as materialized (
 ) select entity_id from matching limit 5001
 ```
 
-If it finds more than 5,000 entities, the query is planned again in one phase.
+If it finds more than 5,000 entities, the query is planned again in one phase
+and small estimates for the filter are discarded. Long relation lists use the
+same sort-after-matching rule for both `relations.ownedBy` and the nested
+`relations.$contains` form with `targetRef.$in`.
 
 **Healthy plan**:
 

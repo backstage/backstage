@@ -53,6 +53,7 @@ import { FilterPredicate } from '@backstage/filter-predicates';
 import { applyEntityFilterToQuery } from './query/filters/applyEntityFilterToQuery';
 import { applyDocumentFilterToQuery } from './query/filters/documents';
 import { SearchDocumentCounts } from './query/rules/documentSelectivity';
+import { needsSetFilter } from './query/rules/setFilter';
 import { planEntityQuery } from './query/plan';
 import { buildListQuery } from './query/build/list';
 import { buildCountQuery } from './query/build/count';
@@ -454,6 +455,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         documents,
       );
       if (!matchingIds) {
+        documents.invalidate(combinedFilter);
         plan = planEntityQuery({ ...planOptions, prefetchAllowed: false });
       }
     }
@@ -714,7 +716,12 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
   }
 
   async facets(request: EntityFacetsRequest): Promise<EntityFacetsResponse> {
-    const documents = await this.activeDocumentCounts(request.filter);
+    // Set facets use documents only for membership, not selectivity.
+    const documents = await this.activeDocumentCounts(
+      request.filter && !needsSetFilter(request.filter)
+        ? request.filter
+        : undefined,
+    );
     const query = buildFacetsQuery(this.database, {
       facets: request.facets,
       filter: request.filter,
@@ -774,7 +781,9 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     if (!(await this.searchDocuments?.isActive())) {
       return undefined;
     }
-    await this.documentCounts.prime(this.database, filter);
+    if (filter) {
+      await this.documentCounts.prime(this.database, filter);
+    }
     return this.documentCounts;
   }
 }

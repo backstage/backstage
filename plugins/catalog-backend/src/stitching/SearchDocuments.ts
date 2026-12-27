@@ -25,6 +25,7 @@ import {
 import { DbSearchRow } from '../database/tables';
 
 const BATCH_SIZE = 500;
+const MAX_CONSECUTIVE_FAILURES = 3;
 const SCAN_WINDOW = 5_000;
 const READINESS_RECHECK_MS = 60_000;
 // A full pass reads both tables, so once one finds nothing to write, wait
@@ -110,7 +111,7 @@ export class SearchDocuments {
 
   async #checkReady(): Promise<boolean> {
     this.#checkedAt = Date.now();
-    const pending = await this.#pendingEntityIds(1);
+    const pending = await this.#pendingEntityIds(1, true);
     if (pending.length === 0) {
       this.#ready = true;
       this.#logger.info(
@@ -134,21 +135,20 @@ export class SearchDocuments {
       timeout: { minutes: 10 },
       signal: abortController.signal,
       fn: async signal => {
-        try {
-          if (
-            Date.now() < this.#idleUntil &&
-            (await this.#pendingEntityIds(1)).length === 0
-          ) {
-            return;
-          }
-          const written = await this.backfill(signal);
-          if (written > 0) {
-            this.#logger.info(`Wrote ${written} search documents`);
-          } else if (!signal.aborted) {
-            this.#idleUntil = Date.now() + IDLE_PASS_INTERVAL_MS;
-          }
-        } catch (error) {
-          this.#logger.warn('Failed to write search documents', error);
+        if (signal.aborted) {
+          return;
+        }
+        if (
+          Date.now() < this.#idleUntil &&
+          (await this.#pendingEntityIds(1)).length === 0
+        ) {
+          return;
+        }
+        const written = await this.backfill(signal);
+        if (written > 0) {
+          this.#logger.info(`Wrote ${written} search documents`);
+        } else if (!signal.aborted) {
+          this.#idleUntil = Date.now() + IDLE_PASS_INTERVAL_MS;
         }
       },
     });
@@ -157,56 +157,77 @@ export class SearchDocuments {
 
   /**
    * Writes search documents for entities that need one, in batches, until
-   * none are left or the signal aborts. Returns the number written.
+   * none are left or the signal aborts. Returns the number written, or throws
+   * the first batch error after giving later batches a chance to progress.
    */
   async backfill(signal?: AbortSignal): Promise<number> {
     let written = 0;
+    let firstError: unknown;
+    let consecutiveFailures = 0;
     let after: string | undefined = '';
     const queue: string[] = [];
     while (!signal?.aborted) {
-      while (queue.length < BATCH_SIZE && after !== undefined) {
+      if (queue.length < BATCH_SIZE && after !== undefined) {
         const scanned = await this.#scanWindow(after);
         queue.push(...scanned.pending);
         after = scanned.last;
+        continue;
       }
-      const ids = queue.splice(0, BATCH_SIZE);
-      if (ids.length === 0) {
+      if (queue.length === 0) {
         break;
       }
-      // The hash and the search rows of each entity in one statement, so
-      // that they are from the same publication
-      const rows: Array<DbSearchRow & { hash: string }> = await this.#knex(
-        'final_entities',
-      )
-        .leftJoin('search', 'search.entity_id', 'final_entities.entity_id')
-        .whereIn('final_entities.entity_id', ids)
-        .whereNotNull('final_entities.final_entity')
-        .select({
-          entity_id: 'final_entities.entity_id',
-          hash: 'final_entities.hash',
-          key: 'search.key',
-          value: 'search.value',
-          original_value: 'search.original_value',
-        });
-      const byEntity = new Map<
-        string,
-        { entityId: string; hash: string; searchRows: DbSearchRow[] }
-      >();
-      for (const { hash, ...row } of rows) {
-        let entry = byEntity.get(row.entity_id);
-        if (!entry) {
-          entry = { entityId: row.entity_id, hash, searchRows: [] };
-          byEntity.set(row.entity_id, entry);
-        }
-        if (row.key !== null) {
-          entry.searchRows.push(row);
+      const ids = queue.splice(0, BATCH_SIZE);
+      try {
+        written += await this.#backfillBatch(ids, signal);
+        consecutiveFailures = 0;
+      } catch (error) {
+        // Leave failed IDs for the next pass, but don't hammer a failing database.
+        firstError ??= error;
+        if (++consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          break;
         }
       }
-      written += await backfillSearchDocuments(this.#knex, [
-        ...byEntity.values(),
-      ]);
+    }
+    if (firstError) {
+      throw firstError;
     }
     return written;
+  }
+
+  async #backfillBatch(ids: string[], signal?: AbortSignal): Promise<number> {
+    // The hash and the search rows of each entity in one statement, so
+    // that they are from the same publication
+    const rows: Array<DbSearchRow & { hash: string }> = await this.#knex(
+      'final_entities',
+    )
+      .leftJoin('search', 'search.entity_id', 'final_entities.entity_id')
+      .whereIn('final_entities.entity_id', ids)
+      .whereNotNull('final_entities.final_entity')
+      .select({
+        entity_id: 'final_entities.entity_id',
+        hash: 'final_entities.hash',
+        key: 'search.key',
+        value: 'search.value',
+        original_value: 'search.original_value',
+      });
+    if (signal?.aborted) {
+      return 0;
+    }
+    const byEntity = new Map<
+      string,
+      { entityId: string; hash: string; searchRows: DbSearchRow[] }
+    >();
+    for (const { hash, ...row } of rows) {
+      let entry = byEntity.get(row.entity_id);
+      if (!entry) {
+        entry = { entityId: row.entity_id, hash, searchRows: [] };
+        byEntity.set(row.entity_id, entry);
+      }
+      if (row.key !== null) {
+        entry.searchRows.push(row);
+      }
+    }
+    return backfillSearchDocuments(this.#knex, [...byEntity.values()]);
   }
 
   /**
@@ -253,9 +274,12 @@ export class SearchDocuments {
 
   /**
    * Published entities with a missing search document, or one of an older
-   * format version. Stale ones do not count, see the class docs.
+   * format version. Check hashes on activation, not on every idle tick.
    */
-  async #pendingEntityIds(limit: number): Promise<string[]> {
+  async #pendingEntityIds(
+    limit: number,
+    checkHashes = false,
+  ): Promise<string[]> {
     const rows = await this.#knex('final_entities')
       .leftJoin(
         'search_documents',
@@ -263,15 +287,20 @@ export class SearchDocuments {
         'final_entities.entity_id',
       )
       .whereNotNull('final_entities.final_entity')
-      .where(inner =>
+      .where(inner => {
         inner
           .whereNull('search_documents.entity_id')
           .orWhere(
             'search_documents.doc_version',
             '<',
             SEARCH_DOCUMENT_VERSION,
-          ),
-      )
+          );
+        if (checkHashes) {
+          inner.orWhereRaw(
+            'search_documents.hash is distinct from final_entities.hash',
+          );
+        }
+      })
       .limit(limit)
       .select('final_entities.entity_id');
     return rows.map((r: { entity_id: string }) => r.entity_id);

@@ -146,9 +146,13 @@ export function applyPredicates(
   }
 
   if (fullText) {
-    const escaped = fullText.term.toLowerCase().replace(/[%_\\]/g, c => `\\${c}`);
+    const escaped = fullText.term
+      .toLowerCase()
+      .replace(/[%_\\]/g, c => `\\${c}`);
     const match = knex.raw('?? like ? escape ?', [
-      options.fullText === 'nameColumn' ? SEARCH_DOCUMENT_NAME_COLUMN : 'search.value',
+      options.fullText === 'nameColumn'
+        ? SEARCH_DOCUMENT_NAME_COLUMN
+        : 'search.value',
       `%${escaped}%`,
       '\\',
     ]);

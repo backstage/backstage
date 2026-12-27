@@ -188,13 +188,9 @@ export function planEntityQuery(options: {
     documents,
   });
 
-  // A list restricted to entities with a document, by a filter or by the
-  // name sort, is counted the same way, since an entity can lack one for a
-  // while after another writer published it. The set-based count does not
-  // check for a document, which would double its cost, so it can include
-  // such entities until they have one again.
-  const countFromDocuments =
-    !!documents && !setFilterCount && (!!filter || documentsDriveName);
+  // Set predicates still need the same document membership as the list
+  // while a mixed-version writer's publication awaits backfill.
+  const countFromDocuments = !!documents && (!!filter || documentsDriveName);
 
   const fullTextOnSortKey =
     !!fullTextFields &&

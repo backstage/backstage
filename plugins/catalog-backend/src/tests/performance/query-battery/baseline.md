@@ -958,3 +958,26 @@ For the long lists, master's set of matching entities is joined to the
 `metadata.name` rows of `search` read in name order, so its sort after
 matching gets presorted input. The engine reads `search_documents` in
 physical order and sorts the matches for real, about 0.8 s for 361k entities.
+
+### Cold selectivity cache (2026-12-27)
+
+This is a separate PostgreSQL 18 synthetic comparison, not a rerun of the
+778k-entity battery above. 12,000 components share 1,000 owners, distributed
+by `(137 * i) % 1000` across name order. Pages include totals and 20 entities
+ordered by name. Facets count `spec.type`. Times are median milliseconds over
+seven runs after warm-up. Cold uses a fresh selectivity cache, not cold database
+buffers. Both runs start with all documents ready.
+
+| Query                         | Before cold / warm | After cold / warm | Search only (after) |
+| ----------------------------- | -----------------: | ----------------: | ------------------: |
+| `$any`, 51 owners, facets     |        9.59 / 7.50 |       7.60 / 7.73 |                8.07 |
+| `$any`, 51 owners, page       |      15.05 / 13.15 |       7.47 / 6.31 |                5.86 |
+| `$contains`, 200 owners, page |      34.82 / 32.70 |     45.68 / 43.56 |               26.35 |
+| Flattened `$in`, same page    |      35.68 / 34.50 |     45.56 / 43.80 |               26.84 |
+
+The 51-way facet went from 51 count probes to none. The page used 16 instead
+of 51 and walked the name index instead of fetching IDs first. Both 200-owner
+forms returned 2,400 matches and emitted identical SQL. Their second phase
+scanned the document table and sorted a hash join. Timings varied across
+runs, but the existing search engine was faster on this fixture. Neither
+engine spilled to disk in these cases.

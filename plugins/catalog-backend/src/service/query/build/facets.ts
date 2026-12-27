@@ -59,11 +59,16 @@ export function buildFacetsQuery(
     .orderBy(['search.key', 'search.original_value']);
 
   if (filter && knex.client.config.client === 'pg' && needsSetFilter(filter)) {
+    const published = documents
+      ? knex('search_documents')
+      : knex('final_entities').whereNotNull('final_entities.final_entity');
     query.whereExists(
-      knex('final_entities')
+      published
         .select(knex.raw('1'))
-        .whereRaw('?? = ??', ['final_entities.entity_id', 'search.entity_id'])
-        .whereNotNull('final_entities.final_entity'),
+        .whereRaw('?? = ??', [
+          documents ? 'search_documents.entity_id' : 'final_entities.entity_id',
+          'search.entity_id',
+        ]),
     );
     applySetEntityFilterToQuery({
       filter,

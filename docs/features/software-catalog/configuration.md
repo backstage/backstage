@@ -246,6 +246,46 @@ Setting this value too low risks exhausting rate limits on external systems that
 are queried by processors, such as version control systems housing catalog-info
 files.
 
+## Experimental document queries
+
+On PostgreSQL, you can opt in to a second search index to speed up entity
+queries. It stores one document per published entity. The catalog keeps the
+existing search index for other queries and for rollback. Other databases
+ignore this setting.
+
+```yaml
+catalog:
+  experimental:
+    documentQueries: true
+```
+
+Before enabling this option:
+
+- Upgrade all catalog instances first. If you use separate roles for migrations
+  and the catalog, grant the catalog role `SELECT` and `DELETE` on
+  `search_documents` **even when the option is off**. A database trigger removes
+  obsolete documents when entities change. Enabling the option also requires
+  `INSERT` and `UPDATE`.
+- Allow for extra storage and write load. For example, in one catalog with
+  about 780,000 entities, the table and its indexes used 1.8 GB. The size
+  depends on the number of searchable fields and values.
+- Enable the option consistently on all catalog instances, including workers
+  that stitch entities. Avoid running writers with different settings. Once
+  document queries are active, an entity published by a writer with the option
+  off can temporarily disappear from filtered results, counts, facets, and
+  lists sorted by name until its document is rebuilt.
+
+The catalog serves queries from the existing index during the initial
+backfill. Check the `catalog_search_document_backfill` scheduled task for
+failures and the catalog logs for `All entities have a current search document`
+to confirm activation on each instance. If a batch fails, the task retries
+missing documents on a later pass. Check database permissions and available
+storage if errors persist.
+
+To roll back, set `catalog.experimental.documentQueries` to `false` on all
+instances and restart them. Queries use the existing index immediately on
+restart. You don't need to drop the table or rebuild the catalog.
+
 ## Stitching
 
 [Stitching](./life-of-an-entity.md#stitching) finalizes entities asynchronously via a worker queue. You can tune the following parameters under `catalog.stitchingStrategy`:
