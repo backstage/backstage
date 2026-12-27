@@ -166,10 +166,7 @@ export interface ProcessingDatabase {
     options: UpdateProcessedEntityErrorsOptions,
   ): Promise<void>;
 
-  listParents(
-    txOpaque: Transaction,
-    options: ListParentsOptions,
-  ): Promise<ListParentsResult>;
+  listParents(options: ListParentsOptions): Promise<ListParentsResult>;
 
   /** Checks whether any of the given refs are absent from refresh state. */
   hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean>;

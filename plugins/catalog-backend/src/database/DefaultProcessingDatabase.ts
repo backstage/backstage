@@ -267,15 +267,9 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     };
   }
 
-  async listParents(
-    txOpaque: Transaction,
-    options: ListParentsOptions,
-  ): Promise<ListParentsResult> {
-    const tx = txOpaque as Knex.Transaction;
-
-    const rows = await tx<DbRefreshStateReferencesRow>(
-      'refresh_state_references',
-    )
+  async listParents(options: ListParentsOptions): Promise<ListParentsResult> {
+    const rows = await this.options
+      .database<DbRefreshStateReferencesRow>('refresh_state_references')
       .whereIn('target_entity_ref', options.entityRefs)
       .select();
 

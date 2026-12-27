@@ -1166,7 +1166,7 @@ describe.each(databases.eachSupportedId())(
         };
       }
 
-      it('should return parents', async () => {
+      it('returns parents in one statement', async () => {
         const { knex, db } = await createDatabase();
 
         await knex<DbRefreshStateRow>('refresh_state').insert(
@@ -1196,22 +1196,26 @@ describe.each(databases.eachSupportedId())(
           target_entity_ref: 'component:default/foobar',
         });
 
-        const result1 = await db.transaction(async tx =>
-          db.listParents(tx, { entityRefs: ['component:default/foobar'] }),
-        );
+        const onQuery = jest.fn();
+        knex.on('query', onQuery);
+        const result1 = await db.listParents({
+          entityRefs: ['component:default/foobar'],
+        });
+        knex.off('query', onQuery);
+        expect(onQuery).toHaveBeenCalledTimes(1);
         expect(result1.entityRefs).toEqual([
           'location:default/root-1',
           'location:default/root-2',
         ]);
 
-        const result2 = await db.transaction(async tx =>
-          db.listParents(tx, { entityRefs: ['location:default/root-1'] }),
-        );
+        const result2 = await db.listParents({
+          entityRefs: ['location:default/root-1'],
+        });
         expect(result2.entityRefs).toEqual(['location:default/root-2']);
 
-        const result3 = await db.transaction(async tx =>
-          db.listParents(tx, { entityRefs: ['location:default/root-2'] }),
-        );
+        const result3 = await db.listParents({
+          entityRefs: ['location:default/root-2'],
+        });
         expect(result3.entityRefs).toEqual([]);
         expect(result3.unreferencedRefs.size).toBe(0);
       });
@@ -1222,9 +1226,9 @@ describe.each(databases.eachSupportedId())(
         const missing = 'component:default/missing';
         await insertRefreshStateRow(knex, makeEntity(orphan));
 
-        const { unreferencedRefs } = await db.transaction(tx =>
-          db.listParents(tx, { entityRefs: [orphan, missing, orphan] }),
-        );
+        const { unreferencedRefs } = await db.listParents({
+          entityRefs: [orphan, missing, orphan],
+        });
         expect(unreferencedRefs).toEqual(new Set([orphan, missing]));
         await expect(db.hasMissingEntities(unreferencedRefs)).resolves.toBe(
           true,
