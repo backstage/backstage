@@ -1167,7 +1167,32 @@ describe.each(databases.eachSupportedId())(
           }),
         );
         expect(await state()).toEqual({ ...original, location_key: 'new' });
-        await emit('owner');
+        await db.transaction(tx =>
+          db.replaceUnprocessedEntities(tx, {
+            type: 'delta',
+            sourceKey: 'owner',
+            removed: [],
+            added: [
+              { entity },
+              {
+                entity: { ...entity, spec: { target: 'duplicate' } },
+                locationKey: 'newer',
+              },
+            ],
+          }),
+        );
+        expect(await state()).toEqual({ ...original, location_key: null });
+        expect((await knex('refresh_state').first()).unprocessed_entity).toBe(
+          JSON.stringify(entity),
+        );
+        await db.transaction(tx =>
+          db.replaceUnprocessedEntities(tx, {
+            type: 'delta',
+            sourceKey: 'owner',
+            removed: [],
+            added: [{ entity }, { entity, locationKey: 'ignored-after-no-op' }],
+          }),
+        );
         expect(await state()).toEqual({ ...original, location_key: null });
         await emit('other', 'claimed');
         expect(await state()).toEqual({
@@ -1234,7 +1259,14 @@ describe.each(databases.eachSupportedId())(
           await db.replaceUnprocessedEntities(tx, {
             type: 'delta',
             sourceKey: 'my-provider',
-            added: entities,
+            added: [
+              ...entities,
+              // This duplicate lands in a separate insert batch.
+              {
+                entity: { ...entities[0].entity, apiVersion: '2' },
+                locationKey: 'duplicate',
+              },
+            ],
             removed: [],
           });
         });

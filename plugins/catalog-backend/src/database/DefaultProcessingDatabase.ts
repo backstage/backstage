@@ -327,13 +327,20 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
   ): Promise<void> {
     const tx = txOpaque as Knex.Transaction;
 
-    // Keeps track of the entities that we end up inserting to update refresh_state_references afterwards
-    const stateReferences = new Set<string>();
+    // A null value records an accepted keyless child, distinct from an unseen ref.
+    const stateReferences = new Map<string, string | null>();
 
     // Upsert all of the unprocessed entities into the refresh_state table, by
     // their entity ref.
     for (const { entity, locationKey } of options.entities) {
       const entityRef = stringifyEntityRef(entity);
+      const previousKey = stateReferences.get(entityRef);
+      if (previousKey === null && locationKey !== undefined) {
+        this.options.logger.warn(
+          `Detected conflicting entityRef ${entityRef} already emitted without a location key and now also ${locationKey}`,
+        );
+        continue;
+      }
       const hash = generateStableHash(entity);
 
       const updated = await updateUnprocessedEntity({
@@ -341,14 +348,15 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         entity,
         entityRef,
         // A repeated emission must agree with the first accepted key.
-        source: stateReferences.has(entityRef)
-          ? undefined
-          : { sourceEntityRef: options.sourceEntityRef },
+        source:
+          previousKey === undefined
+            ? { sourceEntityRef: options.sourceEntityRef }
+            : undefined,
         hash,
         locationKey,
       });
       if (updated) {
-        stateReferences.add(entityRef);
+        stateReferences.set(entityRef, locationKey ?? null);
         continue;
       }
 
@@ -360,7 +368,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         logger: this.options.logger,
       });
       if (inserted) {
-        stateReferences.add(entityRef);
+        stateReferences.set(entityRef, locationKey ?? null);
         continue;
       }
 
@@ -393,7 +401,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     }
 
     // Lastly, replace refresh state references for the originating entity and any successfully added entities
-    const targetRefs = Array.from(stateReferences);
+    const targetRefs = Array.from(stateReferences.keys());
     await tx<DbRefreshStateReferencesRow>('refresh_state_references')
       // Remove all existing references from the originating entity
       .where({ source_entity_ref: options.sourceEntityRef })

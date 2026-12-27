@@ -174,10 +174,8 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<void> {
     const tx = txOpaque as Knex | Knex.Transaction;
-    const { toAdd, toUpsert, toRemove, keyChanges } = await this.createDelta(
-      tx,
-      options,
-    );
+    const { toAdd, toUpsert, toRemove, keyChanges, keylessRefs } =
+      await this.createDelta(tx, options);
 
     if (toRemove.length) {
       const removedCount = await deleteWithEagerPruningOfChildren({
@@ -224,6 +222,13 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             })),
             BATCH_SIZE,
           );
+          if (keylessRefs) {
+            for (const item of chunk) {
+              if (item.deferred.locationKey === undefined) {
+                keylessRefs.add(item.entityRef);
+              }
+            }
+          }
         } catch (error) {
           if (!isDatabaseConflictError(error)) {
             throw error;
@@ -243,8 +248,13 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         entityRef,
         hash,
       } of toUpsert) {
-        // Repeated copies in one delta must agree on the key. Only the first
-        // update can use ownership from before the mutation.
+        // A null key normally permits takeover, but not within the same delta.
+        if (locationKey !== undefined && keylessRefs?.has(entityRef)) {
+          this.options.logger.warn(
+            `Source ${options.sourceKey} detected conflicting entityRef ${entityRef} already emitted without a location key and now also ${locationKey}`,
+          );
+          continue;
+        }
         const changingKey = keyChanges?.delete(entityRef);
         try {
           let ok = await updateUnprocessedEntity({
@@ -276,6 +286,9 @@ export class DefaultProviderDatabase implements ProviderDatabase {
               source_key: options.sourceKey,
               target_entity_ref: entityRef,
             });
+            if (locationKey === undefined) {
+              keylessRefs?.add(entityRef);
+            }
           } else {
             // A conflicting duplicate in a delta must not unlink the accepted copy.
             if (options.type === 'full') {
@@ -339,15 +352,21 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     toUpsert: PreparedDeferredEntity[];
     toRemove: string[];
     keyChanges?: Set<string>;
+    keylessRefs?: Set<string>;
   }> {
     if (options.type === 'delta') {
       const toAdd = new Array<PreparedDeferredEntity>();
       const toUpsert = new Array<PreparedDeferredEntity>();
       const toRemove = options.removed.map(e => e.entityRef);
       const keyChanges = new Set<string>();
-
       const prepared =
         options.preparedItems ?? (await prepareDeferredEntities(options.added));
+      // Only mixed deltas can take over a keyless copy in the same mutation.
+      const keylessRefs = prepared.some(
+        item => item.deferred.locationKey !== undefined,
+      )
+        ? new Set<string>()
+        : undefined;
 
       for (const chunk of lodash.chunk(prepared, 1_000)) {
         const entityRefs = chunk.map(item => item.entityRef);
@@ -377,11 +396,17 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             toUpsert.push(item);
           } else if (hash !== oldState.unprocessed_hash) {
             toUpsert.push(item);
+          } else if (
+            deferred.locationKey === undefined &&
+            !keyChanges.has(entityRef)
+          ) {
+            // An unchanged keyless copy is accepted without a write.
+            keylessRefs?.add(entityRef);
           }
         }
       }
 
-      return { toAdd, toUpsert, toRemove, keyChanges };
+      return { toAdd, toUpsert, toRemove, keyChanges, keylessRefs };
     }
 
     const items =
