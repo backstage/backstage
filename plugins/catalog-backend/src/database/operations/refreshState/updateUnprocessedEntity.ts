@@ -16,11 +16,11 @@
 
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { Knex } from 'knex';
-import { DbRefreshStateRow } from '../../tables';
+import { DbRefreshStateReferencesRow, DbRefreshStateRow } from '../../tables';
 
 /**
  * Attempts to update an existing refresh state row, returning true if it was
- * updated and false if there was no entity with a matching ref and location key.
+ * updated. A provider delta or parent may change the key of its own entity.
  *
  * Updating the entity will also cause it to be scheduled for immediate processing.
  */
@@ -30,8 +30,9 @@ export async function updateUnprocessedEntity(options: {
   entityRef?: string;
   hash: string;
   locationKey?: string;
+  source?: { sourceKey: string } | { sourceEntityRef: string };
 }): Promise<boolean> {
-  const { tx, entity, hash, locationKey } = options;
+  const { tx, entity, hash, locationKey, source } = options;
 
   const entityRef = options.entityRef ?? stringifyEntityRef(entity);
   const serializedEntity = JSON.stringify(entity);
@@ -40,7 +41,8 @@ export async function updateUnprocessedEntity(options: {
     .update({
       unprocessed_entity: serializedEntity,
       unprocessed_hash: hash,
-      location_key: locationKey,
+      // Knex skips undefined fields, but a source may be clearing its key.
+      location_key: locationKey ?? tx.raw('NULL'),
       last_discovery_at: tx.fn.now(),
       // We only get to this point if a processed entity actually had any changes, or
       // if an entity provider requested this mutation, meaning that we can safely
@@ -49,12 +51,24 @@ export async function updateUnprocessedEntity(options: {
     })
     .where('entity_ref', entityRef)
     .andWhere(inner => {
-      if (!locationKey) {
-        return inner.whereNull('location_key');
+      inner.whereNull('location_key');
+      if (locationKey) {
+        inner.orWhere('location_key', locationKey);
       }
-      return inner
-        .where('location_key', locationKey)
-        .orWhereNull('location_key');
+      if (source) {
+        inner.orWhereExists(
+          tx<DbRefreshStateReferencesRow>('refresh_state_references')
+            .select('target_entity_ref')
+            .where('target_entity_ref', entityRef)
+            .where(
+              'sourceKey' in source
+                ? { source_key: source.sourceKey }
+                : { source_entity_ref: source.sourceEntityRef },
+            )
+            // Don't rely on a snapshot of an ownership row being transferred.
+            .forUpdate(),
+        );
+      }
     });
 
   return refreshResult === 1;

@@ -44,11 +44,13 @@ export type UpdateProcessedEntityOptions = {
 
 export type UpdateEntityCacheOptions = {
   id: string;
+  locationKey?: string;
   state?: JsonObject;
 };
 
 export type UpdateProcessedEntityErrorsOptions = {
   id: string;
+  locationKey?: string;
   errors?: string;
   resultHash: string;
 };

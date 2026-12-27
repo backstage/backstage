@@ -1,0 +1,5 @@
+---
+'@backstage/plugin-catalog-backend': patch
+---
+
+Updating a registered location's target now keeps the `Location` and its children available and preserves each entity's `metadata.uid` when its reference and parent stay the same. Providers using delta mutations and parents emitting children during processing can change the location keys of entities they own without recreating them.

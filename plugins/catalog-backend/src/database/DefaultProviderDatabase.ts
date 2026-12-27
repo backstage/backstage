@@ -174,7 +174,10 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<void> {
     const tx = txOpaque as Knex | Knex.Transaction;
-    const { toAdd, toUpsert, toRemove } = await this.createDelta(tx, options);
+    const { toAdd, toUpsert, toRemove, keyChanges } = await this.createDelta(
+      tx,
+      options,
+    );
 
     if (toRemove.length) {
       const removedCount = await deleteWithEagerPruningOfChildren({
@@ -240,6 +243,9 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         entityRef,
         hash,
       } of toUpsert) {
+        // Repeated copies in one delta must agree on the key. Only the first
+        // update can use ownership from before the mutation.
+        const changingKey = keyChanges?.delete(entityRef);
         try {
           let ok = await updateUnprocessedEntity({
             tx,
@@ -247,6 +253,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             entityRef,
             hash,
             locationKey,
+            source: changingKey ? { sourceKey: options.sourceKey } : undefined,
           });
           if (!ok) {
             ok = await insertUnprocessedEntity({
@@ -270,10 +277,13 @@ export class DefaultProviderDatabase implements ProviderDatabase {
               target_entity_ref: entityRef,
             });
           } else {
-            await tx<DbRefreshStateReferencesRow>('refresh_state_references')
-              .where('target_entity_ref', entityRef)
-              .andWhere({ source_key: options.sourceKey })
-              .delete();
+            // A conflicting duplicate in a delta must not unlink the accepted copy.
+            if (options.type === 'full') {
+              await tx<DbRefreshStateReferencesRow>('refresh_state_references')
+                .where('target_entity_ref', entityRef)
+                .andWhere({ source_key: options.sourceKey })
+                .delete();
+            }
 
             const conflictingKey = await checkLocationKeyConflict({
               tx,
@@ -287,7 +297,8 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             }
           }
         } catch (error) {
-          if (isDeadlockError(tx, error)) {
+          // A failed move must roll back the entity and its ownership together.
+          if (changingKey || isDeadlockError(tx, error)) {
             throw error;
           }
           this.options.logger.error(
@@ -327,11 +338,13 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     toAdd: PreparedDeferredEntity[];
     toUpsert: PreparedDeferredEntity[];
     toRemove: string[];
+    keyChanges?: Set<string>;
   }> {
     if (options.type === 'delta') {
       const toAdd = new Array<PreparedDeferredEntity>();
       const toUpsert = new Array<PreparedDeferredEntity>();
       const toRemove = options.removed.map(e => e.entityRef);
+      const keyChanges = new Set<string>();
 
       const prepared =
         options.preparedItems ?? (await prepareDeferredEntities(options.added));
@@ -360,17 +373,15 @@ export class DefaultProviderDatabase implements ProviderDatabase {
           } else if (
             (deferred.locationKey ?? null) !== (oldState.location_key ?? null)
           ) {
-            // Remove and then re-add any entity that exists, but with a different location key
-            toRemove.push(entityRef);
-            toAdd.push(item);
+            keyChanges.add(entityRef);
+            toUpsert.push(item);
           } else if (hash !== oldState.unprocessed_hash) {
-            // Entities with modifications should be pushed through too
             toUpsert.push(item);
           }
         }
       }
 
-      return { toAdd, toUpsert, toRemove };
+      return { toAdd, toUpsert, toRemove, keyChanges };
     }
 
     const items =

@@ -1130,6 +1130,91 @@ describe.each(databases.eachSupportedId())(
         ]);
       });
 
+      it('only lets the current provider change a non-null key in place', async () => {
+        const { knex, db } = await createDatabase(mockServices.logger.mock());
+        const entity = {
+          apiVersion: 'v1',
+          kind: 'Location',
+          metadata: { name: 'test' },
+        };
+        const emit = (sourceKey: string, locationKey?: string) =>
+          db.transaction(tx =>
+            db.replaceUnprocessedEntities(tx, {
+              type: 'delta',
+              sourceKey,
+              added: [{ entity, locationKey }],
+              removed: [],
+            }),
+          );
+        const state = () =>
+          knex('refresh_state')
+            .join('refresh_state_references', 'entity_ref', 'target_entity_ref')
+            .first('entity_id', 'source_key', 'location_key');
+
+        await emit('owner', 'old');
+        const original = await state();
+        await emit('other', 'new');
+        expect(await state()).toEqual(original);
+        await db.transaction(tx =>
+          db.replaceUnprocessedEntities(tx, {
+            type: 'delta',
+            sourceKey: 'owner',
+            removed: [],
+            added: [
+              { entity, locationKey: 'new' },
+              { entity, locationKey: 'conflicting-copy' },
+            ],
+          }),
+        );
+        expect(await state()).toEqual({ ...original, location_key: 'new' });
+        await emit('owner');
+        expect(await state()).toEqual({ ...original, location_key: null });
+        await emit('other', 'claimed');
+        expect(await state()).toEqual({
+          ...original,
+          source_key: 'other',
+          location_key: 'claimed',
+        });
+      });
+
+      if (databaseId.startsWith('POSTGRES')) {
+        it('does not move an entity while its ownership is being transferred', async () => {
+          const { knex, db } = await createDatabase();
+          const entity = {
+            apiVersion: '1',
+            kind: 'Location',
+            metadata: { name: 'test' },
+          };
+          const emit = (locationKey: string) =>
+            db.transaction(async tx => {
+              await (tx as Knex.Transaction).raw(
+                "SET LOCAL lock_timeout = '200ms'",
+              );
+              await db.replaceUnprocessedEntities(tx, {
+                type: 'delta',
+                sourceKey: 'owner',
+                removed: [],
+                added: [{ entity, locationKey }],
+              });
+            });
+          await emit('old');
+          await knex.transaction(async transfer => {
+            await transfer('refresh_state_references')
+              .where({ source_key: 'owner' })
+              .update({ source_key: 'other' });
+            // Block at the ownership check, not the later reference deletion.
+            await expect(emit('new')).rejects.toMatchObject({
+              code: '55P03',
+              message: expect.stringContaining('update "refresh_state"'),
+            });
+          });
+          await emit('new');
+          expect(await knex('refresh_state').first('location_key')).toEqual({
+            location_key: 'old',
+          });
+        });
+      }
+
       it('can handle large deltas without exploding', async () => {
         const fakeLogger = mockServices.logger.mock();
         const { knex, db } = await createDatabase(fakeLogger);

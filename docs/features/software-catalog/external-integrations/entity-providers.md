@@ -277,7 +277,8 @@ await connection.applyMutation({
 });
 ```
 
-_Delta mutation_ — upserts or deletes specific entities in the bucket.
+_Delta mutation_ — creates or updates the entities in `added` and deletes
+those in `removed`.
 This is a better fit for event-based providers where you receive individual
 change notifications rather than full snapshots.
 
@@ -307,8 +308,16 @@ location where an entity could originate. Set it to a string that distinctly
 identifies the provider and its instance properties.
 
 A conflict happens when two entity definitions share the same entity
-reference (kind, namespace, and name). The location key resolves conflicts
-using these rules:
+reference (kind, namespace, and name). In a delta mutation, a provider can
+change or clear the location key of an entity it already owns. Include the
+entity in `added` with the same reference and omit it from `removed`. The
+catalog keeps the existing entity available while it processes the update.
+
+A parent entity can also change the location key of a child it still owns.
+For example, if a registered location points to a new target and emits the
+same child reference, the child keeps its `metadata.uid`.
+
+Otherwise, the following rules apply:
 
 - If the existing entity has no location key, the new entity wins.
 - If the existing entity has a location key, the new entity only wins when

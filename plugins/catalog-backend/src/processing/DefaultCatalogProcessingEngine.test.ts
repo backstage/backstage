@@ -239,6 +239,7 @@ describe('DefaultCatalogProcessingEngine', () => {
             id: '1',
             unprocessedEntity: entity,
             resultHash: 'old-result-hash',
+            locationKey: 'key',
             state: {},
             nextUpdateAt: DateTime.now(),
           },
@@ -249,10 +250,19 @@ describe('DefaultCatalogProcessingEngine', () => {
     await waitForExpect(() => {
       const tx1 = db.updateProcessedEntityErrors.mock.calls[0]?.[0];
       const tx2 = db.updateProcessedEntityErrors.mock.calls[1]?.[0];
+      expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
+        id: '1',
+        locationKey: 'key',
+        state: {},
+      });
       expect(db.updateProcessedEntityErrors).toHaveBeenNthCalledWith(
         1,
         tx1,
-        expect.objectContaining({ id: '1', resultHash: 'new-result-hash' }),
+        expect.objectContaining({
+          id: '1',
+          locationKey: 'key',
+          resultHash: 'new-result-hash',
+        }),
       );
       expect(mockMarkForStitching).toHaveBeenNthCalledWith(1, {
         knex: tx1,
@@ -437,7 +447,13 @@ describe('DefaultCatalogProcessingEngine', () => {
     db.getProcessableEntities
       .mockReset()
       .mockResolvedValueOnce({
-        items: [{ ...refreshState, state: { something: 'different' } }],
+        items: [
+          {
+            ...refreshState,
+            locationKey: 'key',
+            state: { something: 'different' },
+          },
+        ],
       })
       .mockResolvedValue({ items: [] });
 
@@ -452,6 +468,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     });
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
       id: '',
+      locationKey: 'key',
       state: { ttl: 5 },
     });
     await engine.stop();

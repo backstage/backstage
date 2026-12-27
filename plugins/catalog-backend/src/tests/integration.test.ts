@@ -48,6 +48,7 @@ import {
 import { DefaultCatalogProcessingOrchestrator } from '../processing/DefaultCatalogProcessingOrchestrator';
 import { connectEntityProviders } from '../processing/connectEntityProviders';
 import { CatalogProcessingEngine } from '../processing/types';
+import { DefaultLocationStore } from '../providers/DefaultLocationStore';
 import { DefaultEntitiesCatalog } from '../service/DefaultEntitiesCatalog';
 import { DefaultRefreshService } from '../service/DefaultRefreshService';
 import { RefreshOptions, RefreshService } from '../service/types';
@@ -213,6 +214,7 @@ class TestHarness {
     db: Knex;
     permissions?: PermissionEvaluator;
     additionalProviders?: EntityProvider[];
+    readLocation?(location: LocationSpec): Promise<boolean>;
     processEntity?(
       entity: Entity,
       location: LocationSpec,
@@ -253,6 +255,7 @@ class TestHarness {
       processors: [
         {
           getProcessorName: () => 'test',
+          readLocation: options.readLocation,
           async validateEntityKind() {
             return true;
           },
@@ -887,6 +890,81 @@ describe('Catalog Backend Integration', () => {
         relations: [],
       },
     });
+  });
+
+  it('updateLocation preserves Location and child UIDs and publishes changes only after processing and stitching', async () => {
+    const db = await databases.init('SQLITE_3');
+    const store = new DefaultLocationStore(
+      db,
+      {
+        subscribe: jest.fn(),
+        publish: jest.fn(),
+        markEventActionTaken: jest.fn(),
+      },
+      { refresh: false, unregister: false, move: false },
+    );
+    const oldTarget = 'https://example.com/old.yaml';
+    const newTarget = 'https://example.com/new.yaml';
+    const childRef = 'component:default/child';
+    const harness = await TestHarness.create({
+      db,
+      additionalProviders: [store],
+      readLocation: async location => location.type === 'url',
+      async processEntity(entity, location, emit) {
+        if (entity.kind === 'Location') {
+          emit(
+            processingResult.entity(location, {
+              apiVersion: 'backstage.io/v1alpha1',
+              kind: 'Component',
+              metadata: {
+                name: 'child',
+                description: location.target === oldTarget ? 'Before' : 'After',
+              },
+            }),
+          );
+        }
+        return entity;
+      },
+    });
+    const { id, entityRef } = await store.createLocation({
+      type: 'url',
+      target: oldTarget,
+    });
+
+    await expect(harness.process()).resolves.toEqual({});
+    const original = await harness.getOutputEntities();
+    expect(original).toMatchObject({
+      [entityRef]: {
+        metadata: { uid: expect.any(String) },
+        spec: { target: oldTarget },
+      },
+      [childRef]: {
+        metadata: { uid: expect.any(String), description: 'Before' },
+      },
+    });
+    expect((await harness.getRefreshState())[childRef].locationKey).toBe(
+      `url:${oldTarget}`,
+    );
+
+    await store.updateLocation(id, { type: 'url', target: newTarget });
+    expect(await harness.getOutputEntities()).toEqual(original);
+
+    await expect(harness.process()).resolves.toEqual({});
+    expect(await harness.getOutputEntities()).toMatchObject({
+      [entityRef]: {
+        metadata: { uid: original[entityRef].metadata.uid },
+        spec: { target: newTarget },
+      },
+      [childRef]: {
+        metadata: {
+          uid: original[childRef].metadata.uid,
+          description: 'After',
+        },
+      },
+    });
+    expect((await harness.getRefreshState())[childRef].locationKey).toBe(
+      `url:${newTarget}`,
+    );
   });
 
   it('should reject insecure location URLs', async () => {
