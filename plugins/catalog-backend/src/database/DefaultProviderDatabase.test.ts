@@ -16,6 +16,7 @@
 
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
+import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -1129,6 +1130,42 @@ describe.each(databases.eachSupportedId())(
           },
         ]);
       });
+
+      it.each(['new', undefined])(
+        'keeps an unchanged keyed copy when a duplicate has key %p',
+        async locationKey => {
+          const { knex, db } = await createDatabase(mockServices.logger.mock());
+          const entity = {
+            apiVersion: 'v1',
+            kind: 'Location',
+            metadata: { name: 'test' },
+          };
+          const original = { entity, locationKey: 'old' };
+          const emit = (added: DeferredEntity[]) =>
+            db.transaction(tx =>
+              db.replaceUnprocessedEntities(tx, {
+                type: 'delta',
+                sourceKey: 'owner',
+                added,
+                removed: [],
+              }),
+            );
+
+          await emit([original]);
+          await knex('refresh_state').update({
+            next_update_at: '2030-01-01 00:00:00',
+          });
+          const before = await knex('refresh_state').select();
+          await emit([
+            original,
+            {
+              entity: { ...entity, spec: { target: 'duplicate' } },
+              locationKey,
+            },
+          ]);
+          expect(await knex('refresh_state').select()).toEqual(before);
+        },
+      );
 
       it('only lets the current provider change a non-null key in place', async () => {
         const { knex, db } = await createDatabase(mockServices.logger.mock());

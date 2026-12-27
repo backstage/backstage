@@ -174,7 +174,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<void> {
     const tx = txOpaque as Knex | Knex.Transaction;
-    const { toAdd, toUpsert, toRemove, keyChanges, keylessRefs } =
+    const { toAdd, toUpsert, toRemove, keyChanges, acceptedKeys } =
       await this.createDelta(tx, options);
 
     if (toRemove.length) {
@@ -222,11 +222,12 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             })),
             BATCH_SIZE,
           );
-          if (keylessRefs) {
+          if (acceptedKeys) {
             for (const item of chunk) {
-              if (item.deferred.locationKey === undefined) {
-                keylessRefs.add(item.entityRef);
-              }
+              acceptedKeys.set(
+                item.entityRef,
+                item.deferred.locationKey ?? null,
+              );
             }
           }
         } catch (error) {
@@ -248,10 +249,13 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         entityRef,
         hash,
       } of toUpsert) {
-        // A null key normally permits takeover, but not within the same delta.
-        if (locationKey !== undefined && keylessRefs?.has(entityRef)) {
+        const acceptedKey = acceptedKeys?.get(entityRef);
+        if (
+          acceptedKey !== undefined &&
+          acceptedKey !== (locationKey ?? null)
+        ) {
           this.options.logger.warn(
-            `Source ${options.sourceKey} detected conflicting entityRef ${entityRef} already emitted without a location key and now also ${locationKey}`,
+            `Source ${options.sourceKey} detected conflicting entityRef ${entityRef} already emitted with key ${acceptedKey} and now also ${locationKey}`,
           );
           continue;
         }
@@ -286,9 +290,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
               source_key: options.sourceKey,
               target_entity_ref: entityRef,
             });
-            if (locationKey === undefined) {
-              keylessRefs?.add(entityRef);
-            }
+            acceptedKeys?.set(entityRef, locationKey ?? null);
           } else {
             // A conflicting duplicate in a delta must not unlink the accepted copy.
             if (options.type === 'full') {
@@ -352,7 +354,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     toUpsert: PreparedDeferredEntity[];
     toRemove: string[];
     keyChanges?: Set<string>;
-    keylessRefs?: Set<string>;
+    acceptedKeys?: Map<string, string | null>;
   }> {
     if (options.type === 'delta') {
       const toAdd = new Array<PreparedDeferredEntity>();
@@ -361,11 +363,11 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       const keyChanges = new Set<string>();
       const prepared =
         options.preparedItems ?? (await prepareDeferredEntities(options.added));
-      // Only mixed deltas can take over a keyless copy in the same mutation.
-      const keylessRefs = prepared.some(
+      // A null key represents an accepted keyless copy, distinct from an unseen ref.
+      const acceptedKeys = prepared.some(
         item => item.deferred.locationKey !== undefined,
       )
-        ? new Set<string>()
+        ? new Map<string, string | null>()
         : undefined;
 
       for (const chunk of lodash.chunk(prepared, 1_000)) {
@@ -396,17 +398,14 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             toUpsert.push(item);
           } else if (hash !== oldState.unprocessed_hash) {
             toUpsert.push(item);
-          } else if (
-            deferred.locationKey === undefined &&
-            !keyChanges.has(entityRef)
-          ) {
-            // An unchanged keyless copy is accepted without a write.
-            keylessRefs?.add(entityRef);
+          } else if (!keyChanges.has(entityRef)) {
+            // Remember no-ops too, unless an earlier copy already requested a move.
+            acceptedKeys?.set(entityRef, deferred.locationKey ?? null);
           }
         }
       }
 
-      return { toAdd, toUpsert, toRemove, keyChanges, keylessRefs };
+      return { toAdd, toUpsert, toRemove, keyChanges, acceptedKeys };
     }
 
     const items =
