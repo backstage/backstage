@@ -5230,6 +5230,7 @@ __metadata:
     ping: "npm:^0.4.1"
     supertest: "npm:^7.0.0"
     yaml: "npm:^2.0.0"
+    zod: "npm:^3.25.76 || ^4.0.0"
   languageName: unknown
   linkType: soft
 
