@@ -42,6 +42,7 @@ import {
   DbRelationsRow,
   DbSearchRow,
 } from '../database/tables';
+import { processingSchedule } from '../database/util';
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
 import { retryOnDeadlock } from '../database/util';
 
@@ -743,7 +744,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         await tx<DbRefreshStateRow>('refresh_state')
           .update({
             result_hash: 'child-was-deleted',
-            next_update_at: tx.fn.now(),
+            ...processingSchedule(tx),
           })
           .whereIn(
             'entity_id',
@@ -753,7 +754,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         await tx<DbRefreshStateRow>('refresh_state')
           .update({
             result_hash: 'child-was-deleted',
-            next_update_at: tx.fn.now(),
+            ...processingSchedule(tx),
           })
           .whereIn('entity_ref', function parents(builder) {
             return builder

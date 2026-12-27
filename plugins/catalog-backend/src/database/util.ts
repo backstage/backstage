@@ -21,6 +21,14 @@ import { Knex } from 'knex';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+/** Rescheduling and superseding the previous claim must be one atomic write. */
+export function processingSchedule(knex: Knex, nextUpdateAt = knex.fn.now()) {
+  return {
+    next_update_at: nextUpdateAt,
+    processing_revision: knex.raw('processing_revision + 1'),
+  };
+}
+
 export function generateStableHash(entity: Entity) {
   return createHash('sha1')
     .update(stableStringify({ ...entity }))

@@ -15,7 +15,6 @@
  */
 
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
-import { ConflictError } from '@backstage/errors';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
 import { ProcessingIntervalFunction } from '../processing/refresh';
@@ -32,8 +31,10 @@ import {
   ListParentsOptions,
   ListParentsResult,
   PreparedDeferredEntity,
+  ProcessingClaim,
   ProcessingDatabase,
   RefreshStateItem,
+  StaleProcessingError,
   Transaction,
   UpdateEntityCacheOptions,
   UpdateProcessedEntityErrorsOptions,
@@ -45,7 +46,12 @@ import {
   moveOwnedEntities,
   updateUnprocessedEntity,
 } from './operations/refreshState/updateUnprocessedEntity';
-import { generateStableHash, generateTargetKey, whereInArray } from './util';
+import {
+  generateStableHash,
+  generateTargetKey,
+  processingSchedule,
+  whereInArray,
+} from './util';
 import {
   syncRelations,
   SyncRelationsResult,
@@ -164,13 +170,16 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
   private async updateProcessingState(
     txOpaque: Transaction,
-    { id, locationKey }: { id: string; locationKey?: string },
+    { id, locationKey, processingRevision }: ProcessingClaim,
     changes: Partial<DbRefreshStateRow>,
   ): Promise<void> {
     const tx = txOpaque as Knex.Transaction;
-    // A move keeps the ID. Results from the old key must not overwrite it,
-    // even when the source cleared its key.
-    const query = tx<DbRefreshStateRow>('refresh_state').where('entity_id', id);
+    const query = tx<DbRefreshStateRow>('refresh_state').where({
+      entity_id: id,
+      processing_revision: processingRevision,
+    });
+    // Older writers may still change the key without advancing the revision
+    // during a rolling upgrade.
     if (typeof locationKey !== 'string') {
       query.whereNull('location_key');
     } else if (tx.client.config.client.includes('mysql')) {
@@ -183,7 +192,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     }
     const updated = await query.update(changes);
     if (updated === 0) {
-      throw new ConflictError(
+      throw new StaleProcessingError(
         `Conflicting write of processing result for ${id} with location key '${locationKey}'`,
       );
     }
@@ -199,69 +208,79 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     );
 
     const interval = this.options.refreshInterval();
-
-    const nextUpdateAt = (
-      tx: Knex | Knex.Transaction,
-      refreshInterval: number,
-    ) => {
-      if (tx.client.config.client.includes('sqlite3')) {
-        return tx.raw(`datetime('now', ?)`, [`${refreshInterval} seconds`]);
-      } else if (tx.client.config.client.includes('mysql')) {
-        return tx.raw(`now() + interval ${refreshInterval} second`);
+    const sqlite = knex.client.config.client.includes('sqlite3');
+    const mysql = knex.client.config.client.includes('mysql');
+    // SQLite datetime() truncates subsecond leases, allowing an immediate reclaim.
+    const fractional = sqlite && !Number.isInteger(interval);
+    const nextUpdateAt = (tx: Knex) => {
+      if (sqlite) {
+        const sql = fractional
+          ? `strftime('%Y-%m-%d %H:%M:%f', 'now', ?)`
+          : `datetime('now', ?)`;
+        return tx.raw(sql, [`${interval} seconds`]);
+      } else if (mysql) {
+        return tx.raw(`now() + interval ${interval} second`);
       }
-      return tx.raw(`now() + interval '${refreshInterval} seconds'`);
+      return tx.raw(`now() + interval '${interval} seconds'`);
     };
 
-    // The SELECT FOR UPDATE SKIP LOCKED + UPDATE must run inside a
-    // single transaction so that the row locks persist until
-    // next_update_at has been bumped.
+    // Claim the input and its next revision under the same lock. Projecting
+    // the increment as text avoids losing BIGINT precision in JS and doesn't
+    // require UPDATE RETURNING, which is unavailable on MySQL.
     const run = async (tx: Knex | Knex.Transaction) => {
-      const items: DbRefreshStateRow[] = await tx('refresh_state')
-        .select([
-          'entity_id',
-          'entity_ref',
-          'unprocessed_entity',
-          'result_hash',
-          'cache',
-          'errors',
-          'location_key',
-          'next_update_at',
-        ])
-        .where('next_update_at', '<=', tx.fn.now())
-        .limit(request.processBatchSize)
-        .orderBy('next_update_at', 'asc')
-        .modify(qb => {
-          if (useLocking) {
-            qb.forUpdate().skipLocked();
-          }
-        });
+      const now = fractional
+        ? tx.raw(`strftime('%Y-%m-%d %H:%M:%f', 'now')`)
+        : tx.fn.now();
+      const items: (DbRefreshStateRow & { claimed_revision: string })[] =
+        await tx('refresh_state')
+          .select([
+            'entity_id',
+            'entity_ref',
+            'unprocessed_entity',
+            'result_hash',
+            'cache',
+            'errors',
+            'location_key',
+            'next_update_at',
+            tx.raw(
+              `cast(processing_revision + 1 as ${
+                mysql ? 'char' : 'text'
+              }) as claimed_revision`,
+            ),
+          ])
+          .where('next_update_at', '<=', now)
+          .limit(request.processBatchSize)
+          .orderBy('next_update_at', 'asc')
+          .modify(qb => {
+            if (useLocking) {
+              qb.forUpdate().skipLocked();
+            }
+          });
 
       if (items.length > 0) {
         await tx('refresh_state')
           .where(
             whereInArray(
-              'entity_ref',
-              items.map(i => i.entity_ref),
+              'entity_id',
+              items.map(i => i.entity_id),
             ),
           )
-          .update({
-            next_update_at: nextUpdateAt(tx, interval),
-          });
+          .update(processingSchedule(tx, nextUpdateAt(tx)));
       }
 
       return items;
     };
 
-    const items =
-      knex.isTransaction || !useLocking
-        ? await run(knex)
-        : await knex.transaction(run);
+    const items = knex.isTransaction
+      ? await run(knex)
+      : await knex.transaction(run);
 
     return {
       items: items.map(
         i =>
           ({
             id: i.entity_id,
+            processingRevision: i.claimed_revision,
             entityRef: i.entity_ref,
             unprocessedEntity: JSON.parse(i.unprocessed_entity) as Entity,
             resultHash: i.result_hash || '',

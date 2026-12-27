@@ -75,7 +75,7 @@ describePerformanceTest('getProcessableEntities', () => {
     });
 
     it.each([2, 5, 10])(
-      'reads as fast as possible, batch size %p',
+      'claims entities as fast as possible, batch size %p',
       async processBatchSize => {
         const sut = new DefaultProcessingDatabase({
           database: knex,
@@ -87,19 +87,26 @@ describePerformanceTest('getProcessableEntities', () => {
 
         const start = Date.now();
         let total = 0;
-        while (total < 10000) {
-          const result = await sut.getProcessableEntities(knex, {
-            processBatchSize,
-          });
+        let result;
+        do {
+          result = await sut.transaction(tx =>
+            sut.getProcessableEntities(tx, { processBatchSize }),
+          );
           total += result.items.length;
-        }
+        } while (total < 10000);
 
         const perSecond = Math.round(total / ((Date.now() - start) / 1000));
         traceLog(
-          `${databaseId} processed ${perSecond} entities per second at a batch size of ${processBatchSize}`,
+          `${databaseId} claimed ${perSecond} entities per second at a batch size of ${processBatchSize}`,
         );
 
-        expect(true).toBe(true);
+        // Check the final claim outside the timed loop, before it can be reclaimed.
+        const item = result.items[0];
+        const row = await knex('refresh_state')
+          .where('entity_id', item.id)
+          .first('processing_revision');
+        expect(item.processingRevision).toMatch(/^[1-9]\d*$/);
+        expect(item.processingRevision).toBe(String(row.processing_revision));
       },
     );
   });

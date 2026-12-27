@@ -902,3 +902,23 @@ The earlier candidate-ID `UNION` took about 0.7 ms and 0.4 ms, and its
 61-match prefix took 353 ms versus 357 ms for base. Those timings are from
 a separate run, not measurements of the wrapped query; the comparison
 above verifies the wrapper itself.
+
+### Processing revision check (2026-12-27)
+
+Incrementing `processing_revision` changes the write, not the target selection
+in scenarios 22–24. These are medians of three read-only runs of the wrapped
+query on the PostgreSQL 18.7 replica, with parallelism disabled. The sampled
+inputs differ from the previous run, so the timings are not a measure of the
+cost of incrementing the revision.
+
+| Scenario  | Candidates |  Execution | Planning | Shared hit / read blocks |
+| --------- | ---------: | ---------: | -------: | -----------------------: |
+| 22 hit    |          1 |   0.404 ms | 0.964 ms |                   41 / 0 |
+| 23 miss   |          0 |   0.143 ms | 0.963 ms |                   13 / 0 |
+| 24 prefix |         20 | 437.046 ms | 0.973 ms |              732,311 / 0 |
+
+The exact queries still used the refresh key and search indexes. The miss
+skipped the outer primary key lookup. The prefix scanned `refresh_keys` and
+used the search index, then probed `refresh_state_pkey` for the 20 matches.
+There were no temporary file writes. See the [claim benchmark](../README.md)
+for the separate write measurements.

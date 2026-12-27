@@ -69,6 +69,8 @@ export type DbRefreshStateRow = {
    * The JSON of the raw entity, as it was received from the entity provider.
    */
   unprocessed_entity: string;
+  /** Incremented on input writes, refresh requests and processing claims. */
+  processing_revision?: string | number;
   /**
    * A stable hash of the unprocessed entity, used to detect changed/unchanged
    * data for a given entity over time.

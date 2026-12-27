@@ -242,6 +242,11 @@ overloaded and cannot process all entities during the interval, the time taken
 between processing runs of any given entity may also be longer than specified
 here.
 
+Choose an interval longer than the time your processors need to finish. If
+another worker starts processing the same entity, the catalog discards the
+earlier run's remaining output. Repeated overlaps can prevent the entity
+from updating.
+
 Setting this value too low risks exhausting rate limits on external systems that
 are queried by processors, such as version control systems housing catalog-info
 files.

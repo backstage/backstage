@@ -172,6 +172,10 @@ describe('GenericScmEventRefreshProvider', () => {
         { entity_id: '4' },
         { entity_id: '5' },
       ]);
+      const revisions = await knex('refresh_state')
+        .orderBy('entity_id')
+        .pluck('processing_revision');
+      expect(revisions.map(Number)).toEqual([1, 1, 0, 1, 1, 0]);
     });
 
     it.each([

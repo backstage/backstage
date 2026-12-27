@@ -107,6 +107,12 @@ the processing loop should next try to process it. When the entity first
 appears, this timestamp is set to "now" - asking for it to be picked up as soon
 as possible.
 
+If the catalog receives updated input or a refresh request while processing
+an entity, it discards any remaining output from the earlier run. The same
+applies if another worker picks up the entity before the first run finishes.
+The last published version remains available until the catalog publishes a
+new one.
+
 Each catalog deployment has a number of _processors_ installed. They are
 responsible for receiving unprocessed entities that the catalog decided are due
 for processing, and then running that data through a number of processing

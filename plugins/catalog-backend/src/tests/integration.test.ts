@@ -112,6 +112,7 @@ class ProxyProgressTracker implements ProgressTrackerWithErrorReports {
 class NoopProgressTracker implements ProgressTrackerWithErrorReports {
   static emptyTracking = {
     markFailed() {},
+    markStale() {},
     markProcessorsCompleted() {},
     markSuccessfulWithChanges() {},
     markSuccessfulWithErrors() {},
@@ -165,6 +166,7 @@ class WaitingProgressTracker implements ProgressTrackerWithErrorReports {
       }
     };
     return {
+      markStale: () => resolve(),
       markFailed: (error: Error) => {
         this.#errors.set(item.entityRef, [error]);
         onDone();

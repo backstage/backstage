@@ -137,19 +137,20 @@ AS $function$
 
 ## Table `refresh_state`
 
-| Column               | Type                       | Nullable | Max Length | Default |
-| -------------------- | -------------------------- | -------- | ---------- | ------- |
-| `cache`              | `text`                     | true     | -          | -       |
-| `entity_id`          | `character varying`        | false    | 255        | -       |
-| `entity_ref`         | `character varying`        | false    | 255        | -       |
-| `errors`             | `text`                     | false    | -          | -       |
-| `last_discovery_at`  | `timestamp with time zone` | false    | -          | -       |
-| `location_key`       | `text`                     | true     | -          | -       |
-| `next_update_at`     | `timestamp with time zone` | false    | -          | -       |
-| `processed_entity`   | `text`                     | true     | -          | -       |
-| `result_hash`        | `text`                     | true     | -          | -       |
-| `unprocessed_entity` | `text`                     | false    | -          | -       |
-| `unprocessed_hash`   | `text`                     | true     | -          | -       |
+| Column                | Type                       | Nullable | Max Length | Default       |
+| --------------------- | -------------------------- | -------- | ---------- | ------------- |
+| `cache`               | `text`                     | true     | -          | -             |
+| `entity_id`           | `character varying`        | false    | 255        | -             |
+| `entity_ref`          | `character varying`        | false    | 255        | -             |
+| `errors`              | `text`                     | false    | -          | -             |
+| `last_discovery_at`   | `timestamp with time zone` | false    | -          | -             |
+| `location_key`        | `text`                     | true     | -          | -             |
+| `next_update_at`      | `timestamp with time zone` | false    | -          | -             |
+| `processed_entity`    | `text`                     | true     | -          | -             |
+| `processing_revision` | `bigint`                   | false    | -          | `'0'::bigint` |
+| `result_hash`         | `text`                     | true     | -          | -             |
+| `unprocessed_entity`  | `text`                     | false    | -          | -             |
+| `unprocessed_hash`    | `text`                     | true     | -          | -             |
 
 ### Indices
 
