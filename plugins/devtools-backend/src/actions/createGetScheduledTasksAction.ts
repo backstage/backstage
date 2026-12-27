@@ -34,6 +34,20 @@ import {
 
 const PLUGIN_REQUEST_TIMEOUT_MS = 10_000;
 
+/** Rejects with the signal's reason if it aborts before the promise settles */
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    return Promise.reject(signal.reason);
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => {
+      signal.removeEventListener('abort', onAbort);
+    });
+  });
+}
+
 export const createGetScheduledTasksAction = ({
   auth,
   config,
@@ -109,20 +123,25 @@ Requires the "devtools.scheduler.read" permission.`,
 
       await Promise.all(
         [...new Set(pluginIds)].map(async pluginId => {
+          // One deadline for every step of the plugin's request, including
+          // the token, the URL lookup, and reading the body, so one stalled
+          // plugin can't hold back the results of the others
+          const signal = AbortSignal.timeout(PLUGIN_REQUEST_TIMEOUT_MS);
           try {
-            const { token } = await auth.getPluginRequestToken({
-              onBehalfOf: credentials,
-              targetPluginId: pluginId,
-            });
-            const baseUrl = await discovery.getBaseUrl(pluginId);
+            const { token } = await abortable(
+              auth.getPluginRequestToken({
+                onBehalfOf: credentials,
+                targetPluginId: pluginId,
+              }),
+              signal,
+            );
+            const baseUrl = await abortable(
+              discovery.getBaseUrl(pluginId),
+              signal,
+            );
             const response = await fetch(
               `${baseUrl}/.backstage/scheduler/v1/tasks`,
-              {
-                headers: { Authorization: `Bearer ${token}` },
-                // Also covers reading the body, so one stalled plugin can't
-                // hold back the results of the others
-                signal: AbortSignal.timeout(PLUGIN_REQUEST_TIMEOUT_MS),
-              },
+              { headers: { Authorization: `Bearer ${token}` }, signal },
             );
             if (!response.ok) {
               throw await ResponseError.fromResponse(response);

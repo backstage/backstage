@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { DiscoveryService } from '@backstage/backend-plugin-api';
 import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import { actionsRegistryServiceMock } from '@backstage/backend-test-utils/alpha';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
@@ -44,7 +45,11 @@ const devToolsBackendApi = {
   listInfo: jest.fn().mockResolvedValue(info),
 } as unknown as DevToolsBackendApi;
 
-function setup(options?: { deny?: boolean; plugins?: string[] }) {
+function setup(options?: {
+  deny?: boolean;
+  plugins?: string[];
+  discovery?: DiscoveryService;
+}) {
   const actionsRegistry = actionsRegistryServiceMock();
   createDevToolsActions({
     devToolsBackendApi,
@@ -54,7 +59,7 @@ function setup(options?: { deny?: boolean; plugins?: string[] }) {
         ? { devTools: { scheduledTasks: { plugins: options.plugins } } }
         : {},
     }),
-    discovery: mockServices.discovery(),
+    discovery: options?.discovery ?? mockServices.discovery(),
     permissions: options?.deny
       ? mockServices.permissions.mock({
           authorize: async () => [{ result: AuthorizeResult.DENY }],
@@ -161,7 +166,7 @@ describe('createDevToolsActions', () => {
     );
   });
 
-  it('reports plugins that stall and still returns the others', async () => {
+  it('reports plugins that stall at any step and still returns the others', async () => {
     // Shorten the per-plugin timeout so the test runs quickly
     const timeoutSpy = jest
       .spyOn(AbortSignal, 'timeout')
@@ -198,18 +203,28 @@ describe('createDevToolsActions', () => {
       return new Response(body, { status: 200 });
     });
 
-    const result = await setup({ plugins: ['catalog', 'search', 'todo'] })(
-      'get-scheduled-tasks',
-    );
+    // The URL lookup for "events" never finishes
+    const discovery = mockServices.discovery();
+    const getBaseUrl = discovery.getBaseUrl.bind(discovery);
+    discovery.getBaseUrl = async pluginId =>
+      pluginId === 'events'
+        ? new Promise<string>(() => {})
+        : getBaseUrl(pluginId);
+
+    const result = await setup({
+      plugins: ['catalog', 'search', 'todo', 'events'],
+      discovery,
+    })('get-scheduled-tasks');
 
     expect(result.output).toEqual({
       tasks: [catalogTask],
       errors: expect.arrayContaining([
         { pluginId: 'search', message: expect.stringContaining('Timed out') },
         { pluginId: 'todo', message: expect.stringContaining('Timed out') },
+        { pluginId: 'events', message: expect.stringContaining('Timed out') },
       ]),
     });
-    expect((result.output as { errors: unknown[] }).errors).toHaveLength(2);
+    expect((result.output as { errors: unknown[] }).errors).toHaveLength(3);
     timeoutSpy.mockRestore();
   });
 
