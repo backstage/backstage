@@ -37,6 +37,34 @@
 <p>Finally open <code>http://localhost:7007/api/devtools/health</code> in a browser and it should return <code>{&quot;status&quot;:&quot;ok&quot;}</code></p>
 </li>
 </ol>
+<h2 id="actions" class="tsd-anchor-link">Actions<a href="#actions" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The plugin registers the following read-only actions with the actions registry. This makes them available to MCP clients and other action consumers. Each action checks the same permission as the matching DevTools page.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Description</th>
+<th>Permission</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>get-config</code></td>
+<td>Returns the backend configuration, with secret values replaced by <code>&lt;secret&gt;</code>. Accepts an optional dot-separated <code>path</code>, such as <code>catalog.locations</code>, to return only part of it.</td>
+<td><code>devtools.config</code></td>
+</tr>
+<tr>
+<td><code>get-info</code></td>
+<td>Returns the operating system, resource usage, Node.js version, Backstage version, and installed package versions.</td>
+<td><code>devtools.info</code></td>
+</tr>
+<tr>
+<td><code>get-scheduled-tasks</code></td>
+<td>Returns the scheduled tasks for the given <code>pluginIds</code>, or for the plugins listed in <code>devTools.scheduledTasks.plugins</code> if none are given. Plugins that can't be reached, don't respond within 10 seconds, or return an unexpected format are listed in <code>errors</code>, and the other plugins' tasks are still returned.</td>
+<td><code>devtools.scheduler.read</code></td>
+</tr>
+</tbody>
+</table>
 <h2 id="links" class="tsd-anchor-link">Links<a href="#links" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
 <li><a href="https://github.com/backstage/backstage/tree/master/plugins/devtools">Frontend part of the plugin</a></li>
@@ -64,6 +92,7 @@
 <div class="tsd-accordion-details"><a href="#devtools-backend"><span>Dev<wbr/>Tools <wbr/>Backend</span></a>
 <ul>
 <li><a href="#setup"><span>Setup</span></a></li>
+<li><a href="#actions"><span>Actions</span></a></li>
 <li><a href="#links"><span>Links</span></a></li></ul>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Classes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Classes</summary>
 <div><a href="#devtoolsbackendapi"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Class"><use href="../assets/icons.svg#icon-128"></use></svg><span>Dev<wbr/>Tools<wbr/>Backend<wbr/>Api</span></a></div></details>
