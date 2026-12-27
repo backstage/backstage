@@ -280,4 +280,6 @@ A missing `clientId` doesn't prove that the request comes from the user's own se
 
 :::
 
+A client can't use its token to get a token for another client: the `auth` backend only accepts the approval of a client from the user's own session.
+
 In tests, `mockCredentials.user('user:default/mock', { clientId })` from `@backstage/backend-test-utils` creates credentials for such a request.
