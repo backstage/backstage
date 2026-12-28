@@ -38,6 +38,22 @@ export const catalogReactTranslationRef: import('@backstage/frontend-plugin-api'
     readonly 'entityProcessingStatusPicker.title': 'Processing Status';
     readonly 'entityRelationCard.emptyHelpLinkTitle': 'Learn how to change this.';
     readonly 'entitySearchBar.placeholder': 'Search';
+    readonly 'entitySelectionPicker.clearSelection': 'Clear selection';
+    readonly 'entitySelectionPicker.currentSelectionAriaLabel': 'Current {{label}}';
+    readonly 'entitySelectionPicker.done': 'Done';
+    readonly 'entitySelectionPicker.loadError': "Couldn't load results";
+    readonly 'entitySelectionPicker.loadErrorRetry': "Couldn't load results. Retry";
+    readonly 'entitySelectionPicker.loadingMore': 'Loading…';
+    readonly 'entitySelectionPicker.loadingResults': 'Loading catalog results…';
+    readonly 'entitySelectionPicker.missingReferenceHint': 'Enter a valid name and a kind, for example user:default/jane.';
+    readonly 'entitySelectionPicker.noResults': 'No matching entities';
+    readonly 'entitySelectionPicker.noneSelected': 'None selected';
+    readonly 'entitySelectionPicker.removeAriaLabel': 'Remove {{name}}';
+    readonly 'entitySelectionPicker.rowNotFound': 'Not found in catalog';
+    readonly 'entitySelectionPicker.rowNotMatching': "Exists, but doesn't match this field";
+    readonly 'entitySelectionPicker.rowReferenceOnly': 'Not found in catalog — reference only';
+    readonly 'entitySelectionPicker.searchAriaLabel': 'Search {{label}}';
+    readonly 'entitySelectionPicker.searchPlaceholder': 'Filter by name or entity reference';
     readonly 'entityTableColumnTitle.description': 'Description';
     readonly 'entityTableColumnTitle.domain': 'Domain';
     readonly 'entityTableColumnTitle.label': 'Label';
@@ -816,6 +832,42 @@ export interface EntityRelationCardProps {
 // @public
 export type EntityRow = import('@backstage/catalog-model').Entity &
   import('@backstage/ui').TableItem;
+
+// @alpha
+export type EntitySelectionOption = {
+  ref: string;
+  label: string;
+  missing?: boolean;
+  unavailable?: boolean;
+  entity?: import('@backstage/catalog-model').Entity;
+  presentation?: import('@backstage/plugin-catalog-react').EntityRefPresentationSnapshot;
+};
+
+// @alpha
+export function EntitySelectionPicker(
+  props: EntitySelectionPickerProps,
+): import('react/jsx-runtime').JSX.Element;
+
+// @alpha
+export type EntitySelectionPickerProps = {
+  label: string;
+  popupTitle: string;
+  renderItem?: (item: EntitySelectionOption) => import('react').ReactNode;
+  itemLayout?: 'list' | 'inline';
+  getItemHref?: (ref: string) => string | undefined;
+  value: string[];
+  onChange: (value: string[]) => void;
+  catalogFilter?: import('@backstage/catalog-client').EntityFilterQuery;
+  defaultKind?: string;
+  defaultNamespace?: string;
+  multiple?: boolean;
+  allowMissingEntities?: boolean;
+  disabled?: boolean;
+  maxItems?: number;
+  applyChanges?: 'immediately' | 'onClose';
+  footer?: import('react').ReactNode;
+  emptyState?: import('react').ReactNode;
+};
 
 // @alpha
 export const EntityTableColumnTitle: ({
