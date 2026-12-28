@@ -39,6 +39,27 @@ loads the default export and runs <code>--help</code> on a shared worker thread.
 Other CLIs and modules that fail to load use the package binary.</p>
 <p>Set <code>BACKSTAGE_CLI_REPORTS_GENERIC=1</code> to always use the binary, for example
 if its wrapper customizes the commands.</p>
+<h2 id="typescript-reports" class="tsd-anchor-link">TypeScript reports<a href="#typescript-reports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Run <code>yarn backstage-repo-tools api-reports packages/config</code> from the repository root to update one package, or add <code>--ci</code> to check the report without writing changes.</p>
+<p>The command emits declarations in memory with its own TypeScript compiler.
+No prior build is needed. External types are qualified inline, for example
+<code>import('@backstage/config').Config</code>, so reviewers can see the origin of a
+type in the signature diff. The Markdown uses this notation throughout,
+including in <code>extends</code> and <code>implements</code> clauses. Use the package's declaration
+files for type checking.</p>
+<p>Each entry point gets a <code>report.api.md</code> or <code>report-&lt;name&gt;.api.md</code> file.
+Referenced local types appear even when the entry point doesn't export them.
+A missing export triggers a warning only when an exported declaration
+references it directly. Mark an intentionally private helper with <code>@ignore</code>
+to suppress its warning while keeping its signature visible. Missing release
+tags also trigger warnings. Use <code>--validate-release-tags</code> to reject incompatible
+release tags.</p>
+<p>Warnings fail generation unless you list the affected packages with
+<code>--allow-warnings</code> (comma-separated paths or glob patterns) or use
+<code>--allow-all-warnings</code>.</p>
+<p>If your scripts previously used API Extractor, remove <code>--tsc</code> and
+<code>--omit-messages</code> (<code>-o</code>). Run type checking separately if needed.
+Replace <code>--docs</code> with a separate TypeDoc command.</p>
 <h2 id="documentation" class="tsd-anchor-link">Documentation<a href="#documentation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
 <li><a href="https://github.com/backstage/backstage/blob/master/README.md">Backstage Readme</a></li>
@@ -66,6 +87,7 @@ if its wrapper customizes the commands.</p>
 <li><a href="#sql-report-prerequisites"><span>SQL report prerequisites</span></a></li>
 <li><a href="#commands"><span>Commands</span></a></li>
 <li><a href="#cli-reports"><span>CLI reports</span></a></li>
+<li><a href="#typescript-reports"><span>Type<wbr/>Script reports</span></a></li>
 <li><a href="#documentation"><span>Documentation</span></a></li></ul>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Variables"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Variables</summary>
 <div><a href="#index"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Variable"><use href="../assets/icons.svg#icon-32"></use></svg><span>index</span></a></div></details></div></details></div>
