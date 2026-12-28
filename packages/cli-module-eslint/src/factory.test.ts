@@ -166,4 +166,40 @@ describe('factory', () => {
 
     expect(lint()).toEqual(['src/index.test.ts: jest/no-focused-tests']);
   });
+
+  it('reports lodash imports that break the ESM build of common libraries', () => {
+    mockDir.setContent({
+      'package.json': JSON.stringify({
+        name: 'test-common',
+        backstage: { role: 'common-library' },
+      }),
+      '.eslintrc.js': `module.exports = require(${JSON.stringify(
+        factoryPath,
+      )})(__dirname, { root: true, rules: { 'import/no-extraneous-dependencies': 'off' } });`,
+      'src/named.ts': "export { trimEnd } from 'lodash';\n",
+      'src/subpath.ts': [
+        "import isEqual from 'lodash/isEqual';",
+        '',
+        "export { default as uniqBy } from 'lodash/uniqBy';",
+        'export const same = isEqual(1, 1);',
+        '',
+      ].join('\n'),
+      'src/allowed.ts': [
+        "import lodash from 'lodash';",
+        "import isEqual from 'lodash/isEqual.js';",
+        "import type { DebouncedFunc } from 'lodash';",
+        "import type debounce from 'lodash/debounce';",
+        '',
+        'export type Debounce = typeof debounce | DebouncedFunc<() => void>;',
+        'export const same = isEqual(1, 1) && lodash.isEqual(1, 1);',
+        '',
+      ].join('\n'),
+    });
+
+    expect(lint()).toEqual([
+      'src/named.ts: no-restricted-syntax',
+      'src/subpath.ts: no-restricted-syntax',
+      'src/subpath.ts: no-restricted-syntax',
+    ]);
+  });
 });
