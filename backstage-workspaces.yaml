@@ -1,4 +1,4 @@
-# Proposed release groups for BEP 0015. This map only drives the report.
+# Proposed release groups for BEP 0015. List each package directory exactly once.
 # Run node scripts/analyze-package-groups.js [group] to inspect dependencies.
 # localDependencies lists groups that private packages may link from source.
 groups:
@@ -90,6 +90,7 @@ groups:
       - packages/cli-module-oxlint
       - packages/cli-module-package-manager-yarn
       - packages/cli-module-plugin-analyzer
+      - packages/cli-module-report-api
       - packages/cli-module-scaffolder
       - packages/cli-module-search
       - packages/cli-module-test-jest
@@ -102,6 +103,7 @@ groups:
       - packages/eslint-plugin
       - packages/release-manifests
       - packages/repo-tools
+      - packages/repo-tools-defaults
       - packages/yarn-plugin
   demo:
     packages:
@@ -293,6 +295,7 @@ groups:
     packages:
       - docs-ui
       - packages/ui
+      - packages/ui-devx
       - plugins/mui-to-bui
   user-settings:
     packages:
