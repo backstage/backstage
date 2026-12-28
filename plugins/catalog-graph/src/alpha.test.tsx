@@ -21,9 +21,42 @@ import {
   createTestEntityPage,
   catalogApiMock,
 } from '@backstage/plugin-catalog-react/testUtils';
-import catalogGraphPlugin from './alpha';
+import defaultExport, {
+  catalogModuleCatalogGraph,
+  catalogGraphPlugin,
+} from './alpha';
 import { catalogGraphRouteRef } from './routes';
 import { catalogGraphApiRef, DefaultCatalogGraphApi } from './api';
+
+describe('catalog-graph alpha exports', () => {
+  it('should export catalogModuleCatalogGraph as a frontend module of the catalog plugin', () => {
+    expect((catalogModuleCatalogGraph as any).$$type).toBe(
+      '@backstage/FrontendModule',
+    );
+    expect(catalogModuleCatalogGraph.pluginId).toBe('catalog');
+  });
+
+  it('should preserve deprecated catalogGraphPlugin as a frontend plugin for backwards compatibility', () => {
+    expect((catalogGraphPlugin as any).$$type).toBe(
+      '@backstage/FrontendPlugin',
+    );
+    expect(catalogGraphPlugin.pluginId).toBe('catalog-graph');
+  });
+
+  it('should resolve extensions via getExtension on default export', () => {
+    expect(
+      defaultExport.getExtension('entity-card:catalog-graph/relations'),
+    ).toBeDefined();
+    expect(defaultExport.getExtension('page:catalog-graph')).toBeDefined();
+    expect(
+      defaultExport.getExtension('page:catalog/catalog-graph'),
+    ).toBeDefined();
+    expect(defaultExport.getExtension('api:catalog-graph')).toBeDefined();
+    expect(
+      defaultExport.getExtension('api:catalog/catalog-graph'),
+    ).toBeDefined();
+  });
+});
 
 jest.setTimeout(30_000);
 
@@ -51,11 +84,11 @@ jest.mock('./components/CatalogGraphPage/CatalogGraphPage', () => {
   };
 });
 
-const CatalogGraphEntityCard = catalogGraphPlugin.getExtension(
+const CatalogGraphEntityCard = defaultExport.getExtension(
   'entity-card:catalog-graph/relations',
 );
-const CatalogGraphApi = catalogGraphPlugin.getExtension('api:catalog-graph');
-const CatalogGraphPage = catalogGraphPlugin.getExtension('page:catalog-graph');
+const CatalogGraphApi = defaultExport.getExtension('api:catalog-graph');
+const CatalogGraphPage = defaultExport.getExtension('page:catalog-graph');
 
 describe('catalog-graph alpha plugin', () => {
   describe('CatalogGraphPage', () => {
@@ -83,7 +116,7 @@ describe('catalog-graph alpha plugin', () => {
         config: {
           app: {
             baseUrl: 'http://localhost:3000',
-            extensions: [{ 'page:catalog-graph': { config } }],
+            extensions: [{ 'page:test/catalog-graph': { config } }],
           },
           backend: { baseUrl: 'http://localhost:7007' },
         },

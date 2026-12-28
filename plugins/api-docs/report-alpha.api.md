@@ -14,6 +14,7 @@ import { ExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { ExtensionInput } from '@backstage/frontend-plugin-api';
 import { ExternalRouteRef } from '@backstage/core-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
+import { FrontendModule } from '@backstage/frontend-plugin-api';
 import { IconElement } from '@backstage/frontend-plugin-api';
 import { JSX as JSX_2 } from 'react';
 import { JSXElementConstructor } from 'react';
@@ -26,44 +27,7 @@ import { TranslationRef } from '@backstage/frontend-plugin-api';
 import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 
 // @alpha @deprecated (undocumented)
-export const apiDocsTranslationRef: TranslationRef<
-  'api-docs',
-  {
-    readonly 'page.title': 'APIs';
-    readonly 'apiDefinitionCard.error.title': 'Could not fetch the API';
-    readonly 'apiDefinitionCard.rawButtonTitle': 'Raw';
-    readonly 'apiDefinitionDialog.closeButtonTitle': 'Close';
-    readonly 'apiDefinitionDialog.tabsAriaLabel': 'API definition options';
-    readonly 'apiDefinitionDialog.rawButtonTitle': 'Raw';
-    readonly 'apiDefinitionDialog.toggleButtonAriaLabel': 'Toggle API Definition Dialog';
-    readonly 'defaultApiExplorerPage.title': 'APIs';
-    readonly 'defaultApiExplorerPage.subtitle': '{{orgName}} API Explorer';
-    readonly 'defaultApiExplorerPage.pageTitleOverride': 'APIs';
-    readonly 'defaultApiExplorerPage.createButtonTitle': 'Register Existing API';
-    readonly 'defaultApiExplorerPage.supportButtonTitle': 'All your APIs';
-    readonly 'consumedApisCard.error.title': 'Could not load APIs';
-    readonly 'consumedApisCard.title': 'Consumed APIs';
-    readonly 'consumedApisCard.emptyContent.title': 'This {{entity}} does not consume any APIs.';
-    readonly 'hasApisCard.error.title': 'Could not load APIs';
-    readonly 'hasApisCard.title': 'APIs';
-    readonly 'hasApisCard.emptyContent.title': 'This {{entity}} does not contain any APIs.';
-    readonly 'providedApisCard.error.title': 'Could not load APIs';
-    readonly 'providedApisCard.title': 'Provided APIs';
-    readonly 'providedApisCard.emptyContent.title': 'This {{entity}} does not provide any APIs.';
-    readonly 'apiEntityColumns.typeTitle': 'Type';
-    readonly 'apiEntityColumns.apiDefinitionTitle': 'API Definition';
-    readonly 'consumingComponentsCard.error.title': 'Could not load components';
-    readonly 'consumingComponentsCard.title': 'Consumers';
-    readonly 'consumingComponentsCard.emptyContent.title': 'No component consumes this API.';
-    readonly 'providingComponentsCard.error.title': 'Could not load components';
-    readonly 'providingComponentsCard.title': 'Providers';
-    readonly 'providingComponentsCard.emptyContent.title': 'No component provides this API.';
-    readonly apisCardHelpLinkTitle: 'Learn how to change this.';
-  }
->;
-
-// @public (undocumented)
-const _default: OverridableFrontendPlugin<
+export const apiDocsPlugin: OverridableFrontendPlugin<
   {
     root: RouteRef<undefined>;
   },
@@ -486,7 +450,7 @@ const _default: OverridableFrontendPlugin<
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
       };
     }>;
-    'page:api-docs': OverridableExtensionDefinition<{
+    'page:api-docs/api-docs': OverridableExtensionDefinition<{
       config: {
         initiallySelectedFilter: 'all' | 'owned' | 'starred' | undefined;
         path: string | undefined;
@@ -568,7 +532,7 @@ const _default: OverridableFrontendPlugin<
         >;
       };
       kind: 'page';
-      name: undefined;
+      name: 'api-docs';
       params: {
         path: string;
         title?: string | TranslationRefTuple<undefined>;
@@ -580,6 +544,51 @@ const _default: OverridableFrontendPlugin<
     }>;
   }
 >;
+
+// @alpha @deprecated (undocumented)
+export const apiDocsTranslationRef: TranslationRef<
+  'api-docs',
+  {
+    readonly 'page.title': 'APIs';
+    readonly 'apiDefinitionCard.error.title': 'Could not fetch the API';
+    readonly 'apiDefinitionCard.rawButtonTitle': 'Raw';
+    readonly 'apiDefinitionDialog.closeButtonTitle': 'Close';
+    readonly 'apiDefinitionDialog.tabsAriaLabel': 'API definition options';
+    readonly 'apiDefinitionDialog.rawButtonTitle': 'Raw';
+    readonly 'apiDefinitionDialog.toggleButtonAriaLabel': 'Toggle API Definition Dialog';
+    readonly 'defaultApiExplorerPage.title': 'APIs';
+    readonly 'defaultApiExplorerPage.subtitle': '{{orgName}} API Explorer';
+    readonly 'defaultApiExplorerPage.pageTitleOverride': 'APIs';
+    readonly 'defaultApiExplorerPage.createButtonTitle': 'Register Existing API';
+    readonly 'defaultApiExplorerPage.supportButtonTitle': 'All your APIs';
+    readonly 'consumedApisCard.error.title': 'Could not load APIs';
+    readonly 'consumedApisCard.title': 'Consumed APIs';
+    readonly 'consumedApisCard.emptyContent.title': 'This {{entity}} does not consume any APIs.';
+    readonly 'hasApisCard.error.title': 'Could not load APIs';
+    readonly 'hasApisCard.title': 'APIs';
+    readonly 'hasApisCard.emptyContent.title': 'This {{entity}} does not contain any APIs.';
+    readonly 'providedApisCard.error.title': 'Could not load APIs';
+    readonly 'providedApisCard.title': 'Provided APIs';
+    readonly 'providedApisCard.emptyContent.title': 'This {{entity}} does not provide any APIs.';
+    readonly 'apiEntityColumns.typeTitle': 'Type';
+    readonly 'apiEntityColumns.apiDefinitionTitle': 'API Definition';
+    readonly 'consumingComponentsCard.error.title': 'Could not load components';
+    readonly 'consumingComponentsCard.title': 'Consumers';
+    readonly 'consumingComponentsCard.emptyContent.title': 'No component consumes this API.';
+    readonly 'providingComponentsCard.error.title': 'Could not load components';
+    readonly 'providingComponentsCard.title': 'Providers';
+    readonly 'providingComponentsCard.emptyContent.title': 'No component provides this API.';
+    readonly apisCardHelpLinkTitle: 'Learn how to change this.';
+  }
+>;
+
+// @alpha
+export const catalogModuleApiDocs: FrontendModule;
+
+// @public (undocumented)
+const _default: FrontendModule & {
+  getExtension(id: string): any;
+};
 export default _default;
 
 // (No @packageDocumentation comment for this package)

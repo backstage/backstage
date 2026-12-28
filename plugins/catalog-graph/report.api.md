@@ -4,11 +4,11 @@
 
 ```ts
 import { ApiRef } from '@backstage/frontend-plugin-api';
-import { BackstagePlugin } from '@backstage/core-plugin-api';
+import type { BackstagePlugin } from '@backstage/core-plugin-api';
 import { CompoundEntityRef } from '@backstage/catalog-model';
 import { DependencyGraphTypes } from '@backstage/core-components';
 import { Entity } from '@backstage/catalog-model';
-import { ExternalRouteRef } from '@backstage/core-plugin-api';
+import type { FrontendPlugin } from '@backstage/frontend-plugin-api';
 import { JsonObject } from '@backstage/types';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { MouseEvent as MouseEvent_2 } from 'react';
@@ -50,22 +50,8 @@ export const CatalogGraphPage: (
   } & Partial<EntityRelationsGraphProps>,
 ) => JSX.Element;
 
-// @public
-export const catalogGraphPlugin: BackstagePlugin<
-  {
-    catalogGraph: RouteRef<undefined>;
-  },
-  {
-    catalogEntity: ExternalRouteRef<
-      {
-        name: string;
-        kind: string;
-        namespace: string;
-      },
-      true
-    >;
-  }
->;
+// @public (undocumented)
+export const catalogGraphPlugin: BackstagePlugin<any, any> & FrontendPlugin;
 
 // @public
 export const catalogGraphRouteRef: RouteRef<undefined>;
@@ -250,4 +236,6 @@ export interface TransformationContext {
   // (undocumented)
   unidirectional: boolean;
 }
+
+// (No @packageDocumentation comment for this package)
 ```

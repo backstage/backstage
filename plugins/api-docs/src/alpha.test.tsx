@@ -18,15 +18,39 @@ import { screen } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { ApiEntity, ComponentEntity } from '@backstage/catalog-model';
 import { createTestEntityPage } from '@backstage/plugin-catalog-react/testUtils';
-import apiDocsPlugin from './alpha';
+import defaultExport, { catalogModuleApiDocs, apiDocsPlugin } from './alpha';
 
-const apiDocsDefinitionEntityCard = apiDocsPlugin.getExtension(
+const apiDocsDefinitionEntityCard = defaultExport.getExtension(
   'entity-card:api-docs/definition',
 );
-const apiDocsDefinitionEntityContent = apiDocsPlugin.getExtension(
+const apiDocsDefinitionEntityContent = defaultExport.getExtension(
   'entity-content:api-docs/definition',
 );
-const apiDocsConfigApi = apiDocsPlugin.getExtension('api:api-docs/config');
+const apiDocsConfigApi = defaultExport.getExtension('api:api-docs/config');
+
+describe('api-docs alpha exports', () => {
+  it('should export catalogModuleApiDocs as a frontend module of the catalog plugin', () => {
+    expect((catalogModuleApiDocs as any).$$type).toBe(
+      '@backstage/FrontendModule',
+    );
+    expect(catalogModuleApiDocs.pluginId).toBe('catalog');
+  });
+
+  it('should preserve deprecated apiDocsPlugin as a frontend plugin for backwards compatibility', () => {
+    expect((apiDocsPlugin as any).$$type).toBe('@backstage/FrontendPlugin');
+    expect(apiDocsPlugin.pluginId).toBe('api-docs');
+  });
+
+  it('should resolve extensions via getExtension on default export', () => {
+    expect(
+      defaultExport.getExtension('entity-card:api-docs/definition'),
+    ).toBeDefined();
+    expect(defaultExport.getExtension('page:api-docs')).toBeDefined();
+    expect(defaultExport.getExtension('page:catalog/api-docs')).toBeDefined();
+    expect(defaultExport.getExtension('api:api-docs/config')).toBeDefined();
+    expect(defaultExport.getExtension('api:catalog/config')).toBeDefined();
+  });
+});
 
 describe('api-docs plugin entity extensions', () => {
   describe('apiDocsDefinitionEntityCard', () => {

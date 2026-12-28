@@ -12,6 +12,7 @@ import { EntityColumnConfig } from '@backstage/plugin-catalog-react/alpha';
 import { EntityListPagination } from '@backstage/plugin-catalog-react';
 import { EntityOwnerPickerProps } from '@backstage/plugin-catalog-react';
 import { ExternalRouteRef } from '@backstage/core-plugin-api';
+import type { FrontendPlugin } from '@backstage/frontend-plugin-api';
 import { InfoCardVariants } from '@backstage/core-components';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { ReactElement } from 'react';
@@ -52,16 +53,7 @@ export interface ApiDocsConfig {
 export const apiDocsConfigRef: ApiRef<ApiDocsConfig>;
 
 // @public (undocumented)
-const apiDocsPlugin: BackstagePlugin<
-  {
-    root: RouteRef<undefined>;
-  },
-  {
-    registerApi: ExternalRouteRef<undefined, true>;
-  }
->;
-export { apiDocsPlugin };
-export { apiDocsPlugin as plugin };
+export const apiDocsPlugin: BackstagePlugin<any, any> & FrontendPlugin;
 
 // @public (undocumented)
 export const apiDocsTranslationRef: TranslationRef<
@@ -284,6 +276,16 @@ export type PlainApiDefinitionWidgetProps = {
   definition: any;
   language: string;
 };
+
+// @public (undocumented)
+export const plugin: BackstagePlugin<
+  {
+    root: RouteRef<undefined>;
+  },
+  {
+    registerApi: ExternalRouteRef<undefined, true>;
+  }
+>;
 
 // @public (undocumented)
 export const ProvidedApisCard: (
