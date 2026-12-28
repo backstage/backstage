@@ -858,6 +858,31 @@ export function isOwnerOf(
 ): boolean;
 
 // @alpha
+export function useEntityFacet(
+  facet: string,
+  options?: Omit<
+    import('@backstage/catalog-client').GetEntityFacetsRequest,
+    'facets'
+  >,
+): UseEntityFacetResult;
+
+// @alpha
+export type UseEntityFacetResult =
+  | {
+      loading: true;
+      values?: undefined;
+      error?: undefined;
+    }
+  | {
+      loading: false;
+      values: Array<{
+        value: string;
+        count: number;
+      }>;
+      error?: Error;
+    };
+
+// @alpha
 export function useEntityPermission(
   permission: import('@backstage/plugin-permission-common').ResourcePermission<'catalog-entity'>,
 ): {
