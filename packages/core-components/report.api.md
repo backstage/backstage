@@ -982,9 +982,7 @@ export function PageWithHeader(
   props: PropsWithChildren<PageWithHeaderProps>,
 ): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "Progress" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function Progress(
   props: PropsWithChildren<LinearProgressProps>,
 ): JSX_2.Element;
