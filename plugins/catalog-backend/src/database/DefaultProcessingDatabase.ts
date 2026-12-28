@@ -171,10 +171,15 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     // A move keeps the ID. Results from the old key must not overwrite it,
     // even when the source cleared its key.
     const query = tx<DbRefreshStateRow>('refresh_state').where('entity_id', id);
-    if (typeof locationKey === 'string') {
-      query.where('location_key', locationKey);
-    } else {
+    if (typeof locationKey !== 'string') {
       query.whereNull('location_key');
+    } else if (tx.client.config.client.includes('mysql')) {
+      // MySQL's default collation would accept a stale claim after a case-only move.
+      query.whereRaw('CAST(location_key AS BINARY) = CAST(? AS BINARY)', [
+        locationKey,
+      ]);
+    } else {
+      query.where('location_key', locationKey);
     }
     const updated = await query.update(changes);
     if (updated === 0) {

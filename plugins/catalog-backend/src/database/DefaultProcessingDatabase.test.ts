@@ -112,7 +112,7 @@ describe.each(databases.eachSupportedId())(
         });
       });
 
-      it.each(['other', undefined])(
+      it.each(['other', 'KEY', undefined])(
         'rejects stale writes with stored key %p',
         async locationKey => {
           const options = {
