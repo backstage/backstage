@@ -152,6 +152,7 @@ describe('CatalogImportClient', () => {
                 namespace: 'my-namespace',
               },
             ],
+            previewEntityRef: 'location:default/generated-id-0',
             target: 'http://example.com/folder/catalog-info.yaml',
           },
         ],
@@ -201,6 +202,7 @@ describe('CatalogImportClient', () => {
                 namespace: 'my-namespace-1',
               },
             ],
+            previewEntityRef: 'location:default/generated-id-0',
             target:
               'https://dev.azure.com/any-org/any-project/_git/any-repository?path=%2Fcatalog-info.yaml',
           },
@@ -251,6 +253,7 @@ describe('CatalogImportClient', () => {
                 namespace: 'my-namespace',
               },
             ],
+            previewEntityRef: 'location:default/generated-id-0',
             target: 'http://example.com/folder/catalog-info.yaml?branch=test',
           },
         ],
@@ -287,6 +290,51 @@ describe('CatalogImportClient', () => {
           'This URL was not recognized as a valid git URL because there was no configured integration that matched the given host name. Currently GitHub and Azure DevOps are supported. You could try to paste the full URL to a catalog-info.yaml file instead.',
         ),
       );
+    });
+
+    it('identifies the root Location preview when analyzing a GitHub repository', async () => {
+      const repo = 'https://github.com/backstage/backstage';
+      const target = `${repo}/blob/main/catalog-info.yaml`;
+      const location = { type: 'url', target };
+      const preview = (name: string, spec: typeof location) => ({
+        location,
+        isRegistered: false,
+        entity: {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Location',
+          metadata: { name },
+          spec,
+        },
+      });
+      server.use(
+        http.post(`${mockBaseUrl}/analyze-location`, () =>
+          HttpResponse.json({
+            generateEntities: [],
+            existingEntityFiles: [
+              preview('root', location),
+              preview('nested', {
+                type: 'url',
+                target: `${repo}/blob/main/child.yaml`,
+              }),
+            ],
+          }),
+        ),
+      );
+
+      await expect(catalogImportClient.analyzeUrl(repo)).resolves.toEqual({
+        type: 'locations',
+        locations: [
+          {
+            target,
+            exists: false,
+            previewEntityRef: 'location:default/root',
+            entities: [
+              { kind: 'Location', namespace: 'default', name: 'root' },
+              { kind: 'Location', namespace: 'default', name: 'nested' },
+            ],
+          },
+        ],
+      });
     });
 
     it('should find locations from github', async () => {
