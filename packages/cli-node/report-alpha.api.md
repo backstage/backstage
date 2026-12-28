@@ -79,6 +79,9 @@ export interface PackageManagerLockfile {
   diff(otherLockfile: PackageManagerLockfile): LockfileDiff;
   get(name: string): LockfileEntry[] | undefined;
   getDependencyTreeHash(startName: string): string;
+  getResolvedPackages(
+    names: Iterable<string>,
+  ): Map<string, ResolvedLockfilePackage>;
   keys(): IterableIterator<string>;
 }
 
@@ -129,6 +132,17 @@ export class Pnpm implements PackageManager {
 // @alpha
 export type PnpmCreateOptions = {
   workspaceRootDir?: string;
+};
+
+// @alpha
+export type ResolvedLockfilePackage = {
+  name: string;
+  id: string;
+  dependencies: Array<{
+    name: string;
+    key?: string;
+    id: string;
+  }>;
 };
 
 // @alpha

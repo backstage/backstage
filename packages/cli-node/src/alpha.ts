@@ -23,6 +23,7 @@ export {
   type ParseLockfileOptions,
   type PackageManagerLockfile,
   type LockfileEntry,
+  type ResolvedLockfilePackage,
   Pnpm,
   type PnpmCreateOptions,
   Yarn,
