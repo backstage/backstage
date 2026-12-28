@@ -393,11 +393,12 @@ describe.each(databases.eachSupportedId())(
           const c = await knex<DbRefreshStateRow>('refresh_state')
             .where('entity_ref', 'component:default/c')
             .first();
-          const b = await knex<DbRefreshStateRow>('refresh_state')
-            .where('entity_ref', 'component:default/b')
+          // Deleting a cascades to its relation and queues the source b.
+          const a = await knex<DbRefreshStateRow>('refresh_state')
+            .where('entity_ref', 'component:default/a')
             .first();
           await knex<DbRelationsRow>('relations').insert({
-            originating_entity_id: b!.entity_id,
+            originating_entity_id: a!.entity_id,
             source_entity_ref: 'component:default/b',
             target_entity_ref: 'component:default/a',
             type: 'dependsOn',
@@ -520,11 +521,6 @@ describe.each(databases.eachSupportedId())(
               .select('source_entity_ref', 'target_entity_ref', 'type')
               .orderBy('target_entity_ref'),
           ).toEqual([
-            {
-              source_entity_ref: 'component:default/b',
-              target_entity_ref: 'component:default/a',
-              type: 'dependsOn',
-            },
             {
               source_entity_ref: 'component:default/b',
               target_entity_ref: 'component:default/c',

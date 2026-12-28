@@ -46,6 +46,10 @@ as a warning. During a rolling upgrade it repairs
 deletions whose stitch request an older stitcher consumed without clearing the
 row.
 
+Provider removal and orphan cleanup also request stitches for surviving
+sources of relations emitted by a deleted entity. The originator owns the
+relation and need not be either endpoint.
+
 A trigger on `refresh_state` deletions requests a stitch for every deleted ref,
 using the same ticket contract as application code. PostgreSQL uses one
 statement-level trigger per deletion; MySQL and SQLite only have row-level
