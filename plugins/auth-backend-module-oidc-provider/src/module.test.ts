@@ -104,7 +104,7 @@ describe('authModuleOidcProvider', () => {
                 id_token: idToken,
                 refresh_token: 'refreshToken',
                 scope: 'testScope',
-                token_type: '',
+                token_type: 'bearer',
                 expires_in: 3600,
               })
             : new HttpResponse(null, { status: 401 });

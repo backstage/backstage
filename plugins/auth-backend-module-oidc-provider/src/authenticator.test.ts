@@ -28,7 +28,6 @@ import { ConfigReader } from '@backstage/config';
 import { JWK, SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { http, HttpResponse } from 'msw';
 import express from 'express';
-import { custom, TokenSet } from 'openid-client';
 
 describe('oidcAuthenticator', () => {
   let implementation: any;
@@ -70,7 +69,10 @@ describe('oidcAuthenticator', () => {
   function createAuthenticatorResult(emailVerified?: boolean) {
     return {
       fullProfile: {
-        tokenset: new TokenSet(),
+        tokenset: {
+          access_token: 'accessToken',
+          token_type: 'bearer' as const,
+        },
         userinfo: {
           sub: 'test',
           name: 'Alice Adams',
@@ -158,23 +160,28 @@ describe('oidcAuthenticator', () => {
           formBody.get('grant_type') === 'refresh_token' &&
           revokedTokenMap[formBody.get('refresh_token') as string]
         ) {
-          return HttpResponse.json({});
+          return HttpResponse.json(
+            { error: 'invalid_grant', error_description: 'token revoked' },
+            { status: 400 },
+          );
         }
 
         const keyPair = await generateKeyPair('RS256', { extractable: true });
         const privateKey = await exportJWK(keyPair.privateKey);
         publicKey = await exportJWK(keyPair.publicKey);
         publicKey.alg = privateKey.alg = 'RS256';
+        publicKey.kid = privateKey.kid = 'test-key';
 
+        const now = Math.floor(Date.now() / 1000);
         idToken = await new SignJWT({
           sub: 'test',
           iss: 'https://oidc.test',
-          iat: Date.now(),
+          iat: now,
           aud: 'clientId',
-          exp: Date.now() + 10000,
+          exp: now + 10000,
           nonce,
         })
-          .setProtectedHeader({ alg: privateKey.alg, kid: privateKey.kid })
+          .setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
           .sign(keyPair.privateKey);
 
         return request.headers.get('Authorization')
@@ -183,6 +190,7 @@ describe('oidcAuthenticator', () => {
               id_token: idToken,
               refresh_token: 'refreshToken',
               scope: 'testScope',
+              token_type: 'bearer',
               expires_in: 3600,
             })
           : new HttpResponse(null, { status: 401 });
@@ -227,8 +235,6 @@ describe('oidcAuthenticator', () => {
   });
 
   describe('timeout configuration', () => {
-    const TEST_URL = new URL('https://test.com');
-
     it('should use default timeout when no timeout is configured', async () => {
       const { promise } = oidcAuthenticator.initialize({
         callbackUrl: 'https://backstage.test/callback',
@@ -238,13 +244,9 @@ describe('oidcAuthenticator', () => {
           clientSecret: 'clientSecret',
         }),
       });
-      const { client } = await promise;
+      const { config } = await promise;
 
-      const timeout = client[custom.http_options](TEST_URL, {}).timeout;
-
-      // Check if the HTTP timeout is set to the default value
-      expect(timeout).toBeDefined();
-      expect(timeout).toBe(10000);
+      expect(config.timeout).toBe(10);
     });
 
     it('should use configured timeout when provided in the config', async () => {
@@ -259,13 +261,9 @@ describe('oidcAuthenticator', () => {
           },
         }),
       });
-      const { client } = await promise;
+      const { config } = await promise;
 
-      const timeout = client[custom.http_options](TEST_URL, {}).timeout;
-
-      // Check if the HTTP timeout is set to the configured value (30 seconds)
-      expect(timeout).toBeDefined();
-      expect(timeout).toBe(30000);
+      expect(config.timeout).toBe(30);
     });
 
     it('should handle invalid timeout configuration gracefully', async () => {
@@ -470,6 +468,7 @@ describe('oidcAuthenticator', () => {
     let handlerRequest: OAuthAuthenticatorAuthenticateInput;
 
     beforeEach(() => {
+      nonce = 'authenticate-nonce';
       handlerRequest = {
         req: {
           method: 'GET',
@@ -479,6 +478,8 @@ describe('oidcAuthenticator', () => {
           session: {
             'oidc:oidc.test': {
               state: encodeOAuthState(oauthState),
+              nonce,
+              code_verifier: 'AuthenticatorTestCodeVerifier_0123456789abcdef',
             },
           },
         } as unknown as express.Request,
@@ -638,6 +639,35 @@ describe('oidcAuthenticator', () => {
 
       expect(refreshResponse.session.idToken).toBe(idToken);
     });
+
+    it('succeeds when refresh response omits id_token', async () => {
+      mswServer.use(
+        http.post('https://oidc.test/oauth2/token', async ({ request }) => {
+          const formBody = new URLSearchParams(await request.text());
+          expect(formBody.get('grant_type')).toBe('refresh_token');
+
+          return request.headers.get('Authorization')
+            ? HttpResponse.json({
+                access_token: 'accessToken',
+                refresh_token: 'refreshToken',
+                scope: 'testScope',
+                token_type: 'bearer',
+                expires_in: 3600,
+              })
+            : new HttpResponse(null, { status: 401 });
+        }),
+      );
+
+      const refreshResponse = await oidcAuthenticator.refresh(
+        refreshRequest,
+        implementation,
+      );
+
+      expect(refreshResponse.session.accessToken).toBe('accessToken');
+      expect(refreshResponse.session.refreshToken).toBe('refreshToken');
+      expect(refreshResponse.session.idToken).toBeUndefined();
+      expect(refreshResponse.fullProfile.userinfo.sub).toBe('test');
+    });
   });
 
   describe('#logout', () => {
@@ -655,14 +685,9 @@ describe('oidcAuthenticator', () => {
 
       await oidcAuthenticator.logout?.(logoutRequest, implementation);
 
-      const refreshResponse = oidcAuthenticator.refresh(
-        refreshRequest,
-        implementation,
-      );
-
-      await expect(refreshResponse).rejects.toEqual(
-        new Error('Refresh failed'),
-      );
+      await expect(
+        oidcAuthenticator.refresh(refreshRequest, implementation),
+      ).rejects.toThrow();
     });
 
     it('should not revoke refreshToken when issuer revocation_endpoint is undefined', async () => {
