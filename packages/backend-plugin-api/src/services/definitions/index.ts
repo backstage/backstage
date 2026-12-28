@@ -37,6 +37,7 @@ export type { DatabaseService } from './DatabaseService';
 export type { DiscoveryService } from './DiscoveryService';
 export type { HttpAuthService } from './HttpAuthService';
 export type {
+  HttpRequestListener,
   HttpRouterService,
   HttpRouterServiceAuthPolicy,
   HttpRouterServiceWebSocketHandler,

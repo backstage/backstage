@@ -26,6 +26,7 @@ import {
   createBackendPlugin,
   coreServices,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { createExampleRouter } from './router';
 
 export const examplePlugin = createBackendPlugin({
@@ -45,7 +46,7 @@ export const examplePlugin = createBackendPlugin({
         // Perform your initialization and access the services as needed
         const example = createExampleRouter(logger);
         logger.info('Hello from example plugin');
-        httpRouter.use(example);
+        httpRouter.handle(createExpressHandler(example));
       },
     });
   },

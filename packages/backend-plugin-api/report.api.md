@@ -16,7 +16,7 @@ export interface AuditorService {
 export type AuditorServiceCreateEventOptions = {
   eventId: string;
   severityLevel?: AuditorServiceEventSeverityLevel;
-  request?: import('express').Request<any, any, any, any, any>;
+  request?: import('node:http').IncomingMessage;
   meta?: import('@backstage/types').JsonObject;
 };
 
@@ -394,14 +394,14 @@ export interface ExtensionPointFactoryContext {
 // @public
 export interface HttpAuthService {
   credentials<TAllowed extends keyof BackstagePrincipalTypes = 'unknown'>(
-    req: import('express').Request<any, any, any, any, any>,
+    req: import('node:http').IncomingMessage,
     options?: {
       allow?: Array<TAllowed>;
       allowLimitedAccess?: boolean;
     },
   ): Promise<BackstageCredentials<BackstagePrincipalTypes[TAllowed]>>;
   issueUserCookie(
-    res: import('express').Response,
+    res: import('node:http').ServerResponse,
     options?: {
       credentials?: BackstageCredentials;
     },
@@ -411,8 +411,19 @@ export interface HttpAuthService {
 }
 
 // @public
+export type HttpRequestListener = ((
+  req: import('node:http').IncomingMessage,
+  res: import('node:http').ServerResponse,
+  next: (error?: unknown) => void,
+) => void) & {
+  locals?: never;
+};
+
+// @public
 export interface HttpRouterService {
+  /** @deprecated */
   use(handler: import('express').Handler): void;
+  handle(listener: HttpRequestListener): void;
   addWebSocketHandler(options: HttpRouterServiceWebSocketHandler): void;
   addAuthPolicy(policy: HttpRouterServiceAuthPolicy): void;
 }

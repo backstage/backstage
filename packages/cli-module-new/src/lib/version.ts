@@ -34,6 +34,7 @@ Rollup will extract the value of the version field in each package at build time
 leaving any imports in place.
 */
 
+import { version as backendAdapterExpressV4 } from '../../../backend-adapter-express-v4/package.json';
 import { version as backendDefaults } from '../../../backend-defaults/package.json';
 import { version as backendPluginApi } from '../../../backend-plugin-api/package.json';
 import { version as backendTestUtils } from '../../../backend-test-utils/package.json';
@@ -78,6 +79,7 @@ import { version as searchCommon } from '../../../../plugins/search-common/packa
 import { version as techdocsBackend } from '../../../../plugins/techdocs-backend/package.json';
 
 export const packageVersions: Record<string, string> = {
+  '@backstage/backend-adapter-express-v4': backendAdapterExpressV4,
   '@backstage/backend-defaults': backendDefaults,
   '@backstage/backend-plugin-api': backendPluginApi,
   '@backstage/backend-test-utils': backendTestUtils,

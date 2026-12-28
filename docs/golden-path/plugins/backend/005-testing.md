@@ -106,7 +106,7 @@ What you get for free with this:
 
 1. **A real backend.** Your plugin is loaded the same way it loads in production: through the backend system, with all of its core services wired up (an in-memory SQLite database, an in-memory cache, mock HTTP auth, etc.).
 2. **Migrations run automatically.** The migration code you wrote in step 003 actually executes here — if a migration is broken, this test fails before the first request ever reaches your router.
-3. **Routes are mounted under `/api/<pluginId>`.** Tests hit the same paths real clients hit, which catches mistakes like a forgotten `pluginId` in `httpRouter.use`.
+3. **Routes are mounted under `/api/<pluginId>`.** Tests hit the same paths real clients hit, which catches mistakes like a forgotten `pluginId` when registering routes with `httpRouter.handle`.
 
 If your plugin depends on another (for example, a real catalog rather than the mock catalog service we passed in earlier), you can pass extra `features` to `startTestBackend` to compose them together. For most unit tests, though, mocking the dependency at the service level is faster and gives you better failure messages.
 

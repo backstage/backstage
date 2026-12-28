@@ -25,6 +25,7 @@ import {
 } from '@backstage/plugin-permission-node';
 import { NotAllowedError } from '@backstage/errors';
 import Router from 'express-promise-router';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 
 function assertRefPluginId(ref: PermissionResourceRef, pluginId: string) {
   if (ref.pluginId !== pluginId) {
@@ -73,8 +74,7 @@ export const permissionsRegistryServiceFactory = createServiceFactory({
         next();
       },
     );
-    httpRouter.use(applyConditionMiddleware);
-    httpRouter.use(router);
+    httpRouter.handle(createExpressHandler(applyConditionMiddleware, router));
 
     let started = false;
     lifecycle.addStartupHook(() => {

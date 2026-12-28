@@ -299,12 +299,14 @@ First add the catalog service to your plugin setup:
        },
 -      async init({ httpAuth, httpRouter, todoList }) {
 +      async init({ httpAuth, httpRouter, catalog, todoList }) {
-         httpRouter.use(
-           await createRouter({
-             httpAuth,
-+            catalog,
-             todoList,
-           }),
+         httpRouter.handle(
+           createExpressHandler(
+             await createRouter({
+               httpAuth,
++              catalog,
+               todoList,
+             }),
+           ),
          );
 ```
 

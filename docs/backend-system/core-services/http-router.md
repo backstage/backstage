@@ -10,14 +10,30 @@ expose HTTP endpoints for other plugins to consume.
 
 ## Using the service
 
-The following example shows how to register a HTTP router for the `example` plugin.
-This single route will be available at the `/api/example/hello` path.
+Plugins register request listeners with the `handle` method. A listener
+receives the `node:http` request and response for every request under the
+plugin's base path, which is `/api/<plugin-id>`, with that base path stripped
+from `req.url`. The base path is matched case-sensitively.
+
+Each listener either responds to the request, or calls `next()` to pass it on
+to the next listener. Calling `next(error)` or throwing an error, including
+through a rejected promise, produces an error response. Listeners run in the
+order they were registered, and requests that no listener responds to receive a
+404 response.
+
+### Using Express
+
+Most plugins use Express routers. Register them through `createExpressHandler`
+from `@backstage/backend-adapter-express-v4`, which runs them with the request
+and response helpers Express handlers expect. The following example registers a
+single route at the `/api/example/hello` path:
 
 ```ts
 import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { Router } from 'express';
 
 createBackendPlugin({
@@ -30,13 +46,34 @@ createBackendPlugin({
         router.get('/hello', (_req, res) => {
           res.status(200).json({ hello: 'world' });
         });
-        // Registers the router at the /api/example path
-        http.use(router);
+        http.handle(createExpressHandler(router));
       },
     });
   },
 });
 ```
+
+The `use` method, which takes an Express handler directly, is deprecated. To
+migrate, replace `http.use(router)` with
+`http.handle(createExpressHandler(router))`. See the
+[migration guide](../../tutorials/http-router-handle-migration.md) for details.
+
+### Without a routing library
+
+A listener can also work with the request and response directly:
+
+```ts
+http.handle((req, res, next) => {
+  if (req.method === 'GET' && req.url === '/hello') {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ hello: 'world' }));
+    return;
+  }
+  next();
+});
+```
+
+## Auth policies
 
 This service is also responsible for keeping track of the auth policies that
 apply to your routes. The default policy is to require that auth is present with
@@ -51,8 +88,10 @@ http.addAuthPolicy({
 });
 ```
 
-Note that the path is exactly the same format as what you used in your routes,
-including placeholders.
+Policy paths are relative to the plugin base path and use
+[path-to-regexp v8](https://github.com/pillarjs/path-to-regexp) syntax,
+including placeholders such as `:id`. A policy applies to its path and to
+everything below it, and paths are matched case-sensitively.
 
 If your plugin uses cookie based access (which is rare), you need to allow that
 as follows:
@@ -253,6 +292,7 @@ import { Handler } from 'express';
 import {
   createServiceFactory,
   coreServices,
+  HttpRequestListener,
   HttpRouterServiceAuthPolicy,
 } from '@backstage/backend-plugin-api';
 
@@ -305,6 +345,11 @@ backend.add(
       });
 
       return {
+        handle(listener: HttpRequestListener): void {
+          // Express passes its own request and response objects, which extend
+          // the node:http ones that listeners expect
+          router.use(listener as unknown as Handler);
+        },
         use(handler: Handler): void {
           router.use(handler);
         },

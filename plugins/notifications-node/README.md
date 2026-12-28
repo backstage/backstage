@@ -21,13 +21,15 @@ export const myPlugin = createBackendPlugin({
         notificationService: notificationService,
       },
       async init({ config, logger, httpRouter, notificationService }) {
-        httpRouter.use(
-          await createRouter({
-            config,
-            logger,
-            permissions,
-            notificationService,
-          }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({
+              config,
+              logger,
+              permissions,
+              notificationService,
+            }),
+          ),
         );
       },
     });

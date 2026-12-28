@@ -18,6 +18,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { createRouter } from './service/router';
 
 /**
@@ -35,11 +36,13 @@ export const exampleTodoListPlugin = createBackendPlugin({
         httpRouter: coreServices.httpRouter,
       },
       async init({ httpAuth, logger, httpRouter }) {
-        httpRouter.use(
-          await createRouter({
-            httpAuth,
-            logger,
-          }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({
+              httpAuth,
+              logger,
+            }),
+          ),
         );
         httpRouter.addAuthPolicy({
           path: '/health',

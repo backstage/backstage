@@ -126,6 +126,7 @@ Pass the `permissions` service and register the new permission to the plugin in 
 
 ```ts title="plugins/todo-list-backend/src/plugin.ts"
 import { coreServices, createBackendPlugin } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { createRouter } from './service/router';
 /* highlight-add-next-line */
 import { todoListCreatePermission } from '@internal/plugin-todo-list-common';
@@ -150,13 +151,15 @@ export const exampleTodoListPlugin = createBackendPlugin({
         /* highlight-add-next-line */
         permissionsRegistry.addPermissions([todoListCreatePermission]);
 
-        httpRouter.use(
-          await createRouter({
-            logger,
-            httpAuth,
-            /* highlight-add-next-line */
-            permissions,
-          }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({
+              logger,
+              httpAuth,
+              /* highlight-add-next-line */
+              permissions,
+            }),
+          ),
         );
         httpRouter.addAuthPolicy({
           path: '/health',

@@ -25,14 +25,18 @@ import {
   createServiceFactory,
 } from '@backstage/backend-plugin-api';
 import { AuthenticationError, NotAllowedError } from '@backstage/errors';
-import { parse as parseCookie } from 'cookie';
-import { Request, Response } from 'express';
+import {
+  parse as parseCookie,
+  serialize as serializeCookie,
+  CookieSerializeOptions,
+} from 'cookie';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
 const BACKSTAGE_AUTH_COOKIE = 'backstage-auth';
 
-function getTokenFromRequest(req: Request) {
+function getTokenFromRequest(req: IncomingMessage) {
   let token: string | undefined;
   const authHeader = req.headers.authorization;
   if (typeof authHeader === 'string') {
@@ -43,7 +47,7 @@ function getTokenFromRequest(req: Request) {
   return { token };
 }
 
-function getCookieFromRequest(req: Request) {
+function getCookieFromRequest(req: IncomingMessage) {
   const cookieHeader = req.headers.cookie;
   if (cookieHeader) {
     const cookies = parseCookie(cookieHeader);
@@ -54,6 +58,19 @@ function getCookieFromRequest(req: Request) {
   }
 
   return undefined;
+}
+
+// Matches the defaults of Express's res.cookie(), which this replaces
+function appendCookie(
+  res: ServerResponse,
+  name: string,
+  value: string,
+  options: CookieSerializeOptions,
+) {
+  res.appendHeader(
+    'Set-Cookie',
+    serializeCookie(name, value, { path: '/', ...options }),
+  );
 }
 
 function willExpireSoon(expiresAt: Date) {
@@ -71,7 +88,7 @@ export interface DefaultHttpAuthServiceOptions {
   /**
    * Optionally override logic for extracting the token from the request.
    */
-  getTokenFromRequest?: (req: Request) => { token?: string };
+  getTokenFromRequest?(req: IncomingMessage): { token?: string };
 }
 
 /**
@@ -80,23 +97,23 @@ export interface DefaultHttpAuthServiceOptions {
  */
 export class DefaultHttpAuthService implements HttpAuthService {
   readonly #credentialsCache = new WeakMap<
-    Request,
+    IncomingMessage,
     Promise<BackstageCredentials>
   >();
   readonly #limitedCredentialsCache = new WeakMap<
-    Request,
+    IncomingMessage,
     Promise<BackstageCredentials>
   >();
   readonly #auth: AuthService;
   readonly #discovery: DiscoveryService;
   readonly #pluginId: string;
-  readonly #getToken: (req: Request) => { token?: string };
+  readonly #getToken: (req: IncomingMessage) => { token?: string };
 
   private constructor(
     auth: AuthService,
     discovery: DiscoveryService,
     pluginId: string,
-    getToken?: (req: Request) => { token?: string },
+    getToken?: (req: IncomingMessage) => { token?: string },
   ) {
     this.#auth = auth;
     this.#discovery = discovery;
@@ -115,7 +132,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
     );
   }
 
-  async #extractCredentialsFromRequest(req: Request) {
+  async #extractCredentialsFromRequest(req: IncomingMessage) {
     const { token } = this.#getToken(req);
     if (!token) {
       return await this.#auth.getNoneCredentials();
@@ -124,7 +141,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
     return await this.#auth.authenticate(token);
   }
 
-  async #extractLimitedCredentialsFromRequest(req: Request) {
+  async #extractLimitedCredentialsFromRequest(req: IncomingMessage) {
     const { token } = this.#getToken(req);
     if (token) {
       return await this.#auth.authenticate(token, {
@@ -142,7 +159,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
     return await this.#auth.getNoneCredentials();
   }
 
-  async #getCredentials(req: Request) {
+  async #getCredentials(req: IncomingMessage) {
     let credentials = this.#credentialsCache.get(req);
     if (!credentials) {
       credentials = this.#extractCredentialsFromRequest(req);
@@ -151,7 +168,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
     return credentials;
   }
 
-  async #getLimitedCredentials(req: Request) {
+  async #getLimitedCredentials(req: IncomingMessage) {
     let credentials = this.#limitedCredentialsCache.get(req);
     if (!credentials) {
       credentials = this.#extractLimitedCredentialsFromRequest(req);
@@ -161,7 +178,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
   }
 
   async credentials<TAllowed extends keyof BackstagePrincipalTypes = 'unknown'>(
-    req: Request,
+    req: IncomingMessage,
     options?: {
       allow?: Array<TAllowed>;
       allowLimitedAccess?: boolean;
@@ -209,7 +226,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
   }
 
   async issueUserCookie(
-    res: Response,
+    res: ServerResponse,
     options?: { credentials?: BackstageCredentials },
   ): Promise<{ expiresAt: Date }> {
     if (res.headersSent) {
@@ -219,10 +236,10 @@ export class DefaultHttpAuthService implements HttpAuthService {
     let credentials: BackstageCredentials<BackstageUserPrincipal>;
     if (options?.credentials) {
       if (this.#auth.isPrincipal(options.credentials, 'none')) {
-        res.clearCookie(
-          BACKSTAGE_AUTH_COOKIE,
-          await this.#getCookieOptions(res.req),
-        );
+        appendCookie(res, BACKSTAGE_AUTH_COOKIE, '', {
+          ...(await this.#getCookieOptions(res.req)),
+          expires: new Date(1),
+        });
         return { expiresAt: new Date() };
       }
       if (!this.#auth.isPrincipal(options.credentials, 'user')) {
@@ -253,7 +270,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
       throw new Error('User credentials is unexpectedly missing token');
     }
 
-    res.cookie(BACKSTAGE_AUTH_COOKIE, token, {
+    appendCookie(res, BACKSTAGE_AUTH_COOKIE, token, {
       ...(await this.#getCookieOptions(res.req)),
       expires: expiresAt,
     });
@@ -261,7 +278,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
     return { expiresAt };
   }
 
-  async #getCookieOptions(_req: Request): Promise<{
+  async #getCookieOptions(_req: IncomingMessage): Promise<{
     domain: string;
     httpOnly: true;
     secure: boolean;
@@ -289,7 +306,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
   }
 
   async #existingCookieCredentials(
-    req: Request,
+    req: IncomingMessage,
   ): Promise<BackstageCredentials<BackstageUserPrincipal> | undefined> {
     const existingCookie = getCookieFromRequest(req);
     if (!existingCookie) {

@@ -29,6 +29,7 @@ export function createPathPolicyPredicate(policyPath: string) {
 
   const { regexp: pathRegex } = pathToRegexp(policyPath, {
     end: false,
+    sensitive: true,
   });
 
   return (path: string): boolean => {

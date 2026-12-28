@@ -19,8 +19,10 @@ import PromiseRouter from 'express-promise-router';
 import {
   coreServices,
   createServiceFactory,
+  HttpRequestListener,
   HttpRouterServiceAuthPolicy,
 } from '@backstage/backend-plugin-api';
+import { dispatchListeners } from './http/dispatchListeners';
 import {
   createAuthIntegrationRouter,
   createCookieAuthRefreshMiddleware,
@@ -61,11 +63,23 @@ export const httpRouterServiceFactory = createServiceFactory({
     lifecycle,
     logger,
   }) {
+    const basePath = `/api/${plugin.getId()}`;
     const router = PromiseRouter();
+
+    // The root router matches the base path without regard to case, but
+    // plugin dispatch is case-sensitive. The base URL ends with the matched
+    // base path, after any prefix that the routes were mounted under. When the
+    // root router mounts the plugin as its index fallback, the base URL does
+    // not end with the base path at all.
+    router.use((req, _res, next) => {
+      const matched = req.baseUrl.slice(-basePath.length);
+      const isOwnMount = matched.toLowerCase() === basePath.toLowerCase();
+      next(isOwnMount && matched !== basePath ? 'router' : undefined);
+    });
 
     router.use(createRateLimitMiddleware({ pluginId: plugin.getId(), config }));
 
-    rootHttpRouter.use(`/api/${plugin.getId()}`, router);
+    rootHttpRouter.use(basePath, router);
 
     const credentialsBarrier = createCredentialsBarrier({
       httpAuth,
@@ -77,15 +91,33 @@ export const httpRouterServiceFactory = createServiceFactory({
     router.use(credentialsBarrier.middleware);
     router.use(createCookieAuthRefreshMiddleware({ auth, httpAuth }));
 
-    const pluginRoutes = PromiseRouter();
-    router.use(pluginRoutes);
+    // Listeners from both `use` and `handle`, in registration order
+    const listeners = new Array<HttpRequestListener>();
+    // Consecutive `use` registrations share one router, so that an error
+    // handler registered with `use` still handles errors from the handlers
+    // registered before it, as it did before `handle` existed.
+    let lastUseRouter: ReturnType<typeof PromiseRouter> | undefined;
+    router.use((req, res, next) => {
+      dispatchListeners(req, res, listeners, next, logger);
+    });
 
     const middleware = MiddlewareFactory.create({ config, logger });
     router.use(middleware.error());
 
     return {
       use(handler: Handler): void {
-        pluginRoutes.use(handler);
+        // Wrapping keeps the previous Express semantics, such as error
+        // handlers with four parameters and promise rejection handling. The
+        // request already carries Express's helpers from the root router.
+        if (!lastUseRouter) {
+          lastUseRouter = PromiseRouter();
+          listeners.push(lastUseRouter as unknown as HttpRequestListener);
+        }
+        lastUseRouter.use(handler);
+      },
+      handle(listener: HttpRequestListener): void {
+        lastUseRouter = undefined;
+        listeners.push(listener);
       },
       addWebSocketHandler: createWebSocketRouter({
         auth,

@@ -132,10 +132,12 @@ export async function createRouter(
 You'll notice that there is no authentication mechanism defined here, just the route name and response data. That's because the authentication is handled in your plugin definition,
 
 ```ts title="plugins/carmen-backend/src/plugin.ts"
-httpRouter.use(
-  await createRouter({
-    logger,
-  }),
+httpRouter.handle(
+  createExpressHandler(
+    await createRouter({
+      logger,
+    }),
+  ),
 );
 // highlight-start
 httpRouter.addAuthPolicy({
@@ -210,12 +212,14 @@ async init({
   // You will then pass this client into your actual plugin implementation
   // code, maybe similar to the following:
   const model = new CarmenDatabaseModel(database);
-  httpRouter.use(
-    await createRouter({
-      // highlight-next-line
-      model,
-      logger,
-    }),
+  httpRouter.handle(
+    createExpressHandler(
+      await createRouter({
+        // highlight-next-line
+        model,
+        logger,
+      }),
+    ),
   );
 }
 ```
@@ -250,14 +254,16 @@ async init({
   userInfo,
   // highlight-end
 }) {
-  httpRouter.use(
-    await createRouter({
-      // highlight-start
-      httpAuth,
-      userInfo,
-      // highlight-end
-      logger,
-    }),
+  httpRouter.handle(
+    createExpressHandler(
+      await createRouter({
+        // highlight-start
+        httpAuth,
+        userInfo,
+        // highlight-end
+        logger,
+      }),
+    ),
   );
 }
 ```

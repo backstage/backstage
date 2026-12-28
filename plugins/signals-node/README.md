@@ -21,6 +21,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
 
 export const myPlugin = createBackendPlugin({
@@ -32,10 +33,12 @@ export const myPlugin = createBackendPlugin({
         signals: signalsServiceRef,
       },
       async init({ httpRouter, signals }) {
-        httpRouter.use(
-          await createRouter({
-            signals,
-          }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({
+              signals,
+            }),
+          ),
         );
       },
     });

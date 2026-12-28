@@ -12,7 +12,7 @@ export class DefaultHttpAuthService
   credentials<
     TAllowed extends keyof import('@backstage/backend-plugin-api').BackstagePrincipalTypes = 'unknown',
   >(
-    req: import('express').Request,
+    req: import('node:http').IncomingMessage,
     options?: {
       allow?: Array<TAllowed>;
       allowLimitedAccess?: boolean;
@@ -23,7 +23,7 @@ export class DefaultHttpAuthService
     >
   >;
   issueUserCookie(
-    res: import('express').Response,
+    res: import('node:http').ServerResponse,
     options?: {
       credentials?: import('@backstage/backend-plugin-api').BackstageCredentials;
     },
@@ -37,7 +37,7 @@ export interface DefaultHttpAuthServiceOptions {
   auth: import('@backstage/backend-plugin-api').AuthService;
   discovery: import('@backstage/backend-plugin-api').DiscoveryService;
   pluginId: string;
-  getTokenFromRequest?: (req: import('express').Request) => {
+  getTokenFromRequest?(req: import('node:http').IncomingMessage): {
     token?: string;
   };
 }
