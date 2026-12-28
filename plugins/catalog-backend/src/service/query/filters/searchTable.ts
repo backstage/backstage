@@ -21,7 +21,7 @@ import {
 } from '@backstage/filter-predicates';
 import { InputError } from '@backstage/errors';
 import { Knex } from 'knex';
-import { whereInArray } from '../../database/util';
+import { whereInArray } from '../../../database/util';
 import { searchExists, SEARCH_FLT_ALIAS as S } from './searchSubquery';
 import {
   findLongInLists,
@@ -29,7 +29,7 @@ import {
   isLongInList,
   LongInForm,
   longInListId,
-} from './longInLists';
+} from '../rules/longInLists';
 
 function isPrimitive(value: unknown): value is FilterPredicatePrimitive {
   return (

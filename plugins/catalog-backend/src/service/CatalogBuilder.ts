@@ -88,6 +88,7 @@ import {
 import { ConfigLocationEntityProvider } from '../providers/ConfigLocationEntityProvider';
 import { DefaultLocationStore } from '../providers/DefaultLocationStore';
 import { DefaultStitcher } from '../stitching/DefaultStitcher';
+import { SearchDocuments } from '../stitching/SearchDocuments';
 import { defaultEntityDataParser } from '../util/parse';
 import { AuthorizedEntitiesCatalog } from './AuthorizedEntitiesCatalog';
 import { AuthorizedLocationAnalyzer } from './AuthorizedLocationAnalyzer';
@@ -428,9 +429,15 @@ export class CatalogBuilder {
     const integrations = ScmIntegrations.fromConfig(config);
     const rulesEnforcer = DefaultCatalogRulesEnforcer.fromConfig(config);
 
+    const searchDocuments = SearchDocuments.fromConfig(config, {
+      knex: dbClient,
+      logger,
+    });
+
     const unauthorizedEntitiesCatalog = new DefaultEntitiesCatalog({
       database: dbClient,
       logger,
+      searchDocuments,
     });
 
     const orchestrator = new DefaultCatalogProcessingOrchestrator({
@@ -551,6 +558,7 @@ export class CatalogBuilder {
 
     await connectEntityProviders(providerDatabase, enabledProviderEntries);
 
+    let stopSearchDocuments: (() => void) | undefined;
     return {
       processingEngine: {
         async start() {
@@ -566,8 +574,10 @@ export class CatalogBuilder {
           }
           await processingEngine.start();
           await stitcher.start();
+          stopSearchDocuments = await searchDocuments.start(scheduler);
         },
         async stop() {
+          stopSearchDocuments?.();
           await processingEngine.stop();
           await stitcher.stop();
         },

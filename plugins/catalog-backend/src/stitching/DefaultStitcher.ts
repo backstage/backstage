@@ -20,6 +20,7 @@ import { Knex } from 'knex';
 import { DateTime } from 'luxon';
 import { getDeferredStitchableEntities } from '../database/operations/stitcher/getDeferredStitchableEntities';
 import { performStitching } from '../database/operations/stitcher/performStitching';
+import { SearchDocuments } from './SearchDocuments';
 import { startTaskPipeline } from '../processing/TaskPipeline';
 import { progressTracker } from './progressTracker';
 import { StitchingStrategy, stitchingStrategyFromConfig } from './types';
@@ -42,6 +43,7 @@ export class DefaultStitcher {
   private readonly logger: LoggerService;
   private readonly strategy: StitchingStrategy;
   private readonly tracker: StitchProgressTracker;
+  private readonly writeSearchDocuments: boolean;
   private stopFunc?: () => void;
 
   static fromConfig(
@@ -57,6 +59,7 @@ export class DefaultStitcher {
       logger: options.logger,
       metrics: options.metrics,
       strategy: stitchingStrategyFromConfig(config),
+      writeSearchDocuments: SearchDocuments.isEnabled(config),
     });
   }
 
@@ -65,8 +68,10 @@ export class DefaultStitcher {
     logger: LoggerService;
     metrics: MetricsService;
     strategy: StitchingStrategy;
+    writeSearchDocuments?: boolean;
   }) {
     this.knex = options.knex;
+    this.writeSearchDocuments = options.writeSearchDocuments ?? false;
     this.logger = options.logger;
     this.strategy = options.strategy;
     this.tracker = progressTracker(
@@ -143,6 +148,7 @@ export class DefaultStitcher {
         entityRef: options.entityRef,
         stitchTicket: options.stitchTicket,
         stitchLeaseExpiresAt: options.stitchLeaseExpiresAt,
+        writeSearchDocuments: this.writeSearchDocuments,
       });
       track.markComplete(result);
     } catch (error) {

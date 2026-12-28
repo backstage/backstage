@@ -495,7 +495,7 @@ differences are run-to-run variation.
 On PostgreSQL, a long `$in` list on a field other than `kind`,
 `metadata.namespace`, `spec.type` and `spec.lifecycle` can be matched as a set
 of entity IDs computed once per query, instead of a per-row `= ANY(array)`
-probe. The rule, from `src/service/request/longInLists.ts`:
+probe. The rule, from `src/service/query/rules/longInLists.ts`:
 
 - A list that is a direct condition of the filter, reached from the root
   through `$all` only, is a set from 10 values. It is an IN set when a
@@ -899,3 +899,138 @@ The earlier candidate-ID `UNION` took about 0.7 ms and 0.4 ms, and its
 61-match prefix took 353 ms versus 357 ms for base. Those timings are from
 a separate run, not measurements of the wrapped query; the comparison
 above verifies the wrapper itself.
+
+## Document query engine (2026-12-02)
+
+`catalog.experimental.documentQueries`, scenario 25. Off is the same SQL as
+master.
+
+### Setup
+
+- Writable clone of the beta catalog: PostgreSQL 18.6, 778,518 entities.
+  Compare ratios and plan shapes rather than absolute timings.
+- `search_documents` filled by the background task: 25 min from empty, with a
+  batch query that joined both whole tables per batch. With the windowed scan,
+  97,473 missing and 48,869 stale documents were rewritten in 92 s
+  (1,585 per second). The table is 1.8 GB including indexes, of which the GIN
+  index is 277 MB.
+- A pass of the background task that finds nothing to write takes about 10 s,
+  after which the task waits ten minutes. The readiness check takes 0.5 s and
+  runs until the table is ready, at most once a minute.
+- Off and on in the same process, case by case: `EXPLAIN (ANALYZE)` medians of
+  three after a warm-up for scenarios 1-21, wall-clock medians of three for
+  long lists. All 89 parity cases and 44 pathological cases returned the same
+  entities, totals and facets in both modes, including walks of 30 pages. With
+  six entities missing their `kind` or `metadata.name` row, no query failed or
+  returned duplicates, and totals were never further off than off.
+
+### Faster
+
+| Query                                                           |        off |         on |
+| --------------------------------------------------------------- | ---------: | ---------: |
+| 12 ordered selective OR                                         |      2.0 s |     133 ms |
+| 12 with permissions, 3-40 claims                                |      2.6 s |  78-139 ms |
+| 13 deep dataset ID                                              |     490 ms |      69 ms |
+| 14 deep dataset name                                            |      1.3 s |     119 ms |
+| 14 with permissions, 3-40 claims                                | 8.6-12.0 s | 228-346 ms |
+| Selective `$any` of 500 values                                  |      6.0 s |      14 ms |
+| `metadata.namespace` `$in`                                      |      1.5 s |     143 ms |
+| `$not` namespace                                                |      5.9 s |      1.2 s |
+| 500 `relations.ownedBy` values under permissions, 40-120 claims |    26-28 s |  0.5-1.1 s |
+| Owned page, 40 claims                                           |      1.8 s |     595 ms |
+
+### Same
+
+Facets and counts with permissions (scenarios 15-18), scenario 19, scenario
+21, and filters on `kind` and `spec.type` alone are within noise in both
+modes, since their plans are bounded by the same `search` probes.
+
+### Slower
+
+| Query                                                   |    off |         on |
+| ------------------------------------------------------- | -----: | ---------: |
+| `$exists: false` on a common key                        | 495 ms |      1.1 s |
+| 1,000 owners of 361k entities, sorted by name, limit 20 | 800 ms |      1.8 s |
+| 1,000 owners of few entities, sorted by name, limit 20  | 190 ms | 240-290 ms |
+| `kind = component` count with a sort field              |  43 ms |     100 ms |
+
+For the long lists, master's set of matching entities is joined to the
+`metadata.name` rows of `search` read in name order, so its sort after
+matching gets presorted input. The engine reads `search_documents` in
+physical order and sorts the matches for real, about 0.8 s for 361k entities.
+
+### Cold selectivity cache (2026-12-27)
+
+This is a separate PostgreSQL 18 synthetic comparison, not a rerun of the
+778k-entity battery above. 12,000 components share 1,000 owners, distributed
+by `(137 * i) % 1000` across name order. Pages include totals and 20 entities
+ordered by name. Facets count `spec.type`. Times are median milliseconds over
+seven runs after warm-up. Cold uses a fresh selectivity cache, not cold database
+buffers. Both runs start with all documents ready.
+
+| Query                         | Before cold / warm | After cold / warm | Search only (after) |
+| ----------------------------- | -----------------: | ----------------: | ------------------: |
+| `$any`, 51 owners, facets     |        9.59 / 7.50 |       7.60 / 7.73 |                8.07 |
+| `$any`, 51 owners, page       |      15.05 / 13.15 |       7.47 / 6.31 |                5.86 |
+| `$contains`, 200 owners, page |      34.82 / 32.70 |     45.68 / 43.56 |               26.35 |
+| Flattened `$in`, same page    |      35.68 / 34.50 |     45.56 / 43.80 |               26.84 |
+
+The 51-way facet went from 51 count probes to none. The page used 16 instead
+of 51 and walked the name index instead of fetching IDs first. Both 200-owner
+forms returned 2,400 matches and emitted identical SQL. Their second phase
+scanned the document table and sorted a hash join. Timings varied across
+runs, but the existing search engine was faster on this fixture. Neither
+engine spilled to disk in these cases.
+
+### Sparse wide disjunctions (2026-12-28)
+
+On the PostgreSQL 17 clone below, request 20 entities by ascending name with
+`totalItems: 'exclude'` and a `$any` of `relations.ownedBy` equalities. Misses
+use distinct absent owners; hits use the least frequent group owners, breaking
+ties by value. These are single client wall times in milliseconds, not the
+historical 500-value measurement above. Cold means the first request with an
+empty selectivity cache. Warm is the request after all conditions have been
+probed (33rd request for 500 branches). Timeout is 30 seconds.
+
+| Branches | Result | Before cold | After cold | After warm |
+| -------: | ------ | ----------: | ---------: | ---------: |
+|       17 | Miss   |      19,243 |         96 |        216 |
+|       17 | Hit    |      19,287 |        131 |        209 |
+|      100 | Miss   |     Timeout |        122 |        234 |
+|      100 | Hit    |       6,119 |        122 |        218 |
+|      500 | Miss   |     Timeout |        271 |        362 |
+|      500 | Hit    |      12,925 |        221 |        485 |
+
+The cold page now matches a union of search IDs before sorting instead of
+walking names and checking every document. Fresh counts no longer consume the
+16-probe budget. Once all counts are available these sparse queries switch to
+two phases in one read-only transaction, with extra round trips and a second
+filter check. The warm path was slower here, but no request in the 500-branch
+runs exceeded 500 ms.
+
+### Broad owner lists with permissions (2026-12-28)
+
+PostgreSQL 17 clone with 653,371 published entities. All three tables were
+vacuumed and analyzed, with all heap pages marked all-visible. Median catalog
+call in milliseconds over three warm runs, ordered by name, limit 20 with
+totals unless noted. The simulated permission filter uses 40 claims. The two
+document columns compare the previous plan with set filtering and fetching
+entity payloads after the limit. Timed out statements exceeded 30 seconds.
+
+| Owners or scenario              | Search | Documents before | Documents after |
+| ------------------------------- | -----: | ---------------: | --------------: |
+| 50 largest groups               |    840 |              615 |             594 |
+| 51 largest groups               |    778 |          Timeout |             725 |
+| 500 largest groups              |    927 |          Timeout |             952 |
+| 500 mixed groups                |    803 |           29,885 |             715 |
+| 500 groups, 29,256 matches      |    511 |           10,181 |             495 |
+| Deep page without totals        |    387 |            6,343 |             542 |
+| Empty intersection              | 13,439 |            5,878 |             444 |
+| 100 mixed groups, 1,028 matches |    228 |              538 |             579 |
+
+At 51 groups the old plan switched from walking the name index to sorting
+all matches with per-document permission checks. The new plan matched
+157,239 IDs using sets and an index-only scan of `search_documents_name_idx`.
+Only 21 rows reached the join to `final_entities`. The 50-group and small
+result plans are unchanged. The search engine remains faster for some of
+these queries, particularly the 1,028-match case.
