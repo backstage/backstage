@@ -22,8 +22,7 @@
   ],
   "scripts": {
     "build:all": "backstage-cli repo build --all",
-    "build:api-reports": "yarn build:api-reports:only",
-    "build:api-reports:only": "LANG=en_US.UTF-8 backstage-repo-tools api-reports --sql-reports --allow-warnings 'packages/core-components,plugins/catalog,plugins/catalog-import,plugins/kubernetes' --validate-release-tags",
+    "build:api-reports": "LANG=en_US.UTF-8 backstage-repo-tools api-reports --sql-reports --allow-warnings 'packages/core-components,plugins/catalog,plugins/catalog-import,plugins/kubernetes' --validate-release-tags",
     "build:backend": "yarn workspace example-backend build",
     "build:knip-reports": "backstage-repo-tools knip-reports",
     "build:plugins-report": "node ./scripts/build-plugins-report",
@@ -62,8 +61,8 @@
     "test": "NODE_OPTIONS='--experimental-vm-modules' backstage-cli repo test",
     "test:all": "NODE_OPTIONS='--experimental-vm-modules' backstage-cli repo test --coverage",
     "test:e2e": "playwright test",
-    "tsc": "NODE_OPTIONS='--max-old-space-size=8192' tsc",
-    "tsc:full": "backstage-cli repo clean && NODE_OPTIONS='--max-old-space-size=8192' tsc --skipLibCheck false --incremental false"
+    "tsc": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc",
+    "tsc:full": "backstage-cli repo clean && cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc --skipLibCheck false --incremental false"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs}": [
