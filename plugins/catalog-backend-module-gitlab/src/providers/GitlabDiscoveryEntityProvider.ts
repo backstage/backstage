@@ -448,6 +448,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       const matchingFiles = await this.getProjectCatalogFiles(
         project,
         this.gitLabClient,
+        signal,
       );
 
       for (const catalogFile of matchingFiles) {
@@ -779,6 +780,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   private async getProjectCatalogFiles(
     project: GitLabProject,
     client: GitLabClient,
+    signal?: AbortSignal,
   ): Promise<string[]> {
     if (!this.isProjectCompliant(project)) {
       return [];
@@ -808,10 +810,12 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
           per_page: 100,
           ref: project_branch,
           recursive: true,
+          signal,
         },
       );
 
       for await (const file of projectFiles) {
+        signal?.throwIfAborted();
         if (file.type === 'blob' && this.catalogFileMatcher.match(file.path)) {
           matchingFiles.push(file.path);
         }

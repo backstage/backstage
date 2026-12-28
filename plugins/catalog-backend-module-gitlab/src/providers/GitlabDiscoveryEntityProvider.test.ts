@@ -211,6 +211,37 @@ describe('GitlabDiscoveryEntityProvider - refresh', () => {
     expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(1);
   });
 
+  it('should stop fetching repository tree pages when a scheduled scan is aborted', async () => {
+    const schedule = new PersistingTaskRunner();
+    const applyMutation = jest.fn();
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(
+      new ConfigReader(mock.config_single_integration_wildcard_entity_filename),
+      { logger, schedule },
+    )[0];
+    const controller = new AbortController();
+    const reason = new Error('Scheduled refresh timed out');
+    const listProjectTree = jest
+      .spyOn((provider as any).gitLabClient, 'listProjectTree')
+      .mockImplementation(async () => {
+        controller.abort(reason);
+        return {
+          items: [{ type: 'blob', path: 'service/catalog-info.yaml' }],
+          nextPage: 2,
+        };
+      });
+
+    await provider.connect({ applyMutation, refresh: jest.fn() });
+    await expect(schedule.getTasks()[0].fn(controller.signal)).rejects.toBe(
+      reason,
+    );
+    expect(listProjectTree).toHaveBeenCalledTimes(1);
+    expect(listProjectTree).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ signal: controller.signal }),
+    );
+    expect(applyMutation).not.toHaveBeenCalled();
+  });
+
   it('should filter found projects based on a provided project pattern', async () => {
     const config = new ConfigReader(
       mock.config_single_integration_project_pattern,
