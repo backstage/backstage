@@ -20,13 +20,14 @@ import knexFactory, { Knex } from 'knex';
 import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
 import { startPostgresContainer, PostgresEngine } from './postgres';
 import { Engine, TestDatabaseId, allDatabases } from './types';
-import { findUnprivilegedUser } from './unprivilegedUser';
+import { findUnprivilegedUser } from '@internal/embedded-postgres';
 
 jest.mock('node:child_process', () => {
   const actual = jest.requireActual('node:child_process');
   return { ...actual, spawn: jest.fn(actual.spawn) };
 });
-jest.mock('./unprivilegedUser', () => ({
+jest.mock('@internal/embedded-postgres', () => ({
+  ...jest.requireActual('@internal/embedded-postgres'),
   findUnprivilegedUser: jest.fn(),
 }));
 
