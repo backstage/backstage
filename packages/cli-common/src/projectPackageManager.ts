@@ -131,28 +131,33 @@ export function detectProjectPackageManager(
 }
 
 /**
- * The workspace that a project directory is the root of.
+ * The workspace that a project directory is the root of. The `type` says
+ * where the workspace declares its packages: `pnpm` for the `packages` field
+ * of a `pnpm-workspace.yaml` file, and `workspaces` for the `workspaces` field
+ * of the `package.json` file. A `pnpm-workspace.yaml` file that can't be parsed
+ * has a `parseError` instead of `patterns`.
  *
  * @alpha
  */
-export type ProjectWorkspace = {
-  /**
-   * Where the workspace declares its packages: `pnpm` for the `packages`
-   * field of a `pnpm-workspace.yaml` file, and `workspaces` for the
-   * `workspaces` field of the `package.json` file.
-   */
-  type: 'pnpm' | 'workspaces';
-
-  /**
-   * The patterns that select the packages of the workspace. Undefined when
-   * the declaration holds no list of patterns, which includes a
-   * `pnpm-workspace.yaml` file that can't be parsed.
-   */
-  patterns?: string[];
-
-  /** The error from a `pnpm-workspace.yaml` file that can't be parsed. */
-  parseError?: unknown;
-};
+export type ProjectWorkspace =
+  | {
+      type: 'pnpm';
+      /** The patterns that select the packages of the workspace. */
+      patterns: string[];
+    }
+  | {
+      type: 'pnpm';
+      /** The error from parsing the `pnpm-workspace.yaml` file. */
+      parseError: unknown;
+    }
+  | {
+      type: 'workspaces';
+      /**
+       * The patterns that select the packages of the workspace, or undefined
+       * when the field holds no list of patterns.
+       */
+      patterns?: string[];
+    };
 
 /**
  * Decides which kind of workspace a project directory is the root of, if any,

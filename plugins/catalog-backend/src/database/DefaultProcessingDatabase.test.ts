@@ -1213,6 +1213,27 @@ describe.each(databases.eachSupportedId())(
           db.listParents(tx, { entityRefs: ['location:default/root-2'] }),
         );
         expect(result3.entityRefs).toEqual([]);
+        expect(result3.unreferencedRefs.size).toBe(0);
+      });
+
+      it('distinguishes retained orphans from missing entities', async () => {
+        const { knex, db } = await createDatabase();
+        const orphan = 'component:default/orphan';
+        const missing = 'component:default/missing';
+        await insertRefreshStateRow(knex, makeEntity(orphan));
+
+        const { unreferencedRefs } = await db.transaction(tx =>
+          db.listParents(tx, { entityRefs: [orphan, missing, orphan] }),
+        );
+        expect(unreferencedRefs).toEqual(new Set([orphan, missing]));
+        await expect(db.hasMissingEntities(unreferencedRefs)).resolves.toBe(
+          true,
+        );
+
+        await insertRefreshStateRow(knex, makeEntity(missing));
+        await expect(db.hasMissingEntities(unreferencedRefs)).resolves.toBe(
+          false,
+        );
       });
     });
   },

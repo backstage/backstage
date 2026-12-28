@@ -1,5 +1,14 @@
 # @backstage/plugin-search-backend-module-catalog
 
+## 0.3.23-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+  - @backstage/plugin-search-backend-node@1.4.12-next.0
+
 ## 0.3.22
 
 ### Patch Changes

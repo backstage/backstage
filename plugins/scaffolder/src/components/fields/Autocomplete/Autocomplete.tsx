@@ -36,8 +36,6 @@ export type AutocompleteProps = Extract<
 /**
  * Thin wrapper around the BUI `Combobox` that adds an `isLoading` indicator and
  * defaults to free-form text entry with focus-triggered menu.
- *
- * @public
  */
 export const Autocomplete = forwardRef<HTMLDivElement, AutocompleteProps>(
   ({ isLoading, options, ...rest }, ref) => {

@@ -220,30 +220,31 @@ export const SelectFilter = (props: SearchFilterComponentProps) => {
 /**
  * @public
  */
-const SearchFilter = (props: SearchFilterWrapperProps) => {
-  const { component: Element, ...elementProps } = props;
-  return <Element {...elementProps} />;
-};
-
-SearchFilter.Checkbox = (
-  props: Omit<SearchFilterWrapperProps, 'component'> &
-    SearchFilterComponentProps,
-) => <SearchFilter {...props} component={CheckboxFilter} />;
-
-SearchFilter.Select = (
-  props: Omit<SearchFilterWrapperProps, 'component'> &
-    SearchFilterComponentProps,
-) => <SearchFilter {...props} component={SelectFilter} />;
-
-/**
- * A control surface for a given filter field name, rendered as an autocomplete
- * textfield. A hard-coded list of values may be provided, or an async function
- * which returns values may be provided instead.
- *
- * @public
- */
-SearchFilter.Autocomplete = (props: SearchAutocompleteFilterProps) => (
-  <SearchFilter {...props} component={AutocompleteFilter} />
+const SearchFilter = Object.assign(
+  (props: SearchFilterWrapperProps) => {
+    const { component: Element, ...elementProps } = props;
+    return <Element {...elementProps} />;
+  },
+  {
+    Checkbox: (
+      props: Omit<SearchFilterWrapperProps, 'component'> &
+        SearchFilterComponentProps,
+    ) => <SearchFilter {...props} component={CheckboxFilter} />,
+    Select: (
+      props: Omit<SearchFilterWrapperProps, 'component'> &
+        SearchFilterComponentProps,
+    ) => <SearchFilter {...props} component={SelectFilter} />,
+    /**
+     * A control surface for a given filter field name, rendered as an autocomplete
+     * textfield. A hard-coded list of values may be provided, or an async function
+     * which returns values may be provided instead.
+     *
+     * @public
+     */
+    Autocomplete: (props: SearchAutocompleteFilterProps) => (
+      <SearchFilter {...props} component={AutocompleteFilter} />
+    ),
+  },
 );
 
 export { SearchFilter };

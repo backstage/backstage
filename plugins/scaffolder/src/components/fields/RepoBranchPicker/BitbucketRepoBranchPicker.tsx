@@ -30,9 +30,6 @@ import type { Key } from 'react-aria-components';
 /**
  * The underlying component that is rendered in the form for the `BitbucketRepoBranchPicker`
  * field extension.
- *
- * @public
- *
  */
 export const BitbucketRepoBranchPicker = ({
   onChange,

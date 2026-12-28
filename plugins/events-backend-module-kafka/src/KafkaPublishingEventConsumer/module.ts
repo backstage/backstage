@@ -22,8 +22,6 @@ import { KafkaPublishingEventConsumer } from './KafkaPublishingEventConsumer';
 
 /**
  * Reads internal Backstage events and forwards them to Kafka topics.
- *
- * @public
  */
 export const eventsModuleKafkaPublishingEventConsumer = createBackendModule({
   pluginId: 'events',

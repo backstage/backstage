@@ -1,5 +1,12 @@
 # @backstage/cli-module-lint
 
+## 0.2.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+
 ## 0.2.0
 
 ### Minor Changes

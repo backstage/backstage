@@ -1,5 +1,14 @@
 # @backstage/plugin-events-backend-module-aws-sqs
 
+## 0.4.30-next.0
+
+### Patch Changes
+
+- 91c82e7: The AWS SQS event consumer now stops polling when the scheduler aborts the task, for example when the backend shuts down, instead of waiting for the current receive call or idle wait to finish.
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 0.4.29
 
 ### Patch Changes

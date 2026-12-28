@@ -1,5 +1,12 @@
 # @backstage/plugin-proxy-node
 
+## 0.1.23-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 0.1.22
 
 ### Patch Changes

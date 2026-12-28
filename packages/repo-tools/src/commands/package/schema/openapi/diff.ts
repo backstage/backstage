@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 import chalk from 'chalk';
-import type { ExecException } from 'node:child_process';
 import { relative as relativePath, sep, posix } from 'node:path';
-import { exec } from '../../../../lib/exec';
 import { DEFAULT_BASE_REF } from '../../../../lib/openapi/constants';
 import { getPathToCurrentOpenApiSpec } from '../../../../lib/openapi/helpers';
 import { ensureOasdiffInstalled } from '../../../util';
 import { OptionValues } from 'commander';
-import { targetPaths } from '@backstage/cli-common';
+import { SignalError, targetPaths } from '@backstage/cli-common';
+import { runOutputWithStderr } from '../../../../lib/runOutputWithStderr';
 
 async function check(opts: OptionValues) {
   await ensureOasdiffInstalled();
@@ -36,22 +35,19 @@ async function check(opts: OptionValues) {
 
   let baseRef = opts.since;
   if (!baseRef) {
-    const { stdout: branch } = await exec(
-      `git merge-base --fork-point ${DEFAULT_BASE_REF}`,
+    baseRef = await runOutputWithStderr(
+      ['git', 'merge-base', '--fork-point', DEFAULT_BASE_REF],
+      { env: { FORCE_COLOR: undefined } },
     );
-    baseRef = branch.toString().trim();
   }
 
   // Paths at a git ref are relative to the root of the repository, so they
   // get the path of the installation inside the repository in front
-  const { stdout: gitPrefix } = await exec(
-    'git',
-    ['rev-parse', '--show-prefix'],
-    { cwd: targetPaths.installationRootDir },
+  const gitPrefix = await runOutputWithStderr(
+    ['git', 'rev-parse', '--show-prefix'],
+    { cwd: targetPaths.installationRootDir, env: { FORCE_COLOR: undefined } },
   );
-  const baseSpec = `${baseRef}:${gitPrefix
-    .toString()
-    .trim()}${relativeSpecPath}`;
+  const baseSpec = `${baseRef}:${gitPrefix}${relativeSpecPath}`;
   const subcommand = opts.json ? 'changelog' : 'breaking';
   const formatArgs = opts.json ? ['--format', 'json'] : [];
   const failArgs = !opts.ignore && !opts.json ? ['--fail-on', 'ERR'] : [];
@@ -59,14 +55,22 @@ async function check(opts: OptionValues) {
   let output = '';
   let failed = false;
   try {
-    const { stdout } = await exec(
-      'oasdiff',
-      [subcommand, baseSpec, relativeSpecPath, ...formatArgs, ...failArgs],
-      { cwd: targetPaths.installationRootDir },
+    output = await runOutputWithStderr(
+      [
+        'oasdiff',
+        subcommand,
+        baseSpec,
+        relativeSpecPath,
+        ...formatArgs,
+        ...failArgs,
+      ],
+      { cwd: targetPaths.installationRootDir, env: { FORCE_COLOR: undefined } },
     );
-    output = stdout.toString();
   } catch (err) {
-    output = (err as ExecException).stdout ?? '';
+    if (err instanceof SignalError) {
+      throw err;
+    }
+    output = (err as { stdout?: string }).stdout ?? '';
     failed = true;
   }
 

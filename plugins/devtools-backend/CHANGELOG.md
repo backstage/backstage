@@ -1,5 +1,17 @@
 # @backstage/plugin-devtools-backend
 
+## 0.5.25-next.0
+
+### Patch Changes
+
+- c013c8c: The Info tab now reads `backstage.json` from the root of the Backstage installation and the lockfile from the root of the workspace, as groundwork for pnpm support. In a Yarn workspace both are the same directory, so nothing changes.
+- f963dc7: The Info tab now reads the package versions from `pnpm-lock.yaml` in pnpm projects, and lists the packages of the workspace with the versions in their `package.json` files. For a Backstage installation in a subdirectory of a pnpm workspace, the `backstage.json` version is read from the installation. The Config tab now reads the configuration schema of each workspace package from the directory of the package, so that it also hides the secrets that those packages declare in pnpm workspaces, where the packages may not be resolvable by name.
+- Updated dependencies
+  - @backstage/cli-common@0.4.1-next.0
+  - @backstage/config-loader@1.11.7-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-permission-node@0.11.8-next.0
+
 ## 0.5.24
 
 ### Patch Changes

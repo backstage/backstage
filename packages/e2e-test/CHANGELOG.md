@@ -1,5 +1,13 @@
 # e2e-test
 
+## 0.2.48-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-common@0.4.1-next.0
+  - @backstage/create-app@0.9.6-next.0
+
 ## 0.2.47
 
 ### Patch Changes

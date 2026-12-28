@@ -37,7 +37,7 @@ export const todoListPlugin = createPlugin({
  *
  * @public
  */
-export const TodoListPage = todoListPlugin.provide(
+export const TodoListPage: () => JSX.Element = todoListPlugin.provide(
   createRoutableExtension({
     name: 'TodoListPage',
     component: () =>

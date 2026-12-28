@@ -287,31 +287,37 @@ Scope: The Scaffolder frontend and backend plugins, and related tooling.
 
 ## Organization Members
 
-| Name                           | Organization              | GitHub                                                | Discord                        |
-| ------------------------------ | ------------------------- | ----------------------------------------------------- | ------------------------------ |
-| Adam Harvey                    | Okta                      | [adamdmharvey](https://github.com/adamdmharvey)       | `adamharvey_`                  |
-| Alex Crome                     |                           | [afscrome](https://github.com/afscrome)               | `afscrome`                     |
-| Andrew Thauer                  |                           | [andrewthauer](https://github.com/andrewthauer)       | `andrewthauer#3060`            |
-| Brian Fletcher                 | Roadie.io                 | [punkle](https://github.com/punkle)                   | `Brian Fletcher#7051`          |
-| Carlos Esteban Lopez Jaramillo | VMWare                    | [luchillo17](https://github.com/luchillo17)           | `luchillo17#8777`              |
-| David Tuite                    | Roadie.io                 | [dtuite](https://github.com/dtuite)                   | `David Tuite (roadie.io)#1010` |
-| Deepankumar Loganathan         |                           | [deepan10](https://github.com/deepan10)               | `deepan10`                     |
-| Elaine Mattos                  | DB Systel                 | [elaine-mattos](https://github.com/elaine-mattos)     | `elaine_mattos`                |
-| Gabriel Dugny                  | Believe                   | [GabDug](https://github.com/GabDug)                   | `GabDug`                       |
-| Heikki Hellgren                | OP Financial Group        | [drodil](https://github.com/drodil)                   | `deathammer`                   |
-| Himanshu Mishra                | Harness.io                | [OrkoHunter](https://github.com/OrkoHunter)           | `OrkoHunter#1520`              |
-| Irma Solakovic                 | Roadie.io                 | [Irma12](https://github.com/Irma12)                   | `Irma#7629`                    |
-| Jorge Lainfiesta               | Roadie.io                 | [jorgelainfiesta](https://github.com/jorgelainfiesta) | `jorgel#8733`                  |
-| Jussi Hallila                  | Roadie.io                 | [Xantier](https://github.com/Xantier)                 | `Xantier#0086`                 |
-| Kashish Mittal                 | Red Hat                   | [04kash](https://github.com/04kash)                   | `kashh._.`                     |
-| Kurt King                      | Procore                   | [kurtaking](https://github.com/kurtaking)             | `mrking2you`                   |
-| Mark Avery                     | Cvent                     | [webark](https://github.com/webark)                   | `webark#8471`                  |
-| Miklós Kiss                    | Roadie.io                 | [kissmikijr](https://github.com/kissmikijr)           | `Miklos#7416`                  |
-| Patrick Jungermann             | Bonial International GmbH | [pjungermann](https://github.com/pjungermann)         | `pjungermann#6933`             |
-| Peter Macdonald                | VodafoneZiggo             | [Parsifal-M](https://github.com/Parsifal-M)           | `parsifal`                     |
-| Phil Kuang                     | FactSet Research Systems  | [kuangp](https://github.com/kuangp)                   | `pkuang#3202`                  |
-| Sebastian Poxhofer             | N26                       | [secustor](https://github.com/secustor)               | `secustor`                     |
-| Taras Mankovski                | Frontside                 | [taras](https://github.com/taras)                     | `tarasm#1256`                  |
+| Name                           | Organization              | GitHub                                                          | Discord                        |
+| ------------------------------ | ------------------------- | --------------------------------------------------------------- | ------------------------------ |
+| Adam Harvey                    | Okta                      | [adamdmharvey](https://github.com/adamdmharvey)                 | `adamharvey_`                  |
+| Adam Kunicki                   | Airbnb                    | [kunickiaj](https://github.com/kunickiaj)                       | `ramblingpolak / adam`         |
+| Alex Crome                     |                           | [afscrome](https://github.com/afscrome)                         | `afscrome`                     |
+| Ambrish Ramachandiran          | Infosys                   | [AmbrishRamachandiran](https://github.com/AmbrishRamachandiran) | `AmbrishRamachandiran`         |
+| Andrew Thauer                  |                           | [andrewthauer](https://github.com/andrewthauer)                 | `andrewthauer#3060`            |
+| Benjamin Janssens              | DPG Media                 | [benjidotsh](https://github.com/benjidotsh)                     | `benji.sh`                     |
+| Brian Fletcher                 | Roadie.io                 | [punkle](https://github.com/punkle)                             | `Brian Fletcher#7051`          |
+| Carlos Esteban Lopez Jaramillo | VMWare                    | [luchillo17](https://github.com/luchillo17)                     | `luchillo17#8777`              |
+| Dasmat Hansda                  | Kubernetes SIGs           | [Dasmat13](https://github.com/Dasmat13)                         | `dasmathansda`                 |
+| David Tuite                    | Roadie.io                 | [dtuite](https://github.com/dtuite)                             | `David Tuite (roadie.io)#1010` |
+| Deepankumar Loganathan         |                           | [deepan10](https://github.com/deepan10)                         | `deepan10`                     |
+| Elaine Mattos                  | DB Systel                 | [elaine-mattos](https://github.com/elaine-mattos)               | `elaine_mattos`                |
+| Gabriel Dugny                  | Believe                   | [GabDug](https://github.com/GabDug)                             | `GabDug`                       |
+| Heikki Hellgren                | OP Financial Group        | [drodil](https://github.com/drodil)                             | `deathammer`                   |
+| Himanshu Mishra                | Harness.io                | [OrkoHunter](https://github.com/OrkoHunter)                     | `OrkoHunter#1520`              |
+| Irma Solakovic                 | Roadie.io                 | [Irma12](https://github.com/Irma12)                             | `Irma#7629`                    |
+| Jorge Lainfiesta               | Roadie.io                 | [jorgelainfiesta](https://github.com/jorgelainfiesta)           | `jorgel#8733`                  |
+| Jussi Hallila                  | Roadie.io                 | [Xantier](https://github.com/Xantier)                           | `Xantier#0086`                 |
+| Kashish Mittal                 | Red Hat                   | [04kash](https://github.com/04kash)                             | `kashh._.`                     |
+| Kurt King                      | Procore                   | [kurtaking](https://github.com/kurtaking)                       | `mrking2you`                   |
+| Mark Avery                     | Cvent                     | [webark](https://github.com/webark)                             | `webark#8471`                  |
+| Miklós Kiss                    | Roadie.io                 | [kissmikijr](https://github.com/kissmikijr)                     | `Miklos#7416`                  |
+| Patrick Jungermann             | Bonial International GmbH | [pjungermann](https://github.com/pjungermann)                   | `pjungermann#6933`             |
+| Peter Macdonald                | VodafoneZiggo             | [Parsifal-M](https://github.com/Parsifal-M)                     | `parsifal`                     |
+| Phil Kuang                     | FactSet Research Systems  | [kuangp](https://github.com/kuangp)                             | `pkuang#3202`                  |
+| Phred Lane                     | uStudio                   | [fearphage](https://github.com/fearphage)                       | `fearphage`                    |
+| Sebastian Danielsson           | Trafikverket              | [sebdanielsson](https://github.com/sebdanielsson)               | `sebdanielsson`                |
+| Sebastian Poxhofer             | N26                       | [secustor](https://github.com/secustor)                         | `secustor`                     |
+| Taras Mankovski                | Frontside                 | [taras](https://github.com/taras)                               | `tarasm#1256`                  |
 
 ## Emeritus Core Maintainers
 

@@ -17,7 +17,6 @@
 export { Yarn, type YarnCreateOptions } from './Yarn';
 export {
   YarnLockfile,
-  Lockfile,
   type LockfileQueryEntry,
   type LockfileDiff,
   type LockfileDiffEntry,

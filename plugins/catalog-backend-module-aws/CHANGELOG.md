@@ -1,5 +1,15 @@
 # @backstage/plugin-catalog-backend-module-aws
 
+## 0.4.32-next.0
+
+### Patch Changes
+
+- ca1c69b: The scheduled refreshes of the AWS S3 and GKE entity providers now stop when the scheduler aborts the task, for example when it times out or the backend shuts down. An aborted refresh no longer applies a partial result to the catalog.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/backend-defaults@0.20.1-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+
 ## 0.4.31
 
 ### Patch Changes

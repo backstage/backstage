@@ -30,7 +30,6 @@ export {
   Yarn,
   type YarnCreateOptions,
   YarnLockfile,
-  Lockfile,
   type LockfileQueryEntry,
   type LockfileDiff,
   type LockfileDiffEntry,
