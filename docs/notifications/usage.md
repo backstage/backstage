@@ -176,7 +176,7 @@ useEffect(() => {
 }, [lastSignal]);
 ```
 
-To send signals from a backend plugin, see [Sending Signals from the Backend](./signals.md).
+For the full flow, including publishing signals from a backend plugin, see [Sending signals from the backend](./signals.md).
 
 ## Consuming Notifications
 

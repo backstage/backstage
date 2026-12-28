@@ -1,35 +1,50 @@
 ---
 id: signals
-title: Sending Signals from the Backend
+title: Sending signals from the backend
 sidebar_label: Signals
-description: How to publish signals from backend plugins to the frontend with the signals node library
+description: How to publish signals from backend plugins and receive them in the frontend
 ---
 
-Signals let backend plugins push messages to the frontend in near real-time. The `@backstage/plugin-signals-node` package provides the `SignalsService` that backend plugins and modules use to publish these messages. The [Notifications](./index.md) plugin uses the same mechanism to announce new notifications.
+Signals let backend plugins push messages to the frontend in near real-time. The `@backstage/plugin-signals-node` package provides the `SignalsService` that backend plugins and modules use to publish these messages, and the `useSignal` hook from `@backstage/plugin-signals-react` lets frontend plugins receive them. The [Notifications](./index.md) plugin uses the same mechanism to announce new notifications.
 
-Signals are delivered over a WebSocket connection that the signals backend plugin maintains with each signed-in user's browser. The signals node library publishes to the events system, and the signals backend forwards the messages to the connected clients.
+## Signals or notifications?
+
+Signals are delivered over a WebSocket connection between the signals backend and each signed-in user's browser. Only users who are connected when a signal is published receive it. Signals are not stored, so users who are offline or open Backstage later never see them.
+
+Use signals for live updates to the UI, such as refreshing a view when a background task finishes. If users need to see the message later, or the message should appear in their notification list with read and unread state, use [notifications](./usage.md) instead. Notifications are stored, and use signals to reach connected users immediately when signals are installed.
 
 ## Installation
 
-Install the signals backend plugin to allow connections from the frontend, and add it to your backend in `packages/backend/src/index.ts`:
-
-```bash title="From your Backstage root directory"
-yarn --cwd packages/backend add @backstage/plugin-signals-backend
-```
-
-```ts title="packages/backend/src/index.ts"
-backend.add(import('@backstage/plugin-signals-backend'));
-```
+Make sure the signals backend and frontend plugins are installed in your app, as described in [Optional: Add Signals](./index.md#optional-add-signals).
 
 To publish signals from your own backend plugin or module, add `@backstage/plugin-signals-node` as a dependency of that package:
 
-```bash title="From your plugin directory"
+```bash title="From your Backstage root directory"
 yarn --cwd plugins/my-plugin-backend add @backstage/plugin-signals-node
 ```
 
+To receive signals in your own frontend plugin, add `@backstage/plugin-signals-react` as a dependency of that package:
+
+```bash title="From your Backstage root directory"
+yarn --cwd plugins/my-plugin add @backstage/plugin-signals-react
+```
+
+## Defining a shared message type
+
+Define the type of your signal messages in a common package, such as `plugins/my-plugin-common`, so that your backend and frontend plugins share the same type:
+
+```ts title="plugins/my-plugin-common/src/index.ts"
+export type MySignalType = {
+  taskId: string;
+  status: 'started' | 'finished';
+};
+```
+
+Signal messages must be JSON objects, so define the message with a `type` alias rather than an `interface`.
+
 ## Publishing signals
 
-Add `signalsServiceRef` as a dependency of your plugin or module to get access to the `SignalsService`:
+Add `signalsServiceRef` as a dependency of your plugin or module to get access to the `SignalsService`, and call `publish` when something happens that the frontend should know about. In this example, the plugin notifies the user who started a task when it finishes:
 
 ```ts title="plugins/my-plugin-backend/src/plugin.ts"
 import {
@@ -37,6 +52,8 @@ import {
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
+import { MySignalType } from '@internal/plugin-my-plugin-common';
+import Router from 'express-promise-router';
 
 export const myPlugin = createBackendPlugin({
   pluginId: 'my-plugin',
@@ -44,21 +61,39 @@ export const myPlugin = createBackendPlugin({
     env.registerInit({
       deps: {
         httpRouter: coreServices.httpRouter,
+        httpAuth: coreServices.httpAuth,
+        userInfo: coreServices.userInfo,
         signals: signalsServiceRef,
       },
-      async init({ httpRouter, signals }) {
-        httpRouter.use(
-          await createRouter({
-            signals,
-          }),
-        );
+      async init({ httpRouter, httpAuth, userInfo, signals }) {
+        const router = Router();
+
+        router.post('/tasks/:taskId/run', async (req, res) => {
+          const credentials = await httpAuth.credentials(req, {
+            allow: ['user'],
+          });
+          const { userEntityRef } = await userInfo.getUserInfo(credentials);
+          const { taskId } = req.params;
+
+          res.status(202).end();
+
+          // ... run the task ...
+
+          await signals.publish<MySignalType>({
+            recipients: { type: 'user', entityRef: userEntityRef },
+            channel: 'my-plugin',
+            message: { taskId, status: 'finished' },
+          });
+        });
+
+        httpRouter.use(router);
       },
     });
   },
 });
 ```
 
-The service has a single method, `publish`, which takes the following fields:
+`publish` takes the following fields:
 
 | Field        | Description                                                                                                                                                            |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -66,62 +101,41 @@ The service has a single method, `publish`, which takes the following fields:
 | `channel`    | The name of the channel that subscribers listen to. Use a name that is unique to your plugin.                                                                          |
 | `message`    | A JSON object with the payload of the signal.                                                                                                                          |
 
-For example, to send a message to every subscriber:
+To send a signal to every connected user, use a broadcast recipient:
 
 ```ts
-await signals.publish({
+await signals.publish<MySignalType>({
   recipients: { type: 'broadcast' },
   channel: 'my-plugin',
-  message: {
-    message: 'hello world',
-  },
+  message: { taskId: 'task-1', status: 'started' },
 });
 ```
-
-To send a message to a single user:
-
-```ts
-await signals.publish({
-  recipients: { type: 'user', entityRef: 'user:default/user1' },
-  channel: 'my-plugin',
-  message: {
-    message: 'hello user1',
-  },
-});
-```
-
-`publish` accepts a type parameter for the message, which lets you share the message type between your backend and frontend packages.
 
 ## Receiving signals in the frontend
 
-To receive signals in a frontend plugin, subscribe to the same channel with the `useSignal` hook from `@backstage/plugin-signals-react`. See [Using signals in your own plugin](./usage.md#using-signals-in-your-own-plugin) for an example.
+In your frontend plugin, subscribe to the same channel with the `useSignal` hook, using the shared message type:
 
-## Using the events service directly
+```tsx title="plugins/my-plugin/src/components/TaskStatus.tsx"
+import { useEffect } from 'react';
+import { useSignal } from '@backstage/plugin-signals-react';
+import { MySignalType } from '@internal/plugin-my-plugin-common';
 
-Signals are published to the `signals` topic of the events system, so you can also publish them with the `EventsService` from `@backstage/plugin-events-node`. Inject it into your plugin or module with `eventsServiceRef`, in the same way as `signalsServiceRef` above:
+export const TaskStatus = () => {
+  const { lastSignal, isSignalsAvailable } =
+    useSignal<MySignalType>('my-plugin');
 
-```ts
-import { eventsServiceRef } from '@backstage/plugin-events-node';
+  useEffect(() => {
+    if (lastSignal?.status === 'finished') {
+      // Refresh the data for lastSignal.taskId
+    }
+  }, [lastSignal]);
 
-// In the deps of registerInit:
-deps: {
-  events: eventsServiceRef,
-},
+  // ...
+};
 ```
 
-The payload must have the same shape as the one passed to `publish`:
+`lastSignal` holds the most recent message received on the channel, or `null` if no message has arrived yet. `isSignalsAvailable` is `false` when the signals plugin is not installed in the app, so you can fall back to polling in that case.
 
-```ts
-await events.publish({
-  topic: 'signals',
-  eventPayload: {
-    recipients: { type: 'user', entityRef: 'user:default/user1' },
-    channel: 'my-plugin',
-    message: {
-      message: 'hello world',
-    },
-  },
-});
-```
+## Using the events service
 
-Prefer `SignalsService` where possible, because its types check the payload at compile time.
+Signals are published to the `signals` topic of the events system. Code that already uses the `EventsService` from `@backstage/plugin-events-node` can publish to that topic with the same payload shape as `publish`, but in most cases you should use `SignalsService`, which type-checks the payload.

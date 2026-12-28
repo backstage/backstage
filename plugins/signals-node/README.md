@@ -21,5 +21,5 @@ yarn --cwd plugins/my-plugin-backend add @backstage/plugin-signals-node
 
 ## Documentation
 
-See [Sending Signals from the Backend](https://backstage.io/docs/notifications/signals)
+See [Sending signals from the backend](https://backstage.io/docs/notifications/signals)
 for how to publish signals from your plugin and receive them in the frontend.
