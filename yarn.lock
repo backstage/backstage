@@ -16267,30 +16267,30 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rspack/dev-middleware@npm:^2.0.6":
-  version: 2.0.6
-  resolution: "@rspack/dev-middleware@npm:2.0.6"
+"@rspack/dev-middleware@npm:^2.0.7":
+  version: 2.0.7
+  resolution: "@rspack/dev-middleware@npm:2.0.7"
   peerDependencies:
     "@rspack/core": ^2.0.0
   peerDependenciesMeta:
     "@rspack/core":
       optional: true
-  checksum: 10/15727b27256c5f57d9addbbaead1c6e0baaa5ee8f681bada01b06c079ad2165d8ef2494e9cf8d908ebc158ebdc440124de37ab652f8506ad562db35e8d6a55f5
+  checksum: 10/37ef3b3a40a3f84f7cf427829ca554fb476178e7888bf716ad38febe624a7ab221a0dfb914a97eda678394bdd4758a000749a2643f3e7293a5872b74bb48ab20
   languageName: node
   linkType: hard
 
 "@rspack/dev-server@npm:^2.2.1":
-  version: 2.2.3
-  resolution: "@rspack/dev-server@npm:2.2.3"
+  version: 2.2.5
+  resolution: "@rspack/dev-server@npm:2.2.5"
   dependencies:
-    "@rspack/dev-middleware": "npm:^2.0.6"
+    "@rspack/dev-middleware": "npm:^2.0.7"
   peerDependencies:
     "@rspack/core": ^2.0.0
     selfsigned: ^5.0.0
   peerDependenciesMeta:
     selfsigned:
       optional: true
-  checksum: 10/ef18fcff4496c373c038744a22b8901493921f2fea490972c128b3739a7c171330e5bbcf318a7241feffa5aa994fbbc3c274683c8cbf0eaeca8a14ab7428fcbf
+  checksum: 10/ca8eebf59cb28119aedbbc55d47f07b13c55ce1b6d4dd9583b048d5bef66c3d11e2c6eb2255473e5f298d13122f0efdcce3c211a12ea97cdf4af61758b87fe47
   languageName: node
   linkType: hard
 
