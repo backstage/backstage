@@ -1372,7 +1372,14 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     ]);
   });
 
-  it('should match wildcard entity filenames on push events', async () => {
+  it('should process matching glob additions and removals without scanning the tree', async () => {
+    const listTree = jest.fn(() => HttpResponse.json([]));
+    server.use(
+      http.get(
+        'https://example.com/api/v4/projects/1/repository/tree',
+        listTree,
+      ),
+    );
     const config = new ConfigReader(
       mock.config_single_integration_wildcard_entity_filename,
     );
@@ -1405,6 +1412,56 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
       ]),
       removed: [],
     });
+
+    await events.publish(mock.push_remove_event);
+
+    expect(entityProviderConnection.applyMutation).toHaveBeenLastCalledWith({
+      type: 'delta',
+      added: [],
+      removed: mock.expected_removed_location_entities,
+    });
+    expect(listTree).not.toHaveBeenCalled();
+  });
+
+  it('should ignore matching glob pushes from excluded projects without scanning the tree', async () => {
+    const config = ConfigReader.fromConfigs([
+      {
+        context: 'base config',
+        data: mock.config_single_integration_wildcard_entity_filename,
+      },
+      {
+        context: 'excluded project',
+        data: {
+          catalog: {
+            providers: {
+              gitlab: { 'test-id': { excludeRepos: ['group1/test-repo1'] } },
+            },
+          },
+        },
+      },
+    ]);
+    const listTree = jest.fn(() => HttpResponse.json([]));
+    server.use(
+      http.get(
+        'https://example.com/api/v4/projects/1/repository/tree',
+        listTree,
+      ),
+    );
+    const events = DefaultEventsService.create({ logger });
+    const applyMutation = jest.fn();
+    const refresh = jest.fn();
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+      logger,
+      schedule: new PersistingTaskRunner(),
+      events,
+    })[0];
+
+    await provider.connect({ applyMutation, refresh });
+    await events.publish(mock.push_add_event);
+
+    expect(listTree).not.toHaveBeenCalled();
+    expect(applyMutation).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('should ignore projects when none of the groups regex patterns match', async () => {

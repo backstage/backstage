@@ -553,12 +553,13 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       return;
     }
 
-    const projectCatalogFiles = await this.getProjectCatalogFiles(
-      project,
-      this.gitLabClient,
-    );
-
-    if (projectCatalogFiles.length === 0) {
+    // The changed paths already matched the glob. A tree scan would also miss
+    // a removal when the push deleted the project's last matching file.
+    const shouldProcess = this.catalogFileMatcher.hasMagic()
+      ? this.isProjectCompliant(project)
+      : (await this.getProjectCatalogFiles(project, this.gitLabClient)).length >
+        0;
+    if (!shouldProcess) {
       this.logger.debug(`Skipping event ${event.project.path_with_namespace}`);
       return;
     }
