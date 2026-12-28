@@ -131,6 +131,8 @@ describe('CLI help discovery', () => {
 
   it('matches binary help for nested commands and package-specific variants', async () => {
     const cliNode = JSON.stringify(require.resolve('@backstage/cli-node'));
+    process.env.LANG = 'fr_FR.UTF-8';
+    process.env.LC_ALL = 'de_DE.UTF-8';
     const transform = JSON.stringify(
       require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
     );
@@ -149,7 +151,9 @@ describe('CLI help discovery', () => {
                   console.log('Usage: ' + info.usage + ' detail');
                 } else {
                   console.log('Usage: ' + info.usage);
-                  console.log('Commands:');
+                  const { LANG, LC_ALL } = process.env;
+                  const english = LANG.startsWith('en') && LC_ALL.startsWith('en');
+                  console.log(english ? 'Commands:' : 'Befehle:');
                   console.log('  detail  Show details');
                 }
                 process.exit(0);
@@ -202,6 +206,9 @@ describe('CLI help discovery', () => {
       'example repo check',
       'example repo check detail',
     ]);
+
+    expect(process.env.LANG).toBe('fr_FR.UTF-8');
+    expect(process.env.LC_ALL).toBe('de_DE.UTF-8');
 
     process.env.BACKSTAGE_CLI_REPORTS_GENERIC = '1';
     expect((await collectModulePages(input)).size).toBe(0);

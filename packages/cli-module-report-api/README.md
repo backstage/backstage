@@ -18,6 +18,8 @@ each migration target in a separate database.
 ## CLI reports
 
 CLI reports discover commands and options recursively through `--help`.
+The reporter requests English help output so it can recognize section headings
+regardless of your shell locale.
 For packages with the `cli-module` role and a single string `bin`, the reporter
 loads the default export and runs `--help` on a shared worker thread.
 Other CLIs and modules that fail to load use the package binary.

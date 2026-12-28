@@ -20,6 +20,7 @@ import { Writable } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
 import { resolve } from 'node:path';
 import { runCli } from '@backstage/cli-node';
+import { cliHelpEnv } from '../util';
 import { exploreCliHelpPages } from './exploreCliHelpPages';
 import type { CliHelpPage } from './types';
 
@@ -36,7 +37,6 @@ export async function collectModulePages(
   if (!modules.length || process.env.BACKSTAGE_CLI_REPORTS_GENERIC) {
     return new Map();
   }
-  const { FORCE_COLOR: _, ...env } = process.env;
   const worker = new Worker(__filename, {
     // The published worker is plain CommonJS. Preloading the TypeScript
     // transform there would turn cli-node's optional SWC peer into a requirement.
@@ -44,7 +44,7 @@ export async function collectModulePages(
       ? ['-r', require.resolve('@backstage/cli-node/config/nodeTransform.cjs')]
       : [],
     workerData: { ...protocol, modules },
-    env: { ...env, NO_COLOR: '1' },
+    env: cliHelpEnv(),
   });
   const result: ModulePages = new Map();
   await new Promise<void>(finish => {

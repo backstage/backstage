@@ -112,7 +112,9 @@ export async function exploreCliHelpPages(
 
   await exploreHelpPage();
 
-  helpPages.sort((a, b) => a.path.join(' ').localeCompare(b.path.join(' ')));
+  helpPages.sort((a, b) =>
+    a.path.join(' ').localeCompare(b.path.join(' '), 'en'),
+  );
 
   return helpPages;
 }
