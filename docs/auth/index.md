@@ -233,12 +233,20 @@ export default createApp({
 
 Some auth providers are so-called "proxy" providers, meaning they're meant to be used behind an authentication proxy. Examples of these are [Amazon Application Load Balancer](https://github.com/backstage/backstage/blob/master/contrib/docs/tutorials/aws-alb-aad-oidc-auth.md), [Azure EasyAuth](./microsoft/azure-easyauth.md), [Cloudflare Access](./cloudflare/provider.md), [Google Identity-Aware Proxy](./google/gcp-iap-auth.md) and [OAuth2 Proxy](./oauth2-proxy/provider.md).
 
-When using a proxy provider, you'll end up wanting to use a different sign-in page, as there is no need for further user interaction once you've signed in towards the proxy. All the sign-in page needs to do is call the `/refresh` endpoint of the auth providers to get the existing session, which is exactly what the `ProxiedSignInPage` does. The only thing you need to do to configure the `ProxiedSignInPage` is to pass the ID of the provider like this:
+After the proxy signs in the user, `ProxiedSignInPage` calls the provider's `/refresh` endpoint to retrieve the existing session without prompting the user again.
+
+Add `@backstage/plugin-auth-react` to your app package.
+
+```sh
+yarn --cwd packages/app add @backstage/plugin-auth-react
+```
+
+Pass the ID of the proxy provider configured in your auth backend to `ProxiedSignInPage`.
 
 ```tsx title="packages/app/src/App.tsx"
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
 import { createFrontendModule } from '@backstage/frontend-plugin-api';
-import { ProxiedSignInPage } from '@backstage/core-components';
+import { ProxiedSignInPage } from '@backstage/plugin-auth-react';
 
 const signInPage = SignInPageBlueprint.make({
   params: {
@@ -290,18 +298,20 @@ Headers can also be returned in an async manner:
 A downside of this method is that it can be cumbersome to set up for local development. As a workaround for this, it's possible to dynamically select the sign-in page based on what environment the app is running in and then use a different sign-in method for local development, if one is needed at all. Depending on the exact setup, one might choose to select the sign-in method based on the `process.env.NODE_ENV` environment variable, by checking the `hostname` of the current location, or by accessing the configuration API to read a configuration value. For example:
 
 ```tsx title="packages/app/src/App.tsx"
-import { configApiRef, useApi } from '@backstage/core-plugin-api';
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { ProxiedSignInPage, SignInPage } from '@backstage/core-components';
+import { ProxiedSignInPage } from '@backstage/plugin-auth-react';
+import { SignInPage } from '@backstage/core-components';
 import {
+  coreApis,
   createFrontendModule,
   googleAuthApiRef,
+  useApi,
 } from '@backstage/frontend-plugin-api';
 
 const signInPage = SignInPageBlueprint.make({
   params: {
     loader: async () => props => {
-      const configApi = useApi(configApiRef);
+      const configApi = useApi(coreApis.config);
       if (configApi.getString('auth.environment') === 'development') {
         return (
           <SignInPage

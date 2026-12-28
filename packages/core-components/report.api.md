@@ -989,12 +989,12 @@ export function Progress(
   props: PropsWithChildren<LinearProgressProps>,
 ): JSX_2.Element;
 
-// @public
+// @public @deprecated
 export const ProxiedSignInPage: (
   props: ProxiedSignInPageProps,
 ) => JSX_2.Element | null;
 
-// @public
+// @public @deprecated
 export type ProxiedSignInPageProps = SignInPageProps & {
   provider: string;
   headers?: HeadersInit | (() => HeadersInit) | (() => Promise<HeadersInit>);
