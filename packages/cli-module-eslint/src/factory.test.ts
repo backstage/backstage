@@ -184,6 +184,7 @@ describe('factory', () => {
         'export const same = isEqual(1, 1);',
         '',
       ].join('\n'),
+      'src/dynamic.ts': "export const load = () => import('lodash/isEqual');\n",
       'src/allowed.ts': [
         "import lodash from 'lodash';",
         "import isEqual from 'lodash/isEqual.js';",
@@ -192,11 +193,13 @@ describe('factory', () => {
         '',
         'export type Debounce = typeof debounce | DebouncedFunc<() => void>;',
         'export const same = isEqual(1, 1) && lodash.isEqual(1, 1);',
+        "export const load = () => import('lodash/isEqual.js');",
         '',
       ].join('\n'),
     });
 
     expect(lint()).toEqual([
+      'src/dynamic.ts: no-restricted-syntax',
       'src/named.ts: no-restricted-syntax',
       'src/subpath.ts: no-restricted-syntax',
       'src/subpath.ts: no-restricted-syntax',
