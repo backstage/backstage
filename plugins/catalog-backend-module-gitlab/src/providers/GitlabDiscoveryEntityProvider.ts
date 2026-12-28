@@ -662,7 +662,8 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       !file ||
       file.startsWith('/') ||
       file.includes('\\') ||
-      /[%?#]/.test(file) ||
+      // Glob URLs encode these characters. Exact-file URLs still use raw paths.
+      (!this.catalogFileMatcher.hasMagic() && /[%?#]/.test(file)) ||
       // eslint-disable-next-line no-control-regex
       /[\x00-\x1f\u007f]/.test(file)
     ) {

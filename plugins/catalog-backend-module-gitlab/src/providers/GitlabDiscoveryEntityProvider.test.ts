@@ -993,11 +993,19 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
   });
 
   const pathCases = [
-    ['team one/catalog-info.yaml', 'team one/catalog-info.yaml'],
-    ['team one/catalog-info.y?(a)ml', 'team%20one/catalog-info.yaml'],
+    [
+      'team one/catalog-info.yaml',
+      'team one/catalog-info.yaml',
+      'team one/catalog-info.yaml',
+    ],
+    [
+      '*/*/catalog-info.yaml',
+      'team#1/100% ready?/catalog-info.yaml',
+      'team%231/100%25%20ready%3F/catalog-info.yaml',
+    ],
   ];
 
-  it.each(pathCases)('uses push URLs for %s', async (pattern, targetPath) => {
+  it.each(pathCases)('uses push URLs for %s', async (pattern, file, target) => {
     const config = new ConfigReader({
       ...mock.config_single_integration,
       catalog: {
@@ -1016,16 +1024,6 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
       http.head(
         'https://example.com/api/v4/projects/1/repository/files/team%20one%2Fcatalog-info.yaml',
         () => new HttpResponse(null, { status: 200 }),
-      ),
-      http.get('https://example.com/api/v4/projects/1/repository/tree', () =>
-        HttpResponse.json([
-          {
-            id: '1',
-            name: 'catalog-info.yaml',
-            path: 'team one/catalog-info.yaml',
-            type: 'blob',
-          },
-        ]),
       ),
     );
     const schedule = new PersistingTaskRunner();
@@ -1057,15 +1055,8 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
         commits: [
           {
             ...commit,
-            added: [
-              'team one/catalog-info.yaml',
-              'catalog-info.yaml',
-              'services/a/team one/catalog-info.yaml',
-            ],
-            modified: [
-              'team one/catalog-info.yaml',
-              'services/a/team one/catalog-info.yaml',
-            ],
+            added: [file, 'catalog-info.yaml', `services/a/${file}`],
+            modified: [file, `services/a/${file}`],
             removed: [],
           },
         ],
@@ -1078,12 +1069,12 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     expect(mutation.removed).toEqual([]);
     expect(mutation.added).toHaveLength(1);
     expect(mutation.added[0].entity.spec.target).toBe(
-      `${url}/-/blob/main/${targetPath}`,
+      `${url}/-/blob/main/${target}`,
     );
     expect(entityProviderConnection.refresh).toHaveBeenCalledWith({
       keys: [
-        `url:${url}/-/tree/main/${targetPath}`,
-        `url:${url}/-/blob/main/${targetPath}`,
+        `url:${url}/-/tree/main/${target}`,
+        `url:${url}/-/blob/main/${target}`,
       ],
     });
   });

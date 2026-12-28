@@ -290,8 +290,9 @@ as skipped projects instead.
 When [events support](#events-support) is configured, the glob pattern is also
 matched against the full paths of files added, modified, or removed in push events.
 Matching changes update the catalog without a repository tree scan, including
-when a push removes the last matching file. Keep scheduled refreshes enabled to
-periodically reconcile the complete catalog state.
+when a push removes the last matching file. Matching paths can contain `%`, `?`,
+or `#`. Keep scheduled refreshes enabled to periodically reconcile the complete
+catalog state.
 
 ## Alternative processor
 
