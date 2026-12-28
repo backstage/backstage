@@ -1587,8 +1587,8 @@ __metadata:
   linkType: hard
 
 "@uiw/codemirror-themes@npm:^4.23.7":
-  version: 4.25.14
-  resolution: "@uiw/codemirror-themes@npm:4.25.14"
+  version: 4.25.16
+  resolution: "@uiw/codemirror-themes@npm:4.25.16"
   dependencies:
     "@codemirror/language": "npm:^6.0.0"
     "@codemirror/state": "npm:^6.0.0"
@@ -1597,7 +1597,7 @@ __metadata:
     "@codemirror/language": ">=6.0.0"
     "@codemirror/state": ">=6.0.0"
     "@codemirror/view": ">=6.0.0"
-  checksum: 10/3e029b6e37b91d77ab3e3377c979632303668e4094e05f7816d66e55506040ed5bd33abc7e203ae52c40270ded3133efd83a81cafaeedff7039188323e4045c6
+  checksum: 10/5f74fc4ca38fcf62451d8abf4056c03b2c5aaea28b5c196efa5e8947ccafffd80c729cea55bf971dd8fcf6bc60767fb76596f28baa8383908ebf59169a7e701a
   languageName: node
   linkType: hard
 
