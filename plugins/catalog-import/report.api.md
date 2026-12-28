@@ -500,7 +500,7 @@ type FormData = {
   useCodeowners: boolean;
 };
 
-// Warning: missing export
+// Not exported
 type RecursivePartial<T> = {
   [P in keyof T]?: T[P] extends (infer U)[]
     ? RecursivePartial<U>[]
@@ -509,18 +509,18 @@ type RecursivePartial<T> = {
     : T[P];
 };
 
-// Warning: missing export
+// Not exported
 type StepperApis = {
   catalogImportApi: CatalogImportApi;
 };
 
-// Warning: missing export
+// Not exported
 type StepConfiguration = {
   stepLabel: import('react').ReactElement;
   content: import('react').ReactElement;
 };
 
-// Warning: missing export
+// Not exported
 type onAnalysisFn = (
   flow: ImportFlows,
   url: string,
@@ -530,7 +530,7 @@ type onAnalysisFn = (
   },
 ) => void;
 
-// Warning: missing export
+// Not exported
 type onPrepareFn = (
   result: PrepareResult,
   opts?: {
@@ -538,10 +538,10 @@ type onPrepareFn = (
   },
 ) => void;
 
-// Warning: missing export
+// Not exported
 type onReviewFn = (result: ReviewResult) => void;
 
-// Warning: missing export
+// Not exported
 type ReviewResult =
   | {
       type: 'locations';

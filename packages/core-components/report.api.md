@@ -1980,45 +1980,45 @@ type WarningProps = {
   children?: import('react').ReactNode;
 };
 
-// Warning: missing export
+// Not exported
 type ContentHeaderTitleProps = {
   title?: string;
   className?: string;
 };
 
-// Warning: missing export
+// Not exported
 type ContentHeaderDescriptionProps = {
   description?: string;
   className?: string;
 };
 
-// Warning: missing export
+// Not exported
 type HeaderLabelContentProps = import('react').PropsWithChildren<{
   value: import('react').ReactNode;
   className: string;
   typographyRootComponent?: keyof JSX.IntrinsicElements;
 }>;
 
-// Warning: missing export
+// Not exported
 type SidebarItemLinkProps = SidebarItemBaseProps & {
   to: string;
   onClick?: (ev: import('react').MouseEvent) => void;
 } & import('react-router-dom').NavLinkProps;
 
-// Warning: missing export
+// Not exported
 type SidebarItemButtonProps = SidebarItemBaseProps & {
   onClick: (ev: import('react').MouseEvent) => void;
   children?: import('react').ReactNode;
 };
 
-// Warning: missing export
+// Not exported
 type SidebarItemWithSubmenuProps = SidebarItemBaseProps & {
   to?: string;
   onClick?: (ev: import('react').MouseEvent) => void;
   children: import('react').ReactNode;
 };
 
-// Warning: missing export
+// Not exported
 type MultiSignInPageProps = CommonSignInPageProps & {
   providers: IdentityProviders;
   title?: string;
@@ -2026,13 +2026,13 @@ type MultiSignInPageProps = CommonSignInPageProps & {
   align?: 'center' | 'left';
 };
 
-// Warning: missing export
+// Not exported
 type SingleSignInPageProps = CommonSignInPageProps & {
   provider: SignInProviderConfig;
   auto?: boolean;
 };
 
-// Warning: missing export @deprecated
+// Not exported @deprecated
 type StepActions = {
   showNext?: boolean;
   canNext?: () => boolean;
@@ -2052,7 +2052,7 @@ type StepActions = {
   skipText?: string;
 };
 
-// Warning: missing export
+// Not exported
 type SidebarItemBaseProps = {
   icon: import('@backstage/core-plugin-api').IconComponent;
   text?: string;
@@ -2064,7 +2064,7 @@ type SidebarItemBaseProps = {
   onClick?: (ev: import('react').MouseEvent) => void;
 };
 
-// Warning: missing export
+// Not exported
 type CommonSignInPageProps =
   import('@backstage/core-plugin-api').SignInPageProps & {
     ErrorComponent?: import('react').ComponentType<{

@@ -848,6 +848,6 @@ interface EntityContextMenuOptions {
   disableUnregister: boolean | VisibleType;
 }
 
-// Warning: missing export
+// Not exported
 type VisibleType = 'visible' | 'hidden' | 'disable';
 ```

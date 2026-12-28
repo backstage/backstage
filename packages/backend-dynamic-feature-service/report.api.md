@@ -371,12 +371,12 @@ export interface ScannedPluginPackage {
   alphaManifest?: BackstagePackageJson;
 }
 
-// Warning: missing export
+// Not exported
 const dynamicPluginsFeatureLoaderWithOptions: (
   options?: DynamicPluginsFeatureLoaderOptions,
 ) => import('@backstage/backend-plugin-api').BackendFeature;
 
-// Warning: missing export
+// Not exported
 const dynamicPluginsRootLoggerServiceFactoryWithOptions: (
   options?: DynamicPluginsRootLoggerFactoryOptions,
 ) => import('@backstage/backend-plugin-api').ServiceFactory<
@@ -385,7 +385,7 @@ const dynamicPluginsRootLoggerServiceFactoryWithOptions: (
   'singleton'
 >;
 
-// Warning: missing export
+// Not exported
 const dynamicPluginsSchemasServiceFactoryWithOptions: (
   options?: DynamicPluginsSchemasOptions,
 ) => import('@backstage/backend-plugin-api').ServiceFactory<

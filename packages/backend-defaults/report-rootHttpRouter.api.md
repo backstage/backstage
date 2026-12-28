@@ -138,7 +138,7 @@ export const rootHttpRouterServiceFactory: typeof rootHttpRouterServiceFactoryWi
     'singleton'
   >;
 
-// Warning: missing export
+// Not exported
 const rootHttpRouterServiceFactoryWithOptions: (
   options?: RootHttpRouterFactoryOptions,
 ) => import('@backstage/backend-plugin-api').ServiceFactory<

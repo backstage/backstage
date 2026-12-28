@@ -28,7 +28,7 @@ export const rootConfigServiceFactory: typeof rootConfigServiceFactoryWithOption
     'singleton'
   >;
 
-// Warning: missing export
+// Not exported
 const rootConfigServiceFactoryWithOptions: (
   options?: RootConfigFactoryOptions,
 ) => import('@backstage/backend-plugin-api').ServiceFactory<

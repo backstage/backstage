@@ -2771,7 +2771,7 @@ type ResolvedExtensionInput<TExtensionInput extends ExtensionInput> =
       } & ExtensionDataContainer<TExtensionInput['extensionData'][number]>
     : never;
 
-// Warning: missing export
+// Not exported
 type SortKeysToMap<
   TKeys extends readonly ExtensionSortKey[],
   TExtensionsByKey extends {
@@ -2797,7 +2797,7 @@ type SortKeysToMap<
     }
   : never;
 
-// Warning: missing export
+// Not exported
 type SortKeys<
   TKeys extends readonly ExtensionSortKey[],
   TSorted extends readonly ExtensionSortKey[] = [],
@@ -2808,7 +2808,7 @@ type SortKeys<
   ? SortKeys<IRest, InsertSortKey<IHead, TSorted>>
   : TSorted;
 
-// Warning: missing export
+// Not exported
 type UnionToArray<U, T = U, TResult extends T[] = []> = PopUnion_2<U> extends [
   next: infer INext extends T,
   rest: infer IRest extends T,
@@ -2816,7 +2816,7 @@ type UnionToArray<U, T = U, TResult extends T[] = []> = PopUnion_2<U> extends [
   ? UnionToArray<IRest, T, [INext, ...TResult]>
   : TResult;
 
-// Warning: missing export
+// Not exported
 type ToSortKey<UExtensions extends ExtensionDefinition> =
   UExtensions extends ExtensionDefinition<{
     kind: infer IKind extends string | undefined;
@@ -2834,7 +2834,7 @@ type ToSortKey<UExtensions extends ExtensionDefinition> =
       : never
     : never;
 
-// Warning: missing export
+// Not exported
 type ExtensionsByKey<UExtensions extends ExtensionDefinition> = {
   [KExtension in UExtensions as ResolveExtensionId<KExtension, ''>]: KExtension;
 };
@@ -2913,21 +2913,21 @@ interface BaseOptions {
   };
 }
 
-// Warning: missing export
+// Not exported
 type PopUnion<U> = ToIntersection<
   U extends any ? () => U : never
 > extends () => infer R
   ? [rest: Exclude<U, R>, next: R]
   : undefined;
 
-// Warning: missing export
+// Not exported
 type ExtensionSortKey = {
   kind: string | undefined;
   name: string | undefined;
   key: string;
 };
 
-// Warning: missing export
+// Not exported
 type ExtensionsToMap<
   UExtensions extends ExtensionDefinition,
   TId extends string,
@@ -2937,7 +2937,7 @@ type ExtensionsToMap<
     }
   : ExtensionArrayToMap<UnionToArray<UExtensions>, TId>;
 
-// Warning: missing export
+// Not exported
 type InsertSortKey<
   TKey extends ExtensionSortKey,
   TSorted extends readonly ExtensionSortKey[],
@@ -2951,7 +2951,7 @@ type InsertSortKey<
     : InsertSortKey<TKey, IRest, [...TLow, IHead]>
   : [...TLow, TKey];
 
-// Warning: missing export
+// Not exported
 type PopUnion_2<U> = UnionToIntersection_2<
   U extends any ? () => U : never
 > extends () => infer R
@@ -3031,21 +3031,21 @@ type Trim<T> = T extends ` ${infer U}`
   ? Trim<U>
   : T;
 
-// Warning: missing export
+// Not exported
 type ToIntersection<U> = (U extends any ? (k: U) => void : never) extends (
   k: infer I,
 ) => void
   ? I
   : never;
 
-// Warning: missing export
+// Not exported
 type UnionToIntersection_2<U> = (
   U extends any ? (k: U) => void : never
 ) extends (k: infer I) => void
   ? I
   : never;
 
-// Warning: missing export
+// Not exported
 type ExtensionArrayToMap<
   T extends readonly ExtensionDefinition[],
   TId extends string,
@@ -3065,7 +3065,7 @@ type ExtensionArrayToMap<
     >
   : TOut;
 
-// Warning: missing export
+// Not exported
 type CompareSortKeys<
   A extends ExtensionSortKey,
   B extends ExtensionSortKey,
@@ -3106,7 +3106,7 @@ type ExpandKeys<TMap extends {}> = {
     : TMap[Key];
 };
 
-// Warning: missing export
+// Not exported
 type ExtractFormat<Replacement extends string> =
   Replacement extends `${infer Key},${infer FullFormat}`
     ? {
@@ -3122,7 +3122,7 @@ type ExtractFormat<Replacement extends string> =
         [key in Trim<Replacement>]: undefined;
       };
 
-// Warning: missing export
+// Not exported
 type CompareStrings<
   A extends string | undefined,
   B extends string | undefined,
@@ -3160,7 +3160,7 @@ type I18nextFormatMap = {
   };
 };
 
-// Warning: missing export
+// Not exported
 type CompareChars<A extends string, B extends string> = [A, B] extends [
   `${infer IAHead}${infer IARest}`,
   `${infer IBHead}${infer IBRest}`,

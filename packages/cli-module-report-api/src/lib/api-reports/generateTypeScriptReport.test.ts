@@ -43,17 +43,15 @@ describe('generateTypeScriptReport', () => {
             import * as local from './local';
             /** @ignore */
             interface Helper { config: legacy.Config; value: External; child?: Helper; run: typeof lib.run; result: Default; nested: local.Nested }
-            interface Options { data: Helper }
+            interface Detail { id: string }
+            interface Options { data: Helper; detail: Detail }
             /** @public */
-            export declare function make(options: Options): string;
+            export declare function make(options: Options): Helper;
             declare const unused: number;
             export type { Feature as Extension } from 'features';
           `,
           ],
-          [
-            resolve(dir, 'local.d.ts'),
-            '/** @ignore */ export type Nested = 1 | 2;',
-          ],
+          [resolve(dir, 'local.d.ts'), 'export type Nested = 1 | 2;'],
           [
             resolve(dir, 'b.d.ts'),
             `
@@ -81,7 +79,7 @@ describe('generateTypeScriptReport', () => {
         );
         expect(text).toContain('export { make as alias }');
         expect(text).toContain(
-          'export function make(options: Options_2): string',
+          'export function make(options: Options_2): Helper',
         );
         expect(text).toContain('interface Options_2');
         expect(text).toContain('child?: Helper');
@@ -94,7 +92,9 @@ describe('generateTypeScriptReport', () => {
         expect(text).toContain(
           "export type { Feature as Extension } from 'features'",
         );
-        expect(text).toContain('type Nested = 1 | 2');
+        expect(text).toContain('// Not exported\ntype Nested = 1 | 2');
+        expect(text).toContain('// Not exported\ninterface Detail');
+        expect(text).toContain('// Not exported\ninterface Helper');
         expect(text).not.toMatch(/^import /m);
         expect(text).toContain('@deprecated');
         expect(text).not.toMatch(/hidden|unused|Use another/);

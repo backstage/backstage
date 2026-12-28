@@ -368,9 +368,13 @@ export async function generateTypeScriptReport(
       localExports.set(`${origin.path}#${symbol.name}`, name);
     }
   }
+  // Keep the full graph in the report, but only warn about the first
+  // non-exported declaration reached from a public signature.
+  const directReferences = new Set<number>();
   async function rewriteReferences(
     refs: (ts.Identifier | ts.StringLiteral)[],
     edits: Edit[],
+    exported: boolean,
   ) {
     const targets = refs.length ? await checker.getSymbolAtLocation(refs) : [];
     for (const [i, ref] of refs.entries()) {
@@ -466,6 +470,7 @@ export async function generateTypeScriptReport(
             : ref.text;
           await includeNamespace(resolved, allocate(base), false);
         }
+        if (exported) directReferences.add(resolved.id);
         replacement = include(resolved, false);
       }
       parent = moduleImport ?? parent;
@@ -495,7 +500,7 @@ export async function generateTypeScriptReport(
       }
       const stmt = statement(node);
       const { refs, edits, render } = prepareSignature(node, stmt, name);
-      await rewriteReferences(refs, edits);
+      await rewriteReferences(refs, edits, exported);
       const tags = ts.getJSDocTags(stmt).map(t => t.tagName.text);
       if (
         !tags.length &&
@@ -521,7 +526,10 @@ export async function generateTypeScriptReport(
       ) {
         throw new Error(`Unexpected @${tag} on ${name} in ${file}`);
       }
-      const missing = !exported && !tags.includes('ignore');
+      const missing =
+        !exported &&
+        directReferences.has(symbol.id) &&
+        !tags.includes('ignore');
       if (missing) {
         warnings.add(`Missing export for ${name}`);
       }

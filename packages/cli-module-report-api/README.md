@@ -38,9 +38,11 @@ files for type checking.
 
 Each entry point gets a `report.api.md` or `report-<name>.api.md` file.
 Referenced local types appear even when the entry point doesn't export them.
-If a helper should stay private, mark it with `@ignore` to suppress its warning
-while keeping the signature visible. Missing exports and release tags appear
-in the report. Use `--validate-release-tags` to reject incompatible release tags.
+A missing export triggers a warning only when an exported declaration
+references it directly. Mark an intentionally private helper with `@ignore`
+to suppress its warning while keeping its signature visible. Missing release
+tags also trigger warnings. Use `--validate-release-tags` to reject incompatible
+release tags.
 
 Warnings fail generation unless you list the affected packages with
 `--allow-warnings` (comma-separated paths or glob patterns) or use
