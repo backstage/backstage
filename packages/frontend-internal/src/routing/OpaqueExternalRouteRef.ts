@@ -15,7 +15,7 @@
  */
 
 import { ExternalRouteRef } from '@backstage/frontend-plugin-api';
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 
 export const OpaqueExternalRouteRef = OpaqueType.create<{
   public: ExternalRouteRef;

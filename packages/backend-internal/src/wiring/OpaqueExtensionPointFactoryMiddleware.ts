@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 
 export const OpaqueExtensionPointFactoryMiddleware = OpaqueType.create<{
   public: { $$type: '@backstage/ExtensionPointFactoryMiddleware' };

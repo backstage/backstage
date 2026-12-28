@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 import { CatalogModelOp } from './operations';
 import { JsonObject } from '@backstage/types';
 

@@ -36,6 +36,7 @@
     "@backstage/filter-predicates": "workspace:^",
     "@backstage/frontend-adapter-react-router-v6": "workspace:^",
     "@backstage/frontend-plugin-api": "workspace:^",
+    "@backstage/opaque": "workspace:^",
     "@backstage/plugin-app-react": "workspace:^",
     "@backstage/plugin-catalog-react": "workspace:^",
     "@backstage/types": "workspace:^",

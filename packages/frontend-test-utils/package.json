@@ -38,6 +38,7 @@
     "@backstage/filter-predicates": "workspace:^",
     "@backstage/frontend-app-api": "workspace:^",
     "@backstage/frontend-plugin-api": "workspace:^",
+    "@backstage/opaque": "workspace:^",
     "@backstage/plugin-app": "workspace:^",
     "@backstage/plugin-app-react": "workspace:^",
     "@backstage/plugin-permission-common": "workspace:^",

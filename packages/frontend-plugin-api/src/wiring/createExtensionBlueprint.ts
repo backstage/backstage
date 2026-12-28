@@ -16,7 +16,7 @@
 
 import { ApiHolder, AppNode } from '../apis';
 import { Expand } from '@backstage/types';
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 import {
   ExtensionDefinitionAttachTo,
   OverridableExtensionDefinition,

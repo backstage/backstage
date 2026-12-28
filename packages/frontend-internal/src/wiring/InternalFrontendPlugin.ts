@@ -22,7 +22,7 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { JsonObject } from '@backstage/types';
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 
 export const OpaqueFrontendPlugin = OpaqueType.create<{
   public: OverridableFrontendPlugin;

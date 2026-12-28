@@ -25,6 +25,7 @@
   "dependencies": {
     "@backstage/backend-plugin-api": "workspace:^",
     "@backstage/errors": "workspace:^",
+    "@backstage/opaque": "workspace:^",
     "zod": "^3.25.76 || ^4.0.0"
   },
   "devDependencies": {

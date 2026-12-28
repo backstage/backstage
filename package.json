@@ -134,7 +134,6 @@
     "@internal/cli": "workspace:*",
     "@internal/embedded-postgres": "workspace:*",
     "@internal/frontend": "workspace:*",
-    "@internal/opaque": "workspace:*",
     "@internal/rjsf-validator": "workspace:*",
     "@internal/scaffolder": "workspace:*",
     "@internal/secrets-node": "workspace:*",

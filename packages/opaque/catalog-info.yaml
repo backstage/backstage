@@ -1,8 +1,9 @@
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: internal-opaque
-  title: '@internal/opaque'
+  name: backstage-opaque
+  title: '@backstage/opaque'
+  description: Helpers for creating and reading versioned opaque types
 spec:
   lifecycle: experimental
   type: backstage-common-library

@@ -31,7 +31,7 @@ import {
   createExtensionDataContainer,
   OpaqueFrontendPlugin,
 } from '@internal/frontend';
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 import { ComponentType, ReactNode } from 'react';
 
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports

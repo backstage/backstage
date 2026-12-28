@@ -14,16 +14,10 @@
  * limitations under the License.
  */
 
-// TODO(Rugvip): This lives here temporarily, but should be moved to a more
-// central location. It's useful for backend packages too so we'll need to have
-// it in a common package, but it might also be that we want to make it
-// available publicly too in which case it would make sense to have this be part
-// of @backstage/version-bridge. The problem with exporting it from there is
-// that it would need to be very stable at that point, so it might be a bit
-// early to put it there already.
-
 /**
- * A helper for working with opaque types.
+ * Creates values with a public type identifier and a versioned internal representation.
+ *
+ * @public
  */
 export class OpaqueType<
   T extends {
@@ -34,8 +28,7 @@ export class OpaqueType<
   /**
    * Creates a new opaque type.
    *
-   * @param options.type The type identifier of the opaque type
-   * @param options.versions The available versions of the opaque type
+   * @param options - The type identifier and supported versions.
    * @returns A new opaque type helper
    */
   static create<
@@ -59,7 +52,7 @@ export class OpaqueType<
   }
 
   /**
-   * The internal version of the opaque type, used like this: `typeof MyOpaqueType.TPublic`
+   * The public type of a value, available as `typeof MyOpaqueType.TPublic`.
    *
    * @remarks
    *
@@ -68,7 +61,7 @@ export class OpaqueType<
   TPublic: T['public'] = undefined as any;
 
   /**
-   * The internal version of the opaque type, used like this: `typeof MyOpaqueType.TInternal`
+   * The internal type of a value, available as `typeof MyOpaqueType.TInternal`.
    *
    * @remarks
    *
@@ -77,15 +70,15 @@ export class OpaqueType<
   TInternal: T['public'] & T['versions'] = undefined as any;
 
   /**
-   * @param value Input value expected to be an instance of this opaque type
-   * @returns True if the value matches this opaque type
+   * @param value - The value to check.
+   * @returns Whether the type identifier matches, regardless of version.
    */
   isType = (value: unknown): value is T['public'] => {
     return this.#isThisInternalType(value);
   };
 
   /**
-   * @param value Input value expected to be an instance of this opaque type
+   * @param value - The value to check.
    * @throws If the value is not an instance of this opaque type or is of an unsupported version
    * @returns The internal version of the opaque type
    */
@@ -118,9 +111,9 @@ export class OpaqueType<
   /**
    * Creates an instance of the opaque type, returning the public type.
    *
-   * @param version The version of the instance to create
-   * @param value The remaining public and internal properties of the instance
-   * @returns An instance of the opaque type
+   * @param version - The version of the instance to create.
+   * @param props - The properties to tag with the type and version.
+   * @returns The same object with the public type.
    */
   createInstance<
     TVersion extends T['versions']['version'],

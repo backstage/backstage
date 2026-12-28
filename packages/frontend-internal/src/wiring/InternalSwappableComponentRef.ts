@@ -15,7 +15,7 @@
  */
 
 import { SwappableComponentRef } from '@backstage/frontend-plugin-api';
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 
 export const OpaqueSwappableComponentRef = OpaqueType.create<{
   public: SwappableComponentRef;

@@ -15,7 +15,7 @@
  */
 
 import type { ApiRef } from '@backstage/frontend-plugin-api';
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 
 export const OpaqueApiRef = OpaqueType.create<{
   public: ApiRef<unknown> & {

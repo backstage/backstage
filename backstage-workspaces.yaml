@@ -176,7 +176,7 @@ groups:
       - packages/integration
       - packages/integration-aws-node
       - packages/integration-react
-      - packages/opaque-internal
+      - packages/opaque
       - packages/secrets-node-internal
       - packages/test-utils
       - packages/theme

@@ -40,7 +40,6 @@ const EXCLUDE = [
   'packages/cli-node',
   'packages/e2e-test',
   'packages/e2e-test-utils',
-  'packages/opaque-internal',
   'packages/techdocs-cli',
   'packages/techdocs-cli-embedded-app',
   'packages/yarn-plugin',

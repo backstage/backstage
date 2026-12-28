@@ -14,9 +14,30 @@
  * limitations under the License.
  */
 
-import { OpaqueType } from './OpaqueType';
+import { OpaqueType } from './index';
 
 describe('OpaqueType', () => {
+  it('reads values created by an independent older definition', () => {
+    type Widget = { $$type: 'example/Widget' };
+    type V1 = { version: 'v1'; label: string };
+    type V2 = { version: 'v2'; title: string };
+    const writer = OpaqueType.create<{ public: Widget; versions: V1 }>({
+      type: 'example/Widget',
+      versions: ['v1'],
+    });
+    const reader = OpaqueType.create<{ public: Widget; versions: V1 | V2 }>({
+      type: 'example/Widget',
+      versions: ['v1', 'v2'],
+    });
+
+    const value = writer.createInstance('v1', { label: 'Test' });
+    expect(reader.isType(value)).toBe(true);
+    expect(reader.toInternal(value)).toMatchObject({
+      version: 'v1',
+      label: 'Test',
+    });
+  });
+
   it('should create a basic opaque type with a single version', () => {
     type MyType = {
       $$type: 'my-type';

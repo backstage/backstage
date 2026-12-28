@@ -59,6 +59,7 @@
     "@backstage/backend-plugin-api": "workspace:^",
     "@backstage/config": "workspace:^",
     "@backstage/errors": "workspace:^",
+    "@backstage/opaque": "workspace:^",
     "@backstage/plugin-permission-common": "workspace:^",
     "@standard-schema/spec": "^1.1.0",
     "@types/express": "^4.17.6",

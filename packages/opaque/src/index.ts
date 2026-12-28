@@ -14,4 +14,10 @@
  * limitations under the License.
  */
 
+/**
+ * Helpers for creating and reading versioned opaque types.
+ *
+ * @packageDocumentation
+ */
+
 export { OpaqueType } from './OpaqueType';

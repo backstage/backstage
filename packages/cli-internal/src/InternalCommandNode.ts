@@ -15,7 +15,7 @@
  */
 
 import { CliModule, CliCommand, CliPackageContext } from '@backstage/cli-node';
-import { OpaqueType } from '@internal/opaque';
+import { OpaqueType } from '@backstage/opaque';
 
 /** @internal */
 export interface CommandTreeNode {
