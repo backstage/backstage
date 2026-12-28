@@ -43,7 +43,7 @@
     "watch": "./src"
   },
   "dependencies": {
-    "@apidevtools/swagger-parser": "^10.1.0",
+    "@apidevtools/swagger-parser": "^13.0.0",
     "@apisyouwonthate/style-guide": "^1.4.0",
     "@backstage/backend-plugin-api": "workspace:^",
     "@backstage/catalog-model": "workspace:^",
