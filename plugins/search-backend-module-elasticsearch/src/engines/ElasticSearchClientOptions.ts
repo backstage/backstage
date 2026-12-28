@@ -20,6 +20,9 @@ import type { ConnectionOptions as TLSConnectionOptions } from 'node:tls';
  * with OpenSearch vs. ElasticSearch clients. Useful when calling the
  * {@link ElasticSearchSearchEngine.newClient} method.
  *
+ * @deprecated Use `@backstage/plugin-search-backend-module-opensearch` for
+ * OpenSearch connections instead.
+ *
  * @public
  */
 export const isOpenSearchCompatible = (
@@ -45,6 +48,9 @@ export type ElasticSearchClientOptions =
  *
  * They are drawn from the `ClientOptions` class of `@opensearch-project/opensearch`,
  * but are maintained separately so that this interface is not coupled to it.
+ *
+ * @deprecated Use `@backstage/plugin-search-backend-module-opensearch` for
+ * OpenSearch connections instead.
  *
  * @public
  */
@@ -120,6 +126,11 @@ export interface BaseElasticSearchClientOptions {
 }
 
 /**
+ * Authentication options for the OpenSearch client.
+ *
+ * @deprecated Use `@backstage/plugin-search-backend-module-opensearch` for
+ * OpenSearch connections instead.
+ *
  * @public
  */
 export type OpenSearchAuth = {
@@ -159,6 +170,11 @@ export interface ElasticSearchNodeOptions {
 }
 
 /**
+ * Node options for the OpenSearch client.
+ *
+ * @deprecated Use `@backstage/plugin-search-backend-module-opensearch` for
+ * OpenSearch connections instead.
+ *
  * @public
  */
 export interface OpenSearchNodeOptions {
@@ -204,6 +220,11 @@ export interface ElasticSearchConnectionConstructor {
 }
 
 /**
+ * Connection constructor for the OpenSearch client.
+ *
+ * @deprecated Use `@backstage/plugin-search-backend-module-opensearch` for
+ * OpenSearch connections instead.
+ *
  * @public
  */
 export interface OpenSearchConnectionConstructor {

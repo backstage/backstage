@@ -135,8 +135,13 @@ export interface Config {
        *  AWS = Amazon Elasticsearch Service provider
        *
        *  Authentication is handled using the default AWS credentials provider chain
+       *
+       *  @deprecated Use the `aws` provider of `@backstage/plugin-search-backend-module-opensearch` with `search.opensearch` configuration instead.
        */
       | {
+          /**
+           * @deprecated Use the `aws` provider of `@backstage/plugin-search-backend-module-opensearch` with `search.opensearch` configuration instead.
+           */
           provider: 'aws';
 
           /**
@@ -149,6 +154,8 @@ export interface Config {
           /**
            * The AWS region.
            * Only needed if using a custom DNS record.
+           *
+           * @deprecated Use `search.opensearch.region` with `@backstage/plugin-search-backend-module-opensearch` instead.
            */
           region?: string;
 
@@ -156,6 +163,8 @@ export interface Config {
            * The AWS service used for request signature.
            * Either 'es' for "Managed Clusters" or 'aoss' for "Serverless".
            * Only needed if using a custom DNS record.
+           *
+           * @deprecated Use `search.opensearch.service` with `@backstage/plugin-search-backend-module-opensearch` instead.
            */
           service?: 'es' | 'aoss';
         }
@@ -200,8 +209,13 @@ export interface Config {
 
       /**
        *  AWS = In house hosting Open Search
+       *
+       *  @deprecated Use the `default` provider of `@backstage/plugin-search-backend-module-opensearch` with `search.opensearch` configuration instead.
        */
       | {
+          /**
+           * @deprecated Use the `default` provider of `@backstage/plugin-search-backend-module-opensearch` with `search.opensearch` configuration instead.
+           */
           provider: 'opensearch';
           /**
            * Node configuration.

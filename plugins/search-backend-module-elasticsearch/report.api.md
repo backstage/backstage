@@ -419,18 +419,18 @@ export interface ElasticSearchTransportConstructor {
   };
 }
 
-// @public
+// @public @deprecated
 export const isOpenSearchCompatible: (
   opts: ElasticSearchClientOptions,
 ) => opts is OpenSearchElasticSearchClientOptions;
 
-// @public (undocumented)
+// @public @deprecated
 export type OpenSearchAuth = {
   username: string;
   password: string;
 };
 
-// @public (undocumented)
+// @public @deprecated
 export interface OpenSearchConnectionConstructor {
   // (undocumented)
   new (opts?: any): any;
@@ -447,7 +447,7 @@ export interface OpenSearchConnectionConstructor {
   };
 }
 
-// @public
+// @public @deprecated
 export interface OpenSearchElasticSearchClientOptions
   extends BaseElasticSearchClientOptions {
   // (undocumented)
@@ -466,7 +466,7 @@ export interface OpenSearchElasticSearchClientOptions
   service?: 'es' | 'aoss';
 }
 
-// @public (undocumented)
+// @public @deprecated
 export interface OpenSearchNodeOptions {
   // (undocumented)
   agent?: ElasticSearchAgentOptions;
