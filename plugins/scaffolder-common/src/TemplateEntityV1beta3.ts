@@ -153,6 +153,11 @@ export interface TemplateEntityStepV1beta3 extends JsonObject {
   action: string;
   input?: JsonObject;
   if?: string | boolean;
+  /**
+   * A templated, user-facing message that replaces the error message if this
+   * step fails. The original error is still written to the step log.
+   */
+  onError?: string;
   'backstage:permissions'?: TemplatePermissionsV1beta3;
 }
 

@@ -23,6 +23,7 @@ import {
 import { ScmIntegrations } from '@backstage/integration';
 import { JsonArray, JsonObject } from '@backstage/types';
 import { ConfigReader } from '@backstage/config';
+import { InputError } from '@backstage/errors';
 import { TaskSpec } from '@backstage/plugin-scaffolder-common';
 import {
   createTemplateAction,
@@ -4557,6 +4558,296 @@ describe('NunjucksWorkflowRunner', () => {
       expect(taskLogCalls).toContain(
         'Finished step Should run with template always after error',
       );
+    });
+  });
+
+  describe('step onError message', () => {
+    let failingHandler: jest.Mock;
+
+    beforeEach(() => {
+      failingHandler = jest
+        .fn()
+        .mockRejectedValue(new Error('Command git failed, exit code: 1'));
+
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'failing-action',
+          description: 'Action that always fails',
+          handler: failingHandler,
+        }),
+      );
+    });
+
+    const loggedMessages = () =>
+      fakeTaskLog.mock.calls.map(args => stripAnsi(String(args[0])));
+
+    it('should replace the error message with the rendered onError message', async () => {
+      const task = createMockTaskWithSpec({
+        parameters: { repoName: 'my-repo' },
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Could not push to ${{ parameters.repoName }}.',
+          },
+        ],
+      });
+
+      const error = await runner.execute(task).catch(e => e);
+
+      expect(error.message).toBe('Could not push to my-repo.');
+      expect(error.cause.message).toBe('Command git failed, exit code: 1');
+    });
+
+    it('should still log the original error', async () => {
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Could not push.',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow('Could not push.');
+      expect(
+        loggedMessages().some(m =>
+          m.includes('Command git failed, exit code: 1'),
+        ),
+      ).toBe(true);
+    });
+
+    it('should have access to the outputs of previous steps', async () => {
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'first',
+            name: 'First',
+            action: 'output-action',
+            input: {},
+          },
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Failed after ${{ steps.first.output.mock }}.',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Failed after backstage.',
+      );
+    });
+
+    it('should throw the original error if no onError is defined', async () => {
+      const task = createMockTaskWithSpec({
+        steps: [{ id: 'push', name: 'Push', action: 'failing-action' }],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Command git failed, exit code: 1',
+      );
+    });
+
+    it('should throw the original error if onError renders to an empty string', async () => {
+      const task = createMockTaskWithSpec({
+        parameters: { empty: '' },
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: '${{ parameters.empty }}',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Command git failed, exit code: 1',
+      );
+    });
+
+    it('should throw the original error if onError cannot be rendered', async () => {
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: '${{ parameters.repoName | doesNotExist }}',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Command git failed, exit code: 1',
+      );
+      expect(
+        loggedMessages().some(m =>
+          m.includes(
+            'Failed to render the onError message of step push, showing the original error instead',
+          ),
+        ),
+      ).toBe(true);
+    });
+
+    it('should keep the name of the original error', async () => {
+      failingHandler.mockRejectedValue(new InputError('Invalid branch name'));
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Could not push.',
+          },
+        ],
+      });
+
+      const error = await runner.execute(task).catch(e => e);
+
+      expect(error.message).toBe('Could not push.');
+      expect(error.name).toBe('InputError');
+      expect(error.cause.message).toBe('Invalid branch name');
+    });
+
+    it('should have access to the each value of the failing iteration', async () => {
+      const iterationHandler = jest.fn(async ctx => {
+        if (ctx.input.repo === 'second') {
+          throw new Error('Command git failed, exit code: 1');
+        }
+      });
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'iteration-action',
+          description: 'Action that fails for one iteration',
+          handler: iterationHandler,
+        }),
+      );
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'iteration-action',
+            each: ['first', 'second', 'third'],
+            input: { repo: '${{ each.value }}' },
+            onError: 'Could not push to ${{ each.value }} (#${{ each.key }}).',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Could not push to second (#1).',
+      );
+      expect(iterationHandler).toHaveBeenCalledTimes(2);
+    });
+
+    it('should have access to the each value of an iteration whose input fails to render', async () => {
+      const repoHandler = jest.fn();
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'repo-action',
+          description: 'Action that takes a parsed repository URL',
+          schema: {
+            input: { repo: z => z.object({ host: z.string() }).passthrough() },
+          },
+          handler: repoHandler,
+        }),
+      );
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'repo-action',
+            each: [
+              'github.com?owner=first&repo=first',
+              'unknown.example.com?owner=second&repo=second',
+            ],
+            // The filter fails for the second item, so its input stays the
+            // unrendered template string and fails the input validation
+            input: { repo: '${{ each.value | parseRepoUrl }}' },
+            onError: 'Invalid repository ${{ each.value }} (#${{ each.key }}).',
+          },
+        ],
+      });
+
+      const error = await runner.execute(task).catch(e => e);
+
+      expect(error.message).toBe(
+        'Invalid repository unknown.example.com?owner=second&repo=second (#1).',
+      );
+      expect(error.name).toBe('InputError');
+      expect(error.cause.message).toContain(
+        'Invalid input passed to action repo-action[1]',
+      );
+      expect(repoHandler).not.toHaveBeenCalled();
+    });
+
+    it('should not replace the error when the task was cancelled', async () => {
+      const controller = new AbortController();
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'cancelled-action',
+          description: 'Action that is cancelled while running',
+          handler: async () => {
+            controller.abort();
+            throw new Error('Action was cancelled');
+          },
+        }),
+      );
+      const task = {
+        ...createMockTaskWithSpec({
+          steps: [
+            {
+              id: 'push',
+              name: 'Push',
+              action: 'cancelled-action',
+              onError: 'Could not push.',
+            },
+          ],
+        }),
+        cancelSignal: controller.signal,
+      };
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Action was cancelled',
+      );
+    });
+
+    it('should use the onError message as task error when failure() steps run', async () => {
+      const cleanupHandler = jest.fn();
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'cleanup-action',
+          description: 'Cleanup action',
+          handler: cleanupHandler,
+        }),
+      );
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Could not push.',
+          },
+          {
+            id: 'cleanup',
+            name: 'Cleanup',
+            action: 'cleanup-action',
+            if: '${{ failure() }}',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow('Could not push.');
+      expect(cleanupHandler).toHaveBeenCalledTimes(1);
     });
   });
 

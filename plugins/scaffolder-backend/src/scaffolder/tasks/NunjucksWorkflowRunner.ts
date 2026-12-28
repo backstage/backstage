@@ -444,6 +444,33 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
     });
   }
 
+  /**
+   * Renders the user-facing `onError` message of a step. Returns undefined if
+   * the step has no message, or if it cannot be rendered or renders to an
+   * empty string, so that the original error is used instead. A message that
+   * cannot be rendered is reported as a warning in the step log.
+   */
+  private renderOnErrorMessage(
+    step: TaskStep,
+    context: PreparedTemplateContext,
+    templateRenderer: TemplateRenderer,
+    logger: LoggerService,
+  ): string | undefined {
+    if (typeof step.onError !== 'string') {
+      return undefined;
+    }
+    try {
+      return templateRenderer.render(step.onError, context).trim() || undefined;
+    } catch (renderError) {
+      logger.warn(
+        `Failed to render the onError message of step ${
+          step.id
+        }, showing the original error instead: ${stringifyError(renderError)}`,
+      );
+      return undefined;
+    }
+  }
+
   async executeStep(
     task: TaskContext,
     step: TaskStep,
@@ -471,6 +498,10 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
         `Step ${step.id} (${step.name}) of task ${task.taskId} has been cancelled.`,
       );
     }
+
+    // The `each` item that is being prepared, checked or run, so that the
+    // onError message can refer to the iteration that failed.
+    let currentEach: { key: string; value: unknown } | undefined;
 
     try {
       if (
@@ -626,6 +657,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
             })
           : [{}]
       ).map(i => {
+        currentEach = 'each' in i ? i.each : undefined;
         const preparedFullContext =
           'each' in i
             ? preparedPreIterationContext.withValue(
@@ -657,6 +689,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
             : {},
         };
       });
+      currentEach = undefined;
       for (const iteration of iterations) {
         if (hasSecrets && iteration.each) {
           taskLogger.addRedactions(
@@ -670,6 +703,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           // No need to check schema or authorization for iterations that will not run
           continue;
         }
+        currentEach = iteration.each;
 
         // Redact any rendered values that were influenced by secrets.
         // Re-render the input without secrets and diff against the real render
@@ -713,6 +747,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           );
         }
       }
+      currentEach = undefined;
       const tmpDirs = new Array<string>();
       const stepOutput: { [outputName: string]: JsonValue } = {};
       const prevTaskState = await task.getTaskState?.();
@@ -738,6 +773,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           );
         }
 
+        currentEach = iteration.each;
         await action.handler({
           input: iteration.input,
           task: {
@@ -822,6 +858,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           },
         });
       }
+      currentEach = undefined;
 
       // Remove all temporary directories that were created when executing the action
       for (const tmpDir of tmpDirs) {
@@ -857,9 +894,32 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
       return updatedPreparedContext;
     } catch (cause) {
       const err = taskLogger.redactError(cause);
+      // The original error is always logged, so details are kept for debugging
       await taskTrack.markFailed(step, err);
       await stepTrack.markFailed();
-      throw err;
+      const message = task.cancelSignal.aborted
+        ? undefined
+        : this.renderOnErrorMessage(
+            step,
+            // Like the step's if condition, onError has no access to secrets
+            currentEach
+              ? preparedContext.withValue(
+                  ['each'],
+                  currentEach as NunjitsuTemplateValue,
+                )
+              : preparedContext,
+            templateRenderer,
+            taskLogger,
+          );
+      if (!message) {
+        throw err;
+      }
+      // Keep the name of the original error (e.g. InputError), so checks on
+      // the error type still work. Redaction creates a new error, so the
+      // (already redacted) original error is attached as cause afterwards.
+      const stepError = new Error(message);
+      stepError.name = err.name;
+      throw Object.assign(taskLogger.redactError(stepError), { cause: err });
     } finally {
       if (!workspaceSerializationAttempted) {
         await task.serializeWorkspace?.({ path: workspacePath });

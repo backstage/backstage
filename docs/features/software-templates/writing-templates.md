@@ -801,6 +801,7 @@ template. These follow the same standard format:
     url: ./template
     values:
       name: ${{ parameters.name }}
+  onError: Could not fetch the base template. # Optional message shown if the step fails
 ```
 
 :::warning[Action ID Naming]
@@ -905,6 +906,42 @@ steps:
     input:
       message: 'This step is skipped after a previous failure'
 ```
+
+### Custom error messages - `onError`
+
+When a step fails, the task page shows the error thrown by the action. This is
+often a technical message such as `Command git failed, exit code: 1`, which
+does not tell the user what went wrong or what to do about it.
+
+Use `onError` to replace that message with one that explains the problem to
+the user. It supports the same templating syntax as `input` and `if`, so you
+can refer to `parameters` and the outputs of previous steps:
+
+```yaml
+steps:
+  - id: push
+    name: Push code changes and initial release tag
+    action: git
+    onError: >-
+      Pushing to ${{ parameters.repoName }} failed. Most likely the release tag
+      already exists or you lack push permissions. See the log for details.
+    input:
+      command: push
+      args: [origin, HEAD, --tags]
+```
+
+The original error is still written to the step log, so the technical details
+remain available for debugging. `onError` only changes the message, not the
+control flow: the task still fails, and subsequent steps are skipped unless they
+use a [status check function](#status-check-functions---always-and-failure).
+
+In steps that use `each`, the message can refer to `each.key` and `each.value`
+of the iteration that failed. Like `if`, `onError` has no access to secrets.
+
+If the message renders to an empty string, or if the task was cancelled, the
+original error is shown instead. If the message cannot be rendered, for example
+because of a syntax error, the original error is shown as well and a warning is
+written to the step log.
 
 ## Outputs
 

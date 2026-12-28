@@ -389,6 +389,7 @@ export interface TaskStep {
   if?: string | boolean;
   input?: JsonObject;
   name: string;
+  onError?: string;
 }
 
 // @public
@@ -405,6 +406,7 @@ export interface TemplateEntityStepV1beta3 extends JsonObject {
   input?: JsonObject;
   // (undocumented)
   name?: string;
+  onError?: string;
 }
 
 // @public
