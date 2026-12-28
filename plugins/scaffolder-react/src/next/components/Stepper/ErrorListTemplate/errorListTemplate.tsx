@@ -36,8 +36,6 @@ const useStyles = makeStyles((_theme: Theme) =>
 
 /**
  * Shows a list of errors found in the form
- *
- * @public
  */
 export const ErrorListTemplate = ({ errors, schema }: ErrorListProps) => {
   const classes = useStyles();

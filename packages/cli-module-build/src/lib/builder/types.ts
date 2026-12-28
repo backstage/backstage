@@ -28,14 +28,8 @@ export const Output = {
   types: 2,
 } as const;
 
-/**
- * @public
- */
 export type Output = (typeof Output)[keyof typeof Output];
 
-/**
- * @public
- */
 export namespace Output {
   export type esm = typeof Output.esm;
   export type cjs = typeof Output.cjs;

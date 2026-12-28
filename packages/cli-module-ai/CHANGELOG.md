@@ -1,5 +1,13 @@
 # @backstage/cli-module-ai
 
+## 0.1.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/config-loader@1.11.7-next.0
+
 ## 0.1.1
 
 ### Patch Changes

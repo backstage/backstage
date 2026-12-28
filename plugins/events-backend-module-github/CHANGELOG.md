@@ -1,5 +1,14 @@
 # @backstage/plugin-events-backend-module-github
 
+## 0.5.2-next.0
+
+### Patch Changes
+
+- 97ba2b2: Updated the `@octokit/auth-callback` dependency to `^6.0.0`.
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 0.5.1
 
 ### Patch Changes

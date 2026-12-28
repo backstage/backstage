@@ -27,9 +27,6 @@ import { TextField as BuiTextField } from '@backstage/ui';
 /**
  * The underlying component that is rendered in the form for the `DefaultRepoOwnerPicker`
  * field extension.
- *
- * @public
- *
  */
 export const DefaultRepoOwnerPicker = ({
   onChange,

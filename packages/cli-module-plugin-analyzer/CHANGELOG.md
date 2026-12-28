@@ -1,5 +1,13 @@
 # @backstage/cli-module-plugin-analyzer
 
+## 0.1.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/cli-common@0.4.1-next.0
+
 ## 0.1.0
 
 ### Minor Changes

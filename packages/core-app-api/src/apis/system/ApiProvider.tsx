@@ -53,7 +53,9 @@ export const ApiProvider = (props: PropsWithChildren<ApiProviderProps>) => {
   );
 };
 
-ApiProvider.propTypes = {
-  apis: PropTypes.shape({ get: PropTypes.func.isRequired }).isRequired,
-  children: PropTypes.node,
-};
+Object.assign(ApiProvider, {
+  propTypes: {
+    apis: PropTypes.shape({ get: PropTypes.func.isRequired }).isRequired,
+    children: PropTypes.node,
+  },
+});

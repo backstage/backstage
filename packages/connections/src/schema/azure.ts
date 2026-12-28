@@ -17,7 +17,6 @@ import { withBaseUrl } from '../system/withBaseUrl';
 import { createConnectionType } from '../system/createConnectionType';
 import { z } from 'zod/v4';
 
-/** @public */
 export const AzureConnectionType = createConnectionType({
   type: 'azure',
   title: 'Azure DevOps',

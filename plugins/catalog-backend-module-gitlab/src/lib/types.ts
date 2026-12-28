@@ -102,13 +102,19 @@ export type GitLabGroup = {
 
 /**
  * Representation of a GitLab file inside a project
- *
- * @public
  */
 export type GitLabFile = {
   path: string;
   ref: string;
   project_id: number;
+};
+
+export type GitLabRepositoryTreeItem = {
+  id: string;
+  name: string;
+  type: 'blob' | 'tree';
+  path: string;
+  mode?: string;
 };
 
 export type GitLabGroupMembersResponse = {
@@ -363,8 +369,6 @@ export interface GroupTransformerOptions {
 /**
  * Represents the schema for system hook events related to groups.
  * https://docs.gitlab.com/ee/administration/system_hooks.html
- *
- * @public
  */
 export type SystemHookBaseGroupEventsSchema = {
   created_at: string;
@@ -378,8 +382,6 @@ export type SystemHookBaseGroupEventsSchema = {
 /**
  * Represents the schema for system hook events related to users.
  * https://docs.gitlab.com/ee/administration/system_hooks.html
- *
- * @public
  */
 export type SystemHookBaseUserEventsSchema = {
   created_at: string;
@@ -393,8 +395,6 @@ export type SystemHookBaseUserEventsSchema = {
 /**
  * Represents the schema for system hook events related to user memberships.
  * https://docs.gitlab.com/ee/administration/system_hooks.html
- *
- * @public
  */
 export type SystemHookBaseMembershipEventsSchema = {
   created_at: string;
@@ -412,8 +412,6 @@ export type SystemHookBaseMembershipEventsSchema = {
 /**
  * Represents the schema for system hook events related to projects.
  * https://docs.gitlab.com/ee/administration/system_hooks.html
- *
- * @public
  */
 export type SystemHookBaseProjectEventsSchema = {
   created_at: string;

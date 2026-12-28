@@ -31,6 +31,8 @@ const Cell = (props: CellProps) => {
   return <ReactAriaCell className={ownProps.classes.root} {...restProps} />;
 };
 
-Cell.displayName = 'Cell';
+Object.assign(Cell, {
+  displayName: 'Cell',
+});
 
 export { Cell };

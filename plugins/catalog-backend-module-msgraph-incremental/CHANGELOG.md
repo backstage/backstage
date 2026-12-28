@@ -1,5 +1,15 @@
 # @backstage/plugin-catalog-backend-module-msgraph-incremental
 
+## 0.1.8-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-catalog-backend-module-msgraph@0.10.10-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-catalog-backend-module-incremental-ingestion@0.9.3-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+
 ## 0.1.7
 
 ### Patch Changes

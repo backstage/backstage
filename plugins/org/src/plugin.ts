@@ -18,6 +18,7 @@ import {
   createPlugin,
 } from '@backstage/core-plugin-api';
 import { catalogIndexRouteRef } from './routes';
+import type { EntityRelationAggregation } from './components';
 
 /** @public */
 export const orgPlugin = createPlugin({
@@ -28,7 +29,9 @@ export const orgPlugin = createPlugin({
 });
 
 /** @public */
-export const EntityGroupProfileCard = orgPlugin.provide(
+export const EntityGroupProfileCard: (props: {
+  showLinks?: boolean;
+}) => JSX.Element = orgPlugin.provide(
   createComponentExtension({
     name: 'EntityGroupProfileCard',
     component: {
@@ -38,7 +41,14 @@ export const EntityGroupProfileCard = orgPlugin.provide(
 );
 
 /** @public */
-export const EntityMembersListCard = orgPlugin.provide(
+export const EntityMembersListCard: (props: {
+  memberDisplayTitle?: string;
+  pageSize?: number;
+  showAggregateMembersToggle?: boolean;
+  relationType?: string;
+  relationsType?: EntityRelationAggregation;
+  relationAggregation?: EntityRelationAggregation;
+}) => JSX.Element = orgPlugin.provide(
   createComponentExtension({
     name: 'EntityMembersListCard',
     component: {
@@ -48,7 +58,13 @@ export const EntityMembersListCard = orgPlugin.provide(
 );
 
 /** @public */
-export const EntityOwnershipCard = orgPlugin.provide(
+export const EntityOwnershipCard: (props: {
+  entityFilterKind?: string[];
+  hideRelationsToggle?: boolean;
+  relationsType?: EntityRelationAggregation;
+  relationAggregation?: EntityRelationAggregation;
+  entityLimit?: number;
+}) => JSX.Element = orgPlugin.provide(
   createComponentExtension({
     name: 'EntityOwnershipCard',
     component: {
@@ -58,7 +74,11 @@ export const EntityOwnershipCard = orgPlugin.provide(
 );
 
 /** @public */
-export const EntityUserProfileCard = orgPlugin.provide(
+export const EntityUserProfileCard: (props: {
+  showLinks?: boolean;
+  maxRelations?: number;
+  hideIcons?: boolean;
+}) => JSX.Element = orgPlugin.provide(
   createComponentExtension({
     name: 'EntityUserProfileCard',
     component: {

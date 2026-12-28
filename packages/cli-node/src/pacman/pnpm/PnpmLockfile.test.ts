@@ -479,6 +479,74 @@ snapshots:
     expect(aliasUpdated.getDependencyTreeHash('@fixture/b')).toBe(
       base.getDependencyTreeHash('@fixture/b'),
     );
+    // Both versions behind the alias are in the lockfile before and after, so
+    // the change shows in the package that resolves the alias differently,
+    // and in the workspace package that depends on it
+    expect(aliasUpdated.diff(base)).toEqual({
+      added: [],
+      changed: [
+        { name: 'wrapper', range: '^1.0.0' },
+        { name: '@fixture/a', range: 'workspace:packages/a' },
+      ],
+      removed: [],
+    });
+  });
+
+  it('detects when two aliases of a package swap versions', async () => {
+    const createLockfile = (xVersion: string, yVersion: string) =>
+      PnpmLockfile.parse(
+        `
+lockfileVersion: '9.0'
+
+importers:
+
+  packages/a:
+    dependencies:
+      wrapper:
+        specifier: ^1.0.0
+        version: 1.0.0
+
+packages:
+
+  is-number@6.0.0:
+    resolution: {integrity: sha512-number6}
+
+  is-number@7.0.0:
+    resolution: {integrity: sha512-number7}
+
+  wrapper@1.0.0:
+    resolution: {integrity: sha512-wrapper}
+
+snapshots:
+
+  is-number@6.0.0: {}
+
+  is-number@7.0.0: {}
+
+  wrapper@1.0.0:
+    dependencies:
+      x: is-number@${xVersion}
+      y: is-number@${yVersion}
+`,
+        namedByDir,
+      );
+
+    const base = await createLockfile('6.0.0', '7.0.0');
+    const swapped = await createLockfile('7.0.0', '6.0.0');
+    expect(base.createSimplifiedDependencyGraph().get('wrapper')).toEqual(
+      new Set(['is-number']),
+    );
+    expect(swapped.getDependencyTreeHash('@fixture/a')).not.toBe(
+      base.getDependencyTreeHash('@fixture/a'),
+    );
+    expect(swapped.diff(base)).toEqual({
+      added: [],
+      changed: [
+        { name: 'wrapper', range: '^1.0.0' },
+        { name: '@fixture/a', range: 'workspace:packages/a' },
+      ],
+      removed: [],
+    });
   });
 
   it('distinguishes peer resolutions of the same package version', async () => {

@@ -190,7 +190,6 @@ type RouteResolverProxy = {
 
 /**
  * Props for the {@link AppRouter} component.
- * @public
  */
 export interface AppRouterProps {
   children?: ReactNode;

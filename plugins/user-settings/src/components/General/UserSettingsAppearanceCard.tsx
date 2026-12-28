@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { InfoCard, useSidebarPinState } from '@backstage/core-components';
+import { useSidebarPinState } from '@backstage/core-components';
+import { Card, CardBody, CardHeader, Text } from '@backstage/ui';
 import List from '@material-ui/core/List';
 import { UserSettingsPinToggle } from './UserSettingsPinToggle';
 import { UserSettingsThemeToggle } from './UserSettingsThemeToggle';
@@ -28,12 +29,19 @@ export const UserSettingsAppearanceCard = () => {
   const { t } = useTranslationRef(userSettingsTranslationRef);
 
   return (
-    <InfoCard title={t('appearanceCard.title')} variant="gridItem">
-      <List dense>
-        <UserSettingsThemeToggle />
-        <UserSettingsLanguageToggle />
-        {!isMobile && <UserSettingsPinToggle />}
-      </List>
-    </InfoCard>
+    <Card style={{ height: '100%' }}>
+      <CardHeader>
+        <Text as="h2" variant="title-small" weight="bold">
+          {t('appearanceCard.title')}
+        </Text>
+      </CardHeader>
+      <CardBody>
+        <List dense>
+          <UserSettingsThemeToggle />
+          <UserSettingsLanguageToggle />
+          {!isMobile && <UserSettingsPinToggle />}
+        </List>
+      </CardBody>
+    </Card>
   );
 };

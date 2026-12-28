@@ -23,9 +23,6 @@ import { SettingsLayout } from '../SettingsLayout/SettingsLayout';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { userSettingsTranslationRef } from '../../translation';
 
-/**
- * @public
- */
 export const DefaultSettingsPage = (props: {
   tabs?: ReactElement<SettingsLayoutRouteProps>[];
   providerSettings?: JSX.Element;

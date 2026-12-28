@@ -23,7 +23,13 @@ import {
 import { PackageManagerLockfile } from '../PackageManagerLockfile';
 import { YarnLockfile } from './YarnLockfile';
 import { YarnVersion } from './types';
-import { run, runOutput, RunOptions, targetPaths } from '@backstage/cli-common';
+import {
+  run,
+  runOutput,
+  RunOptions,
+  SignalError,
+  targetPaths,
+} from '@backstage/cli-common';
 import { hasBackstageYarnPlugin } from '../../yarn/yarnPlugin';
 import { resolve as resolvePath } from 'node:path';
 
@@ -209,6 +215,8 @@ export class Yarn implements PackageManager {
 
       if (
         error instanceof Error &&
+        // Output from before a signal doesn't say why the command ended
+        !(error instanceof SignalError) &&
         'stdout' in error &&
         typeof error.stdout === 'string' &&
         error.stdout.includes('Response Code: 404')
