@@ -97,7 +97,10 @@ groups:
       - packages/cli-node
       - packages/create-app
       - packages/dev-utils
+      - packages/e2e-test
+      - packages/e2e-test-utils
       - packages/eslint-plugin
+      - packages/release-manifests
       - packages/repo-tools
       - packages/yarn-plugin
   demo:
@@ -114,11 +117,17 @@ groups:
     localDependencies: ['*']
   devtools:
     packages:
+      - plugins/app-visualizer
       - plugins/config-schema
       - plugins/devtools
       - plugins/devtools-backend
       - plugins/devtools-common
       - plugins/devtools-react
+  dynamic-plugins:
+    packages:
+      - packages/backend-dynamic-feature-service
+      - packages/frontend-dynamic-feature-loader
+      - packages/module-federation-common
   events:
     packages:
       - plugins/events-backend
@@ -139,10 +148,7 @@ groups:
       - packages/backend-app-api
       - packages/backend-defaults
       - packages/backend-dev-utils
-      - packages/backend-dynamic-feature-service
       - packages/backend-internal
-      - packages/backend-openapi-test-utils
-      - packages/backend-openapi-utils
       - packages/backend-plugin-api
       - packages/backend-test-utils
       - packages/config
@@ -153,8 +159,6 @@ groups:
       - packages/core-compat-api
       - packages/core-components
       - packages/core-plugin-api
-      - packages/e2e-test
-      - packages/e2e-test-utils
       - packages/embedded-postgres-internal
       - packages/errors
       - packages/filter-predicates
@@ -164,16 +168,13 @@ groups:
       - packages/frontend-app-api
       - packages/frontend-defaults
       - packages/frontend-dev-utils
-      - packages/frontend-dynamic-feature-loader
       - packages/frontend-internal
       - packages/frontend-plugin-api
       - packages/frontend-test-utils
       - packages/integration
       - packages/integration-aws-node
       - packages/integration-react
-      - packages/module-federation-common
       - packages/opaque-internal
-      - packages/release-manifests
       - packages/secrets-node-internal
       - packages/test-utils
       - packages/theme
@@ -181,11 +182,11 @@ groups:
       - packages/version-bridge
       - plugins/app
       - plugins/app-backend
-      - plugins/app-module-user-settings
       - plugins/app-node
       - plugins/app-react
-      - plugins/app-visualizer
       - plugins/bitbucket-cloud-common
+  gateway:
+    packages:
       - plugins/gateway-backend
   home:
     packages:
@@ -218,6 +219,10 @@ groups:
       - plugins/signals-backend
       - plugins/signals-node
       - plugins/signals-react
+  openapi:
+    packages:
+      - packages/backend-openapi-test-utils
+      - packages/backend-openapi-utils
   org:
     packages:
       - plugins/org
@@ -291,6 +296,7 @@ groups:
       - plugins/mui-to-bui
   user-settings:
     packages:
+      - plugins/app-module-user-settings
       - plugins/user-settings
       - plugins/user-settings-backend
       - plugins/user-settings-common
