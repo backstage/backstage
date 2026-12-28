@@ -15,7 +15,11 @@
  */
 
 import { resolve as resolvePath } from 'node:path';
-import { BACKSTAGE_JSON, setTargetPathsOverride } from './paths';
+import {
+  BACKSTAGE_JSON,
+  relativeRootPath,
+  setTargetPathsOverride,
+} from './paths';
 
 /**
  * Options for {@link overrideTargetPaths}.
@@ -99,6 +103,8 @@ export function overrideTargetPaths(
       resolvePath(workspaceRootDir, ...paths),
     resolveInstallationRoot: (...paths: string[]) =>
       resolvePath(installationRootDir, ...paths),
+    relativeRoot: (targetDir: string) =>
+      relativeRootPath(workspaceRootDir, targetDir),
   });
 
   return {
