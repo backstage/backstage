@@ -48,8 +48,9 @@ export function createFetchRailsAction(options: {
       railsArguments?:
         | {
             template?: string | undefined;
-            api?: boolean | undefined;
+            minimal?: boolean | undefined;
             force?: boolean | undefined;
+            api?: boolean | undefined;
             database?:
               | 'sqlite3'
               | 'mysql'
@@ -61,7 +62,6 @@ export function createFetchRailsAction(options: {
               | 'jdbcpostgresql'
               | 'jdbc'
               | undefined;
-            minimal?: boolean | undefined;
             railsVersion?: 'edge' | 'master' | 'dev' | 'fromImage' | undefined;
             skipActionCable?: boolean | undefined;
             skipActionMailbox?: boolean | undefined;
