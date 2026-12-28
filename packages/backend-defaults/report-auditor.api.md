@@ -27,7 +27,7 @@ export type AuditorEventOptions<
 > = {
   eventId: string;
   severityLevel?: import('@backstage/backend-plugin-api').AuditorServiceEventSeverityLevel;
-  request?: import('express').Request<any, any, any, any, any>;
+  request?: import('node:http').IncomingMessage;
   meta?: TMeta;
 } & AuditorEventStatus;
 
