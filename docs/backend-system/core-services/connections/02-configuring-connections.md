@@ -186,6 +186,16 @@ GitHub authentication selection prefers, in order:
 
 The selected method must also appear in the consumer's `authMethods` list.
 
+### Give the Scaffolder backend its own GitHub credential
+
+The `@backstage/plugin-scaffolder-backend-module-github` module declares the
+`github` connection type and creates a credentials provider from the connections
+service, so its GitHub actions can run with an authentication entry scoped to
+the Scaffolder plugin instead of a shared credential. See the
+[Scaffolder GitHub credentials example](./examples/scaffolder-github.md) for a
+complete configuration with separate Scaffolder and Catalog GitHub Apps on the
+same host.
+
 ## Configure AWS accounts
 
 The `aws` type is different from host-based types. One singleton connection
