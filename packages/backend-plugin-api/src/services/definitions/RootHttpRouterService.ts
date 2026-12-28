@@ -17,7 +17,7 @@
 import type { Handler } from 'express';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import type { WebSocketPathParamNames } from './HttpRouterService';
+import type { WebSocketPathParams } from './HttpRouterService';
 
 /**
  * Options for root-level WebSocket upgrades. Authentication is the handler's
@@ -33,7 +33,7 @@ export interface RootHttpRouterServiceWebSocketHandler<
     request: IncomingMessage;
     socket: Duplex;
     head: Buffer;
-    params: Record<WebSocketPathParamNames<Path>, string>;
+    params: WebSocketPathParams<Path>;
   }): void | Promise<void>;
 }
 

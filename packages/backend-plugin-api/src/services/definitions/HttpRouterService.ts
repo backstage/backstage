@@ -20,17 +20,17 @@ import type { Duplex } from 'node:stream';
 import type { BackstageCredentials } from './AuthService';
 
 /**
- * Names of the parameters in a WebSocket route. Dynamic paths accept any key.
+ * Parameters for each possible WebSocket route. Dynamic paths accept any key.
  *
  * @public
  */
-export type WebSocketPathParamNames<Path extends string> = string extends Path
-  ? string
+export type WebSocketPathParams<Path extends string> = string extends Path
+  ? Record<string, string>
   : Path extends `${infer Segment}/${infer Rest}`
-  ? WebSocketPathParamNames<Segment> | WebSocketPathParamNames<Rest>
+  ? WebSocketPathParams<Segment> & WebSocketPathParams<Rest>
   : Path extends `:${infer Name}`
-  ? Name
-  : never;
+  ? Record<Name, string>
+  : Record<never, string>;
 
 /**
  * Request, transport, and credentials available to a WebSocket upgrade handler.
@@ -44,7 +44,7 @@ export interface HttpRouterServiceWebSocketContext<
   socket: Duplex;
   head: Buffer;
   /** Decoded path parameters, or an empty object for a literal path. */
-  params: Record<WebSocketPathParamNames<Path>, string>;
+  params: WebSocketPathParams<Path>;
   credentials: BackstageCredentials;
   /** The offered protocol value that authenticated the caller, if any. */
   authProtocol?: string;

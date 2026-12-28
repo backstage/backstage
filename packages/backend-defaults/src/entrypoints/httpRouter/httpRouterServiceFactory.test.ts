@@ -163,19 +163,28 @@ describe('httpRouterFactory', () => {
             reg.registerInit({
               deps: { http: coreServices.httpRouter },
               async init({ http }) {
-                http.addWebSocketHandler({
-                  path: '/:roomId/events/:eventId',
-                  authPolicy: 'unauthenticated',
-                  handler({ params, request: req, socket }) {
-                    const { roomId, eventId } = params;
-                    // @ts-expect-error The route has no userId parameter.
-                    expect(params.userId).toBeUndefined();
-                    handler({ roomId, eventId }, req.url);
-                    socket.write(
-                      'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
-                    );
-                  },
-                });
+                for (const path of [
+                  '/:roomId/events/:eventId',
+                  '/:roomId/messages/:messageId',
+                ] as const) {
+                  http.addWebSocketHandler({
+                    path,
+                    authPolicy: 'unauthenticated',
+                    handler({ params, request: req, socket }) {
+                      // @ts-expect-error Neither ID is available before narrowing.
+                      const ids = [params.eventId, params.messageId];
+                      expect(ids.filter(Boolean)).toHaveLength(1);
+                      const id =
+                        'messageId' in params
+                          ? params.messageId
+                          : params.eventId;
+                      handler(params.roomId, id, req.url);
+                      socket.write(
+                        'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+                      );
+                    },
+                  });
+                }
                 for (const path of ['/admin/events/all', '/%3Aid/events/all']) {
                   http.addWebSocketHandler({ path, handler: jest.fn() });
                 }
@@ -189,10 +198,11 @@ describe('httpRouterFactory', () => {
     const url = '/api/rooms/team%20one/events/a%2Fb?roomId=other';
     const { socket } = await upgrade(server, url);
     socket.destroy();
-    expect(handler).toHaveBeenCalledWith(
-      { roomId: 'team one', eventId: 'a/b' },
-      url,
-    );
+    expect(handler).toHaveBeenCalledWith('team one', 'a/b', url);
+    const messageUrl = '/api/rooms/team/messages/123';
+    const message = await upgrade(server, messageUrl);
+    message.socket.destroy();
+    expect(handler).toHaveBeenCalledWith('team', '123', messageUrl);
     for (const path of [
       '/admin/events/all',
       '/%61dmin/events/all',
@@ -208,7 +218,7 @@ describe('httpRouterFactory', () => {
     ]) {
       await expect(upgrade(server, `/api/rooms${path}`)).rejects.toThrow('404');
     }
-    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledTimes(2);
   });
 
   it('authenticates upgrades by default before invoking the raw handler', async () => {

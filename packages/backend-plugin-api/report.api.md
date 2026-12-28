@@ -432,7 +432,7 @@ export interface HttpRouterServiceWebSocketContext<
   request: import('node:http').IncomingMessage;
   socket: import('node:stream').Duplex;
   head: Buffer;
-  params: Record<WebSocketPathParamNames<Path>, string>;
+  params: WebSocketPathParams<Path>;
   credentials: BackstageCredentials;
   authProtocol?: string;
 }
@@ -648,7 +648,7 @@ export interface RootHttpRouterServiceWebSocketHandler<
     request: import('node:http').IncomingMessage;
     socket: import('node:stream').Duplex;
     head: Buffer;
-    params: Record<WebSocketPathParamNames<Path>, string>;
+    params: WebSocketPathParams<Path>;
   }): void | Promise<void>;
 }
 
@@ -908,13 +908,13 @@ export interface UserInfoService {
 }
 
 // @public
-export type WebSocketPathParamNames<Path extends string> = string extends Path
-  ? string
+export type WebSocketPathParams<Path extends string> = string extends Path
+  ? Record<string, string>
   : Path extends `${infer Segment}/${infer Rest}`
-  ? WebSocketPathParamNames<Segment> | WebSocketPathParamNames<Rest>
+  ? WebSocketPathParams<Segment> & WebSocketPathParams<Rest>
   : Path extends `:${infer Name}`
-  ? Name
-  : never;
+  ? Record<Name, string>
+  : Record<never, string>;
 
 // Not exported
 type DepsToInstances<
