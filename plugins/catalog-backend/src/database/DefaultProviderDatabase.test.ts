@@ -1167,6 +1167,64 @@ describe.each(databases.eachSupportedId())(
         },
       );
 
+      it('keeps the first unchanged copy after an explicit removal and a conflicting addition', async () => {
+        const { knex, db } = await createDatabase();
+        const entity = {
+          apiVersion: 'v1',
+          kind: 'Location',
+          metadata: { name: 'test' },
+        };
+        const original = { entity, locationKey: 'A' };
+        const entityRef = stringifyEntityRef(entity);
+        const emit = (
+          added: DeferredEntity[],
+          removed: { entityRef: string }[],
+        ) =>
+          db.transaction(tx =>
+            db.replaceUnprocessedEntities(tx, {
+              type: 'delta',
+              sourceKey: 'owner',
+              added,
+              removed,
+            }),
+          );
+
+        await emit([original], []);
+        await knex('refresh_state_references').insert({
+          source_key: 'other',
+          target_entity_ref: entityRef,
+        });
+        await emit(
+          [
+            original,
+            {
+              entity: { ...entity, spec: { target: 'conflict' } },
+              locationKey: 'B',
+            },
+          ],
+          [{ entityRef }],
+        );
+
+        expect(
+          await knex('refresh_state')
+            .join('refresh_state_references', 'entity_ref', 'target_entity_ref')
+            .where({ entity_ref: entityRef })
+            .select('source_key', 'location_key', 'unprocessed_entity')
+            .orderBy('source_key'),
+        ).toEqual([
+          {
+            source_key: 'other',
+            location_key: 'A',
+            unprocessed_entity: JSON.stringify(entity),
+          },
+          {
+            source_key: 'owner',
+            location_key: 'A',
+            unprocessed_entity: JSON.stringify(entity),
+          },
+        ]);
+      });
+
       it('only lets the current provider change a non-null key in place', async () => {
         const { knex, db } = await createDatabase(mockServices.logger.mock());
         const entity = {
@@ -1240,6 +1298,71 @@ describe.each(databases.eachSupportedId())(
       });
 
       if (databaseId.startsWith('POSTGRES')) {
+        it('moves an entity after a concurrent same-key update reinserts the same owner', async () => {
+          const { knex, db } = await createDatabase();
+          const emit = (tx: Knex, locationKey: string, title: string) =>
+            db.replaceUnprocessedEntities(tx, {
+              type: 'delta',
+              sourceKey: 'owner',
+              removed: [],
+              added: [
+                {
+                  entity: {
+                    apiVersion: 'v1',
+                    kind: 'Location',
+                    metadata: { name: 'test', title },
+                  },
+                  locationKey,
+                },
+              ],
+            });
+
+          await knex.transaction(tx => emit(tx, 'A', 'original'));
+          await knex.transaction(async mover => {
+            await mover.raw("SET LOCAL lock_timeout = '10s'");
+            const {
+              rows: [{ pid }],
+            } = await mover.raw('SELECT pg_backend_pid() AS pid');
+            const writer = await knex.transaction();
+            try {
+              await emit(writer, 'A', 'changed');
+              // Commit only once the move is waiting on the uncommitted reinsert.
+              const commitWhenBlocked = async () => {
+                const deadline = performance.now() + 5_000;
+                while (performance.now() < deadline) {
+                  const { rows } = await writer.raw(
+                    'SELECT pg_backend_pid() = ANY(pg_blocking_pids(?)) AS blocked',
+                    [pid],
+                  );
+                  if (rows[0].blocked) {
+                    await writer.commit();
+                    return;
+                  }
+                }
+                throw new Error('Move did not block on the same-key update');
+              };
+              await Promise.all([
+                emit(mover, 'B', 'moved'),
+                commitWhenBlocked(),
+              ]);
+            } finally {
+              if (!writer.isCompleted()) {
+                await writer.rollback();
+              }
+            }
+          });
+
+          expect(
+            await knex('refresh_state')
+              .join(
+                'refresh_state_references',
+                'entity_ref',
+                'target_entity_ref',
+              )
+              .select('source_key', 'location_key'),
+          ).toEqual([{ source_key: 'owner', location_key: 'B' }]);
+        });
+
         it('does not move an entity while its ownership is being transferred', async () => {
           const { knex, db } = await createDatabase();
           const entity = {
@@ -1267,7 +1390,9 @@ describe.each(databases.eachSupportedId())(
             // Block at the ownership check, not the later reference deletion.
             await expect(emit('new')).rejects.toMatchObject({
               code: '55P03',
-              message: expect.stringContaining('update "refresh_state"'),
+              message: expect.stringMatching(
+                /from "refresh_state_references".*for update/i,
+              ),
             });
           });
           await emit('new');
@@ -1276,6 +1401,67 @@ describe.each(databases.eachSupportedId())(
           });
         });
       }
+
+      it('batches owned moves without replacing references or processing state', async () => {
+        const { knex, db } = await createDatabase();
+        const emit = (target: string) =>
+          db.transaction(tx =>
+            db.replaceUnprocessedEntities(tx, {
+              type: 'delta',
+              sourceKey: 'owner',
+              removed: [],
+              added: Array.from({ length: 120 }, (_, i) => ({
+                entity: {
+                  apiVersion: '1',
+                  kind: 'Component',
+                  metadata: { name: `e${i}`, title: target },
+                },
+                locationKey:
+                  target === 'old' || i % 2 ? `${target}-${i}` : undefined,
+              })),
+            }),
+          );
+        await emit('old');
+        await knex('refresh_state').update({
+          errors: '["previous"]',
+          result_hash: 'previous',
+        });
+        const identities = () =>
+          knex('refresh_state')
+            .join('refresh_state_references', 'entity_ref', 'target_entity_ref')
+            .select(
+              'id',
+              'entity_id',
+              'entity_ref',
+              'source_key',
+              'result_hash',
+              'errors',
+            )
+            .orderBy('entity_ref');
+        const original = await identities();
+        const queries = jest.fn();
+        knex.on('query', queries);
+        try {
+          await emit('new');
+        } finally {
+          knex.off('query', queries);
+        }
+        expect(queries.mock.calls.length).toBeLessThan(20);
+        expect(await identities()).toEqual(original);
+        const rows = await knex('refresh_state').select(
+          'location_key',
+          'unprocessed_entity',
+          'unprocessed_hash',
+        );
+        expect(rows).toHaveLength(120);
+        for (const row of rows) {
+          const entity = JSON.parse(row.unprocessed_entity);
+          const i = Number(entity.metadata.name.slice(1));
+          expect(entity.metadata.title).toBe('new');
+          expect(row.location_key).toBe(i % 2 ? `new-${i}` : null);
+          expect(row.unprocessed_hash).toBe(generateStableHash(entity));
+        }
+      });
 
       it('can handle large deltas without exploding', async () => {
         const fakeLogger = mockServices.logger.mock();
