@@ -145,7 +145,7 @@ jobs:
           path: dist-types
           key: ${{ runner.os }}-dist-types-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - run: node packages/cli/bin/backstage-cli repo build
+      - run: node --run backstage-cli -- repo build
       # PostgreSQL refuses to start under the hosted runner's administrator account.
       - name: Run E2E tests as a standard user
         shell: pwsh
@@ -174,7 +174,7 @@ jobs:
           set "DEBUG=zombie"
           set "CYPRESS_VERIFY_TIMEOUT=600000"
           git config --global --add safe.directory "%CD%"
-          node packages/e2e-test/bin/e2e-test run > e2e-test.log 2>&1
+          node --run e2e-test -- run > e2e-test.log 2>&1
           "@ | Set-Content $script
 
           try {

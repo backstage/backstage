@@ -21,6 +21,8 @@
     "plugins/*"
   ],
   "scripts": {
+    "backstage-cli": "backstage-cli",
+    "backstage-repo-tools": "backstage-repo-tools",
     "build:all": "backstage-cli repo build --all",
     "build:api-reports": "LANG=en_US.UTF-8 backstage-repo-tools api-reports --sql-reports --allow-warnings 'packages/core-components,plugins/catalog,plugins/catalog-import,plugins/kubernetes' --validate-release-tags",
     "build:backend": "yarn workspace example-backend build",
@@ -32,6 +34,7 @@
     "create-plugin": "echo \"use 'yarn new' instead\"",
     "dev": "echo \"use 'yarn start' instead\"",
     "docker-build": "yarn tsc && yarn workspace example-backend build && yarn workspace example-backend build-image",
+    "e2e-test": "e2e-test",
     "fix": "backstage-cli repo fix --publish",
     "postinstall": "husky || true",
     "lint": "backstage-cli repo run lint --since origin/master",

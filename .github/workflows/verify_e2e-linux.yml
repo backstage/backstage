@@ -139,12 +139,12 @@ jobs:
           path: dist-types
           key: ${{ runner.os }}-dist-types-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - run: node packages/cli/bin/backstage-cli repo build
+      - run: node --run backstage-cli -- repo build
 
       - name: run E2E test
         run: |
           sudo sysctl fs.inotify.max_user_watches=524288
-          node packages/e2e-test/bin/e2e-test run
+          node --run e2e-test -- run
         env:
           BACKSTAGE_TEST_DISABLE_DOCKER: 1
           POSTGRES_USER: postgres

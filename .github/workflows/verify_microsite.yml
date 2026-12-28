@@ -128,7 +128,7 @@ jobs:
             ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-
 
       - name: build API reference
-        run: node packages/repo-tools/bin/backstage-repo-tools package-docs
+        run: yarn backstage-repo-tools package-docs
 
       - name: upload API reference
         uses: actions/upload-artifact@v7
@@ -205,7 +205,7 @@ jobs:
             ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-
 
       - name: build API reference
-        run: node packages/repo-tools/bin/backstage-repo-tools package-docs
+        run: node --run backstage-repo-tools -- package-docs
 
       - name: upload API reference
         uses: actions/upload-artifact@v7
