@@ -2425,6 +2425,7 @@ __metadata:
     cleye: "npm:^2.6.0"
     eslint: "npm:^8.57.1"
     fs-extra: "npm:^11.2.0"
+    globby: "npm:^11.1.0"
   bin:
     cli-module-maintenance: bin/backstage-cli-module-maintenance
   languageName: unknown

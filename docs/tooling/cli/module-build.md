@@ -78,6 +78,10 @@ Starts the package for local development. See the frontend and backend
 development parts in the build system
 [bundling](./02-build-system.md#bundling) section for more details.
 
+With `--check`, the linting uses the ESLint config format of the package,
+`.eslintrc` or flat config, which is picked in the same way as for
+[`package lint`](./module-lint.md#package-lint).
+
 ```text
 Usage: backstage-cli package start [options]
 

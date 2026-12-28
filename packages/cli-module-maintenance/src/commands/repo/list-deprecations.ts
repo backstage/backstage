@@ -17,7 +17,8 @@
 import chalk from 'chalk';
 import type { ESLint } from 'eslint';
 import { cli } from 'cleye';
-import { dirname, join as joinPath, relative as relativePath } from 'node:path';
+import globby from 'globby';
+import { dirname, relative as relativePath } from 'node:path';
 import { PackageGraph } from '@backstage/cli-node';
 import { targetPaths } from '@backstage/cli-common';
 import type { CliCommandContext } from '@backstage/cli-node';
@@ -55,7 +56,8 @@ export default async ({ args, info }: CliCommandContext) => {
   const { loadESLint } = require('eslint') as { loadESLint: LoadESLint };
   const project = [targetPaths.resolveInstallationRoot('tsconfig.json')];
   const ruleId = '@typescript-eslint/no-deprecated';
-  const files = ['**/*.{jsx,ts,tsx,mjs,cjs}'];
+  const extensions = ['jsx', 'ts', 'tsx', 'mjs', 'cjs', 'mts', 'cts'];
+  const files = [`**/*.{${extensions.join(',')}}`];
 
   // The ESLint instances are reused for packages with the same config format,
   // and with flat config also the same config file and TypeScript plugin
@@ -65,9 +67,9 @@ export default async ({ args, info }: CliCommandContext) => {
     { projectESLint: ESLint; instances: Map<object, ESLint> }
   >();
 
-  // Returns the ESLint instance to use for the package in the given directory.
-  // The config format is picked for each package, like `repo lint` does.
-  async function getESLint(dir: string): Promise<ESLint> {
+  // Lints the package in the given directory. The config format is picked for
+  // each package, like `repo lint` does.
+  async function lintPackage(dir: string): Promise<ESLint.LintResult[]> {
     const ESLint = await loadESLint({ cwd: dir });
     if (ESLint.configType === 'eslintrc') {
       eslintrcInstance ??= new ESLint({
@@ -83,9 +85,9 @@ export default async ({ args, info }: CliCommandContext) => {
           },
           parserOptions: { project },
         },
-        extensions: ['jsx', 'ts', 'tsx', 'mjs', 'cjs'],
+        extensions,
       });
-      return eslintrcInstance;
+      return eslintrcInstance.lintFiles(dir);
     }
 
     // Flat config is looked up from the working directory, so the instances
@@ -103,32 +105,57 @@ export default async ({ args, info }: CliCommandContext) => {
     }
 
     // Flat config rejects a second copy of a plugin under the same name. If the
-    // project config registers the TypeScript plugin, that copy is used, which
-    // also keeps the rule ID that inline disable comments refer to. It's looked
-    // up for each package, since config objects can apply to some paths only.
-    const projectConfig = await flat.projectESLint.calculateConfigForFile(
-      joinPath(dir, 'src', 'index.ts'),
-    );
-    const plugin: object =
-      projectConfig?.plugins?.['@typescript-eslint'] ??
-      require('@typescript-eslint/eslint-plugin');
-    let eslint = flat.instances.get(plugin);
-    if (!eslint) {
-      eslint = new ESLint({
-        cwd,
-        overrideConfig: {
-          files,
-          plugins: { '@typescript-eslint': plugin },
-          languageOptions: {
-            parser: require('@typescript-eslint/parser'),
-            parserOptions: { project, projectService: false },
-          },
-          rules: { [ruleId]: 'error' },
-        },
-      });
-      flat.instances.set(plugin, eslint);
+    // project config registers the TypeScript plugin for a file, that copy is
+    // used, which also keeps the rule ID that inline disable comments refer to.
+    // Config objects can apply to some paths only, so the plugin is looked up
+    // for each file, and the files are linted in groups by plugin.
+    const paths = await globby(files, {
+      cwd: dir,
+      absolute: true,
+      dot: true,
+      ignore: ['**/node_modules/**', '**/.git/**'],
+    });
+    const pathsByPlugin = new Map<object, string[]>();
+    for (const path of paths) {
+      // Files that the project config ignores have no config
+      const projectConfig = await flat.projectESLint.calculateConfigForFile(
+        path,
+      );
+      if (!projectConfig) {
+        continue;
+      }
+      const plugin: object =
+        projectConfig.plugins?.['@typescript-eslint'] ??
+        require('@typescript-eslint/eslint-plugin');
+      const pluginPaths = pathsByPlugin.get(plugin);
+      if (pluginPaths) {
+        pluginPaths.push(path);
+      } else {
+        pathsByPlugin.set(plugin, [path]);
+      }
     }
-    return eslint;
+
+    const results = [];
+    for (const [plugin, pluginPaths] of pathsByPlugin) {
+      let eslint = flat.instances.get(plugin);
+      if (!eslint) {
+        eslint = new ESLint({
+          cwd,
+          overrideConfig: {
+            files,
+            plugins: { '@typescript-eslint': plugin },
+            languageOptions: {
+              parser: require('@typescript-eslint/parser'),
+              parserOptions: { project, projectService: false },
+            },
+            rules: { [ruleId]: 'error' },
+          },
+        });
+        flat.instances.set(plugin, eslint);
+      }
+      results.push(...(await eslint.lintFiles(pluginPaths)));
+    }
+    return results.sort((a, b) => a.filePath.localeCompare(b.filePath));
   }
 
   const { stderr } = process;
@@ -139,8 +166,7 @@ export default async ({ args, info }: CliCommandContext) => {
   const deprecations = [];
   const parseWarnings = [];
   for (const [index, pkg] of packages.entries()) {
-    const eslint = await getESLint(pkg.dir);
-    const results = await eslint.lintFiles(pkg.dir);
+    const results = await lintPackage(pkg.dir);
     for (const result of results) {
       for (const message of result.messages) {
         if (message.ruleId !== ruleId) {

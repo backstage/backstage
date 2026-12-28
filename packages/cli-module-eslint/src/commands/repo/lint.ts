@@ -271,11 +271,16 @@ export default async ({ args, info }: CliCommandContext) => {
         let sha: string | undefined = undefined;
         if (shouldCache) {
           isGitIgnored ??= await globby.gitignore({ cwd: workspaceRootDir });
+          const isFlatConfig = ESLint.configType === 'flat';
           const files = await globby(
             workerPath.relative(workspaceRootDir, fullDir),
             {
               onlyFiles: true,
               cwd: workspaceRootDir,
+              // Flat config lints dotfiles, while .eslintrc ignores them
+              dot: isFlatConfig,
+              // Never linted, and not covered by .gitignore
+              ignore: ['**/.git/**'],
             },
           );
           const result = files.filter(file => !isGitIgnored!(file));
@@ -283,6 +288,24 @@ export default async ({ args, info }: CliCommandContext) => {
           const hash = crypto.createHash('sha1');
           hash.update(parentHash!);
           hash.update('\0');
+
+          // The flat config file can be outside the package, and the
+          // serialized config doesn't capture everything in it, such as the
+          // implementation of a plugin that is defined inline. Modules that
+          // the config file imports are not included.
+          if (isFlatConfig) {
+            const configFile = await (
+              eslint as typeof eslint & {
+                findConfigFile(): Promise<string | undefined>;
+              }
+            ).findConfigFile();
+            if (configFile) {
+              hash.update(workerPath.relative(workspaceRootDir, configFile));
+              hash.update('\0');
+              hash.update(await readFile(configFile));
+              hash.update('\0');
+            }
+          }
 
           // Cleared if the config of a file can't be serialized, in which case
           // the package is linted without the success cache
@@ -294,10 +317,7 @@ export default async ({ args, info }: CliCommandContext) => {
             // Flat config also treats files that no config object matches as
             // ignored, for example package.json, which lint rules still read.
             // Ignored files are therefore only skipped with .eslintrc.
-            if (
-              ESLint.configType === 'eslintrc' &&
-              (await eslint.isPathIgnored(pathInPackage))
-            ) {
+            if (!isFlatConfig && (await eslint.isPathIgnored(pathInPackage))) {
               continue;
             }
 

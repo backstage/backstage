@@ -73,8 +73,14 @@ describe('repo lint', () => {
 
   // Creates a project with a single package, along with a function that runs
   // `repo lint` with the success cache and tells whether the package was linted
-  function createProject(files: Record<string, string>) {
+  function createProject(
+    files: Record<string, string>,
+    rootFiles: Record<string, string> = {},
+  ) {
     const rootDir = fs.mkdtempSync(joinPath(tmpDir, 'project-'));
+    for (const [name, content] of Object.entries(rootFiles)) {
+      fs.writeFileSync(joinPath(rootDir, name), content);
+    }
     const pkgDir = joinPath(rootDir, 'packages', 'a');
     fs.mkdirSync(pkgDir, { recursive: true });
     writeJson(joinPath(pkgDir, 'package.json'), {
@@ -165,6 +171,55 @@ describe('repo lint', () => {
     await expect(eslintrc.runLint()).resolves.toBe('linted');
     fs.writeFileSync(joinPath(eslintrc.pkgDir, 'ignored.js'), 'debugger;;\n');
     await expect(eslintrc.runLint()).resolves.toBe('cache hit');
+  });
+
+  it('invalidates the success cache when a dotfile is added', async () => {
+    const project = createProject({
+      'eslint.config.js': `module.exports = [
+        { rules: { 'no-debugger': 'error' } },
+      ];`,
+    });
+    await expect(project.runLint()).resolves.toBe('linted');
+    await expect(project.runLint()).resolves.toBe('cache hit');
+
+    // Files in .git are left out, as they are never linted
+    fs.mkdirSync(joinPath(project.pkgDir, '.git'));
+    fs.writeFileSync(joinPath(project.pkgDir, '.git', 'HEAD'), 'ref\n');
+    await expect(project.runLint()).resolves.toBe('cache hit');
+
+    fs.writeFileSync(joinPath(project.pkgDir, '.hidden.js'), 'debugger;\n');
+    await expect(project.runLint()).rejects.toThrow(
+      'Unexpected exit with code 1',
+    );
+  });
+
+  it('invalidates the success cache when a flat config file in a parent directory changes', async () => {
+    // The plugin is serialized by its name only, so only the contents of the
+    // config file tell the two implementations apart
+    const createConfig = (create: string) => `module.exports = [
+      {
+        plugins: { local: { rules: { rule: { create: ${create} } } } },
+        rules: { 'local/rule': 'error' },
+      },
+    ];`;
+    const project = createProject(
+      {},
+      { 'eslint.config.js': createConfig('() => ({})') },
+    );
+    await expect(project.runLint()).resolves.toBe('linted');
+    await expect(project.runLint()).resolves.toBe('cache hit');
+    fs.writeFileSync(
+      joinPath(project.pkgDir, '..', '..', 'eslint.config.js'),
+      createConfig(`context => ({
+        Program(node) {
+          context.report({ node, message: 'Reported' });
+        },
+      })`),
+    );
+    // Jest keeps the first version of the config file, so only the cache miss
+    // is checked here
+    await expect(project.runLint()).resolves.toBe('linted');
+    await expect(project.runLint()).resolves.toBe('cache hit');
   });
 
   it('lints packages without the success cache if their config cannot be serialized', async () => {

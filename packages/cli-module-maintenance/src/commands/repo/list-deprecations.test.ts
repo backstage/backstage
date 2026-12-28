@@ -221,6 +221,50 @@ describe('list-deprecations command', () => {
     });
   });
 
+  it('uses the copy of the TypeScript plugin that the project config registers for each file', async () => {
+    // The project registers its own copy for TSX files only, so the other
+    // files get the plugin added, including .mts and .cts files
+    const pluginPath = JSON.stringify(
+      require.resolve('@typescript-eslint/eslint-plugin'),
+    );
+    const source =
+      '/** @deprecated Use bar instead. */\nfunction foo() {}\nfoo();\n';
+    await expect(
+      listInProject({
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: { jsx: 'preserve' },
+          include: ['**/*'],
+        }),
+        'eslint.config.js': `module.exports = [
+          {
+            files: ['**/*.tsx'],
+            plugins: { '@typescript-eslint': { ...require(${pluginPath}) } },
+          },
+        ];`,
+        'a.tsx': [
+          '/** @deprecated Use bar instead. */',
+          'function foo() {}',
+          '// eslint-disable-next-line @typescript-eslint/no-deprecated',
+          'foo();',
+          'foo();',
+          '',
+        ].join('\n'),
+        'b.ts': source,
+        'c.mts': source,
+        'd.cts': source,
+      }),
+    ).resolves.toEqual({
+      deprecations: [
+        deprecation(5, 'a.tsx'),
+        deprecation(3, 'b.ts'),
+        deprecation(3, 'c.mts'),
+        deprecation(3, 'd.cts'),
+      ],
+      warnings: [],
+      exitCode: 1,
+    });
+  });
+
   it('picks the config format for each package', async () => {
     // Only package b has a flat config, while the root .eslintrc file
     // doesn't set up a parser, so package c can't be parsed

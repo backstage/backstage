@@ -35,8 +35,8 @@ export type LoadESLint = (options: { cwd: string }) => Promise<ESLintClass>;
  * This is the flat config class if an `eslint.config.js`, `eslint.config.mjs`
  * or `eslint.config.cjs` file is found in the directory or above it, or if
  * `ESLINT_USE_FLAT_CONFIG=true` is set, and the `.eslintrc` class otherwise or
- * if `ESLINT_USE_FLAT_CONFIG=false` is set, which is the same as the `eslint`
- * CLI of ESLint 8.57 does.
+ * if `ESLINT_USE_FLAT_CONFIG=false` is set. This is what the `eslint` CLI of
+ * ESLint 8.57 does.
  */
 export async function loadESLint(cwd: string): Promise<ESLintClass> {
   const eslint = require('eslint') as { loadESLint: LoadESLint };
