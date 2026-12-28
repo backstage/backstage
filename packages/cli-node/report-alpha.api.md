@@ -63,6 +63,11 @@ export interface PackageManager {
     options?: ParseLockfileOptions,
   ): Promise<PackageManagerLockfile>;
   supportsBackstageVersionProtocol(): Promise<boolean>;
+  readCatalogs?(): Promise<Record<string, Record<string, string>>>;
+  readOverrides?(): Promise<Record<string, string>>;
+  updateCatalogs?(
+    updates: Record<string, Record<string, string>>,
+  ): Promise<void>;
   getCommandHint(args: string[]): string;
   toString(): string;
 }
@@ -135,6 +140,11 @@ export class Pnpm implements PackageManager {
     options?: ParseLockfileOptions,
   ): Promise<PackageManagerLockfile>;
   supportsBackstageVersionProtocol(): Promise<boolean>;
+  readCatalogs(): Promise<Record<string, Record<string, string>>>;
+  readOverrides(): Promise<Record<string, string>>;
+  updateCatalogs(
+    updates: Record<string, Record<string, string>>,
+  ): Promise<void>;
   getCommandHint(args: string[]): string;
   toString(): string;
 }
