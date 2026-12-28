@@ -18,12 +18,15 @@ import { ConfigReader } from '@backstage/config';
 import { ScmIntegrations } from '@backstage/integration';
 import {
   CatalogProcessorResult,
+  PlaceholderAccessPolicy,
+  PlaceholderAccessRequest,
   PlaceholderResolver,
   PlaceholderResolverParams,
   PlaceholderResolverRead,
 } from '@backstage/plugin-catalog-node';
 import {
   jsonPlaceholderResolver,
+  PlaceholderCrossRepositoryAccess,
   PlaceholderProcessor,
   textPlaceholderResolver,
   yamlPlaceholderResolver,
@@ -1093,6 +1096,1144 @@ describe('PlaceholderProcessor', () => {
       metadata: { name: 'n' },
       spec: { a: { passed: 'value', merged: 'value' } },
     });
+  });
+
+  it('allows cross-repository reads on the same integration when crossRepositoryAccess is same-integration', async () => {
+    const gitlabIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          gitlab: [
+            {
+              host: 'gitlab.example.com',
+              apiBaseUrl: 'https://gitlab.example.com/api/v4',
+            },
+          ],
+        },
+      }),
+    );
+    const processor = new PlaceholderProcessor({
+      resolvers: { yaml: yamlPlaceholderResolver },
+      reader,
+      integrations: gitlabIntegrations,
+      crossRepositoryAccess: 'same-integration',
+    });
+
+    reader.readUrl.mockResolvedValue({
+      buffer: jest
+        .fn()
+        .mockResolvedValue(Buffer.from('parameters:\n  - name: env', 'utf-8')),
+    });
+
+    await expect(
+      processor.preProcessEntity(
+        {
+          apiVersion: 'scaffolder.backstage.io/v1beta3',
+          kind: 'Template',
+          metadata: { name: 'example-template' },
+          spec: {
+            parameters: {
+              $yaml:
+                'https://gitlab.example.com/org-b/shared-templates/-/blob/main/parameters/prerequisites.yaml',
+            },
+          },
+        } as any,
+        {
+          type: 'url',
+          target:
+            'https://gitlab.example.com/org-a/repo-a/-/blob/main/template.yaml',
+        },
+        () => {},
+      ),
+    ).resolves.toEqual({
+      apiVersion: 'scaffolder.backstage.io/v1beta3',
+      kind: 'Template',
+      metadata: { name: 'example-template' },
+      spec: {
+        parameters: {
+          parameters: [{ name: 'env' }],
+        },
+      },
+    });
+
+    expect(reader.readUrl).toHaveBeenCalledWith(
+      'https://gitlab.example.com/org-b/shared-templates/-/blob/main/parameters/prerequisites.yaml',
+    );
+  });
+
+  it.each([
+    {
+      name: '$yaml on GitLab nested subgroup',
+      integrationsConfig: {
+        gitlab: [
+          {
+            host: 'gitlab.example.com',
+            apiBaseUrl: 'https://gitlab.example.com/api/v4',
+          },
+        ],
+      },
+      baseTarget:
+        'https://gitlab.example.com/org-a/subgroup/repo-a/-/blob/main/template.yaml',
+      placeholder: {
+        $yaml:
+          'https://gitlab.example.com/org-b/shared/templates/-/blob/main/params.yaml',
+      },
+      resolvedUrl:
+        'https://gitlab.example.com/org-b/shared/templates/-/blob/main/params.yaml',
+      payload: 'env: prod\n',
+      expectedValue: { env: 'prod' },
+    },
+    {
+      name: '$json on GitLab',
+      integrationsConfig: {
+        gitlab: [
+          {
+            host: 'gitlab.example.com',
+            apiBaseUrl: 'https://gitlab.example.com/api/v4',
+          },
+        ],
+      },
+      baseTarget:
+        'https://gitlab.example.com/org-a/repo-a/-/blob/main/template.yaml',
+      placeholder: {
+        $json:
+          'https://gitlab.example.com/org-b/shared-templates/-/blob/main/params.json',
+      },
+      resolvedUrl:
+        'https://gitlab.example.com/org-b/shared-templates/-/blob/main/params.json',
+      payload: '{"region":"eu-west-1"}',
+      expectedValue: { region: 'eu-west-1' },
+    },
+    {
+      name: '$text on GitHub',
+      integrationsConfig: {},
+      baseTarget: 'https://github.com/org-a/repo-a/blob/main/catalog-info.yaml',
+      placeholder: {
+        $text: 'https://github.com/org-b/shared-templates/blob/main/README.md',
+      },
+      resolvedUrl:
+        'https://github.com/org-b/shared-templates/tree/main/README.md',
+      payload: 'shared docs',
+      expectedValue: 'shared docs',
+    },
+    {
+      name: 'custom $openapi resolver on GitLab',
+      integrationsConfig: {
+        gitlab: [
+          {
+            host: 'gitlab.example.com',
+            apiBaseUrl: 'https://gitlab.example.com/api/v4',
+          },
+        ],
+      },
+      baseTarget:
+        'https://gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+      placeholder: {
+        $openapi:
+          'https://gitlab.example.com/org-b/shared-apis/-/blob/main/openapi.yaml',
+      },
+      resolvedUrl:
+        'https://gitlab.example.com/org-b/shared-apis/-/blob/main/openapi.yaml',
+      payload: 'openapi: 3.0.0',
+      expectedValue: 'openapi: 3.0.0',
+    },
+    {
+      name: '$text on Azure DevOps dev.azure.com',
+      integrationsConfig: {
+        azure: [{ host: 'dev.azure.com' }],
+      },
+      baseTarget:
+        'https://dev.azure.com/org/proj/_git/my-repo?path=%2Fcatalog-info.yaml&version=GBmain',
+      placeholder: {
+        $text:
+          'https://dev.azure.com/org/proj/_git/shared-repo?path=%2Fshared.txt&version=GBmain',
+      },
+      resolvedUrl:
+        'https://dev.azure.com/org/proj/_git/shared-repo?path=%2Fshared.txt&version=GBmain',
+      payload: 'azure shared',
+      expectedValue: 'azure shared',
+    },
+    {
+      name: '$text on Azure DevOps legacy visualstudio.com',
+      integrationsConfig: {
+        azure: [{ host: 'org.visualstudio.com' }],
+      },
+      baseTarget:
+        'https://org.visualstudio.com/proj/_git/my-repo?path=%2Fcatalog-info.yaml&version=GBmain',
+      placeholder: {
+        $text:
+          'https://org.visualstudio.com/proj/_git/shared-repo?path=%2Fshared.txt&version=GBmain',
+      },
+      resolvedUrl:
+        'https://org.visualstudio.com/proj/_git/shared-repo?path=%2Fshared.txt&version=GBmain',
+      payload: 'azure legacy shared',
+      expectedValue: 'azure legacy shared',
+    },
+    {
+      name: '$text on Azure DevOps Server',
+      integrationsConfig: {
+        azure: [{ host: 'azs.example.com' }],
+      },
+      baseTarget:
+        'https://azs.example.com/collection/proj/_git/my-repo?path=%2Fcatalog-info.yaml&version=GBmain',
+      placeholder: {
+        $text:
+          'https://azs.example.com/collection/proj/_git/shared-repo?path=%2Fshared.txt&version=GBmain',
+      },
+      resolvedUrl:
+        'https://azs.example.com/collection/proj/_git/shared-repo?path=%2Fshared.txt&version=GBmain',
+      payload: 'azs shared',
+      expectedValue: 'azs shared',
+    },
+  ])(
+    'allows cross-repository reads across resolvers and providers ($name) when crossRepositoryAccess is same-integration',
+    async ({
+      integrationsConfig,
+      baseTarget,
+      placeholder,
+      resolvedUrl,
+      payload,
+      expectedValue,
+    }) => {
+      const configuredIntegrations = ScmIntegrations.fromConfig(
+        new ConfigReader({ integrations: integrationsConfig }),
+      );
+      const processor = new PlaceholderProcessor({
+        resolvers: {
+          yaml: yamlPlaceholderResolver,
+          json: jsonPlaceholderResolver,
+          text: textPlaceholderResolver,
+          openapi: async ({ read, resolveUrl, baseUrl, value }) => {
+            const buf = await read(resolveUrl(String(value), baseUrl));
+            return buf.toString('utf-8');
+          },
+        },
+        reader,
+        integrations: configuredIntegrations,
+        crossRepositoryAccess: 'same-integration',
+      });
+
+      reader.readUrl.mockResolvedValue({
+        buffer: jest.fn().mockResolvedValue(Buffer.from(payload, 'utf-8')),
+      });
+
+      await expect(
+        processor.preProcessEntity(
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'n' },
+            spec: { data: placeholder },
+          } as any,
+          { type: 'url', target: baseTarget },
+          () => {},
+        ),
+      ).resolves.toEqual({
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Component',
+        metadata: { name: 'n' },
+        spec: { data: expectedValue },
+      });
+
+      expect(reader.readUrl).toHaveBeenCalledWith(resolvedUrl);
+    },
+  );
+
+  it('rejects same-integration cross-repository reads by default and preserves cross-host, non-SCM, and traversal boundaries under same-integration', async () => {
+    const gitlabIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          gitlab: [
+            {
+              host: 'gitlab.example.com',
+              apiBaseUrl: 'https://gitlab.example.com/api/v4',
+            },
+            {
+              host: 'gitlab.other.com',
+              apiBaseUrl: 'https://gitlab.other.com/api/v4',
+            },
+          ],
+        },
+      }),
+    );
+
+    const defaultProcessor = new PlaceholderProcessor({
+      resolvers: { yaml: yamlPlaceholderResolver },
+      reader,
+      integrations: gitlabIntegrations,
+    });
+
+    await expect(
+      defaultProcessor.preProcessEntity(
+        {
+          apiVersion: 'scaffolder.backstage.io/v1beta3',
+          kind: 'Template',
+          metadata: { name: 'example-template' },
+          spec: {
+            parameters: {
+              $yaml:
+                'https://gitlab.example.com/org-b/shared-templates/-/blob/main/parameters/prerequisites.yaml',
+            },
+          },
+        } as any,
+        {
+          type: 'url',
+          target:
+            'https://gitlab.example.com/org-a/repo-a/-/blob/main/template.yaml',
+        },
+        () => {},
+      ),
+    ).rejects.toThrow(
+      /Placeholder may only reference files from the same repository/,
+    );
+
+    const sameIntegrationProcessor = new PlaceholderProcessor({
+      resolvers: { text: textPlaceholderResolver },
+      reader,
+      integrations: ScmIntegrations.fromConfig(
+        new ConfigReader({
+          integrations: {
+            gitlab: [
+              {
+                host: 'gitlab.example.com',
+                apiBaseUrl: 'https://gitlab.example.com/api/v4',
+              },
+              {
+                host: 'gitlab.other.com',
+                apiBaseUrl: 'https://gitlab.other.com/api/v4',
+              },
+            ],
+            azure: [{ host: 'org.visualstudio.com' }],
+          },
+        }),
+      ),
+      crossRepositoryAccess: 'same-integration',
+    });
+
+    for (const [baseTarget, targetUrl] of [
+      [
+        'https://gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+        'https://github.com/other-org/secret-repo/blob/main/secret.txt',
+      ],
+      [
+        'https://gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+        'https://gitlab.other.com/org-b/shared-templates/-/blob/main/secret.txt',
+      ],
+      [
+        'https://plain-web.example.com/catalog-info.yaml',
+        'https://gitlab.example.com/org-b/shared-templates/-/blob/main/secret.txt',
+      ],
+      [
+        'https://gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+        'https://gitlab.example.com/org-a/%2e%2e%2f%2e%2e%2forg-b/secret-repo/-/blob/main/secret.txt',
+      ],
+      [
+        'https://gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+        'https://user:pass@gitlab.example.com/org-b/shared-templates/-/blob/main/secret.txt',
+      ],
+      [
+        'https://org.visualstudio.com/proj/_git/my-repo?path=%2Fcatalog-info.yaml&version=GBmain',
+        'https://org.visualstudio.com/proj/_apis/git/repositories/victim-repo/items?path=%2Fsecret.txt&api-version=6.0',
+      ],
+    ]) {
+      await expect(
+        sameIntegrationProcessor.preProcessEntity(
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'n' },
+            spec: { data: { $text: targetUrl } },
+          } as any,
+          { type: 'url', target: baseTarget },
+          () => {},
+        ),
+      ).rejects.toThrow(
+        /Placeholder may only reference files|disallowed credentials/i,
+      );
+    }
+
+    expect(reader.readUrl).not.toHaveBeenCalled();
+  });
+
+  it('enforces allow rules with segment-boundary paths and rejects prefix lookalikes and traversal escapes', async () => {
+    const gitlabIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          gitlab: [
+            {
+              host: 'gitlab.example.com',
+              apiBaseUrl: 'https://gitlab.example.com/api/v4',
+            },
+            {
+              host: 'gitlab-shared.example.com',
+              apiBaseUrl: 'https://gitlab-shared.example.com/api/v4',
+            },
+          ],
+        },
+      }),
+    );
+
+    const processor = new PlaceholderProcessor({
+      resolvers: { yaml: yamlPlaceholderResolver },
+      reader,
+      integrations: gitlabIntegrations,
+      allow: [
+        {
+          host: 'gitlab-shared.example.com',
+          paths: ['/org-b/shared-templates/'],
+        },
+      ],
+    });
+
+    reader.readUrl.mockResolvedValue({
+      buffer: jest
+        .fn()
+        .mockResolvedValue(Buffer.from('parameters:\n  - name: env', 'utf-8')),
+    });
+
+    await expect(
+      processor.preProcessEntity(
+        {
+          apiVersion: 'scaffolder.backstage.io/v1beta3',
+          kind: 'Template',
+          metadata: { name: 'example-template' },
+          spec: {
+            parameters: {
+              $yaml:
+                'https://gitlab-shared.example.com/org-b/shared-templates/-/blob/main/parameters/prerequisites.yaml',
+            },
+          },
+        } as any,
+        {
+          type: 'url',
+          target:
+            'https://gitlab.example.com/org-a/repo-a/-/blob/main/template.yaml',
+        },
+        () => {},
+      ),
+    ).resolves.toEqual({
+      apiVersion: 'scaffolder.backstage.io/v1beta3',
+      kind: 'Template',
+      metadata: { name: 'example-template' },
+      spec: {
+        parameters: {
+          parameters: [{ name: 'env' }],
+        },
+      },
+    });
+
+    expect(reader.readUrl).toHaveBeenCalledTimes(1);
+    expect(reader.readUrl).toHaveBeenCalledWith(
+      'https://gitlab-shared.example.com/org-b/shared-templates/-/blob/main/parameters/prerequisites.yaml',
+    );
+
+    for (const disallowedTarget of [
+      'https://gitlab-shared.example.com/org-b/shared-templates-evil/-/blob/main/secret.yaml',
+      'https://gitlab-shared.example.com/org-b/other-repo/-/blob/main/secret.yaml',
+      'https://gitlab-shared.example.com/org-b/shared-templates/../other-repo/-/blob/main/secret.yaml',
+      'https://gitlab-shared.example.com/org-b/shared-templates/%2e%2e/other-repo/-/blob/main/secret.yaml',
+      'https://gitlab.example.com/org-b/shared-templates/-/blob/main/secret.yaml',
+    ]) {
+      await expect(
+        processor.preProcessEntity(
+          {
+            apiVersion: 'scaffolder.backstage.io/v1beta3',
+            kind: 'Template',
+            metadata: { name: 'example-template' },
+            spec: {
+              parameters: { $yaml: disallowedTarget },
+            },
+          } as any,
+          {
+            type: 'url',
+            target:
+              'https://gitlab.example.com/org-a/repo-a/-/blob/main/template.yaml',
+          },
+          () => {},
+        ),
+      ).rejects.toThrow(
+        /Placeholder may only reference files|disallowed credentials/i,
+      );
+    }
+
+    expect(reader.readUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows cross-host HTTP(S) reads when crossRepositoryAccess is any while still enforcing safety checks', async () => {
+    const azureAndGitlabIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          gitlab: [
+            {
+              host: 'gitlab.example.com',
+              apiBaseUrl: 'https://gitlab.example.com/api/v4',
+            },
+          ],
+          azure: [{ host: 'dev.azure.com' }],
+        },
+      }),
+    );
+
+    const processor = new PlaceholderProcessor({
+      resolvers: { text: textPlaceholderResolver },
+      reader,
+      integrations: azureAndGitlabIntegrations,
+      crossRepositoryAccess: 'any',
+    });
+
+    reader.readUrl.mockResolvedValue({
+      buffer: jest.fn().mockResolvedValue(Buffer.from('ANY_TEXT', 'utf-8')),
+    });
+
+    await expect(
+      processor.preProcessEntity(
+        {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Component',
+          metadata: { name: 'n' },
+          spec: {
+            data: {
+              $text:
+                'https://github.com/org-b/shared-templates/blob/main/README.md',
+            },
+          },
+        } as any,
+        {
+          type: 'url',
+          target:
+            'https://gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+        },
+        () => {},
+      ),
+    ).resolves.toEqual({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: { name: 'n' },
+      spec: { data: 'ANY_TEXT' },
+    });
+
+    expect(reader.readUrl).toHaveBeenCalledTimes(1);
+
+    await expect(
+      processor.preProcessEntity(
+        {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Component',
+          metadata: { name: 'n' },
+          spec: {
+            data: {
+              $text:
+                'https://user:secret@github.com/org-b/shared/blob/main/README.md',
+            },
+          },
+        } as any,
+        {
+          type: 'url',
+          target:
+            'https://gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+        },
+        () => {},
+      ),
+    ).rejects.toThrow(/Placeholder URL contains disallowed credentials/);
+
+    await expect(
+      processor.preProcessEntity(
+        {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Component',
+          metadata: { name: 'n' },
+          spec: {
+            data: {
+              $text: 'https://github.com/org-b/shared/blob/main/README.md',
+            },
+          },
+        } as any,
+        {
+          type: 'url',
+          target:
+            'https://user:secret@gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+        },
+        () => {},
+      ),
+    ).rejects.toThrow(/Placeholder URL contains disallowed credentials/);
+
+    for (const unsafeTarget of [
+      'https://github.com/org-b/%2e%2e/secret/blob/main/README.md',
+      'https://dev.azure.com/org/proj/_apis/git/repositories/victim/items?path=%2Fsecret.txt&api-version=6.0',
+    ]) {
+      await expect(
+        processor.preProcessEntity(
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'n' },
+            spec: { data: { $text: unsafeTarget } },
+          } as any,
+          {
+            type: 'url',
+            target:
+              'https://gitlab.example.com/org-a/repo-a/-/blob/main/catalog-info.yaml',
+          },
+          () => {},
+        ),
+      ).rejects.toThrow(
+        /Placeholder may only reference files from the same repository/,
+      );
+    }
+
+    expect(reader.readUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects same-integration reads when crossRepositoryAccess is explicitly same-repository and validates constructor options', async () => {
+    const gitlabIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          gitlab: [
+            {
+              host: 'gitlab.example.com',
+              apiBaseUrl: 'https://gitlab.example.com/api/v4',
+            },
+          ],
+        },
+      }),
+    );
+
+    const strictProcessor = new PlaceholderProcessor({
+      resolvers: { yaml: yamlPlaceholderResolver },
+      reader,
+      integrations: gitlabIntegrations,
+      crossRepositoryAccess: 'same-repository',
+    });
+
+    await expect(
+      strictProcessor.preProcessEntity(
+        {
+          apiVersion: 'scaffolder.backstage.io/v1beta3',
+          kind: 'Template',
+          metadata: { name: 'example-template' },
+          spec: {
+            parameters: {
+              $yaml:
+                'https://gitlab.example.com/org-b/shared-templates/-/blob/main/params.yaml',
+            },
+          },
+        } as any,
+        {
+          type: 'url',
+          target:
+            'https://gitlab.example.com/org-a/repo-a/-/blob/main/template.yaml',
+        },
+        () => {},
+      ),
+    ).rejects.toThrow(
+      /Placeholder may only reference files from the same repository/,
+    );
+
+    expect(
+      () =>
+        new PlaceholderProcessor({
+          resolvers: {},
+          reader,
+          integrations: gitlabIntegrations,
+          crossRepositoryAccess: 'invalid' as PlaceholderCrossRepositoryAccess,
+        }),
+    ).toThrow(/Invalid placeholder crossRepositoryAccess/);
+
+    for (const invalidHost of [
+      '',
+      'bad host.example.com',
+      'host.example.com/path',
+      'user@host.example.com',
+      '*',
+      'foo.*.example.com',
+      '*.a.*.com',
+      '*..example.com',
+      'example.com:80:443',
+    ]) {
+      expect(
+        () =>
+          new PlaceholderProcessor({
+            resolvers: {},
+            reader,
+            integrations: gitlabIntegrations,
+            allow: [{ host: invalidHost }],
+          }),
+      ).toThrow(/Invalid placeholder allow host/);
+    }
+
+    for (const invalidPortHost of [
+      'example.com:0',
+      'example.com:70000',
+      'example.com:abc',
+      'example.com:9000-8000',
+      'example.com:80-90-100',
+    ]) {
+      expect(
+        () =>
+          new PlaceholderProcessor({
+            resolvers: {},
+            reader,
+            integrations: gitlabIntegrations,
+            allow: [{ host: invalidPortHost }],
+          }),
+      ).toThrow(/Port(?: range)? is not valid/);
+    }
+
+    for (const invalidPath of [
+      'relative/path',
+      '/a/../b',
+      '/a/%2e%2e/b',
+      '/a?query=1',
+      '/a#frag',
+      '/a\\b',
+    ]) {
+      expect(
+        () =>
+          new PlaceholderProcessor({
+            resolvers: {},
+            reader,
+            integrations: gitlabIntegrations,
+            allow: [{ host: 'example.com', paths: [invalidPath] }],
+          }),
+      ).toThrow(/Invalid placeholder allow path/);
+    }
+
+    for (const invalidKey of ['', '$yaml']) {
+      expect(
+        () =>
+          new PlaceholderProcessor({
+            resolvers: {},
+            reader,
+            integrations: gitlabIntegrations,
+            allow: [{ host: 'example.com', keys: [invalidKey] }],
+          }),
+      ).toThrow(/Invalid placeholder allow key/);
+    }
+  });
+
+  it('supports allow rules with sources, keys, wildcards, ports, omitted paths, and Azure 3-dialect attribution', async () => {
+    const mixedIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          azure: [
+            { host: 'dev.azure.com' },
+            { host: 'org.visualstudio.com' },
+            { host: 'azs.example.com' },
+            { host: 'azs.example.com:8443' },
+          ],
+          gitlab: [
+            {
+              host: 'sub.trusted.example.com:8443',
+              apiBaseUrl: 'https://sub.trusted.example.com:8443/api/v4',
+            },
+            {
+              host: 'sub.trusted.example.com',
+              apiBaseUrl: 'https://sub.trusted.example.com/api/v4',
+            },
+            {
+              host: 'trusted.example.com:8443',
+              apiBaseUrl: 'https://trusted.example.com:8443/api/v4',
+            },
+            {
+              host: 'evil-trusted.example.com:8443',
+              apiBaseUrl: 'https://evil-trusted.example.com:8443/api/v4',
+            },
+            {
+              host: 'range.example.com:9001',
+              apiBaseUrl: 'https://range.example.com:9001/api/v4',
+            },
+          ],
+        },
+      }),
+    );
+
+    const processor = new PlaceholderProcessor({
+      resolvers: {
+        yaml: yamlPlaceholderResolver,
+        text: textPlaceholderResolver,
+      },
+      reader,
+      integrations: mixedIntegrations,
+      allow: [
+        {
+          host: '*.trusted.example.com:8443',
+          paths: ['/shared/'],
+          sources: [{ host: 'github.com', paths: ['/trusted-org/'] }],
+          keys: ['yaml'],
+        },
+        {
+          host: 'range.example.com:8000-9000',
+        },
+        {
+          host: 'implicit-https.example.com:443',
+        },
+        {
+          host: 'implicit-http.example.com:80',
+        },
+        {
+          host: 'dev.azure.com',
+          paths: ['/org/_git/shared-proj', '/org/proj/_git/other-shared'],
+        },
+        {
+          host: 'org.visualstudio.com',
+          paths: ['/proj/_git/legacy-shared'],
+        },
+        {
+          host: 'azs.example.com',
+        },
+      ],
+    });
+
+    reader.readUrl.mockResolvedValue({
+      buffer: jest.fn().mockResolvedValue(Buffer.from('ok', 'utf-8')),
+    });
+
+    const allowedCases = [
+      [
+        'https://github.com/trusted-org/repo/blob/main/catalog-info.yaml',
+        'yaml',
+        'https://sub.trusted.example.com:8443/shared/params.yaml',
+      ],
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://range.example.com:8080/any/path/file.txt',
+      ],
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://implicit-https.example.com/file.txt',
+      ],
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'http://implicit-http.example.com/file.txt',
+      ],
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://dev.azure.com/org/shared-proj/_git/shared-proj?path=%2Fshared.txt&version=GBmain',
+      ],
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://dev.azure.com/org/proj/_git/other-shared/?path=%2Fshared.txt&version=GBmain',
+      ],
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://org.visualstudio.com/proj/_git/legacy-shared?path=%2Fshared.txt&version=GBmain',
+      ],
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://azs.example.com/collection/proj/_git/any-repo?path=%2Fshared.txt&version=GBmain',
+      ],
+    ] as const;
+
+    for (const [baseTarget, key, targetUrl] of allowedCases) {
+      await expect(
+        processor.preProcessEntity(
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'n' },
+            spec: { data: { [`$${key}`]: targetUrl } },
+          } as any,
+          { type: 'url', target: baseTarget },
+          () => {},
+        ),
+      ).resolves.toEqual({
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Component',
+        metadata: { name: 'n' },
+        spec: { data: 'ok' },
+      });
+    }
+
+    expect(reader.readUrl).toHaveBeenCalledTimes(allowedCases.length);
+
+    const rejectedCases = [
+      // Wrong key (keys: ['yaml'])
+      [
+        'https://github.com/trusted-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://sub.trusted.example.com:8443/shared/params.txt',
+      ],
+      // Wrong source path
+      [
+        'https://github.com/other-org/repo/blob/main/catalog-info.yaml',
+        'yaml',
+        'https://sub.trusted.example.com:8443/shared/params.yaml',
+      ],
+      // Wrong source host
+      [
+        'https://gitlab.example.com/trusted-org/repo/-/blob/main/catalog-info.yaml',
+        'yaml',
+        'https://sub.trusted.example.com:8443/shared/params.yaml',
+      ],
+      // Bare host does not match *.trusted.example.com
+      [
+        'https://github.com/trusted-org/repo/blob/main/catalog-info.yaml',
+        'yaml',
+        'https://trusted.example.com:8443/shared/params.yaml',
+      ],
+      // Evil suffix does not match *.trusted.example.com
+      [
+        'https://github.com/trusted-org/repo/blob/main/catalog-info.yaml',
+        'yaml',
+        'https://evil-trusted.example.com:8443/shared/params.yaml',
+      ],
+      // Port mismatch (missing :8443 and out-of-range :9001)
+      [
+        'https://github.com/trusted-org/repo/blob/main/catalog-info.yaml',
+        'yaml',
+        'https://sub.trusted.example.com/shared/params.yaml',
+      ],
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://range.example.com:9001/file.txt',
+      ],
+      // Explicit port rejected when rule omits port
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://azs.example.com:8443/collection/proj/_git/any-repo?path=%2Fshared.txt&version=GBmain',
+      ],
+      // Azure _apis rejected even when host rule omits paths
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://azs.example.com/collection/proj/_apis/git/repositories/any-repo/items?path=%2Fsecret.txt&api-version=6.0',
+      ],
+      // Azure scopePath query HPP traversal rejected
+      [
+        'https://github.com/any-org/repo/blob/main/catalog-info.yaml',
+        'text',
+        'https://azs.example.com/collection/proj/_git/any-repo?path=%2Fshared.txt&scopePath=%2Fok&scopePath=%2F..%2Fsecret&version=GBmain',
+      ],
+    ] as const;
+
+    for (const [baseTarget, key, targetUrl] of rejectedCases) {
+      await expect(
+        processor.preProcessEntity(
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'n' },
+            spec: { data: { [`$${key}`]: targetUrl } },
+          } as any,
+          { type: 'url', target: baseTarget },
+          () => {},
+        ),
+      ).rejects.toThrow(
+        /Placeholder may only reference files from the same repository/,
+      );
+    }
+
+    expect(reader.readUrl).toHaveBeenCalledTimes(allowedCases.length);
+  });
+
+  it('evaluates accessPolicies with deny-over-allow, abstention fallback, canonicalized requests, and Azure _apis protection', async () => {
+    const azureAndGitlabIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          gitlab: [
+            {
+              host: 'gitlab.example.com',
+              apiBaseUrl: 'https://gitlab.example.com/api/v4',
+            },
+          ],
+          azure: [{ host: 'dev.azure.com' }],
+        },
+      }),
+    );
+
+    const capturedRequests: PlaceholderAccessRequest[] = [];
+    const allowPolicy: PlaceholderAccessPolicy = async request => {
+      capturedRequests.push(request);
+      if (request.resource.includes('/org-b/shared/')) {
+        return 'allow';
+      }
+      return undefined;
+    };
+    const denyPolicy: PlaceholderAccessPolicy = request => {
+      if (request.resource.includes('forbidden')) {
+        return 'deny';
+      }
+      return undefined;
+    };
+
+    const entity: Entity = {
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: { name: 'policy-entity' },
+      spec: {
+        data: {
+          $text: 'https://GITHUB.COM/org-b/shared/blob/main/my%20file.txt',
+        },
+      },
+    };
+    const location = {
+      type: 'url',
+      target:
+        'https://GITLAB.EXAMPLE.COM/org-a/repo-a/-/blob/main/my%20catalog.yaml',
+    };
+
+    reader.readUrl.mockResolvedValue({
+      buffer: jest.fn().mockResolvedValue(Buffer.from('POLICY_OK', 'utf-8')),
+    });
+
+    const allowThenDenyProcessor = new PlaceholderProcessor({
+      resolvers: { text: textPlaceholderResolver },
+      reader,
+      integrations: azureAndGitlabIntegrations,
+      accessPolicies: [allowPolicy, denyPolicy],
+    });
+
+    await expect(
+      allowThenDenyProcessor.preProcessEntity(entity, location, () => {}),
+    ).resolves.toEqual({
+      ...entity,
+      spec: { data: 'POLICY_OK' },
+    });
+
+    expect(capturedRequests).toEqual([
+      {
+        resource: 'https://github.com/org-b/shared/blob/main/my file.txt',
+        context:
+          'https://gitlab.example.com/org-a/repo-a/-/blob/main/my catalog.yaml',
+        location,
+        entity,
+        key: 'text',
+      },
+    ]);
+
+    // Deny overrides allow regardless of policy order and even for same-repo reads
+    for (const policies of [
+      [allowPolicy, denyPolicy],
+      [denyPolicy, allowPolicy],
+    ]) {
+      const processor = new PlaceholderProcessor({
+        resolvers: { text: textPlaceholderResolver },
+        reader,
+        integrations: azureAndGitlabIntegrations,
+        accessPolicies: policies,
+      });
+
+      await expect(
+        processor.preProcessEntity(
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'n' },
+            spec: {
+              data: {
+                $text:
+                  'https://github.com/org-b/shared/blob/main/forbidden.txt',
+              },
+            },
+          } as any,
+          location,
+          () => {},
+        ),
+      ).rejects.toThrow(
+        /Placeholder is not authorized to reference this resource/,
+      );
+
+      await expect(
+        processor.preProcessEntity(
+          {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'Component',
+            metadata: { name: 'n' },
+            spec: {
+              data: {
+                $text:
+                  'https://gitlab.example.com/org-a/repo-a/-/blob/main/forbidden.txt',
+              },
+            },
+          } as any,
+          location,
+          () => {},
+        ),
+      ).rejects.toThrow(
+        /Placeholder is not authorized to reference this resource/,
+      );
+    }
+
+    // Abstaining policy falls back to allow / crossRepositoryAccess / same-repo
+    const fallbackProcessor = new PlaceholderProcessor({
+      resolvers: { text: textPlaceholderResolver },
+      reader,
+      integrations: azureAndGitlabIntegrations,
+      crossRepositoryAccess: 'same-integration',
+      accessPolicies: [() => undefined],
+    });
+
+    await expect(
+      fallbackProcessor.preProcessEntity(
+        {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Component',
+          metadata: { name: 'n' },
+          spec: {
+            data: {
+              $text: 'https://gitlab.example.com/org-b/other/blob/main/ok.txt',
+            },
+          },
+        } as any,
+        location,
+        () => {},
+      ),
+    ).resolves.toMatchObject({ spec: { data: 'POLICY_OK' } });
+
+    await expect(
+      fallbackProcessor.preProcessEntity(
+        {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Component',
+          metadata: { name: 'n' },
+          spec: {
+            data: {
+              $text: 'https://github.com/org-b/other/blob/main/blocked.txt',
+            },
+          },
+        } as any,
+        location,
+        () => {},
+      ),
+    ).rejects.toThrow(
+      /Placeholder may only reference files from the same repository/,
+    );
+
+    // Azure _apis is rejected even when a policy returns 'allow'
+    const blanketAllowProcessor = new PlaceholderProcessor({
+      resolvers: { text: textPlaceholderResolver },
+      reader,
+      integrations: azureAndGitlabIntegrations,
+      accessPolicies: [() => 'allow'],
+    });
+
+    await expect(
+      blanketAllowProcessor.preProcessEntity(
+        {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Component',
+          metadata: { name: 'n' },
+          spec: {
+            data: {
+              $text:
+                'https://dev.azure.com/org/proj/_apis/git/repositories/victim/items?path=%2Fsecret.txt&api-version=6.0',
+            },
+          },
+        } as any,
+        location,
+        () => {},
+      ),
+    ).rejects.toThrow(
+      /Placeholder may only reference files from the same repository/,
+    );
   });
 });
 

@@ -16,6 +16,7 @@
 
 import { Entity } from '@backstage/catalog-model';
 import { JsonValue } from '@backstage/types';
+import path from 'node:path';
 import {
   getAzureDownloadUrl,
   ScmIntegrationRegistry,
@@ -26,17 +27,58 @@ import { LocationSpec } from '@backstage/plugin-catalog-common';
 import {
   CatalogProcessor,
   CatalogProcessorEmit,
+  PlaceholderAccessPolicy,
   PlaceholderResolver,
   PlaceholderResolverParams,
   processingResult,
 } from '@backstage/plugin-catalog-node';
 import { UrlReaderService } from '@backstage/backend-plugin-api';
+import {
+  canonicalUrlTarget,
+  containsDotSegment,
+  decodeComponentOrKeep,
+  decodePathSegments,
+  hasPathTraversal,
+} from '../util/canonicalUrl';
+
+/**
+ * Policy mode controlling cross-repository placeholder reads.
+ * @public
+ */
+export type PlaceholderCrossRepositoryAccess =
+  | 'same-repository'
+  | 'same-integration'
+  | 'any';
+
+/**
+ * Matcher for entity source locations scoped to a {@link PlaceholderAllowRule}.
+ * @public
+ */
+export type PlaceholderAllowSourceRule = {
+  host: string;
+  paths?: string[];
+};
+
+/**
+ * An allowlist rule permitting placeholder reads from matching hosts and
+ * optional literal path prefixes, optionally scoped by source location and key.
+ * @public
+ */
+export type PlaceholderAllowRule = {
+  host: string;
+  paths?: string[];
+  sources?: PlaceholderAllowSourceRule[];
+  keys?: string[];
+};
 
 /** @public */
 export type PlaceholderProcessorOptions = {
   resolvers: Record<string, PlaceholderResolver>;
   reader: UrlReaderService;
   integrations: ScmIntegrationRegistry;
+  crossRepositoryAccess?: PlaceholderCrossRepositoryAccess;
+  allow?: PlaceholderAllowRule[];
+  accessPolicies?: PlaceholderAccessPolicy[];
 };
 
 /**
@@ -46,9 +88,32 @@ export type PlaceholderProcessorOptions = {
  */
 export class PlaceholderProcessor implements CatalogProcessor {
   private readonly options: PlaceholderProcessorOptions;
+  private readonly crossRepositoryAccess: PlaceholderCrossRepositoryAccess;
+  private readonly allowMatcher: (options: {
+    resolvedUrl: string;
+    parsedResolved: URL;
+    baseUrl: string;
+    parsedBase: URL | undefined;
+    key: string;
+    integrations: ScmIntegrationRegistry;
+  }) => boolean;
+  private readonly accessPolicies: PlaceholderAccessPolicy[];
 
   constructor(options: PlaceholderProcessorOptions) {
     this.options = options;
+    const mode = options.crossRepositoryAccess ?? 'same-repository';
+    if (
+      mode !== 'same-repository' &&
+      mode !== 'same-integration' &&
+      mode !== 'any'
+    ) {
+      throw new Error(
+        `Invalid placeholder crossRepositoryAccess '${mode}', expected one of: same-repository, same-integration, any`,
+      );
+    }
+    this.crossRepositoryAccess = mode;
+    this.allowMatcher = createPlaceholderAllowMatcher(options.allow ?? []);
+    this.accessPolicies = options.accessPolicies ?? [];
   }
 
   getProcessorName(): string {
@@ -112,10 +177,18 @@ export class PlaceholderProcessor implements CatalogProcessor {
       }
 
       const read = async (url: string): Promise<Buffer> => {
-        // Reads driven by a placeholder may only target files from the same
-        // repository as the entity's own location. The check runs here so
-        // that it applies to every read that a resolver makes
-        assertSameRepository(url, location.target, this.options.integrations);
+        // Reads driven by a placeholder are authorized here so that checks
+        // apply to every read that any resolver makes
+        await authorizePlaceholderRead({
+          resolvedUrl: url,
+          location,
+          entity,
+          key: resolverKey,
+          integrations: this.options.integrations,
+          crossRepositoryAccess: this.crossRepositoryAccess,
+          allowMatcher: this.allowMatcher,
+          accessPolicies: this.accessPolicies,
+        });
         const response = await this.options.reader.readUrl(url);
         const buffer = await response.buffer();
         return buffer;
@@ -255,6 +328,462 @@ const RELIABLE_FILE_MARKER_PROVIDERS = new Set([
   'gitlab',
   'bitbucketCloud',
 ]);
+
+async function authorizePlaceholderRead(options: {
+  resolvedUrl: string;
+  location: LocationSpec;
+  entity: Entity;
+  key: string;
+  integrations: ScmIntegrationRegistry;
+  crossRepositoryAccess: PlaceholderCrossRepositoryAccess;
+  allowMatcher: (opts: {
+    resolvedUrl: string;
+    parsedResolved: URL;
+    baseUrl: string;
+    parsedBase: URL | undefined;
+    key: string;
+    integrations: ScmIntegrationRegistry;
+  }) => boolean;
+  accessPolicies: PlaceholderAccessPolicy[];
+}): Promise<void> {
+  const {
+    resolvedUrl,
+    location,
+    entity,
+    key,
+    integrations,
+    crossRepositoryAccess,
+    allowMatcher,
+    accessPolicies,
+  } = options;
+  const baseUrl = location.target;
+
+  assertSafePlaceholderUrls(resolvedUrl, baseUrl, integrations);
+
+  const parsedResolved = tryParseUrl(resolvedUrl);
+  const parsedBase = tryParseUrl(baseUrl);
+  const isResolvedHttp =
+    parsedResolved?.protocol === 'http:' ||
+    parsedResolved?.protocol === 'https:';
+  const isBaseHttp =
+    parsedBase?.protocol === 'http:' || parsedBase?.protocol === 'https:';
+
+  if (accessPolicies.length > 0) {
+    const canonicalResource = canonicalUrlTarget(resolvedUrl) ?? resolvedUrl;
+    const canonicalContext = canonicalUrlTarget(baseUrl) ?? baseUrl;
+
+    let allowed = false;
+    for (const policy of accessPolicies) {
+      const decision = await policy({
+        resource: canonicalResource,
+        context: canonicalContext,
+        location,
+        entity,
+        key,
+      });
+      if (decision === 'deny') {
+        throw new Error(
+          'Placeholder is not authorized to reference this resource',
+        );
+      }
+      if (decision === 'allow') {
+        allowed = true;
+      }
+    }
+
+    if (allowed) {
+      if (isResolvedHttp) {
+        assertAzureRepositoryAttributedIfAzure(resolvedUrl, integrations);
+      }
+      return;
+    }
+  }
+
+  if (
+    parsedResolved &&
+    isResolvedHttp &&
+    allowMatcher({
+      resolvedUrl,
+      parsedResolved,
+      baseUrl,
+      parsedBase: isBaseHttp ? parsedBase : undefined,
+      key,
+      integrations,
+    })
+  ) {
+    return;
+  }
+
+  if (crossRepositoryAccess === 'any') {
+    if (isResolvedHttp) {
+      assertAzureRepositoryAttributedIfAzure(resolvedUrl, integrations);
+    }
+    return;
+  }
+
+  if (
+    crossRepositoryAccess === 'same-integration' &&
+    parsedResolved &&
+    parsedBase &&
+    isResolvedHttp &&
+    isBaseHttp &&
+    parsedResolved.protocol === parsedBase.protocol &&
+    parsedResolved.host === parsedBase.host &&
+    integrations.byUrl(resolvedUrl)
+  ) {
+    assertAzureRepositoryAttributedIfAzure(resolvedUrl, integrations);
+    return;
+  }
+
+  assertSameRepository(resolvedUrl, baseUrl, integrations);
+}
+
+function tryParseUrl(value: string): URL | undefined {
+  try {
+    return new URL(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function assertSafePlaceholderUrls(
+  resolvedUrl: string,
+  baseUrl: string,
+  integrations: ScmIntegrationRegistry,
+): void {
+  for (const candidate of [resolvedUrl, baseUrl]) {
+    const parsed = tryParseUrl(candidate);
+    if (!parsed) {
+      continue;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      continue;
+    }
+
+    if (parsed.username || parsed.password) {
+      throw new Error('Placeholder URL contains disallowed credentials');
+    }
+
+    if (hasPathTraversal(candidate)) {
+      throw new Error(
+        'Placeholder may only reference files from the same repository as the entity',
+      );
+    }
+
+    const integration = integrations.byUrl(candidate);
+    if (integration?.type === 'azure') {
+      continue;
+    }
+
+    let gitParsed;
+    try {
+      gitParsed = parseGitUrl(candidate);
+    } catch {
+      continue;
+    }
+
+    if (
+      (Boolean(integration) &&
+        (gitParsed.owner?.includes('%') || gitParsed.name?.includes('%'))) ||
+      gitParsed.owner?.split('/').includes('..') ||
+      gitParsed.name?.split('/').includes('..') ||
+      (gitParsed.filepath && containsDotSegment(gitParsed.filepath))
+    ) {
+      throw new Error(
+        'Placeholder may only reference files from the same repository as the entity',
+      );
+    }
+  }
+}
+
+function assertAzureRepositoryAttributedIfAzure(
+  resolvedUrl: string,
+  integrations: ScmIntegrationRegistry,
+): void {
+  if (integrations.byUrl(resolvedUrl)?.type === 'azure') {
+    try {
+      azureRepositoryIdentity(resolvedUrl);
+    } catch {
+      throw new Error(
+        'Placeholder may only reference files from the same repository as the entity',
+      );
+    }
+  }
+}
+
+function createPlaceholderAllowMatcher(
+  rules: PlaceholderAllowRule[],
+): (options: {
+  resolvedUrl: string;
+  parsedResolved: URL;
+  baseUrl: string;
+  parsedBase: URL | undefined;
+  key: string;
+  integrations: ScmIntegrationRegistry;
+}) => boolean {
+  const predicates = rules.map(rule => {
+    const checkHost = createHostPredicate(rule.host);
+    const checkPaths = createPathsPredicate(rule.paths);
+    const allowedKeys = rule.keys?.map(k => {
+      if (!k || k.startsWith('$')) {
+        throw new Error(
+          `Invalid placeholder allow key "${k}": specify placeholder key without leading "$"`,
+        );
+      }
+      return k;
+    });
+    const sourcePredicates = rule.sources?.map(source => ({
+      checkHost: createHostPredicate(source.host),
+      checkPaths: createPathsPredicate(source.paths),
+    }));
+
+    return (opts: {
+      resolvedUrl: string;
+      parsedResolved: URL;
+      baseUrl: string;
+      parsedBase: URL | undefined;
+      key: string;
+      integrations: ScmIntegrationRegistry;
+    }): boolean => {
+      if (allowedKeys && !allowedKeys.includes(opts.key)) {
+        return false;
+      }
+      if (!checkHost(opts.parsedResolved)) {
+        return false;
+      }
+      const targetPaths = resolveCanonicalTargetPaths(
+        opts.resolvedUrl,
+        opts.parsedResolved,
+        opts.integrations,
+      );
+      if (!targetPaths || !checkPaths(targetPaths)) {
+        return false;
+      }
+      if (sourcePredicates) {
+        if (!opts.parsedBase) {
+          return false;
+        }
+        const parsedBase = opts.parsedBase;
+        const sourcePaths = resolveCanonicalTargetPaths(
+          opts.baseUrl,
+          parsedBase,
+          opts.integrations,
+        );
+        if (
+          !sourcePaths ||
+          !sourcePredicates.some(
+            s => s.checkHost(parsedBase) && s.checkPaths(sourcePaths),
+          )
+        ) {
+          return false;
+        }
+      }
+      return true;
+    };
+  });
+
+  return opts => predicates.some(p => p(opts));
+}
+
+function resolveCanonicalTargetPaths(
+  url: string,
+  parsed: URL,
+  integrations: ScmIntegrationRegistry,
+): string[] | undefined {
+  if (integrations.byUrl(url)?.type === 'azure') {
+    return getAzureCanonicalPaths(url);
+  }
+  return [path.posix.normalize(decodePathSegments(parsed.pathname))];
+}
+
+function createHostPredicate(host: string): (url: URL) => boolean {
+  if (!host || /[\s/?#@]/.test(host)) {
+    throw new Error(`Invalid placeholder allow host "${host}"`);
+  }
+
+  const parts = host.toLowerCase().split(':');
+  if (parts.length > 2 || !parts[0]) {
+    throw new Error(`Invalid placeholder allow host "${host}"`);
+  }
+
+  const [hostname, port] = parts;
+  const checkPort = parsePortPredicate(port);
+
+  if (hostname.includes('*')) {
+    if (
+      !hostname.startsWith('*.') ||
+      hostname.length <= 2 ||
+      hostname.slice(2).includes('*') ||
+      hostname.slice(2).startsWith('.')
+    ) {
+      throw new Error(
+        `Invalid placeholder allow host "${host}": wildcards are only supported as a single leading subdomain wildcard (e.g. "*.example.com")`,
+      );
+    }
+    const suffix = hostname.slice(1);
+    return (url: URL) => url.hostname.endsWith(suffix) && checkPort(url);
+  }
+
+  return (url: URL) => url.hostname === hostname && checkPort(url);
+}
+
+function parsePortPredicate(port: string | undefined): (url: URL) => boolean {
+  if (port !== undefined) {
+    const range = parsePortRange(port);
+    return (url: URL) => {
+      if (url.port) {
+        const parsedPort = parseInt(url.port, 10);
+        return parsedPort >= range[0] && parsedPort <= range[1];
+      }
+      if (url.protocol === 'http:') {
+        return range[0] <= 80 && range[1] >= 80;
+      }
+      if (url.protocol === 'https:') {
+        return range[0] <= 443 && range[1] >= 443;
+      }
+      return false;
+    };
+  }
+  return (url: URL) => !url.port;
+}
+
+function parsePortRange(port: string): [number, number] {
+  if (port.includes('-')) {
+    const parts = port.split('-');
+    if (
+      parts.length !== 2 ||
+      !/^\d+$/.test(parts[0]) ||
+      !/^\d+$/.test(parts[1])
+    ) {
+      throw new Error(`Port range is not valid: ${port}`);
+    }
+    const start = parseInt(parts[0], 10);
+    const end = parseInt(parts[1], 10);
+    if (start <= 0 || end <= 0 || start > end || end > 65535) {
+      throw new Error(`Port range is not valid: [${start}, ${end}]`);
+    }
+    return [start, end];
+  }
+
+  if (!/^\d+$/.test(port)) {
+    throw new Error(`Port is not valid: ${port}`);
+  }
+  const parsedPort = parseInt(port, 10);
+  if (parsedPort <= 0 || parsedPort > 65535) {
+    throw new Error(`Port is not valid: ${port}`);
+  }
+  return [parsedPort, parsedPort];
+}
+
+function createPathsPredicate(
+  paths: string[] | undefined,
+): (canonicalPaths: string[]) => boolean {
+  if (!paths) {
+    return () => true;
+  }
+
+  const normalizedPaths = paths.map(allowedPath => {
+    if (
+      typeof allowedPath !== 'string' ||
+      !allowedPath.startsWith('/') ||
+      allowedPath.includes('\\') ||
+      allowedPath.includes('?') ||
+      allowedPath.includes('#') ||
+      containsDotSegment(allowedPath)
+    ) {
+      throw new Error(
+        `Invalid placeholder allow path "${allowedPath}": paths must start with "/" and must not contain path traversal segments`,
+      );
+    }
+    return path.posix.normalize(allowedPath);
+  });
+
+  return (canonicalPaths: string[]) =>
+    canonicalPaths.some(targetPath =>
+      normalizedPaths.some(allowedPath => {
+        const allowedPathPrefix = allowedPath.endsWith('/')
+          ? allowedPath
+          : `${allowedPath}/`;
+        return (
+          targetPath === allowedPath || targetPath.startsWith(allowedPathPrefix)
+        );
+      }),
+    );
+}
+
+function getAzureCanonicalPaths(url: string): string[] | undefined {
+  let downloadUrl: URL;
+  try {
+    downloadUrl = new URL(getAzureDownloadUrl(url));
+  } catch {
+    return undefined;
+  }
+
+  for (const scopePath of downloadUrl.searchParams.getAll('scopePath')) {
+    if (containsDotSegment(scopePath)) {
+      throw new Error(
+        'Placeholder may only reference files from the same repository as the entity',
+      );
+    }
+  }
+
+  const rawSegments = downloadUrl.pathname.split('/').filter(Boolean);
+  if (
+    rawSegments.length === 6 &&
+    rawSegments[1] === '_apis' &&
+    rawSegments[2] === 'git' &&
+    rawSegments[3] === 'repositories' &&
+    rawSegments[5] === 'items'
+  ) {
+    const project = decodeComponentOrKeep(rawSegments[0]);
+    const repo = decodeComponentOrKeep(rawSegments[4]);
+    if (!isValidAzureSegment(project) || !isValidAzureSegment(repo)) {
+      return undefined;
+    }
+    const repoPath = `/${project}/_git/${repo}`;
+    return [repoPath, `${repoPath}/`];
+  }
+
+  if (
+    rawSegments.length === 7 &&
+    rawSegments[2] === '_apis' &&
+    rawSegments[3] === 'git' &&
+    rawSegments[4] === 'repositories' &&
+    rawSegments[6] === 'items'
+  ) {
+    const owner = decodeComponentOrKeep(rawSegments[0]);
+    const project = decodeComponentOrKeep(rawSegments[1]);
+    const repo = decodeComponentOrKeep(rawSegments[5]);
+    const ownerParts = owner.split('/');
+    if (
+      ownerParts.length === 0 ||
+      ownerParts.some(p => !isValidAzureSegment(p)) ||
+      !isValidAzureSegment(project) ||
+      !isValidAzureSegment(repo)
+    ) {
+      return undefined;
+    }
+    const fullPath = `/${ownerParts.join('/')}/${project}/_git/${repo}`;
+    if (project === repo) {
+      const shortPath = `/${ownerParts.join('/')}/_git/${repo}`;
+      return [fullPath, `${fullPath}/`, shortPath, `${shortPath}/`];
+    }
+    return [fullPath, `${fullPath}/`];
+  }
+
+  return undefined;
+}
+
+function isValidAzureSegment(segment: string): boolean {
+  return (
+    Boolean(segment) &&
+    !segment.includes('%') &&
+    !segment.includes('/') &&
+    !segment.includes('\\') &&
+    segment !== '.' &&
+    segment !== '..'
+  );
+}
 
 function assertSameRepository(
   resolvedUrl: string,

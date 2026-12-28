@@ -28,6 +28,7 @@ import { Location as Location_2 } from '@backstage/catalog-client';
 import type { LocationAnalyzer as LocationAnalyzer_2 } from '@backstage/plugin-catalog-node';
 import { LocationEntityV1alpha1 } from '@backstage/catalog-model';
 import { LocationSpec as LocationSpec_2 } from '@backstage/plugin-catalog-common';
+import type { PlaceholderAccessPolicy as PlaceholderAccessPolicy_2 } from '@backstage/plugin-catalog-node';
 import type { PlaceholderResolver as PlaceholderResolver_2 } from '@backstage/plugin-catalog-node';
 import { QueryEntitiesRequest } from '@backstage/catalog-client';
 import { QueryEntitiesResponse } from '@backstage/catalog-client';
@@ -74,6 +75,11 @@ export const catalogLocationsExtensionPoint: ExtensionPoint<CatalogLocationsExte
 export interface CatalogProcessingExtensionPoint {
   addEntityProvider(
     ...providers: Array<EntityProvider_2 | Array<EntityProvider_2>>
+  ): void;
+  addPlaceholderAccessPolicy(
+    ...policies: Array<
+      PlaceholderAccessPolicy_2 | Array<PlaceholderAccessPolicy_2>
+    >
   ): void;
   addPlaceholderResolver(key: string, resolver: PlaceholderResolver_2): void;
   addProcessor(
@@ -395,6 +401,26 @@ export interface ParseEntityYamlOptions {
   // (undocumented)
   enableYamlMerge?: boolean;
 }
+
+// @public
+export type PlaceholderAccessDecision = 'allow' | 'deny';
+
+// @public
+export type PlaceholderAccessPolicy = (
+  request: PlaceholderAccessRequest,
+) =>
+  | Promise<PlaceholderAccessDecision | undefined>
+  | PlaceholderAccessDecision
+  | undefined;
+
+// @public
+export type PlaceholderAccessRequest = {
+  resource: string;
+  context: string;
+  location: LocationSpec_2;
+  entity: Entity;
+  key: string;
+};
 
 // @public (undocumented)
 export type PlaceholderResolver = (

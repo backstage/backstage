@@ -12,6 +12,7 @@ import { Entity } from '@backstage/catalog-model';
 import { EntityPolicy } from '@backstage/catalog-model';
 import { LocationSpec } from '@backstage/plugin-catalog-common';
 import { LoggerService } from '@backstage/backend-plugin-api';
+import { PlaceholderAccessPolicy } from '@backstage/plugin-catalog-node';
 import { PlaceholderResolver } from '@backstage/plugin-catalog-node';
 import { ScmIntegrationRegistry } from '@backstage/integration';
 import { UrlReaderService } from '@backstage/backend-plugin-api';
@@ -70,6 +71,26 @@ export class FileReaderProcessor implements CatalogProcessor {
 }
 
 // @public
+export type PlaceholderAllowRule = {
+  host: string;
+  paths?: string[];
+  sources?: PlaceholderAllowSourceRule[];
+  keys?: string[];
+};
+
+// @public
+export type PlaceholderAllowSourceRule = {
+  host: string;
+  paths?: string[];
+};
+
+// @public
+export type PlaceholderCrossRepositoryAccess =
+  | 'same-repository'
+  | 'same-integration'
+  | 'any';
+
+// @public
 export class PlaceholderProcessor implements CatalogProcessor {
   constructor(options: PlaceholderProcessorOptions);
   // (undocumented)
@@ -87,6 +108,9 @@ export type PlaceholderProcessorOptions = {
   resolvers: Record<string, PlaceholderResolver>;
   reader: UrlReaderService;
   integrations: ScmIntegrationRegistry;
+  crossRepositoryAccess?: PlaceholderCrossRepositoryAccess;
+  allow?: PlaceholderAllowRule[];
+  accessPolicies?: PlaceholderAccessPolicy[];
 };
 
 // @public
