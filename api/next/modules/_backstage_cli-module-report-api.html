@@ -12,6 +12,11 @@
 <h1>Module @backstage/cli-module-report-api</h1></div>
 <section class="tsd-panel tsd-typography"><h1 id="backstagecli-module-report-api" class="tsd-anchor-link">@backstage/cli-module-report-api<a href="#backstagecli-module-report-api" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <p>CLI module that provides API, CLI and SQL report generation commands for the Backstage repo tools CLI.</p>
+<h2 id="sql-report-prerequisites" class="tsd-anchor-link">SQL report prerequisites<a href="#sql-report-prerequisites" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>To generate SQL reports with <code>--sql-reports</code>, install <code>embedded-postgres</code>
+as a dev dependency at the project root. Choose the PostgreSQL version by
+pinning that dependency. The command starts one temporary server and runs
+each migration target in a separate database.</p>
 <h2 id="commands" class="tsd-anchor-link">Commands<a href="#commands" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <table>
 <thead>
@@ -58,6 +63,7 @@ if its wrapper customizes the commands.</p>
 <h3>On This Page</h3></summary>
 <div class="tsd-accordion-details"><a href="#backstagecli-module-report-api"><span>@backstage/cli-<wbr/>module-<wbr/>report-<wbr/>api</span></a>
 <ul>
+<li><a href="#sql-report-prerequisites"><span>SQL report prerequisites</span></a></li>
 <li><a href="#commands"><span>Commands</span></a></li>
 <li><a href="#cli-reports"><span>CLI reports</span></a></li>
 <li><a href="#documentation"><span>Documentation</span></a></li></ul>
