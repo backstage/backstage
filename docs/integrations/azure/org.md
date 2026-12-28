@@ -154,12 +154,14 @@ microsoftGraphOrg:
       includeSubGroups: true
 ```
 
-Each group is imported once, even if it belongs to multiple groups or also matches the configured query. For groups that match the query, the query result determines their properties and whether a custom transformer excludes them.
+With `includeSubGroups`, repeated discoveries of the same catalog entity
+reference are imported once. If query and membership results produce the same
+reference, the query result determines its properties. If they produce different
+names or namespaces, both catalog entities are retained.
 
-If you restrict the fields returned using `group.select`, include
-`mailNickname`, `securityEnabled`, and `mail` to preserve the default group names
-and email addresses. Omitting fields used by the default transformer can change
-group names, so ensure ownership references match the imported group names.
+For consistent names and email addresses between query and membership results,
+include `mailNickname`, `securityEnabled`, and `mail` when restricting
+`group.select`.
 
 In addition to these groups, one additional group will be created for your organization.
 All imported groups will be a child of this group.
