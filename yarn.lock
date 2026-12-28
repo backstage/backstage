@@ -9120,11 +9120,11 @@ __metadata:
   linkType: hard
 
 "@google-cloud/container@npm:^7.0.0":
-  version: 7.4.0
-  resolution: "@google-cloud/container@npm:7.4.0"
+  version: 7.4.1
+  resolution: "@google-cloud/container@npm:7.4.1"
   dependencies:
-    google-gax: "npm:^6.0.0"
-  checksum: 10/1a88b7be7e043a4802ce0d22980dfab1fd9b74e91ed09d48a913dd56fe683a7b92cf9c7e35f21128be43b9e42bfe82d24c55264ea3459d61a6ff7f6159a8925d
+    google-gax: "npm:^6.18.1"
+  checksum: 10/a311628e14592b001cb2e8c4147580f0106a00e5649e22809adc6b49d17ffe0d5f034fa96345538c0021afd64c9fe1d03f0d630fe98dbe8222c331960feb2237
   languageName: node
   linkType: hard
 
