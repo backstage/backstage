@@ -187,11 +187,6 @@ groups:
       - plugins/app-visualizer
       - plugins/bitbucket-cloud-common
       - plugins/gateway-backend
-      - plugins/permission-backend
-      - plugins/permission-backend-module-policy-allow-all
-      - plugins/permission-common
-      - plugins/permission-node
-      - plugins/permission-react
   home:
     packages:
       - plugins/home
@@ -227,6 +222,13 @@ groups:
     packages:
       - plugins/org
       - plugins/org-react
+  permission:
+    packages:
+      - plugins/permission-backend
+      - plugins/permission-backend-module-policy-allow-all
+      - plugins/permission-common
+      - plugins/permission-node
+      - plugins/permission-react
   proxy:
     packages:
       - plugins/proxy-backend
