@@ -340,6 +340,10 @@ export interface JobsFetchResponse {
 export const KUBERNETES_ANNOTATION = 'backstage.io/kubernetes-id';
 
 // @public
+export const KUBERNETES_GROUP_BY_ANNOTATION =
+  'backstage.io/kubernetes-group-by';
+
+// @public
 export const KUBERNETES_LABEL_SELECTOR_QUERY_ANNOTATION =
   'backstage.io/kubernetes-label-selector';
 

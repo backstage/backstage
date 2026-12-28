@@ -88,6 +88,7 @@ export interface ClusterLinksFormatterOptions {
 export type ClusterProps = {
   clusterObjects: ClusterObjects;
   podsWithErrors: Set<string>;
+  groupBy?: 'namespace' | 'type';
   children?: ReactNode;
 };
 
@@ -565,6 +566,8 @@ export const kubernetesReactTranslationRef: TranslationRef<
     readonly 'events.eventTooltip': '{{eventType}} event';
     readonly 'events.firstEvent': 'First event {{timeAgo}} (count: {{count}})';
     readonly 'cluster.label': 'Cluster';
+    readonly 'cluster.namespace': 'Namespace';
+    readonly 'cluster.resources': 'resources';
     readonly 'cluster.pods': 'pods';
     readonly 'cluster.pods_one': '{{count}} pod';
     readonly 'cluster.pods_other': '{{count}} pods';
@@ -572,6 +575,13 @@ export const kubernetesReactTranslationRef: TranslationRef<
     readonly 'cluster.podsWithErrors_one': '{{count}} pod with errors';
     readonly 'cluster.podsWithErrors_other': '{{count}} pods with errors';
     readonly 'cluster.noPodsWithErrors': 'No pods with errors';
+    readonly 'cluster.clusterScoped': 'Cluster-scoped';
+    readonly 'cluster.resources_one': '{{count}} resource';
+    readonly 'cluster.resources_other': '{{count}} resources';
+    readonly 'cluster.resourceTypeGroups.storage': 'Storage';
+    readonly 'cluster.resourceTypeGroups.workloads': 'Workloads';
+    readonly 'cluster.resourceTypeGroups.networking': 'Networking';
+    readonly 'cluster.resourceTypeGroups.configuration': 'Configuration';
     readonly 'pods.pods_one': '{{count}} pod';
     readonly 'pods.pods_other': '{{count}} pods';
     readonly 'podsTable.unknown': 'unknown';
