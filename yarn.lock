@@ -14796,6 +14796,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@pnpm/crypto.hash@npm:1100.0.10":
+  version: 1100.0.10
+  resolution: "@pnpm/crypto.hash@npm:1100.0.10"
+  dependencies:
+    "@pnpm/fs.graceful-fs": "npm:1100.2.7"
+    ssri: "npm:13.0.1"
+  checksum: 10/5092ca8aa705bcb7d1132f0b6d395ce9377b2baf7149196abd866fe7de974d13a6b2d4a5a2fe3ca3f26dd4af337451f469891777b3ecb01f81a11247b351a5d4
+  languageName: node
+  linkType: hard
+
 "@pnpm/crypto.hash@npm:1100.0.8":
   version: 1100.0.8
   resolution: "@pnpm/crypto.hash@npm:1100.0.8"
@@ -14806,7 +14816,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@pnpm/deps.path@npm:1101.0.8, @pnpm/deps.path@npm:^1101.0.6":
+"@pnpm/deps.path@npm:1101.0.8":
   version: 1101.0.8
   resolution: "@pnpm/deps.path@npm:1101.0.8"
   dependencies:
@@ -14817,12 +14827,32 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@pnpm/deps.path@npm:^1101.0.6":
+  version: 1101.0.11
+  resolution: "@pnpm/deps.path@npm:1101.0.11"
+  dependencies:
+    "@pnpm/crypto.hash": "npm:1100.0.10"
+    "@pnpm/types": "npm:1102.1.5"
+    semver: "npm:^7.8.6"
+  checksum: 10/32102ffbea54e9578fdd62a87ae8301885c704ee82888317c3c9abbcfa8708761ae04c5b05c0b8ccfeb54a640ce8e4c6d62a8b0dce30cdf5e74d802cdc193b0f
+  languageName: node
+  linkType: hard
+
 "@pnpm/error@npm:1100.2.2":
   version: 1100.2.2
   resolution: "@pnpm/error@npm:1100.2.2"
   dependencies:
     "@pnpm/constants": "npm:1102.0.1"
   checksum: 10/7ef4277c0552b8bd74c7c9b399c50c90b03cdb631133eba4241a18debe48eb98d06fc00e57df6fd588aed24944534d3371628dfb036cba68100a34794ed22e9c
+  languageName: node
+  linkType: hard
+
+"@pnpm/error@npm:1100.2.3":
+  version: 1100.2.3
+  resolution: "@pnpm/error@npm:1100.2.3"
+  dependencies:
+    "@pnpm/constants": "npm:1102.0.1"
+  checksum: 10/c6e4ac674ea7d1a287d9e1961facbee6d76d559abe0616155695672c57dae7d539b879193c605774791f57d5f9bf0d52c32446049d9e2adf72b7e4df0afec48b
   languageName: node
   linkType: hard
 
@@ -14844,6 +14874,16 @@ __metadata:
     "@pnpm/error": "npm:1100.2.2"
     graceful-fs: "npm:^4.2.11"
   checksum: 10/386bd500e13258ada98f65146d6bb5f1eb88bc6fe57c8aade470d5a21906445ae9746dfe669c0f43cc88a2a634134e81759e8a4bb9b366e81ca4ebedf2d4fb0b
+  languageName: node
+  linkType: hard
+
+"@pnpm/fs.graceful-fs@npm:1100.2.7":
+  version: 1100.2.7
+  resolution: "@pnpm/fs.graceful-fs@npm:1100.2.7"
+  dependencies:
+    "@pnpm/error": "npm:1100.2.3"
+    graceful-fs: "npm:^4.2.12"
+  checksum: 10/c0f5e4ebcd3dbd05cff9bb0b35b4561586e0ff3efc3473afb8cd498bb344fb35820ea81e3e0b00bc1217de70e753b3b29a40edfd8759a0d74e651547bd2cc134
   languageName: node
   linkType: hard
 
@@ -15034,6 +15074,13 @@ __metadata:
   version: 1102.1.3
   resolution: "@pnpm/types@npm:1102.1.3"
   checksum: 10/801bcefec6d828d789b0e6616bcf69c3336414d740dfc1176a5c5861c5b893c1f3f43b735ea2740dd9490e7c6cf0a2d9a71ff25b2c2ee5f5c4b86e7f3cbfa86e
+  languageName: node
+  linkType: hard
+
+"@pnpm/types@npm:1102.1.5":
+  version: 1102.1.5
+  resolution: "@pnpm/types@npm:1102.1.5"
+  checksum: 10/b6512a46465495d1016ef0d7dfeba6b8ae4129e0f4ce648e518b52033b533df7d2d533b5f8aafbe00451cf7e3e73149ed53e7af1d852a323d0fc8fbe6b4d04cb
   languageName: node
   linkType: hard
 
@@ -29859,10 +29906,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"graceful-fs@npm:^4.1.2, graceful-fs@npm:^4.1.5, graceful-fs@npm:^4.1.6, graceful-fs@npm:^4.2.0, graceful-fs@npm:^4.2.10, graceful-fs@npm:^4.2.11, graceful-fs@npm:^4.2.4, graceful-fs@npm:^4.2.6, graceful-fs@npm:^4.2.9":
-  version: 4.2.11
-  resolution: "graceful-fs@npm:4.2.11"
-  checksum: 10/bf152d0ed1dc159239db1ba1f74fdbc40cb02f626770dcd5815c427ce0688c2635a06ed69af364396da4636d0408fcf7d4afdf7881724c3307e46aff30ca49e2
+"graceful-fs@npm:^4.1.2, graceful-fs@npm:^4.1.5, graceful-fs@npm:^4.1.6, graceful-fs@npm:^4.2.0, graceful-fs@npm:^4.2.10, graceful-fs@npm:^4.2.11, graceful-fs@npm:^4.2.12, graceful-fs@npm:^4.2.4, graceful-fs@npm:^4.2.6, graceful-fs@npm:^4.2.9":
+  version: 4.2.12
+  resolution: "graceful-fs@npm:4.2.12"
+  checksum: 10/80fdd8384a2bbc94cc32dca8b7fdf011c6bc11bb96c296c8329a3c3515010956921c5080c4bd2f1a1becdf7655e5fcc691afc63ebb0c1d3da5d6afe4a17d471f
   languageName: node
   linkType: hard
 
