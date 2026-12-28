@@ -104,51 +104,75 @@ export const oidcAuthenticator = createOAuthAuthenticator({
     });
 
     Issuer[custom.http_options] = httpOptionsProvider;
-    const promise = Issuer.discover(metadataUrl).then(issuer => {
-      issuer[custom.http_options] = httpOptionsProvider;
-      issuer.Client[custom.http_options] = httpOptionsProvider;
+    const discover = () =>
+      Issuer.discover(metadataUrl).then(issuer => {
+        issuer[custom.http_options] = httpOptionsProvider;
+        issuer.Client[custom.http_options] = httpOptionsProvider;
 
-      const client = new issuer.Client({
-        access_type: 'offline', // this option must be passed to provider to receive a refresh token
-        client_id: clientId,
-        client_secret: clientSecret,
-        redirect_uris: [customCallbackUrl || callbackUrl],
-        response_types: ['code'],
-        token_endpoint_auth_method:
-          tokenEndpointAuthMethod || 'client_secret_basic',
-        id_token_signed_response_alg: tokenSignedResponseAlg || 'RS256',
-      });
-      client[custom.http_options] = httpOptionsProvider;
+        const client = new issuer.Client({
+          access_type: 'offline', // this option must be passed to provider to receive a refresh token
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uris: [customCallbackUrl || callbackUrl],
+          response_types: ['code'],
+          token_endpoint_auth_method:
+            tokenEndpointAuthMethod || 'client_secret_basic',
+          id_token_signed_response_alg: tokenSignedResponseAlg || 'RS256',
+        });
+        client[custom.http_options] = httpOptionsProvider;
 
-      const strategy = new OidcStrategy(
-        {
-          client,
-          passReqToCallback: false,
-        },
-        (
-          tokenset: TokenSet,
-          userinfo: UserinfoResponse,
-          done: PassportDoneCallback<OidcAuthResult, PassportOAuthPrivateInfo>,
-        ) => {
-          if (typeof done !== 'function') {
-            throw new Error(
-              'OIDC IdP must provide a userinfo_endpoint in the metadata response',
+        const strategy = new OidcStrategy(
+          {
+            client,
+            passReqToCallback: false,
+          },
+          (
+            tokenset: TokenSet,
+            userinfo: UserinfoResponse,
+            done: PassportDoneCallback<
+              OidcAuthResult,
+              PassportOAuthPrivateInfo
+            >,
+          ) => {
+            if (typeof done !== 'function') {
+              throw new Error(
+                'OIDC IdP must provide a userinfo_endpoint in the metadata response',
+              );
+            }
+
+            done(
+              undefined,
+              { tokenset, userinfo },
+              { refreshToken: tokenset.refresh_token },
             );
-          }
+          },
+        );
 
-          done(
-            undefined,
-            { tokenset, userinfo },
-            { refreshToken: tokenset.refresh_token },
-          );
-        },
-      );
+        const helper = PassportOAuthAuthenticatorHelper.from(strategy);
+        return { helper, client, strategy };
+      });
 
-      const helper = PassportOAuthAuthenticatorHelper.from(strategy);
-      return { helper, client, strategy };
-    });
+    let discovery: ReturnType<typeof discover> | undefined;
+    const getDiscovery = () => {
+      if (!discovery) {
+        const attempt = discover();
+        discovery = attempt;
+        attempt.catch(() => {
+          discovery = undefined;
+        });
+      }
+      return discovery;
+    };
 
-    return { initializedPrompt, promise, searchParams: startUrlSearchParams };
+    getDiscovery();
+
+    return {
+      initializedPrompt,
+      get promise() {
+        return getDiscovery();
+      },
+      searchParams: startUrlSearchParams,
+    };
   },
 
   async start(input, ctx) {

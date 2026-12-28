@@ -706,4 +706,71 @@ describe('oidcAuthenticator', () => {
       expect(refreshResponse.session.refreshToken).toBe('refreshToken');
     });
   });
+
+  describe('discovery failure', () => {
+    it('retries a failed discovery on the next request', async () => {
+      // Let the discovery started by the outer beforeEach settle first
+      await implementation.promise;
+
+      let discoveryAvailable = false;
+      let discoveryRequests = 0;
+      mswServer.use(
+        http.get('https://oidc.test/.well-known/openid-configuration', () => {
+          discoveryRequests += 1;
+          return discoveryAvailable
+            ? HttpResponse.json(issuerMetadata)
+            : new HttpResponse(null, { status: 503 });
+        }),
+      );
+
+      const ctx = oidcAuthenticator.initialize({
+        callbackUrl: 'https://backstage.test/callback',
+        config: new ConfigReader({
+          metadataUrl: 'https://oidc.test/.well-known/openid-configuration',
+          clientId: 'clientId',
+          clientSecret: 'clientSecret',
+        }),
+      });
+      const startRequest = {
+        state: encodeOAuthState(oauthState),
+        req: {
+          method: 'GET',
+          url: 'test',
+          session: {},
+        },
+      } as unknown as OAuthAuthenticatorStartInput;
+
+      // The request shares the discovery started by initialize
+      await expect(oidcAuthenticator.start(startRequest, ctx)).rejects.toThrow(
+        'expected 200 OK, got: 503 Service Unavailable',
+      );
+      expect(discoveryRequests).toBe(1);
+
+      // The failure is not kept, so the next request runs discovery again
+      await expect(
+        oidcAuthenticator.logout?.(
+          { refreshToken: 'refreshToken', req: {} as express.Request },
+          ctx,
+        ),
+      ).rejects.toThrow('expected 200 OK, got: 503 Service Unavailable');
+      expect(discoveryRequests).toBe(2);
+
+      // Once the provider is back, concurrent requests share one discovery
+      discoveryAvailable = true;
+      const startResponses = await Promise.all([
+        oidcAuthenticator.start(startRequest, ctx),
+        oidcAuthenticator.start(startRequest, ctx),
+      ]);
+      for (const startResponse of startResponses) {
+        const url = new URL(startResponse.url);
+        expect(url.hostname).toBe('oidc.test');
+        expect(url.pathname).toBe('/oauth2/authorize');
+      }
+      expect(discoveryRequests).toBe(3);
+
+      // A successful discovery stays cached
+      await oidcAuthenticator.start(startRequest, ctx);
+      expect(discoveryRequests).toBe(3);
+    });
+  });
 });
