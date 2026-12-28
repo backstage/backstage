@@ -55,6 +55,7 @@ import {
   NO_VALUE,
 } from '../../../database/operations/stitcher/buildEntityDocument';
 import { applyFieldCondition } from './searchTable';
+import { applySetEntityFilterToQuery } from './searchSets';
 import { searchExists } from './searchSubquery';
 import {
   SEARCH_DOCUMENT_ALIAS,
@@ -65,6 +66,7 @@ import {
   columnFor,
 } from '../documentShape';
 import {
+  isWideDisjunction,
   relationLeafOf,
   SearchDocumentCounts,
   columnsOnly,
@@ -190,6 +192,7 @@ function applyLeaf(
         ctx
           .knex('search')
           .select('search.entity_id')
+          .whereNotNull('search.entity_id')
           .where('search.key', key)
           .whereRaw('search.value = any(?::text[])', [values]),
       );
@@ -282,6 +285,15 @@ function applyNode(
     const subs = filter.$any as FilterPredicate[];
     if (subs.length === 0) {
       q.whereRaw('1 = 0');
+      return;
+    }
+    if (isWideDisjunction(filter)) {
+      applySetEntityFilterToQuery({
+        filter,
+        targetQuery: q,
+        onEntityIdField: ctx.onEntityIdField,
+        knex: ctx.knex,
+      });
       return;
     }
     // An OR goes entirely to the document as soon as one branch needs it, so

@@ -982,6 +982,32 @@ scanned the document table and sorted a hash join. Timings varied across
 runs, but the existing search engine was faster on this fixture. Neither
 engine spilled to disk in these cases.
 
+### Sparse wide disjunctions (2026-12-28)
+
+On the PostgreSQL 17 clone below, request 20 entities by ascending name with
+`totalItems: 'exclude'` and a `$any` of `relations.ownedBy` equalities. Misses
+use distinct absent owners; hits use the least frequent group owners, breaking
+ties by value. These are single client wall times in milliseconds, not the
+historical 500-value measurement above. Cold means the first request with an
+empty selectivity cache. Warm is the request after all conditions have been
+probed (33rd request for 500 branches). Timeout is 30 seconds.
+
+| Branches | Result | Before cold | After cold | After warm |
+| -------: | ------ | ----------: | ---------: | ---------: |
+|       17 | Miss   |      19,243 |         96 |        216 |
+|       17 | Hit    |      19,287 |        131 |        209 |
+|      100 | Miss   |     Timeout |        122 |        234 |
+|      100 | Hit    |       6,119 |        122 |        218 |
+|      500 | Miss   |     Timeout |        271 |        362 |
+|      500 | Hit    |      12,925 |        221 |        485 |
+
+The cold page now matches a union of search IDs before sorting instead of
+walking names and checking every document. Fresh counts no longer consume the
+16-probe budget. Once all counts are available these sparse queries switch to
+two phases in one read-only transaction, with extra round trips and a second
+filter check. The warm path was slower here, but no request in the 500-branch
+runs exceeded 500 ms.
+
 ### Broad owner lists with permissions (2026-12-28)
 
 PostgreSQL 17 clone with 653,371 published entities. All three tables were

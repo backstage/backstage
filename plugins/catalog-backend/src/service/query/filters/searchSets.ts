@@ -40,7 +40,8 @@ export function applySetEntityFilterToQuery(options: {
 
   const { comp, sql } = compileSet(knex, filter);
   if (!sql) {
-    return comp ? targetQuery : targetQuery.andWhereRaw('1 = 0');
+    // An empty callback disappears in Knex, even under a surrounding NOT.
+    return targetQuery.andWhereRaw(comp ? '1 = 1' : '1 = 0');
   }
   const matches = knex
     .select(knex.raw('1'))

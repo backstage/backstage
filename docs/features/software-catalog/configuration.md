@@ -270,7 +270,9 @@ Before enabling this option:
   about 780,000 entities, the table and its indexes used 1.8 GB. The size
   depends on the number of searchable fields and values.
 - Enable the option consistently on all catalog instances, including workers
-  that stitch entities. Avoid running writers with different settings. Once
+  that stitch entities. If you deploy workers and query instances separately,
+  enable the workers first so they can maintain the index before readers use it.
+  Avoid running writers with different settings. Once
   document queries are active, an entity published by a writer with the option
   off can temporarily disappear from filtered results, counts, facets, and
   lists sorted by name until its document is rebuilt.
@@ -285,8 +287,11 @@ missing documents on a later pass. Check database permissions and available
 storage if errors persist.
 
 To roll back, set `catalog.experimental.documentQueries` to `false` on all
-instances and restart them. Queries use the existing index immediately on
-restart. You don't need to drop the table or rebuild the catalog.
+instances and restart them. If deployed separately, roll back query instances
+before workers. Otherwise, active readers can miss newly published entities
+once there are no workers left to rebuild documents. Queries use the existing
+index immediately on restart. You don't need to drop the table or rebuild the
+catalog.
 
 ## Stitching
 

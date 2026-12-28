@@ -185,6 +185,25 @@ describe('planEntityQuery', () => {
       expect(p.count).toMatchObject({ source: 'documents', filter: 'set' });
     });
 
+    it('matches wide disjunctions before walking the name index on a cold cache', () => {
+      const documents = new SearchDocumentCounts();
+      const branches = Array.from({ length: 17 }, (_, i) => ({
+        'spec.owner': `team-${i}`,
+      }));
+      const options = { documents, sortKey: 'metadata.name' };
+      expect(
+        plan({ ...options, filter: { $any: branches.slice(0, 16) } }).list
+          .filter,
+      ).toBe('documents');
+      const filter = {
+        $any: [{ $any: branches.slice(0, 9) }, { $any: branches.slice(9) }],
+      };
+      expect(plan({ ...options, filter }).list).toMatchObject({
+        filter: 'set',
+        sortAfterMatching: true,
+      });
+    });
+
     it('uses sets for broad name pages that must sort all matches', () => {
       const many = Array.from({ length: 51 }, (_, i) => `group:default/g${i}`);
       const permission = { $not: { kind: 'template' } };

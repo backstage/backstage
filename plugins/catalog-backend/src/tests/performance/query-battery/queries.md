@@ -1307,12 +1307,16 @@ Filters on `metadata.name` become `sdoc.doc @>` checks like those on other field
 GIN index on `doc` when selective, and checked per row otherwise. `$hasPrefix`
 and the full-text filter keep their `search` table probes. A `$in` list of
 more than 50 values on a field without a column becomes
-`entity_id in (select entity_id from search where key = :key and value = any(:values))`.
+`entity_id in (select entity_id from search where entity_id is not null and key = :key and value = any(:values))`.
 Sorting by `metadata.name` is driven by `search_documents_name_idx`. The engine
 probes up to 16 distinct conditions per request in one statement, reusing
-cached counts. Conditions without an estimate are treated as broad. Fixed-column
-filters and set-based facets do not need probes. Set-based counts and facets
-still restrict membership to `search_documents` rather than `final_entities`:
+fresh counts without charging them against the budget. In-flight probes count
+towards the budget. If an `$any` has more than 16 conditions eligible for
+probes, it uses search ID sets so a cold branch cannot force a scan of
+the entire disjunction. Other conditions without an estimate are treated as
+broad. Fixed-column filters and set-based facets do not need probes.
+Set-based counts and facets still restrict membership to `search_documents`
+rather than `final_entities`:
 
 ```sql
 select :i as i, (select count(*) from (
@@ -1320,10 +1324,11 @@ select :i as i, (select count(*) from (
 ) x) as n
 ```
 
-When a leaf matches few entities, the query is run in two phases: the IDs of
-the matching entities from the GIN index, then a page of `id = any(:ids)`
-with the whole filter checked again per row. The first phase reads
-`search_documents` alone, in a materialized CTE with the limit outside of it:
+When a filter is known to match few entities, the query runs in two phases
+in one read-only `REPEATABLE READ` transaction: the matching IDs, then a page
+of `id = any(:ids)` with the whole filter checked again. The first phase reads
+`search_documents` without joining `final_entities`, in a materialized CTE
+with the limit outside of it:
 
 ```sql
 with matching as materialized (
@@ -1336,7 +1341,7 @@ and small estimates for the filter are discarded. Long relation lists use the
 same sort-after-matching rule for both `relations.ownedBy` and the nested
 `relations.$contains` form with `targetRef.$in`.
 
-For a name sort with a direct long list and a filter that uses set operations
+For a name sort with a direct long list or wide `$any` and a filter that uses set operations
 for the count, match the same sets before sorting, unless the query fetches
 matching IDs in two phases. Compare 50 and 51 owner references with a
 permission filter, both with and without totals. The page has this shape:

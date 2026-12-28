@@ -443,54 +443,65 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       isPostgres: this.database.client.config.client === 'pg',
       documents,
     };
-    let plan = planEntityQuery(planOptions);
-
-    // The first of two phases, see `EntityQueryPlan.prefetchIds`. If it
-    // finds more entities than expected, plan again without it.
-    let matchingIds: string[] | undefined;
-    if (plan.prefetchIds && documents && combinedFilter) {
-      matchingIds = await fetchMatchingIds(
-        this.database,
-        combinedFilter,
-        documents,
-      );
-      if (!matchingIds) {
-        documents.invalidate(combinedFilter);
-        plan = planEntityQuery({ ...planOptions, prefetchAllowed: false });
-      }
-    }
-
-    const ctx: EntityQueryContext = {
-      knex: this.database,
-      filter: combinedFilter,
-      documents,
-      matchingIds,
-      fullText: normalizedFullTextFilterTerm
-        ? { term: normalizedFullTextFilterTerm, fields: textFilterFields }
-        : undefined,
-    };
-    const dbQuery = buildListQuery(ctx, plan, {
-      sortField,
-      sortKey,
-      orderFieldValues: cursor.orderFieldValues,
-      isFetchingBackwards,
-      offset: isQueryEntitiesInitialRequest(request)
-        ? request.offset
-        : undefined,
-      limit,
+    // A nested Knex transaction is a savepoint and cannot raise isolation.
+    const plan = planEntityQuery({
+      ...planOptions,
+      prefetchAllowed: planOptions.isPostgres && !this.database.isTransaction,
     });
-    const countQuery = shouldComputeTotalItems
-      ? buildCountQuery(ctx, plan, sortKey)
-      : undefined;
 
-    // Run list and count queries concurrently
+    const runQueries = async (knex: Knex) => {
+      let queryPlan = plan;
+      let matchingIds: string[] | undefined;
+      if (plan.prefetchIds && documents && combinedFilter) {
+        matchingIds = await fetchMatchingIds(knex, combinedFilter, documents);
+        if (!matchingIds) {
+          documents.invalidate(combinedFilter);
+          queryPlan = planEntityQuery({
+            ...planOptions,
+            prefetchAllowed: false,
+          });
+        }
+      }
+
+      const ctx: EntityQueryContext = {
+        knex,
+        filter: combinedFilter,
+        documents,
+        matchingIds,
+        fullText: normalizedFullTextFilterTerm
+          ? { term: normalizedFullTextFilterTerm, fields: textFilterFields }
+          : undefined,
+      };
+      const dbQuery = buildListQuery(ctx, queryPlan, {
+        sortField,
+        sortKey,
+        orderFieldValues: cursor.orderFieldValues,
+        isFetchingBackwards,
+        offset: isQueryEntitiesInitialRequest(request)
+          ? request.offset
+          : undefined,
+        limit,
+      });
+      const countQuery = shouldComputeTotalItems
+        ? buildCountQuery(ctx, queryPlan, sortKey)
+        : undefined;
+
+      return Promise.all([
+        limit > 0 ? dbQuery : Promise.resolve([]),
+        countQuery ?? Promise.resolve(undefined),
+      ]);
+    };
+
+    // The prefetched IDs must describe the same snapshot as the payloads and count.
     const [rows, countResult]: [
       Array<DbSearchRow & DbFinalEntitiesRow>,
       Array<{ count: number | string }> | undefined,
-    ] = await Promise.all([
-      limit > 0 ? dbQuery : Promise.resolve([]),
-      countQuery ?? Promise.resolve(undefined),
-    ]);
+    ] = plan.prefetchIds
+      ? await this.database.transaction(runQueries, {
+          isolationLevel: 'repeatable read',
+          readOnly: true,
+        })
+      : await runQueries(this.database);
 
     let totalItems: number;
     if (cursor.totalItems !== undefined) {

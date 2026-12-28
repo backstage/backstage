@@ -131,6 +131,27 @@ describe.each(databases.eachSupportedId())(
       }
     });
 
+    it('persists sparse repairs before cancellation during the next scan window', async () => {
+      const { knex, documents } = await setup(5001);
+      await documents.backfill();
+      await knex('final_entities')
+        .whereIn('entity_id', ['00000001', '00005001'])
+        .update({ hash: 'changed' });
+
+      const controller = new AbortController();
+      knex.on('query-response', rows => {
+        if (rows?.[0]?.entity_id === '00005001' && rows[0].pending) {
+          controller.abort();
+        }
+      });
+      await expect(documents.backfill(controller.signal)).resolves.toBe(1);
+      expect(
+        await knex('search_documents')
+          .where({ hash: 'changed' })
+          .pluck('entity_id'),
+      ).toEqual(['00000001']);
+    });
+
     it('stops between scan windows even when there is no full batch', async () => {
       const { knex, documents } = await setup(5001);
       await documents.backfill();

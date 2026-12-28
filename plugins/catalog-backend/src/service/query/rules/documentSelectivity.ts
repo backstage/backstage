@@ -230,6 +230,7 @@ export class SearchDocumentCounts {
     const seen = new Set<string>();
     const waitFor = new Set<Promise<unknown>>();
     const probes: Leaf[] = [];
+    let budget = MAX_PROBES_PER_REQUEST;
     let hasUnknown = false;
     for (const leaf of leavesOf(filter)) {
       const id = leafId(leaf);
@@ -246,10 +247,13 @@ export class SearchDocumentCounts {
       } else if (!cached || now >= cached.expiresAt) {
         probes.push(leaf);
         hasUnknown ||= !cached;
+      } else {
+        continue;
       }
-      // Share the same budget across concurrent requests for this filter.
-      // Unprobed leaves stay unknown, including in the bound for an OR.
-      if (seen.size >= MAX_PROBES_PER_REQUEST) {
+      // In-flight probes share the budget across concurrent requests. Fresh
+      // hits are free so the next request can advance to later conditions.
+      budget -= 1;
+      if (budget === 0) {
         break;
       }
     }
@@ -443,11 +447,28 @@ function matchBound(
 }
 
 /**
+ * One unprobed branch can prevent a bitmap OR and turn a sparse query into
+ * a full document scan. Match the union as a set when it exceeds the probe
+ * budget, counting nested conditions too.
+ */
+export function isWideDisjunction(filter: FilterPredicate): boolean {
+  if (!('$any' in filter)) {
+    return false;
+  }
+  let size = 0;
+  for (const _leaf of leavesOf(filter)) {
+    size += 1;
+    if (size > MAX_PROBES_PER_REQUEST) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether a sorted query of the filter should sort its matches rather than
- * walk the sort index, because a long `$in` list that is a direct condition
- * of the filter, reached from the root through `$all` only, is matched as a
- * set of entity IDs. The same as `sortsAfterMatching` of the search table
- * engine, for the lists that this engine matches as sets.
+ * walk the sort index. A wide `$any` or long `$in` reached from the root
+ * through `$all` only is matched as a set of entity IDs.
  */
 export function sortsDocumentsAfterMatching(
   filter: FilterPredicate | undefined,
@@ -462,7 +483,7 @@ export function sortsDocumentsAfterMatching(
     );
   }
   if ('$any' in filter || '$not' in filter) {
-    return false;
+    return isWideDisjunction(filter);
   }
   return Object.entries(filter).some(([k, v]) => {
     const key = k.toLowerCase();

@@ -183,14 +183,16 @@ export class SearchDocuments {
     let after: string | undefined = '';
     const queue: string[] = [];
     while (!signal?.aborted) {
-      if (queue.length < BATCH_SIZE && after !== undefined) {
+      // Drain even partial batches before scanning on, so sparse repairs
+      // make progress when the scheduler cancels a long pass.
+      if (queue.length === 0) {
+        if (after === undefined) {
+          break;
+        }
         const scanned = await this.#scanWindow(after);
         queue.push(...scanned.pending);
         after = scanned.last;
         continue;
-      }
-      if (queue.length === 0) {
-        break;
       }
       const ids = queue.splice(0, BATCH_SIZE);
       try {

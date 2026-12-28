@@ -32,10 +32,16 @@ import {
 } from '../database/operations/stitcher/buildEntityDocument';
 import { SearchDocuments } from '../stitching/SearchDocuments';
 import { DefaultEntitiesCatalog } from './DefaultEntitiesCatalog';
+import { fetchMatchingIds } from './query/build/predicates';
 import {
   SearchDocumentCounts,
   SearchDocumentThresholds,
 } from './query/rules/documentSelectivity';
+
+jest.mock('./query/build/predicates', () => {
+  const actual = jest.requireActual('./query/build/predicates');
+  return { ...actual, fetchMatchingIds: jest.fn(actual.fetchMatchingIds) };
+});
 
 jest.setTimeout(120_000);
 
@@ -184,6 +190,11 @@ const filters: Array<FilterPredicate | undefined> = [
   { relations: { $contains: { type: 'dependsOn' } } },
   { 'relations.ownedBy': { $in: owners('team-a', 'team-b', 'team-c') } },
   { $any: [{ kind: 'api' }, { 'relations.ownedBy': owners('team-b')[0] }] },
+  {
+    $any: Array.from({ length: 17 }, (_, i) => ({
+      'metadata.name': `component-${String(i).padStart(2, '0')}`,
+    })),
+  },
   {
     $not: {
       $any: [
@@ -573,6 +584,93 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
       });
     }
     expect(prime).not.toHaveBeenCalled();
+  });
+
+  it('preserves wide unions when nested under negation', async () => {
+    const catalog = new DefaultEntitiesCatalog({
+      database: knex,
+      logger,
+      searchDocuments: await activeDocuments(),
+    });
+    const branches = Array.from({ length: 17 }, (_, i) => ({
+      'metadata.name': `component-${String(i).padStart(2, '0')}`,
+    }));
+    const filter = { $not: { $any: [...branches, { $all: [] }] } };
+    await expect(walk(catalog, { filter })).resolves.toEqual({
+      ids: [],
+      totalItems: 0,
+    });
+  });
+
+  it('reads prefetched IDs, payloads and counts from one snapshot', async () => {
+    const searchDocuments = await activeDocuments();
+    const catalog = new DefaultEntitiesCatalog({
+      database: knex,
+      logger,
+      searchDocuments,
+    });
+    const filter = { 'metadata.name': 'custom-multi' };
+    const target = { entity_id: uid(35) };
+    const original = await knex('final_entities')
+      .where(target)
+      .first('final_entity');
+    const prefetch = jest.mocked(fetchMatchingIds);
+    const fetchIds = prefetch.getMockImplementation()!;
+    prefetch.mockImplementationOnce(async (...args) => {
+      const ids = await fetchIds(...args);
+      const { rows } = await args[0].raw('show transaction_read_only');
+      expect(rows[0].transaction_read_only).toBe('on');
+      // Commit an unpublish on another connection before list and count run.
+      await knex.transaction(async tx => {
+        await tx('search_documents').where(target).delete();
+        await tx('final_entities').where(target).update({ final_entity: null });
+      });
+      return ids;
+    });
+    try {
+      await expect(walk(catalog, { filter })).resolves.toEqual({
+        ids: [uid(35)],
+        totalItems: 1,
+      });
+      await expect(walk(catalog, { filter })).resolves.toEqual({
+        ids: [],
+        totalItems: 0,
+      });
+    } finally {
+      await knex('final_entities').where(target).update(original);
+      await searchDocuments.backfill();
+    }
+  });
+
+  it('avoids prefetch inside a transaction and skips transactions for ordinary reads', async () => {
+    const searchDocuments = await activeDocuments();
+    const sqls: string[] = [];
+    const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+    knex.on('query', onQuery);
+    try {
+      const catalog = new DefaultEntitiesCatalog({
+        database: knex,
+        logger,
+        searchDocuments,
+      });
+      await walk(catalog, {});
+      expect(sqls.some(sql => /^begin/i.test(sql))).toBe(false);
+      jest.mocked(fetchMatchingIds).mockClear();
+      await knex.transaction(async tx => {
+        const nested = new DefaultEntitiesCatalog({
+          database: tx,
+          logger,
+          searchDocuments,
+        });
+        await expect(
+          walk(nested, { filter: { 'metadata.name': 'custom-multi' } }),
+        ).resolves.toEqual({ ids: [uid(35)], totalItems: 1 });
+      });
+      expect(fetchMatchingIds).not.toHaveBeenCalled();
+      expect(sqls.some(sql => /^savepoint/i.test(sql))).toBe(false);
+    } finally {
+      knex.removeListener('query', onQuery);
+    }
   });
 
   it('plans again when the first phase finds more than expected', async () => {

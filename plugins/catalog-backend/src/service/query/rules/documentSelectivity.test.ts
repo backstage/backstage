@@ -90,6 +90,24 @@ describe('SearchDocumentCounts', () => {
     expect(raw.mock.calls[0][1]).toHaveLength(16 * 4);
     expect(isSmallDocumentResult({ $any: many }, counts)).toBe(false);
     expect(isSmallDocumentResult({ $all: many }, counts)).toBe(true);
+
+    // Fresh counts should not consume the next request's budget.
+    for (let i = 0; i < 3; i++) {
+      const next = counts.prime(knex, { $any: many });
+      await release();
+      await next;
+    }
+    expect(raw.mock.calls.map(([, bindings]) => bindings.length / 4)).toEqual([
+      16, 16, 16, 3,
+    ]);
+    expect(isSmallDocumentResult({ $any: many }, counts)).toBe(true);
+
+    jest.advanceTimersByTime(12 * 60_000);
+    for (let i = 0; i < 4; i++) {
+      await counts.prime(knex, { $any: many });
+      await release();
+    }
+    expect(counts.count({ key: 'spec.owner', values: ['50'] })).toBe(8);
   });
 
   it('drops a disproven count even during a background refresh', async () => {
