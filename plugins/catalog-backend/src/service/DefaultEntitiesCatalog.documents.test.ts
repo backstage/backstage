@@ -551,6 +551,30 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     }
   });
 
+  it('rejects malformed predicates before probing document selectivity', async () => {
+    const counts = new SearchDocumentCounts();
+    const prime = jest.spyOn(counts, 'prime');
+    const catalog = new DefaultEntitiesCatalog({
+      database: knex,
+      logger,
+      searchDocuments: await activeDocuments(),
+      searchDocumentCounts: counts,
+    });
+    const reference = new DefaultEntitiesCatalog({ database: knex, logger });
+    for (const filter of [
+      { $all: 'foo' },
+      { $all: [{ 'spec.owner': 'team-a' }, { $any: 'foo' }] },
+    ]) {
+      const error = await walk(reference, { filter }).catch(e => e);
+      expect(error.name).toBe('InputError');
+      await expect(walk(catalog, { filter })).rejects.toMatchObject({
+        name: error.name,
+        message: error.message,
+      });
+    }
+    expect(prime).not.toHaveBeenCalled();
+  });
+
   it('plans again when the first phase finds more than expected', async () => {
     const reference = new DefaultEntitiesCatalog({ database: knex, logger });
     // Stale counts that call every condition small
@@ -570,6 +594,11 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     const onQuery = (q: { sql: string }) => sqls.push(q.sql);
     knex.on('query', onQuery);
     try {
+      const idArray = /"entity_id" = any\(\$\d+::text\[\]\)/;
+      // Positive control: a small result really does send an ID array.
+      await walk(documents, { filter: { 'metadata.name': 'custom-multi' } });
+      expect(sqls.some(sql => idArray.test(sql))).toBe(true);
+      sqls.length = 0;
       for (const orderFields of orders) {
         const request = {
           filter: { 'spec.lifecycle': 'production' },
@@ -579,11 +608,10 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
         expect(expected.ids.length).toBeGreaterThan(2);
         await expect(walk(documents, request)).resolves.toEqual(expected);
       }
+      expect(sqls.some(sql => idArray.test(sql))).toBe(false);
     } finally {
       knex.removeListener('query', onQuery);
     }
-    // The ID arrays never carried the overflowing result
-    expect(sqls.some(sql => sql.includes('any(?::text[])'))).toBe(false);
   });
 
   it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(

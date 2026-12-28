@@ -782,6 +782,14 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       return undefined;
     }
     if (filter) {
+      // Compile without executing so malformed predicates fail with the same
+      // input errors as the search table before the planner traverses them.
+      applyEntityFilterToQuery({
+        filter,
+        targetQuery: this.database('final_entities'),
+        onEntityIdField: 'final_entities.entity_id',
+        knex: this.database,
+      }).toSQL();
       await this.documentCounts.prime(this.database, filter);
     }
     return this.documentCounts;

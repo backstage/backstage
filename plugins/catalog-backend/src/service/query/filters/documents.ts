@@ -55,7 +55,6 @@ import {
   NO_VALUE,
 } from '../../../database/operations/stitcher/buildEntityDocument';
 import { applyFieldCondition } from './searchTable';
-import { applyEntityFilterToQuery } from './applyEntityFilterToQuery';
 import { searchExists } from './searchSubquery';
 import {
   SEARCH_DOCUMENT_ALIAS,
@@ -327,14 +326,6 @@ export function applyDocumentFilterToQuery(options: {
   joinDocuments?: boolean;
 }): Knex.QueryBuilder {
   const { filter, targetQuery, onEntityIdField, knex, counts } = options;
-  // Compiles the filter for the search table into SQL that is never run,
-  // only so that an invalid filter fails with the same errors as there
-  applyEntityFilterToQuery({
-    filter,
-    targetQuery: knex.queryBuilder().from('final_entities'),
-    onEntityIdField,
-    knex,
-  }).toSQL();
   if (options.joinDocuments) {
     targetQuery.innerJoin(
       `search_documents as ${SEARCH_DOCUMENT_ALIAS}`,

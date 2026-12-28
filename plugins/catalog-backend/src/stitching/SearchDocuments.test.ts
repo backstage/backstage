@@ -15,12 +15,17 @@
  */
 
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
+import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../database/migrations';
+import {
+  backfillSearchDocuments,
+  writeSearchDocument,
+} from '../database/operations/stitcher/writeSearchDocument';
 import { SearchDocuments } from './SearchDocuments';
 
 jest.setTimeout(60_000);
 
-const databases = TestDatabases.create({ ids: ['POSTGRES_18'] });
+const databases = TestDatabases.create({ ids: ['POSTGRES_14', 'POSTGRES_18'] });
 
 describe.each(databases.eachSupportedId())(
   'SearchDocuments, %p',
@@ -46,6 +51,57 @@ describe.each(databases.eachSupportedId())(
       });
       return { knex, documents };
     }
+
+    describe('concurrent publication', () => {
+      const entityId = '00000001';
+      const snapshot = { entityId, hash: 'h', searchRows: [] };
+
+      async function publish(knex: Knex) {
+        await knex.transaction(async tx => {
+          await tx.raw(`set local lock_timeout = '250ms'`);
+          await tx('final_entities')
+            .where({ entity_id: entityId })
+            .update({ hash: 'b' });
+          const rows = [
+            {
+              entity_id: entityId,
+              key: 'kind',
+              value: 'api',
+              original_value: 'API',
+            },
+          ];
+          await tx('search').insert(rows);
+          await writeSearchDocument(tx, entityId, 'b', rows);
+        });
+      }
+
+      it('skips a stale snapshot when publication commits before backfill locks', async () => {
+        const { knex } = await setup(1);
+        await publish(knex);
+        expect(await backfillSearchDocuments(knex, [snapshot])).toBe(0);
+        expect(await knex('search_documents').first()).toMatchObject({
+          hash: 'b',
+          doc: { kind: ['api'] },
+        });
+      });
+
+      it('blocks publication on the final entity until backfill commits', async () => {
+        const { knex } = await setup(1);
+        await knex.transaction(async tx => {
+          // Releasing the backfill savepoint retains its locks until outer commit.
+          expect(await backfillSearchDocuments(tx, [snapshot])).toBe(1);
+          await expect(publish(knex)).rejects.toMatchObject({
+            code: '55P03',
+            message: expect.stringContaining('update "final_entities"'),
+          });
+        });
+        await publish(knex);
+        expect(await knex('search_documents').first()).toMatchObject({
+          hash: 'b',
+          doc: { kind: ['api'] },
+        });
+      });
+    });
 
     it('serves requests during a readiness check and retries after failure', async () => {
       const { knex } = await setup(0);
