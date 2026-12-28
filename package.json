@@ -23,7 +23,7 @@
   "scripts": {
     "build:all": "backstage-cli repo build --all",
     "build:api-reports": "yarn build:api-reports:only",
-    "build:api-reports:only": "LANG=en_US.UTF-8 NODE_OPTIONS=--max-old-space-size=8192 backstage-repo-tools api-reports --sql-reports --allow-warnings 'packages/core-components,plugins/catalog,plugins/catalog-import,plugins/kubernetes' --validate-release-tags",
+    "build:api-reports:only": "LANG=en_US.UTF-8 backstage-repo-tools api-reports --sql-reports --allow-warnings 'packages/core-components,plugins/catalog,plugins/catalog-import,plugins/kubernetes' --validate-release-tags",
     "build:backend": "yarn workspace example-backend build",
     "build:knip-reports": "backstage-repo-tools knip-reports",
     "build:plugins-report": "node ./scripts/build-plugins-report",
