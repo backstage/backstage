@@ -22,6 +22,7 @@ import {
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { Knex } from 'knex';
+import { QueryEntitiesRequest } from '../catalog/types';
 import { applyDatabaseMigrations } from '../database/migrations';
 import { buildEntitySearch } from '../database/operations/stitcher/buildEntitySearch';
 import {
@@ -477,6 +478,72 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
       }
     },
   );
+
+  it('fetches payloads after paging a long owner list with permissions', async () => {
+    const refs = owners(
+      'team-a',
+      'team-b',
+      ...Array.from({ length: 49 }, (_, i) => `g${i}`),
+    );
+    const filter: FilterPredicate = {
+      $all: [
+        { 'relations.ownedBy': { $in: refs } },
+        {
+          $any: [
+            { 'relations.ownedBy': 'group:default/team-b' },
+            { $not: { kind: 'component' } },
+          ],
+        },
+      ],
+    };
+    const searchDocuments = new SearchDocuments({
+      knex,
+      logger,
+      enabled: true,
+    });
+    await searchDocuments.backfill();
+    const legacy = new DefaultEntitiesCatalog({ database: knex, logger });
+    const documents = new DefaultEntitiesCatalog({
+      database: knex,
+      logger,
+      searchDocuments,
+      searchDocumentCounts: new SearchDocumentCounts({ smallResultMax: 0 }),
+    });
+    const page = async (request: QueryEntitiesRequest) => {
+      const expected = await legacy.queryEntities(request);
+      const sqls: string[] = [];
+      const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+      knex.on('query', onQuery);
+      try {
+        await expect(documents.queryEntities(request)).resolves.toEqual(
+          expected,
+        );
+      } finally {
+        knex.removeListener('query', onQuery);
+      }
+      expect(sqls).toContainEqual(
+        expect.stringMatching(
+          /limit \$\d+(?: offset \$\d+)?\) as "page" inner join "final_entities"/i,
+        ),
+      );
+      return expected.pageInfo;
+    };
+
+    const base = { credentials: mockCredentials.none(), limit: 3 };
+    for (const order of ['asc', 'desc'] as const) {
+      const request = {
+        ...base,
+        filter,
+        orderFields: [{ field: 'metadata.name', order }],
+      };
+      const first = await page(request);
+      expect(first.nextCursor).toBeDefined();
+      const second = await page({ ...base, cursor: first.nextCursor! });
+      expect(second.prevCursor).toBeDefined();
+      await page({ ...base, cursor: second.prevCursor! });
+      await page({ ...request, offset: 2, totalItems: 'exclude' });
+    }
+  });
 
   it('plans again when the first phase finds more than expected', async () => {
     await new SearchDocuments({ knex, logger, enabled: true }).backfill();

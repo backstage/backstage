@@ -185,6 +185,35 @@ describe('planEntityQuery', () => {
       expect(p.count).toMatchObject({ source: 'documents', filter: 'set' });
     });
 
+    it('uses sets for broad name pages that must sort all matches', () => {
+      const many = Array.from({ length: 51 }, (_, i) => `group:default/g${i}`);
+      const permission = { $not: { kind: 'template' } };
+      const options = {
+        documents: broad,
+        sortKey: 'metadata.name',
+        filter: { $all: [{ 'relations.ownedBy': { $in: many } }, permission] },
+      };
+      expect(plan(options).list.filter).toBe('set');
+      expect(plan({ ...options, documents: small }).list.filter).toBe(
+        'rowCheck',
+      );
+      expect(plan({ ...options, sortKey: 'spec.type' }).list.filter).toBe(
+        'documents',
+      );
+      expect(
+        plan({ ...options, filter: { 'relations.ownedBy': { $in: many } } })
+          .list.filter,
+      ).toBe('documents');
+      expect(
+        plan({
+          ...options,
+          filter: {
+            $all: [{ 'relations.ownedBy': { $in: many.slice(1) } }, permission],
+          },
+        }).list.filter,
+      ).toBe('documents');
+    });
+
     it('sorts after matching a long list that it matches as a set', () => {
       // more than the 50 values of the default `longList` threshold
       const many = Array.from({ length: 60 }, (_, i) => `group:default/g${i}`);

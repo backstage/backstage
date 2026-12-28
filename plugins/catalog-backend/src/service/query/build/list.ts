@@ -46,6 +46,8 @@ export function buildListQuery(
   const { knex } = ctx;
   const { sortField, sortKey, isFetchingBackwards, limit } = options;
 
+  const fetchAfterLimit = plan.list.filter === 'set';
+
   // The list CTE. When a sort field is specified, the search table for
   // that key drives the query via INNER JOIN so that the covering index
   // walks rows in sort order, letting LIMIT short-circuit. Entities
@@ -53,28 +55,28 @@ export function buildListQuery(
   // the set reachable through cursor pagination.
   const dbQuery = knex.with(
     'filtered',
-    ['entity_id', 'final_entity', ...(sortField ? ['value'] : [])],
+    fetchAfterLimit
+      ? ['entity_id', 'value']
+      : ['entity_id', 'final_entity', ...(sortField ? ['value'] : [])],
     inner => {
       if (plan.list.driver === 'documentName') {
+        const documentId = `${SEARCH_DOCUMENT_ALIAS}.entity_id`;
         inner
           .from(`search_documents as ${SEARCH_DOCUMENT_ALIAS}`)
-          .innerJoin(
-            'final_entities',
-            'final_entities.entity_id',
-            `${SEARCH_DOCUMENT_ALIAS}.entity_id`,
-          )
           .whereNot(SEARCH_DOCUMENT_NAME_COLUMN, NO_VALUE)
-          .whereNotNull('final_entities.final_entity')
-          .select({
-            entity_id: `${SEARCH_DOCUMENT_ALIAS}.entity_id`,
-            final_entity: 'final_entities.final_entity',
-            value: SEARCH_DOCUMENT_NAME_COLUMN,
-          });
+          .select({ entity_id: documentId });
+        if (!fetchAfterLimit) {
+          inner
+            .innerJoin('final_entities', 'final_entities.entity_id', documentId)
+            .whereNotNull('final_entities.final_entity')
+            .select('final_entities.final_entity');
+        }
+        inner.select({ value: SEARCH_DOCUMENT_NAME_COLUMN });
         applyPredicates(inner, ctx, {
           filter: plan.list.filter,
           fullText: plan.list.fullText,
           smallPage: plan.list.smallPage,
-          idField: 'final_entities.entity_id',
+          idField: fetchAfterLimit ? documentId : 'final_entities.entity_id',
           documentsJoined: true,
         });
         return;
@@ -184,5 +186,18 @@ export function buildListQuery(
   }
   // fetch an extra item to check if there are more items.
   dbQuery.limit(isFetchingBackwards ? limit : limit + 1);
+  if (fetchAfterLimit) {
+    // Documents only exist for published entities. Sort just names and IDs,
+    // then restore page order after joining the payloads in the same snapshot.
+    return knex
+      .from(dbQuery.as('page'))
+      .innerJoin('final_entities', 'final_entities.entity_id', 'page.entity_id')
+      .whereNotNull('final_entities.final_entity')
+      .select('page.*', 'final_entities.final_entity')
+      .orderBy([
+        { column: 'page.value', order },
+        { column: 'page.entity_id', order },
+      ]);
+  }
   return dbQuery;
 }

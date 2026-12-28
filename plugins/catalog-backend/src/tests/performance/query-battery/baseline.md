@@ -981,3 +981,30 @@ forms returned 2,400 matches and emitted identical SQL. Their second phase
 scanned the document table and sorted a hash join. Timings varied across
 runs, but the existing search engine was faster on this fixture. Neither
 engine spilled to disk in these cases.
+
+### Broad owner lists with permissions (2026-12-28)
+
+PostgreSQL 17 clone with 653,371 published entities. All three tables were
+vacuumed and analyzed, with all heap pages marked all-visible. Median catalog
+call in milliseconds over three warm runs, ordered by name, limit 20 with
+totals unless noted. The simulated permission filter uses 40 claims. The two
+document columns compare the previous plan with set filtering and fetching
+entity payloads after the limit. Timed out statements exceeded 30 seconds.
+
+| Owners or scenario              | Search | Documents before | Documents after |
+| ------------------------------- | -----: | ---------------: | --------------: |
+| 50 largest groups               |    840 |              615 |             594 |
+| 51 largest groups               |    778 |          Timeout |             725 |
+| 500 largest groups              |    927 |          Timeout |             952 |
+| 500 mixed groups                |    803 |           29,885 |             715 |
+| 500 groups, 29,256 matches      |    511 |           10,181 |             495 |
+| Deep page without totals        |    387 |            6,343 |             542 |
+| Empty intersection              | 13,439 |            5,878 |             444 |
+| 100 mixed groups, 1,028 matches |    228 |              538 |             579 |
+
+At 51 groups the old plan switched from walking the name index to sorting
+all matches with per-document permission checks. The new plan matched
+157,239 IDs using sets and an index-only scan of `search_documents_name_idx`.
+Only 21 rows reached the join to `final_entities`. The 50-group and small
+result plans are unchanged. The search engine remains faster for some of
+these queries, particularly the 1,028-match case.

@@ -60,7 +60,7 @@ export const SINGLE_ROW_SORT_KEYS = new Set([
  * - `search`: per-row conditions on the search table, see
  *   `filters/searchTable.ts`
  * - `set`: sets of entity IDs combined with union, intersect and except, for
- *   the whole filtered set of a count, see `filters/searchSets.ts`
+ *   queries that visit the whole filtered set, see `filters/searchSets.ts`
  * - `documents`: conditions on `search_documents`, see `filters/documents.ts`
  * - `rowCheck`: the IDs found by the first phase, with the whole filter
  *   checked again per row on `search_documents`, in case an entity changed in
@@ -176,17 +176,8 @@ export function planEntityQuery(options: {
   // of `search_documents` drives the list instead of the search table
   const documentsDriveName = !!documents && sortKey === 'metadata.name';
 
-  const listFilter = filterForm({ prefetchIds, set: false, documents });
-
-  // Queries over the whole filtered set use the set form for `$any` and `$not`,
-  // see query battery scenarios 15-19. The document engine has its own form
-  // for those, except for the count.
-  const setFilterCount = useSetFilter && !prefetchIds;
-  const countFilter = filterForm({
-    prefetchIds,
-    set: setFilterCount,
-    documents,
-  });
+  // Counts visit the whole filtered set, see query battery scenarios 15-19.
+  const countFilter = filterForm({ prefetchIds, set: useSetFilter, documents });
 
   // Set predicates still need the same document membership as the list
   // while a mixed-version writer's publication awaits backfill.
@@ -218,6 +209,14 @@ export function planEntityQuery(options: {
     (documents
       ? prefetchIds || sortsDocumentsAfterMatching(filter, documents)
       : sortsAfterMatching(filter, { smallPage }));
+
+  // A long list can force a sort over all matches. Use the same sets as
+  // the count rather than checking permissions against every JSON document.
+  const listFilter = filterForm({
+    prefetchIds,
+    set: documentsDriveName && sortAfterMatching && useSetFilter,
+    documents,
+  });
 
   let driver: EntityQueryPlan['list']['driver'] = 'entities';
   if (documentsDriveName) {

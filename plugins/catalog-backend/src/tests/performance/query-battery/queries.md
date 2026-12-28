@@ -1336,6 +1336,30 @@ and small estimates for the filter are discarded. Long relation lists use the
 same sort-after-matching rule for both `relations.ownedBy` and the nested
 `relations.$contains` form with `targetRef.$in`.
 
+For a name sort with a direct long list and a filter that uses set operations
+for the count, match the same sets before sorting, unless the query fetches
+matching IDs in two phases. Compare 50 and 51 owner references with a
+permission filter, both with and without totals. The page has this shape:
+
+```sql
+select page.*, f.final_entity
+from (
+  with filtered(entity_id, value) as (
+    select sdoc.entity_id, sdoc.name from search_documents sdoc
+    where sdoc.name <> E'\x01' and <set predicates>
+  )
+  select * from filtered
+  order by (value || ''), entity_id limit 21
+) page
+join final_entities f on f.entity_id = page.entity_id
+where f.final_entity is not null
+order by page.value, page.entity_id
+```
+
+Check that the join to `final_entities` sees only the limited page. Include a
+case with an empty intersection: a name-index walk with per-row checks can
+look fast on dense results but scan the entire catalog in that case.
+
 **Healthy plan**:
 
 - A selective containment condition as a `Bitmap Index Scan` on
