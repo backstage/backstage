@@ -176,10 +176,9 @@ describe('httpRouterFactory', () => {
                     );
                   },
                 });
-                http.addWebSocketHandler({
-                  path: '/admin/events/all',
-                  handler: jest.fn(),
-                });
+                for (const path of ['/admin/events/all', '/%3Aid/events/all']) {
+                  http.addWebSocketHandler({ path, handler: jest.fn() });
+                }
               },
             });
           },
@@ -194,9 +193,13 @@ describe('httpRouterFactory', () => {
       { roomId: 'team one', eventId: 'a/b' },
       url,
     );
-    await expect(
-      upgrade(server, '/api/rooms/admin/events/all'),
-    ).rejects.toThrow('401');
+    for (const path of [
+      '/admin/events/all',
+      '/%61dmin/events/all',
+      '/:id/events/all',
+    ]) {
+      await expect(upgrade(server, `/api/rooms${path}`)).rejects.toThrow('401');
+    }
     for (const path of [
       '//events/1',
       '/a/events/1/',

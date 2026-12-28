@@ -30,6 +30,11 @@ function normalizePath(path: string): string {
   return `${trimEnd(path, '/')}/`.toLowerCase();
 }
 
+// Normalize each segment separately so an encoded slash stays within its segment.
+function normalizeWebSocketSegment(segment: string): string {
+  return encodeURIComponent(decodeURIComponent(segment));
+}
+
 // The Server type in @types/node lacks this property, which Node reads for
 // each upgrade request to decide between the 'upgrade' and 'request' events.
 type UpgradeCallbackServer = Server & {
@@ -174,27 +179,22 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
       throw new Error('Cannot register WebSocket handlers after shutdown');
     }
     const names: string[] = [];
-    const pattern = path
-      .split('/')
-      .map(segment => {
-        if (!segment.startsWith(':')) {
-          return escapeRegExp(segment);
-        }
-        if (!/^:[a-zA-Z_]\w*$/.test(segment)) {
-          throw new Error(`Invalid WebSocket parameter ${segment} in ${path}`);
-        }
-        const name = segment.slice(1);
-        if (names.includes(name)) {
-          throw new Error(`Duplicate WebSocket parameter ${name} in ${path}`);
-        }
-        names.push(name);
-        return '([^/]+)';
-      })
-      .join('/');
-    if (
-      this.#webSocketHandlers.has(path) ||
-      this.#webSocketPatterns.has(pattern)
-    ) {
+    const segments = path.split('/').map(segment => {
+      if (!segment.startsWith(':')) {
+        return normalizeWebSocketSegment(segment);
+      }
+      if (!/^:[a-zA-Z_]\w*$/.test(segment)) {
+        throw new Error(`Invalid WebSocket parameter ${segment} in ${path}`);
+      }
+      const name = segment.slice(1);
+      if (names.includes(name)) {
+        throw new Error(`Duplicate WebSocket parameter ${name} in ${path}`);
+      }
+      names.push(name);
+      return ':';
+    });
+    const key = segments.join('/');
+    if (this.#webSocketHandlers.has(key) || this.#webSocketPatterns.has(key)) {
       throw new Error(`WebSocket handler already registered for ${path}`);
     }
     if (!this.#webSocketServer) {
@@ -278,13 +278,16 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
       });
     }
     if (names.length) {
-      this.#webSocketPatterns.set(pattern, {
+      const pattern = segments
+        .map(segment => (segment === ':' ? '([^/]+)' : escapeRegExp(segment)))
+        .join('/');
+      this.#webSocketPatterns.set(key, {
         regexp: new RegExp(`^${pattern}$`),
         names,
         handler,
       });
     } else {
-      this.#webSocketHandlers.set(path, handler);
+      this.#webSocketHandlers.set(key, handler);
     }
   }
 
@@ -300,22 +303,24 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
     if (!pathName) {
       return undefined;
     }
-    const exact = this.#webSocketHandlers.get(pathName);
+    let key: string;
+    try {
+      key = pathName.split('/').map(normalizeWebSocketSegment).join('/');
+    } catch {
+      // Malformed percent escapes must not throw from Node's upgrade callback.
+      return undefined;
+    }
+    const exact = this.#webSocketHandlers.get(key);
     if (exact) {
       return { handler: exact, params: {} };
     }
     for (const { regexp, names, handler } of this.#webSocketPatterns.values()) {
-      const match = regexp.exec(pathName);
+      const match = regexp.exec(key);
       if (match) {
-        try {
-          const params = Object.fromEntries(
-            names.map((name, i) => [name, decodeURIComponent(match[i + 1])]),
-          );
-          return { handler, params };
-        } catch {
-          // Malformed percent escapes must not throw from Node's upgrade callback.
-          return undefined;
-        }
+        const params = Object.fromEntries(
+          names.map((name, i) => [name, decodeURIComponent(match[i + 1])]),
+        );
+        return { handler, params };
       }
     }
     return undefined;

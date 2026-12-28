@@ -77,13 +77,17 @@ Trailing slashes are significant. The first request can be a WebSocket upgrade.
 
 Use `:name` to capture a non-empty path segment. Parameter names must start
 with an ASCII letter or underscore and contain only ASCII letters, digits, or
-underscores. The router rejects other segments that start with `:`.
+underscores. The router rejects invalid or repeated parameter names. To match
+a literal leading colon, register it as `%3A`.
 
 TypeScript infers the keys of `params` from the path. For example, a handler at
 `/rooms/:roomId/events` receives `params.roomId` set to `'team one'` for
 `/rooms/team%20one/events`. The router decodes each value once and leaves
-`request.url` unchanged. Literal paths take precedence and receive an empty
-`params` object. Parameterized paths match in registration order.
+`request.url` unchanged.
+
+Literal paths take precedence and receive an empty `params` object. For example,
+both `/admin` and `/%61dmin` match a literal `/admin` route before `/:roomId`.
+Parameterized paths match in registration order.
 
 The handler receives one object containing Node's upgrade `request`, a raw
 `Duplex` `socket`, buffered `head`, and authentication metadata. Use a WebSocket

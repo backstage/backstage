@@ -73,6 +73,9 @@ describe('DefaultRootHttpRouter', () => {
     expect(server.listeners('upgrade')).toContain(legacy);
     expect(server.listenerCount('upgrade')).toBe(2);
     server.off('upgrade', legacy);
+    expect(() =>
+      router.addWebSocketHandler({ path: '/%65vents', handler }),
+    ).toThrow('already registered');
     router.addWebSocketHandler({ path: '/rooms/:id', handler });
     expect(() =>
       router.addWebSocketHandler({ path: '/rooms/:name', handler }),
