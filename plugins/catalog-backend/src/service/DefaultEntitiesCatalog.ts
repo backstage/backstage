@@ -778,7 +778,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
   private async activeDocumentCounts(
     filter: FilterPredicate | undefined,
   ): Promise<SearchDocumentCounts | undefined> {
-    if (!(await this.searchDocuments?.isActive())) {
+    if (!this.searchDocuments?.isActive()) {
       return undefined;
     }
     if (filter) {

@@ -202,7 +202,7 @@ it.each(databases.eachSupportedId())(
         apiVersion: 'a',
         kind: 'Component',
         metadata: { name: 'n', namespace: 'default' },
-        spec: { type: 'service' },
+        spec: { type: 'service', 'key\ud800': 'value\udc00🚀' },
       }),
       errors: '[]',
       next_update_at: knex.fn.now(),
@@ -225,6 +225,9 @@ it.each(databases.eachSupportedId())(
     const documents = isPostgres ? await knex('search_documents') : [];
     expect(documents).toEqual(
       isPostgres ? [buildEntityDocument('my-id', hash, searchRows)] : [],
+    );
+    expect(documents[0]?.doc['spec.key\ufffd']).toEqual(
+      isPostgres ? ['value\ufffd🚀'] : undefined,
     );
   },
 );

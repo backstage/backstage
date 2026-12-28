@@ -105,7 +105,7 @@ function testEntities(): Entity[] {
     apiVersion: 'example.com/v1',
     kind: 'Custom',
     metadata: { uid: uid(++n), name: 'custom-multi', namespace: 'default' },
-    spec: { type: ['a', 'b'] },
+    spec: { type: ['a', 'b'], 'odd\ufffd': 'x\ufffd' },
   });
   // A `spec.type` too long to index
   entities.push({
@@ -269,9 +269,16 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     await insertEntities(knex, testEntities());
   });
 
+  async function activeDocuments() {
+    const documents = new SearchDocuments({ knex, logger, enabled: true });
+    await documents.backfill();
+    await expect(documents.checkReadiness()).resolves.toBe(true);
+    return documents;
+  }
+
   it('backfills documents for entities without a current one', async () => {
     const documents = new SearchDocuments({ knex, logger, enabled: true });
-    await expect(documents.isActive()).resolves.toBe(false);
+    await expect(documents.checkReadiness()).resolves.toBe(false);
 
     // A current row must be left alone; an outdated one, or one built from
     // another hash, rewritten
@@ -316,10 +323,10 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     await knex('search_documents').where('entity_id', current).delete();
     await documents.backfill();
     await expect(
-      new SearchDocuments({ knex, logger, enabled: true }).isActive(),
+      new SearchDocuments({ knex, logger, enabled: true }).checkReadiness(),
     ).resolves.toBe(true);
     await expect(
-      new SearchDocuments({ knex, logger, enabled: false }).isActive(),
+      new SearchDocuments({ knex, logger, enabled: false }).checkReadiness(),
     ).resolves.toBe(false);
 
     // A stale row must be rewritten before activation
@@ -327,7 +334,7 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
       .where('entity_id', stale)
       .update({ hash: 'older', doc: JSON.stringify(marker) });
     await expect(
-      new SearchDocuments({ knex, logger, enabled: true }).isActive(),
+      new SearchDocuments({ knex, logger, enabled: true }).checkReadiness(),
     ).resolves.toBe(false);
     await expect(documents.backfill()).resolves.toBe(1);
     const [rewritten] = await knex('search_documents').where(
@@ -338,13 +345,22 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     expect(rewritten.doc).not.toEqual(marker);
   });
 
-  it('matches literal names and skips selectivity probes for set facets', async () => {
-    const searchDocuments = new SearchDocuments({
-      knex,
+  it('matches malformed UTF-16 keys and values like PostgreSQL text', async () => {
+    const searchDocuments = await activeDocuments();
+    const catalog = new DefaultEntitiesCatalog({
+      database: knex,
       logger,
-      enabled: true,
+      searchDocuments,
     });
-    await searchDocuments.backfill();
+    for (const value of ['x\ud800', { $in: ['x\udc00'] }, { $exists: true }]) {
+      await expect(
+        walk(catalog, { filter: { 'spec.odd\ud800': value } }),
+      ).resolves.toEqual({ ids: [uid(35)], totalItems: 1 });
+    }
+  });
+
+  it('matches literal names and skips selectivity probes for set facets', async () => {
+    const searchDocuments = await activeDocuments();
     const counts = new SearchDocumentCounts();
     const catalog = new DefaultEntitiesCatalog({
       database: knex,
@@ -371,12 +387,7 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
   it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
     'never matches the values of an earlier publication, thresholds %s',
     async (_label, thresholds) => {
-      const searchDocuments = new SearchDocuments({
-        knex,
-        logger,
-        enabled: true,
-      });
-      await searchDocuments.backfill();
+      const searchDocuments = await activeDocuments();
       const documents = new DefaultEntitiesCatalog({
         database: knex,
         logger,
@@ -496,12 +507,7 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
         },
       ],
     };
-    const searchDocuments = new SearchDocuments({
-      knex,
-      logger,
-      enabled: true,
-    });
-    await searchDocuments.backfill();
+    const searchDocuments = await activeDocuments();
     const legacy = new DefaultEntitiesCatalog({ database: knex, logger });
     const documents = new DefaultEntitiesCatalog({
       database: knex,
@@ -546,7 +552,6 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
   });
 
   it('plans again when the first phase finds more than expected', async () => {
-    await new SearchDocuments({ knex, logger, enabled: true }).backfill();
     const reference = new DefaultEntitiesCatalog({ database: knex, logger });
     // Stale counts that call every condition small
     const counts = new SearchDocumentCounts({
@@ -558,7 +563,7 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     const documents = new DefaultEntitiesCatalog({
       database: knex,
       logger,
-      searchDocuments: new SearchDocuments({ knex, logger, enabled: true }),
+      searchDocuments: await activeDocuments(),
       searchDocumentCounts: counts,
     });
     const sqls: string[] = [];
@@ -584,12 +589,11 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
   it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
     'answers every query like the search table, thresholds %s',
     async (_label, thresholds) => {
-      await new SearchDocuments({ knex, logger, enabled: true }).backfill();
       const reference = new DefaultEntitiesCatalog({ database: knex, logger });
       const documents = new DefaultEntitiesCatalog({
         database: knex,
         logger,
-        searchDocuments: new SearchDocuments({ knex, logger, enabled: true }),
+        searchDocuments: await activeDocuments(),
         searchDocumentCounts: new SearchDocumentCounts(thresholds),
       });
 

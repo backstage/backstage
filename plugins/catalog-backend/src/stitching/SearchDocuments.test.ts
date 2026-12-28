@@ -47,6 +47,34 @@ describe.each(databases.eachSupportedId())(
       return { knex, documents };
     }
 
+    it('serves requests during a readiness check and retries after failure', async () => {
+      const { knex } = await setup(0);
+      const logger = mockServices.logger.mock();
+      const documents = new SearchDocuments({ knex, logger, enabled: true });
+      const clock = jest.spyOn(Date, 'now');
+      const queries = jest.spyOn(knex.client, 'query');
+      try {
+        queries.mockRejectedValueOnce(new Error('probe failed'));
+        expect(documents.isActive()).toBe(false);
+        expect(documents.isActive()).toBe(false);
+        await documents.checkReadiness();
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({ message: 'probe failed' }),
+        );
+        expect(documents.isActive()).toBe(false);
+        expect(queries).toHaveBeenCalledTimes(1);
+        clock.mockReturnValue(Date.now() + 60_000);
+        expect(documents.isActive()).toBe(false);
+        await documents.checkReadiness();
+        expect(documents.isActive()).toBe(true);
+        expect(queries).toHaveBeenCalledTimes(2);
+      } finally {
+        clock.mockRestore();
+        queries.mockRestore();
+      }
+    });
+
     it('stops between scan windows even when there is no full batch', async () => {
       const { knex, documents } = await setup(5001);
       await documents.backfill();

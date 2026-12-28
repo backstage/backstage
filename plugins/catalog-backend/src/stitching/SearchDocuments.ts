@@ -93,19 +93,35 @@ export class SearchDocuments {
   /**
    * Whether queries should use the `search_documents` table right now.
    */
-  async isActive(): Promise<boolean> {
-    if (!this.#enabled) {
-      return false;
+  isActive(): boolean {
+    // Each replica must check for itself, since the backfill runs globally.
+    // Keep serving from search while the check scans the catalog.
+    if (this.#enabled && !this.#ready) {
+      void this.checkReadiness();
     }
-    if (this.#ready) {
-      return true;
+    return this.#ready;
+  }
+
+  /** Start or join this replica's readiness check, at most once a minute. */
+  async checkReadiness(): Promise<boolean> {
+    if (this.#checking) {
+      return this.#checking;
     }
-    if (Date.now() - this.#checkedAt < READINESS_RECHECK_MS) {
-      return false;
+    if (
+      !this.#enabled ||
+      this.#ready ||
+      Date.now() - this.#checkedAt < READINESS_RECHECK_MS
+    ) {
+      return this.#ready;
     }
-    this.#checking ??= this.#checkReady().finally(() => {
-      this.#checking = undefined;
-    });
+    this.#checking = this.#checkReady()
+      .catch(error => {
+        this.#logger.warn('Failed to check search document readiness', error);
+        return false;
+      })
+      .finally(() => {
+        this.#checking = undefined;
+      });
     return this.#checking;
   }
 

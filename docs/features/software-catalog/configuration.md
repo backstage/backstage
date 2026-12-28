@@ -275,8 +275,10 @@ Before enabling this option:
   off can temporarily disappear from filtered results, counts, facets, and
   lists sorted by name until its document is rebuilt.
 
-The catalog serves queries from the existing index during the initial
-backfill. Check the `catalog_search_document_backfill` scheduled task for
+Each instance serves queries from the existing index during the initial
+backfill. Until activation, requests trigger a background readiness check at
+most once a minute. If the check fails, the instance logs a warning and keeps
+using the existing index. Check the `catalog_search_document_backfill` scheduled task for
 failures and the catalog logs for `All entities have a current search document`
 to confirm activation on each instance. If a batch fails, the task retries
 missing documents on a later pass. Check database permissions and available

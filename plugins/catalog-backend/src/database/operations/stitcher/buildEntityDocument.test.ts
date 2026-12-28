@@ -56,6 +56,27 @@ describe('buildEntityDocument', () => {
     });
   });
 
+  it('replaces lone surrogates before grouping keys and values', () => {
+    const rows = buildEntitySearch('e1', {
+      apiVersion: 'a/v1',
+      kind: 'Component',
+      metadata: { name: 'n' },
+      spec: {
+        'key\ud800🚀': 'b',
+        'key\udc00🚀': 'a',
+        type: ['x\ud800🚀', 'x\udc00🚀'],
+      },
+    });
+    const result = buildEntityDocument('e1', 'h', rows);
+
+    expect(result.doc['spec.key\ufffd🚀']).toEqual(['a', 'b']);
+    expect(
+      result.doc[KEYS_KEY].filter(key => key.startsWith('spec.key')),
+    ).toEqual(['spec.key\ufffd🚀']);
+    expect(result.doc['spec.type']).toEqual(['x\ufffd🚀']);
+    expect(result.spec_type).toBe('x\ufffd🚀');
+  });
+
   it('keeps keys whose values are all null, with an empty array', () => {
     const rows = buildEntitySearch('e1', {
       apiVersion: 'a/v1',

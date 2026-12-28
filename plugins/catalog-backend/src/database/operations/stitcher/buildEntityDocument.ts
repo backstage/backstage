@@ -54,13 +54,15 @@ export function buildEntityDocument(
 ): Omit<DbSearchDocumentRow, 'doc'> & { doc: Record<string, string[]> } {
   const values = new Map<string, Set<string>>();
   for (const row of searchRows) {
-    let set = values.get(row.key);
+    // Match UTF-8 search rows before grouping, since jsonb rejects lone surrogates.
+    const key = row.key.toWellFormed();
+    let set = values.get(key);
     if (!set) {
       set = new Set();
-      values.set(row.key, set);
+      values.set(key, set);
     }
     if (row.value !== null) {
-      set.add(row.value);
+      set.add(row.value.toWellFormed());
     }
   }
 

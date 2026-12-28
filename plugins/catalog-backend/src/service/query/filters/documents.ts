@@ -72,7 +72,8 @@ import {
 } from '../rules/documentSelectivity';
 
 function containment(key: string, value: string) {
-  return JSON.stringify({ [key]: [value] });
+  // Match the UTF-8 replacement that PostgreSQL text parameters receive.
+  return JSON.stringify({ [key.toWellFormed()]: [value.toWellFormed()] });
 }
 
 type Context = {
@@ -102,7 +103,7 @@ function whereKeyExists(
   // The selective form is a containment on the list of keys, which the GIN
   // index can answer
   const [sql, bindings] = ctx.counts.isSelective({ key })
-    ? ['?? @> ?::jsonb', [DOC, JSON.stringify({ [KEYS_KEY]: [key] })]]
+    ? ['?? @> ?::jsonb', [DOC, containment(KEYS_KEY, key)]]
     : ['jsonb_exists(??, ?)', [DOC, key]];
   if (negate) {
     q.whereRaw(`not (${sql})`, bindings);
