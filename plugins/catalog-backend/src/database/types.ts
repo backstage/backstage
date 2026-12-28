@@ -171,6 +171,9 @@ export interface ProcessingDatabase {
     options: ListParentsOptions,
   ): Promise<ListParentsResult>;
 
+  /** Stored keys for children emitted with competing location keys. */
+  getLocationKeys(entityRefs: string[]): Promise<Map<string, string>>;
+
   /** Checks whether any of the given refs are absent from refresh state. */
   hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean>;
 }

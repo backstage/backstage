@@ -38,6 +38,7 @@ import { deleteOrphanedEntities } from '../database/operations/util/deleteOrphan
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
 import { createMissingStitchRepair } from '../database/operations/stitcher/repairMissingStitches';
 import { EventsService } from '@backstage/plugin-events-node';
+import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { CATALOG_ERRORS_TOPIC } from '../constants';
 import { retryOnDeadlock } from '../database/util';
 import { LoggerService, SchedulerService } from '@backstage/backend-plugin-api';
@@ -142,6 +143,46 @@ export class DefaultCatalogProcessingEngine {
     }
   }
 
+  // Dry runs need the raw emissions to detect duplicate nested entities.
+  private async normalizeChildren(parent: string, emitted: DeferredEntity[]) {
+    const children = new Map<string, DeferredEntity>();
+    const conflicts = new Map<string, DeferredEntity[]>();
+    for (const child of emitted) {
+      const ref = stringifyEntityRef(child.entity);
+      const previous = children.get(ref);
+      if (previous?.locationKey && previous.locationKey !== child.locationKey) {
+        const alternatives = conflicts.get(ref) ?? [];
+        alternatives.push(child);
+        conflicts.set(ref, alternatives);
+      } else {
+        // First non-empty key wins, last definition for that key wins.
+        children.set(ref, child);
+      }
+    }
+
+    if (conflicts.size) {
+      // A later emission may be the only one that matches the stored key.
+      // Dropping it could orphan the child. The write still checks ownership.
+      const keys = await this.processingDatabase.getLocationKeys([
+        ...conflicts.keys(),
+      ]);
+      for (const [ref, alternatives] of conflicts) {
+        const key = keys.get(ref);
+        const match =
+          key && alternatives.findLast(child => child.locationKey === key);
+        if (match) {
+          children.set(ref, match);
+        }
+        this.logger.warn(
+          `Conflicting location keys for child ${ref} emitted while processing ${parent}; selected ${
+            children.get(ref)!.locationKey
+          }`,
+        );
+      }
+    }
+    return children;
+  }
+
   private startPipeline(): () => void {
     return startTaskPipeline<RefreshStateItem>({
       lowWatermark: 5,
@@ -228,17 +269,19 @@ export class DefaultCatalogProcessingEngine {
 
             let hashBuilder = this.createHash().update(errorsString);
             let unreferencedChildren: Set<string> | undefined;
+            let deferredEntities: DeferredEntity[] = [];
 
             if (result.ok) {
+              const children = await this.normalizeChildren(
+                entityRef,
+                result.deferredEntities,
+              );
+              deferredEntities = [...children.values()];
+
               const { entityRefs: parents, unreferencedRefs } =
                 await this.processingDatabase.transaction(tx =>
                   this.processingDatabase.listParents(tx, {
-                    entityRefs: [
-                      entityRef,
-                      ...result.deferredEntities.map(e =>
-                        stringifyEntityRef(e.entity),
-                      ),
-                    ],
+                    entityRefs: [entityRef, ...children.keys()],
                   }),
                 );
               unreferencedChildren = unreferencedRefs;
@@ -246,7 +289,7 @@ export class DefaultCatalogProcessingEngine {
 
               hashBuilder = hashBuilder
                 .update(stableStringify({ ...result.completedEntity }))
-                .update(stableStringifyArray([...result.deferredEntities]))
+                .update(stableStringifyArray(deferredEntities))
                 .update(stableStringifyArray([...result.relations]))
                 .update(stableStringifyArray([...result.refreshKeys]))
                 .update(stableStringifyArray([...parents]));
@@ -326,7 +369,7 @@ export class DefaultCatalogProcessingEngine {
                       resultHash,
                       errors: errorsString,
                       relations: result.relations,
-                      deferredEntities: result.deferredEntities,
+                      deferredEntities,
                       locationKey,
                       refreshKeys: result.refreshKeys,
                     });

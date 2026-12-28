@@ -15,6 +15,9 @@
  */
 
 import { Hash } from 'node:crypto';
+import { processingResult } from '@backstage/plugin-catalog-node';
+import { locationSpecToLocationEntity } from '../util/conversion';
+import { ProcessorOutputCollector } from './ProcessorOutputCollector';
 import { DateTime } from 'luxon';
 import waitForExpect from 'wait-for-expect';
 import { DefaultProcessingDatabase } from '../database/DefaultProcessingDatabase';
@@ -36,6 +39,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     updateProcessedEntityErrors: jest.fn(),
     updateEntityCache: jest.fn(),
     listParents: jest.fn(),
+    getLocationKeys: jest.fn(),
     hasMissingEntities: jest.fn(),
     setRefreshKeys: jest.fn(),
   } as unknown as jest.Mocked<DefaultProcessingDatabase>;
@@ -366,6 +370,103 @@ describe('DefaultCatalogProcessingEngine', () => {
         });
         expect(orchestrator.process).toHaveBeenCalledTimes(1);
       });
+    } finally {
+      await engine.stop();
+    }
+  });
+
+  it('normalizes entity and location emissions together before looking up parents', async () => {
+    const logger = mockServices.logger.mock();
+    const location = { type: 'url', target: 'https://example.com/parent' };
+    const parent = locationSpecToLocationEntity({ location });
+    const child = { type: 'url', target: 'https://example.com/child' };
+    const other = { type: 'url', target: 'https://example.com/other' };
+    const generated = locationSpecToLocationEntity({
+      location: child,
+      parentEntity: parent,
+    });
+    const collector = new ProcessorOutputCollector(logger, parent);
+    const emit = collector.generic();
+    emit(processingResult.location(child));
+    emit(processingResult.location(other));
+    emit(
+      processingResult.entity(location, generated, {
+        locationKey: 'different',
+      }),
+    );
+    const component = {
+      apiVersion: '1',
+      kind: 'Component',
+      metadata: { name: 'foo' },
+    };
+    emit(processingResult.entity(location, component, { locationKey: null }));
+    emit(
+      processingResult.entity(
+        location,
+        {
+          ...component,
+          metadata: { name: 'FOO', namespace: 'default', title: 'latest' },
+        },
+        { locationKey: null },
+      ),
+    );
+    db.getLocationKeys.mockResolvedValue(new Map());
+    const output = collector.results();
+    expect(output.deferredEntities).toHaveLength(5);
+    orchestrator.process.mockResolvedValue({
+      ...output,
+      ok: true,
+      completedEntity: parent,
+      state: {},
+    });
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({}),
+      logger,
+      processingDatabase: db,
+      knex: {} as any,
+      orchestrator,
+      scheduler: mockServices.scheduler(),
+      createHash: () => hash,
+      events: mockServices.events.mock(),
+      metrics: metricsServiceMock.mock(),
+    });
+    db.transaction.mockImplementation(cb => cb((() => {}) as any));
+    db.getProcessableEntities
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: '1',
+            entityRef: 'location:default/parent',
+            unprocessedEntity: parent,
+            resultHash: '',
+            state: {},
+            nextUpdateAt: DateTime.now(),
+          },
+        ],
+      })
+      .mockResolvedValue({ items: [] });
+    db.updateProcessedEntity.mockResolvedValue({
+      relationsChange: { deleted: [], inserted: [] },
+    });
+    await engine.start();
+    try {
+      await waitForExpect(() =>
+        expect(db.updateProcessedEntity).toHaveBeenCalled(),
+      );
+      expect(db.getLocationKeys).toHaveBeenCalledWith([
+        `location:default/${generated.metadata.name}`,
+      ]);
+      expect(db.listParents.mock.calls[0][1].entityRefs).toHaveLength(4);
+      expect(
+        db.updateProcessedEntity.mock.calls[0][1].deferredEntities,
+      ).toEqual([
+        output.deferredEntities[0],
+        output.deferredEntities[1],
+        output.deferredEntities[4],
+      ]);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining(generated.metadata.name),
+      );
     } finally {
       await engine.stop();
     }

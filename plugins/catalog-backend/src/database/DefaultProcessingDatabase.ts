@@ -291,6 +291,20 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     return { entityRefs, unreferencedRefs };
   }
 
+  async getLocationKeys(entityRefs: string[]): Promise<Map<string, string>> {
+    const rows = await this.options
+      .database<DbRefreshStateRow>('refresh_state')
+      .select('entity_ref', 'location_key')
+      .where(whereInArray('entity_ref', entityRefs));
+    const keys = new Map<string, string>();
+    for (const row of rows) {
+      if (row.location_key) {
+        keys.set(row.entity_ref, row.location_key);
+      }
+    }
+    return keys;
+  }
+
   async hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean> {
     const [row] = await this.options
       .database<DbRefreshStateRow>('refresh_state')
