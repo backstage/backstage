@@ -41,7 +41,6 @@ export const rootRouteRef = createRouteRef({
 
 /**
  * @deprecated This is the old template route, can be deleted before next major release
- * @public
  */
 export const legacySelectedTemplateRouteRef = createSubRouteRef({
   id: 'scaffolder/legacy/selected-template',

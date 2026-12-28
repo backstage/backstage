@@ -29,9 +29,6 @@ const migrationsDir = resolvePackagePath(import.meta.url, 'migrations');
 
 const dbLimit = pLimit(10);
 
-/**
- * @public
- */
 export type RawDbUserSettingsRow = {
   user_entity_ref: string;
   bucket: string;
@@ -41,8 +38,6 @@ export type RawDbUserSettingsRow = {
 
 /**
  * Store to manage the user settings.
- *
- * @public
  */
 export class DatabaseUserSettingsStore implements UserSettingsStore {
   static async create(options: {

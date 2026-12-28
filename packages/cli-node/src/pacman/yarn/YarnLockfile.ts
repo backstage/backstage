@@ -43,7 +43,7 @@ type LockfileData = {
 };
 
 /**
- * A single entry in a {@link YarnLockfile}.
+ * A single entry in a {@link Lockfile}.
  *
  * @public
  */
@@ -92,10 +92,12 @@ const SPECIAL_OBJECT_KEYS = [
  * format.
  *
  * @public
+ * @deprecated Use `detectPackageManager` from `@backstage/cli-node/alpha`
+ * instead, and read the lockfile with `loadLockfile` or `parseLockfile`.
  */
 export class YarnLockfile {
   /**
-   * Load a {@link YarnLockfile} from a file path.
+   * Load a {@link Lockfile} from a file path.
    */
   static async load(path: string): Promise<YarnLockfile> {
     const lockfileContents = await fs.readFile(path, 'utf8');
@@ -103,7 +105,7 @@ export class YarnLockfile {
   }
 
   /**
-   * Parse lockfile contents into a {@link YarnLockfile}.
+   * Parse lockfile contents into a {@link Lockfile}.
    */
   static parse(content: string): YarnLockfile {
     const legacy = LEGACY_REGEX.test(content);
@@ -325,20 +327,3 @@ export class YarnLockfile {
     return hash.digest('hex');
   }
 }
-
-/**
- * The old name of {@link YarnLockfile}.
- *
- * @public
- * @deprecated Use {@link YarnLockfile} instead.
- */
-export const Lockfile = YarnLockfile;
-
-/**
- * The old name of {@link YarnLockfile}.
- *
- * @public
- * @deprecated Use {@link YarnLockfile} instead.
- */
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export type Lockfile = YarnLockfile;

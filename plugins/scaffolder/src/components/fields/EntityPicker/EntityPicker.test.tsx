@@ -21,7 +21,7 @@ import {
   entityPresentationApiRef,
 } from '@backstage/plugin-catalog-react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { PropsWithChildren, ComponentType, ReactNode } from 'react';
 import { EntityPicker } from './EntityPicker';
 import { EntityPickerProps } from './schema';
@@ -30,6 +30,16 @@ import { DefaultEntityPresentationApi } from '@backstage/plugin-catalog';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { scaffolderTranslationRef } from '../../../translation';
+
+let mockScaffolderTheme = 'default';
+
+jest.mock('@backstage/plugin-scaffolder-react/alpha', () => {
+  const actual = jest.requireActual('@backstage/plugin-scaffolder-react/alpha');
+  return {
+    ...actual,
+    useScaffolderTheme: () => mockScaffolderTheme,
+  };
+});
 
 const makeEntity = (kind: string, namespace: string, name: string): Entity => ({
   apiVersion: 'scaffolder.backstage.io/v1beta3',
@@ -1137,6 +1147,56 @@ describe('<EntityPicker />', () => {
       expect(queryByText(description.default!)).toBe(null);
       expect(queryByText(description.fromSchema)).toBe(null);
       expect(getByText(description.fromUiSchema)).toBeInTheDocument();
+    });
+  });
+
+  describe('BUI theme', () => {
+    beforeEach(() => {
+      mockScaffolderTheme = 'bui';
+    });
+
+    afterEach(() => {
+      mockScaffolderTheme = 'default';
+    });
+
+    it('does not replace the selected entity ref with its label on blur', async () => {
+      const titledEntity: Entity = {
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Resource',
+        metadata: {
+          namespace: 'default',
+          name: 'my-subscription',
+          title: 'My Subscription',
+        },
+      };
+
+      catalogApi.streamEntities.mockImplementation(async function* () {
+        yield [titledEntity];
+      });
+
+      props = {
+        onChange,
+        schema,
+        required,
+        uiSchema: { 'ui:options': {} },
+        rawErrors,
+        formData: 'resource:default/my-subscription',
+      } as unknown as FieldProps<any>;
+
+      await renderInTestApp(
+        <Wrapper>
+          <EntityPicker {...props} />
+        </Wrapper>,
+      );
+
+      // The input shows the presentation label, not the entity ref.
+      const input = await screen.findByDisplayValue('My Subscription');
+
+      fireEvent.blur(input);
+
+      await waitFor(() => {
+        expect(onChange).not.toHaveBeenCalled();
+      });
     });
   });
 });

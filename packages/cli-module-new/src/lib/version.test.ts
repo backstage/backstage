@@ -15,7 +15,7 @@
  */
 
 import { packageVersions, createPackageVersionProvider } from './version';
-import { YarnLockfile } from '@backstage/cli-node';
+import { Lockfile } from '@backstage/cli-node';
 import type {
   LockfileEntry,
   PackageManagerLockfile,
@@ -89,7 +89,7 @@ describe('createPackageVersionProvider', () => {
     });
 
     const lockfilePath = mockDir.resolve('yarn.lock');
-    const lockfile = await YarnLockfile.load(lockfilePath);
+    const lockfile = await Lockfile.load(lockfilePath);
     const provider = createPackageVersionProvider(lockfile);
 
     expect(provider('a', '0.1.5')).toBe('^0.1.0');
@@ -149,7 +149,7 @@ describe('createPackageVersionProvider', () => {
 `,
     });
 
-    const lockfile = await YarnLockfile.load(mockDir.resolve('yarn.lock'));
+    const lockfile = await Lockfile.load(mockDir.resolve('yarn.lock'));
     const provider = createPackageVersionProvider(lockfile);
 
     // Newer majors are not picked up
@@ -224,6 +224,36 @@ describe('createPackageVersionProvider', () => {
     expect(provider('react', '18.2.0')).toBe('18.2.0');
   });
 
+  it('should use catalog: for packages in the default catalog', async () => {
+    mockDir.setContent({
+      'yarn.lock': `${HEADER}
+"@internal/library@workspace:packages/internal":
+  version "0.0.0-use.local"
+
+"react@^18.0.0":
+  version "18.0.0"
+`,
+    });
+
+    const lockfile = await Lockfile.load(mockDir.resolve('yarn.lock'));
+    const provider = createPackageVersionProvider(lockfile, {
+      defaultCatalog: {
+        '@backstage/core-plugin-api': '^1.0.0',
+        '@internal/library': '^1.0.0',
+        react: '^18.0.0',
+      },
+    });
+
+    expect(provider('@backstage/core-plugin-api')).toBe('catalog:');
+    expect(provider('react', '18.0.0')).toBe('catalog:');
+    // Workspace packages are still linked, and other packages get ranges
+    expect(provider('@internal/library')).toBe('workspace:^');
+    expect(provider('@backstage/frontend-dev-utils')).toBe(
+      `^${packageVersions['@backstage/frontend-dev-utils']}`,
+    );
+    expect(provider('unknown-package')).toBeUndefined();
+  });
+
   describe('with backstage protocol options', () => {
     it('should return backstage:^ for @backstage packages when preferBackstageProtocol is true', async () => {
       mockDir.setContent({
@@ -234,7 +264,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -258,7 +288,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -283,7 +313,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -304,7 +334,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: false,
       });
@@ -323,7 +353,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile);
 
       expect(provider('@backstage/core-plugin-api')).toBe('*');

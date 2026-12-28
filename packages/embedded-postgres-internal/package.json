@@ -22,6 +22,9 @@
     "lint": "backstage-cli package lint",
     "test": "backstage-cli package test"
   },
+  "dependencies": {
+    "@backstage/cli-common": "workspace:^"
+  },
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",

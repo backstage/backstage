@@ -64,7 +64,6 @@ const useStyles = makeStyles(
 
 type EdgePoint = Point;
 
-/** @public */
 export type EdgeComponentProps<T = unknown> = {
   id: DagreEdge;
   edge: GraphEdge<T>;

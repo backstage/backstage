@@ -227,19 +227,20 @@ export class DefaultCatalogProcessingEngine {
             );
 
             let hashBuilder = this.createHash().update(errorsString);
+            let unreferencedChildren: Set<string> | undefined;
 
             if (result.ok) {
-              const { entityRefs: parents } =
-                await this.processingDatabase.transaction(tx =>
-                  this.processingDatabase.listParents(tx, {
-                    entityRefs: [
-                      entityRef,
-                      ...result.deferredEntities.map(e =>
-                        stringifyEntityRef(e.entity),
-                      ),
-                    ],
-                  }),
-                );
+              const { entityRefs: parents, unreferencedRefs } =
+                await this.processingDatabase.listParents({
+                  entityRefs: [
+                    entityRef,
+                    ...result.deferredEntities.map(e =>
+                      stringifyEntityRef(e.entity),
+                    ),
+                  ],
+                });
+              unreferencedChildren = unreferencedRefs;
+              unreferencedChildren.delete(entityRef);
 
               hashBuilder = hashBuilder
                 .update(stableStringify({ ...result.completedEntity }))
@@ -250,12 +251,19 @@ export class DefaultCatalogProcessingEngine {
             }
 
             const resultHash = hashBuilder.digest('hex');
+            // A location key conflict can leave a child orphaned. Deleting
+            // that orphan doesn't change the list of parents, so an unchanged
+            // result can still need to recreate the child.
             if (resultHash === previousResultHash) {
-              // If nothing changed in our produced outputs, we cannot have any
-              // significant effect on our surroundings; therefore, we just abort
-              // without any updates / stitching.
-              track.markSuccessfulWithNoChanges();
-              return;
+              const missingChildren =
+                unreferencedChildren?.size &&
+                (await this.processingDatabase.hasMissingEntities(
+                  unreferencedChildren,
+                ));
+              if (!missingChildren) {
+                track.markSuccessfulWithNoChanges();
+                return;
+              }
             }
 
             // If the result was marked as not OK, it signals that some part of the

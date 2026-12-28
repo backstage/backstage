@@ -17,12 +17,10 @@
 import { ReactNode, Suspense } from 'react';
 import { Progress } from './DefaultSwappableComponents';
 
-/** @public */
 export interface ExtensionSuspenseProps {
   children: ReactNode;
 }
 
-/** @public */
 export function ExtensionSuspense(props: ExtensionSuspenseProps) {
   const { children } = props;
 
