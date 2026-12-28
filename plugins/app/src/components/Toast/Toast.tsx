@@ -17,7 +17,11 @@
 import { forwardRef, Ref, useRef, useLayoutEffect, useState } from 'react';
 import { useToast, useButton } from 'react-aria';
 import { motion } from 'motion/react';
-import { Box } from '@backstage/ui';
+import { type BgContextValue, Box } from '@backstage/ui';
+import {
+  createVersionedContext,
+  createVersionedValueMap,
+} from '@backstage/version-bridge';
 import {
   RiInformationLine,
   RiCheckLine,
@@ -27,8 +31,11 @@ import {
 } from '@remixicon/react';
 import type { ToastApiMessageProps } from './types';
 import styles from './Toast.module.css';
-// eslint-disable-next-line @backstage/no-relative-monorepo-imports
-import { BgReset } from '../../../../../packages/ui/src/hooks/useBg';
+
+// Match the background reset used by BUI overlays. Toasts render in a portal
+// but still inherit the React context of the component that hosts them.
+const BgContext = createVersionedContext<{ 1: BgContextValue }>('bg-context');
+const resetBg = createVersionedValueMap({ 1: { bg: undefined } });
 
 // Track which toasts are being manually closed (vs auto-timeout)
 // This allows different exit animations for each case
@@ -227,7 +234,7 @@ export const Toast = forwardRef(
         transition={{ type: 'spring', stiffness: 400, damping: 35 }}
         data-status={finalStatus}
       >
-        <BgReset>
+        <BgContext.Provider value={resetBg}>
           <Box className={styles.surface}>
             <div className={styles.wrapper}>
               {statusIcon && <div className={styles.icon}>{statusIcon}</div>}
@@ -260,7 +267,7 @@ export const Toast = forwardRef(
               <RiCloseLine aria-hidden="true" />
             </button>
           </Box>
-        </BgReset>
+        </BgContext.Provider>
       </motion.div>
     );
   },
