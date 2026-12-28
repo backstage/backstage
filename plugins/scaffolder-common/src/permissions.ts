@@ -97,6 +97,24 @@ export const templateDryRunPermission = createPermission({
 });
 
 /**
+ * This permission is used to authorize executing a scaffolder template from
+ * the catalog.
+ *
+ * If this permission is not authorized, the user will not be able to execute
+ * the template even if they can read it in the catalog.
+ *
+ * @alpha
+ */
+export const templateExecutePermission = createPermission({
+  name: 'scaffolder.template.execute',
+  attributes: {},
+  // Matches the catalog's `catalog-entity` resource type so that catalog
+  // permission conditions can be reused when authorizing template execution.
+  // The literal is inlined to avoid depending on the catalog packages.
+  resourceType: 'catalog-entity',
+});
+
+/**
  * This permission is used to authorize actions that involve reading one or more tasks in the scaffolder,
  * and reading logs of tasks
  *
@@ -177,5 +195,6 @@ export const scaffolderPermissions = [
   ...scaffolderActionPermissions,
   ...scaffolderTaskPermissions,
   templateDryRunPermission,
+  templateExecutePermission,
   templateManagementPermission,
 ];
