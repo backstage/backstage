@@ -60,8 +60,8 @@ jobs:
           BACKSTAGE_APP_NAME: example-app
           YARN_ENABLE_IMMUTABLE_INSTALLS: false
 
-      - name: yarn build
-        run: yarn build:backend
+      - name: Build backend
+        run: node --run build:backend
         working-directory: ./example-app
 
       - name: Login to GitHub Container Registry
