@@ -25,6 +25,33 @@ Other CLIs and modules that fail to load use the package binary.
 Set `BACKSTAGE_CLI_REPORTS_GENERIC=1` to always use the binary, for example
 if its wrapper customizes the commands.
 
+## TypeScript reports
+
+Run `yarn backstage-repo-tools api-reports packages/config` from the repository root to update one package, or add `--ci` to check the report without writing changes.
+
+The command emits declarations in memory with its own TypeScript compiler.
+No prior build is needed. External types are qualified inline, for example
+`import('@backstage/config').Config`, so reviewers can see the origin of a
+type in the signature diff. The Markdown uses this notation throughout,
+including in `extends` and `implements` clauses. Use the package's declaration
+files for type checking.
+
+Each entry point gets a `report.api.md` or `report-<name>.api.md` file.
+Referenced local types appear even when the entry point doesn't export them.
+A missing export triggers a warning only when an exported declaration
+references it directly. Mark an intentionally private helper with `@ignore`
+to suppress its warning while keeping its signature visible. Missing release
+tags also trigger warnings. Use `--validate-release-tags` to reject incompatible
+release tags.
+
+Warnings fail generation unless you list the affected packages with
+`--allow-warnings` (comma-separated paths or glob patterns) or use
+`--allow-all-warnings`.
+
+If your scripts previously used API Extractor, remove `--tsc` and
+`--omit-messages` (`-o`). Run type checking separately if needed.
+Replace `--docs` with a separate TypeDoc command.
+
 ## Documentation
 
 - [Backstage Readme](https://github.com/backstage/backstage/blob/master/README.md)

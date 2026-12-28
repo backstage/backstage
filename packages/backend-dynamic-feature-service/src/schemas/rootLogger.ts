@@ -35,6 +35,7 @@ export type DynamicPluginsRootLoggerFactoryOptions = Omit<
   'meta'
 >;
 
+/** @ignore */
 const dynamicPluginsRootLoggerServiceFactoryWithOptions = (
   options?: DynamicPluginsRootLoggerFactoryOptions,
 ) =>

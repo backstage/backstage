@@ -71,6 +71,7 @@ export interface DynamicPluginsSchemasOptions {
   schemaLocator?: (pluginPackage: ScannedPluginPackage) => string;
 }
 
+/** @ignore */
 const dynamicPluginsSchemasServiceFactoryWithOptions = (
   options?: DynamicPluginsSchemasOptions,
 ) =>
