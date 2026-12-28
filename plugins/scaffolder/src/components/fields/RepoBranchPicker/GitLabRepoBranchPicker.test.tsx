@@ -26,18 +26,27 @@ import {
   waitFor,
   screen,
 } from '@testing-library/react';
-import { TestApiProvider } from '@backstage/test-utils';
+import { MockErrorApi, mockApis, TestApiProvider } from '@backstage/test-utils';
+import { translationApiRef } from '@backstage/core-plugin-api/alpha';
+import { errorApiRef } from '@backstage/core-plugin-api';
 import userEvent from '@testing-library/user-event';
 import { RepoBranchPickerState } from './types';
 
 describe('GitLabRepoBranchPicker', () => {
+  const testApis = [
+    [translationApiRef, mockApis.translation()],
+    [errorApiRef, new MockErrorApi()],
+  ] as const;
+
   const scaffolderApiMock: Partial<ScaffolderApi> = {
     autocomplete: jest.fn().mockResolvedValue({ results: [{ id: 'branch1' }] }),
   };
 
   it('renders an input field', () => {
     const { getByRole } = render(
-      <TestApiProvider apis={[[scaffolderApiRef, scaffolderApiMock]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, scaffolderApiMock], ...testApis]}
+      >
         <GitLabRepoBranchPicker
           onChange={jest.fn()}
           state={{ branch: 'main' }}
@@ -52,7 +61,9 @@ describe('GitLabRepoBranchPicker', () => {
 
   it('input field disabled', () => {
     render(
-      <TestApiProvider apis={[[scaffolderApiRef, scaffolderApiMock]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, scaffolderApiMock], ...testApis]}
+      >
         <GitLabRepoBranchPicker
           onChange={jest.fn()}
           isDisabled
@@ -73,7 +84,9 @@ describe('GitLabRepoBranchPicker', () => {
     const onChange = jest.fn();
 
     const { getByRole } = render(
-      <TestApiProvider apis={[[scaffolderApiRef, scaffolderApiMock]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, scaffolderApiMock], ...testApis]}
+      >
         <GitLabRepoBranchPicker
           onChange={onChange}
           state={{ branch: 'main' }}
@@ -99,7 +112,9 @@ describe('GitLabRepoBranchPicker', () => {
     const onChange = jest.fn();
 
     const { getByRole, getByText } = render(
-      <TestApiProvider apis={[[scaffolderApiRef, scaffolderApiMock]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, scaffolderApiMock], ...testApis]}
+      >
         <GitLabRepoBranchPicker
           onChange={onChange}
           state={{
@@ -137,7 +152,9 @@ describe('GitLabRepoBranchPicker', () => {
   it('shows a read failure rather than implying that the repository has no branches', async () => {
     const autocomplete = jest.fn().mockRejectedValue(new Error('Forbidden'));
     render(
-      <TestApiProvider apis={[[scaffolderApiRef, { autocomplete }]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, { autocomplete }], ...testApis]}
+      >
         <GitLabRepoBranchPicker
           onChange={jest.fn()}
           state={{
@@ -185,7 +202,7 @@ describe('GitLabRepoBranchPicker', () => {
           state = initialState,
           accessToken: string | undefined = 'first-token',
         ) => (
-          <TestApiProvider apis={[[scaffolderApiRef, api]]}>
+          <TestApiProvider apis={[[scaffolderApiRef, api], ...testApis]}>
             <GitLabRepoBranchPicker
               onChange={jest.fn()}
               state={state}

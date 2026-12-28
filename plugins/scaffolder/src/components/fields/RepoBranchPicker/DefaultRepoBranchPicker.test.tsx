@@ -15,17 +15,27 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
+import { translationApiRef } from '@backstage/core-plugin-api/alpha';
+import { errorApiRef } from '@backstage/core-plugin-api';
+import { MockErrorApi, mockApis, TestApiProvider } from '@backstage/test-utils';
 
 import { DefaultRepoBranchPicker } from './DefaultRepoBranchPicker';
 
 describe('DefaultRepoBranchPicker', () => {
+  const testApis = [
+    [translationApiRef, mockApis.translation()],
+    [errorApiRef, new MockErrorApi()],
+  ] as const;
+
   it('renders an input field', () => {
     const { getByRole } = render(
-      <DefaultRepoBranchPicker
-        onChange={jest.fn()}
-        state={{ branch: 'main' }}
-        rawErrors={[]}
-      />,
+      <TestApiProvider apis={testApis}>
+        <DefaultRepoBranchPicker
+          onChange={jest.fn()}
+          state={{ branch: 'main' }}
+          rawErrors={[]}
+        />
+      </TestApiProvider>,
     );
 
     expect(getByRole('textbox')).toBeInTheDocument();
@@ -34,12 +44,14 @@ describe('DefaultRepoBranchPicker', () => {
 
   it('input field disabled', () => {
     render(
-      <DefaultRepoBranchPicker
-        onChange={jest.fn()}
-        isDisabled
-        state={{ branch: 'main' }}
-        rawErrors={[]}
-      />,
+      <TestApiProvider apis={testApis}>
+        <DefaultRepoBranchPicker
+          onChange={jest.fn()}
+          isDisabled
+          state={{ branch: 'main' }}
+          rawErrors={[]}
+        />
+      </TestApiProvider>,
     );
 
     const input = screen.getByRole('textbox');
@@ -53,11 +65,13 @@ describe('DefaultRepoBranchPicker', () => {
     const onChange = jest.fn();
 
     const { getByRole } = render(
-      <DefaultRepoBranchPicker
-        onChange={onChange}
-        state={{ branch: 'main' }}
-        rawErrors={[]}
-      />,
+      <TestApiProvider apis={testApis}>
+        <DefaultRepoBranchPicker
+          onChange={onChange}
+          state={{ branch: 'main' }}
+          rawErrors={[]}
+        />
+      </TestApiProvider>,
     );
 
     const input = getByRole('textbox');

@@ -26,17 +26,26 @@ import {
   waitFor,
   screen,
 } from '@testing-library/react';
-import { TestApiProvider } from '@backstage/test-utils';
+import { MockErrorApi, mockApis, TestApiProvider } from '@backstage/test-utils';
+import { translationApiRef } from '@backstage/core-plugin-api/alpha';
+import { errorApiRef } from '@backstage/core-plugin-api';
 import userEvent from '@testing-library/user-event';
 
 describe('GitHubRepoBranchPicker', () => {
+  const testApis = [
+    [translationApiRef, mockApis.translation()],
+    [errorApiRef, new MockErrorApi()],
+  ] as const;
+
   const scaffolderApiMock: Partial<ScaffolderApi> = {
     autocomplete: jest.fn().mockResolvedValue({ results: [{ id: 'branch1' }] }),
   };
 
   it('renders an input field', () => {
     const { getByRole } = render(
-      <TestApiProvider apis={[[scaffolderApiRef, scaffolderApiMock]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, scaffolderApiMock], ...testApis]}
+      >
         <GitHubRepoBranchPicker
           onChange={jest.fn()}
           state={{ branch: 'main' }}
@@ -51,7 +60,9 @@ describe('GitHubRepoBranchPicker', () => {
 
   it('input field disabled', () => {
     render(
-      <TestApiProvider apis={[[scaffolderApiRef, scaffolderApiMock]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, scaffolderApiMock], ...testApis]}
+      >
         <GitHubRepoBranchPicker
           onChange={jest.fn()}
           isDisabled
@@ -72,7 +83,9 @@ describe('GitHubRepoBranchPicker', () => {
     const onChange = jest.fn();
 
     const { getByRole } = render(
-      <TestApiProvider apis={[[scaffolderApiRef, scaffolderApiMock]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, scaffolderApiMock], ...testApis]}
+      >
         <GitHubRepoBranchPicker
           onChange={onChange}
           state={{ branch: 'main' }}
@@ -98,7 +111,9 @@ describe('GitHubRepoBranchPicker', () => {
     const onChange = jest.fn();
 
     const { getByRole, getByText } = render(
-      <TestApiProvider apis={[[scaffolderApiRef, scaffolderApiMock]]}>
+      <TestApiProvider
+        apis={[[scaffolderApiRef, scaffolderApiMock], ...testApis]}
+      >
         <GitHubRepoBranchPicker
           onChange={onChange}
           state={{

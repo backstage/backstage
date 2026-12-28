@@ -674,6 +674,9 @@ export const scaffolderTranslationRef: TranslationRef<
     readonly 'fields.repoUrlPicker.repository.inputTitle': 'Repository';
     readonly 'fields.repoOwnerPicker.title': 'Owner';
     readonly 'fields.repoOwnerPicker.description': 'The owner of the repository';
+    readonly 'fields.repoBranchPicker.title': 'Branch';
+    readonly 'fields.repoBranchPicker.description': 'The branch of the repository';
+    readonly 'fields.repoBranchPicker.loadError': 'Unable to load repository branches';
     readonly 'aboutCard.launchTemplate': 'Launch Template';
     readonly 'templatesTab.title': 'Templates';
     readonly 'tasksTab.title': 'Tasks';
