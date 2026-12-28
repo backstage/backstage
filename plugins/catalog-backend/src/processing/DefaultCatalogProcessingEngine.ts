@@ -231,16 +231,14 @@ export class DefaultCatalogProcessingEngine {
 
             if (result.ok) {
               const { entityRefs: parents, unreferencedRefs } =
-                await this.processingDatabase.transaction(tx =>
-                  this.processingDatabase.listParents(tx, {
-                    entityRefs: [
-                      entityRef,
-                      ...result.deferredEntities.map(e =>
-                        stringifyEntityRef(e.entity),
-                      ),
-                    ],
-                  }),
-                );
+                await this.processingDatabase.listParents({
+                  entityRefs: [
+                    entityRef,
+                    ...result.deferredEntities.map(e =>
+                      stringifyEntityRef(e.entity),
+                    ),
+                  ],
+                });
               unreferencedChildren = unreferencedRefs;
               unreferencedChildren.delete(entityRef);
 
