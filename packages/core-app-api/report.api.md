@@ -233,7 +233,7 @@ export class AppThemeSelector
 }
 
 // @public
-class _default {
+export class AtlassianAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').atlassianAuthApiRef.T;
@@ -289,14 +289,14 @@ export type BackstageApp = {
 };
 
 // @public
-class _default_2 {
+export class BitbucketAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').bitbucketAuthApiRef.T;
 }
 
 // @public
-class _default_3 {
+export class BitbucketServerAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').bitbucketServerAuthApiRef.T;
@@ -445,21 +445,21 @@ export class FrontendHostDiscovery
 }
 
 // @public
-class _default_4 {
+export class GithubAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').githubAuthApiRef.T;
 }
 
 // @public
-class _default_5 {
+export class GitlabAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').gitlabAuthApiRef.T;
 }
 
 // @public
-class _default_6 {
+export class GoogleAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').googleAuthApiRef.T;
@@ -478,7 +478,7 @@ export class LocalStorageFeatureFlags
 }
 
 // @public
-class _default_7 {
+export class MicrosoftAuth {
   static create(
     options: OAuth2CreateOptions,
   ): typeof import('@backstage/core-plugin-api').microsoftAuthApiRef.T;
@@ -529,7 +529,7 @@ export class NoOpAnalyticsApi
 }
 
 // @public
-class _default_8
+export class OAuth2
   implements
     import('@backstage/core-plugin-api').OAuthApi,
     import('@backstage/core-plugin-api').OpenIdConnectApi,
@@ -539,7 +539,7 @@ class _default_8
 {
   static create(
     options: OAuth2CreateOptions | OAuth2CreateOptionsWithAuthConnector,
-  ): _default_8;
+  ): OAuth2;
   private constructor();
   signIn(): Promise<void>;
   signOut(): Promise<void>;
@@ -613,14 +613,14 @@ export class OAuthRequestManager
 }
 
 // @public
-class _default_9 {
+export class OktaAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').oktaAuthApiRef.T;
 }
 
 // @public
-class _default_10 {
+export class OneLoginAuth {
   static create(
     options: OneLoginAuthCreateOptions,
   ): typeof import('@backstage/core-plugin-api').oneloginAuthApiRef.T;
@@ -649,7 +649,7 @@ export type OpenLoginPopupOptions = {
 };
 
 // @public
-class _default_11 {
+export class OpenShiftAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').openshiftAuthApiRef.T;
@@ -671,13 +671,13 @@ export type PopupOptions = {
 };
 
 // @public
-class _default_12
+export class SamlAuth
   implements
     import('@backstage/core-plugin-api').ProfileInfoApi,
     import('@backstage/core-plugin-api').BackstageIdentityApi,
     import('@backstage/core-plugin-api').SessionApi
 {
-  static create(options: AuthApiCreateOptions): _default_12;
+  static create(options: AuthApiCreateOptions): SamlAuth;
   sessionState$(): import('@backstage/types').Observable<
     import('@backstage/core-plugin-api').SessionState
   >;
@@ -719,7 +719,7 @@ export class UrlPatternDiscovery
 }
 
 // @public
-class _default_13 {
+export class VMwareCloudAuth {
   static create(
     options: OAuthApiCreateOptions,
   ): typeof import('@backstage/core-plugin-api').vmwareCloudAuthApiRef.T;
@@ -785,30 +785,4 @@ type KeysWithType<
 > = {
   [key in keyof Obj]: Obj[key] extends Type ? key : never;
 }[keyof Obj];
-
-export { _default as AtlassianAuth };
-
-export { _default_2 as BitbucketAuth };
-
-export { _default_3 as BitbucketServerAuth };
-
-export { _default_4 as GithubAuth };
-
-export { _default_5 as GitlabAuth };
-
-export { _default_6 as GoogleAuth };
-
-export { _default_7 as MicrosoftAuth };
-
-export { _default_8 as OAuth2 };
-
-export { _default_9 as OktaAuth };
-
-export { _default_10 as OneLoginAuth };
-
-export { _default_11 as OpenShiftAuth };
-
-export { _default_12 as SamlAuth };
-
-export { _default_13 as VMwareCloudAuth };
 ```

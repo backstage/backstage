@@ -210,7 +210,7 @@ export namespace mockApis {
 }
 
 // @public @deprecated
-function _default(options: { matches: boolean }): void;
+export function mockBreakpoint(options: { matches: boolean }): void;
 
 // @public @deprecated
 export class MockConfigApi
@@ -450,6 +450,4 @@ type TestApiProviderPropsApiPairs<TApiPairs> = {
 type TestApiProviderPropsApiPair<TApi> = TApi extends infer TImpl
   ? readonly [import('@backstage/core-plugin-api').ApiRef<TApi>, Partial<TImpl>]
   : never;
-
-export { _default as mockBreakpoint };
 ```

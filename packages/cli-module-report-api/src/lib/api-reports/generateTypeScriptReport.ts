@@ -95,7 +95,7 @@ export async function generateTypeScriptReport(
   const warnings = new Set<string>();
   const names = new Map<number, string>();
   // Reserve public names before allocating names for local helpers.
-  const direct = new Map<number, 'type' | 'value'>();
+  const direct = new Map<number, { name: string; inline: boolean }>();
   const used = new Set(symbols.map(s => s.name));
   const declarations = new Map<
     number,
@@ -120,12 +120,10 @@ export async function generateTypeScriptReport(
       return names.get(symbol.id)!;
     }
     const name =
-      direct.has(symbol.id) && symbol.name !== 'default'
-        ? symbol.name
-        : allocate(
-            preferredName ??
-              (symbol.name === 'default' ? '_default' : symbol.name),
-          );
+      direct.get(symbol.id)?.name ??
+      allocate(
+        preferredName ?? (symbol.name === 'default' ? '_default' : symbol.name),
+      );
     names.set(symbol.id, name);
     declarations.set(symbol.id, { symbol, name, exported });
     return name;
@@ -315,14 +313,28 @@ export async function generateTypeScriptReport(
   const exports = await Promise.all(
     sorted.map(symbol => resolveAlias(symbol, stars.member(symbol)?.typeOnly)),
   );
-  for (const { symbol, target, typeOnly } of exports) {
-    if (symbol.name === target.name && symbol.name !== 'default') {
-      // A type-only class re-export must not expose the constructor as a value.
-      direct.set(
-        target.id,
-        typeOnly && target.flags & SymbolFlags.Value ? 'type' : 'value',
-      );
+  // The checker calls even a named default class or function "default".
+  // Use its public name so unrelated re-exports can't renumber it. For
+  // multiple aliases prefer the declared name, then the first sorted alias.
+  for (const { symbol, target, typeOnly, imported } of exports) {
+    if (imported || symbol.name === 'default') continue;
+    if (target.name !== 'default' && symbol.name !== target.name) continue;
+    if (direct.has(target.id)) {
+      const node = await target.declarations[0]?.resolve();
+      const declared = node && ts.getNameOfDeclaration(node);
+      if (
+        !declared ||
+        !ts.isIdentifier(declared) ||
+        declared.text !== symbol.name
+      ) {
+        continue;
+      }
     }
+    // A type-only class re-export must not expose the constructor as a value.
+    direct.set(target.id, {
+      name: symbol.name,
+      inline: !typeOnly || !(target.flags & SymbolFlags.Value),
+    });
   }
   for (const { symbol, target, imported, typeOnly } of exports) {
     const keyword = typeOnly ? 'export type' : 'export';
@@ -339,7 +351,7 @@ export async function generateTypeScriptReport(
       continue;
     }
     const name = include(target, true);
-    if (name !== symbol.name || direct.get(target.id) !== 'value') {
+    if (name !== symbol.name || !direct.get(target.id)?.inline) {
       aliases.push(
         symbol.name === 'default' && !typeOnly
           ? `export default ${name};`
@@ -514,7 +526,7 @@ export async function generateTypeScriptReport(
         warnings.add(`Missing export for ${name}`);
       }
       const text = render();
-      const prefix = direct.get(symbol.id) === 'value' ? 'export ' : '';
+      const prefix = direct.get(symbol.id)?.inline ? 'export ' : '';
       let label = missing ? '// Warning: missing export' : '// Not exported';
       if (exported) {
         label = tag ? `// @${tag}` : '// Missing release tag';

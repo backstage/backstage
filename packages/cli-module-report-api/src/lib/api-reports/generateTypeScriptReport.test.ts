@@ -107,6 +107,80 @@ describe('generateTypeScriptReport', () => {
     }
   });
 
+  it('keeps default re-exports stable when class names overlap', async () => {
+    const api = new API();
+    const dir = resolve(__dirname, 'fixtures/defaults');
+    const file = resolve(dir, 'index.d.ts');
+    const extra = resolve(dir, 'extra.d.ts');
+    try {
+      const snapshot = await api.createSnapshot({
+        fileSystem: createFileSystemLayer([
+          [
+            file,
+            `
+            export { default as Shared, default as Alias } from './first';
+            export { default as Other } from './second';
+            export type { default as Model } from './anonymous';
+          `,
+          ],
+          [
+            extra,
+            `
+            export { default as Earlier } from './third';
+            export * from './index';
+          `,
+          ],
+          [
+            resolve(dir, 'first.d.ts'),
+            '/** @public */ export default class Shared { first(): Shared }',
+          ],
+          [
+            resolve(dir, 'second.d.ts'),
+            '/** @public */ export default class Shared { second(): Shared }',
+          ],
+          [
+            resolve(dir, 'third.d.ts'),
+            '/** @public */ export default class Shared {}',
+          ],
+          [
+            resolve(dir, 'anonymous.d.ts'),
+            '/** @public */ export default class {}',
+          ],
+        ]),
+        createPrograms: [
+          {
+            rootFiles: [file, extra],
+            compilerOptions: { types: [], noLib: true },
+          },
+        ],
+      });
+      try {
+        for (const entry of [file, extra]) {
+          const { text, warnings } = await generateTypeScriptReport(
+            snapshot.operation.createdPrograms[0],
+            entry,
+            dir,
+            'example',
+            'index',
+          );
+          expect(warnings).toEqual([]);
+          expect(text).toContain('export class Shared');
+          expect(text).toContain('first(): Shared');
+          expect(text).toContain('export { Shared as Alias }');
+          expect(text).toContain('export class Other');
+          expect(text).toContain('second(): Other');
+          expect(text).toContain('export type { Model }');
+          expect(text).not.toMatch(/_default|export class Model/);
+          expect(text.includes('export class Earlier')).toBe(entry === extra);
+        }
+      } finally {
+        await snapshot.dispose();
+      }
+    } finally {
+      await api.close();
+    }
+  });
+
   it('follows wildcard barrels and retains type-only and referenced namespaces', async () => {
     const api = new API();
     const dir = resolve(__dirname, 'fixtures/pkg');
