@@ -72,7 +72,7 @@ function inlineImports(dir, names) {
   return imports;
 }
 
-function analyze(root, config, packages) {
+function getMembership(config, packages) {
   const { groups } = configSchema.parse(config);
   const membership = new Map();
   for (const [group, { packages: dirs, localDependencies }] of Object.entries(
@@ -96,13 +96,16 @@ function analyze(root, config, packages) {
     }
   }
 
+  const unassigned = [...packages.keys()].filter(dir => !membership.has(dir));
+  return { groups, membership, unassigned };
+}
+
+function analyze(root, config, packages) {
+  const { groups, membership, unassigned } = getMembership(config, packages);
   const byName = new Map();
   const inline = [];
-  const warnings = [];
+  const warnings = unassigned.map(dir => `Unassigned package: ${dir}`);
   for (const [dir, pkg] of packages) {
-    if (!membership.has(dir)) {
-      warnings.push(`Unassigned package: ${dir}`);
-    }
     byName.set(pkg.name, { group: membership.get(dir), pkg });
     if (pkg.backstage?.inline) inline.push(pkg.name);
   }
@@ -260,4 +263,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { analyze, cycles };
+module.exports = { analyze, cycles, getMembership, loadPackages };

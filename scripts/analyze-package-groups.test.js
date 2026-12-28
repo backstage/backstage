@@ -19,7 +19,28 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { analyze, cycles } = require('./analyze-package-groups');
+const yaml = require('yaml');
+const {
+  analyze,
+  cycles,
+  getMembership,
+  loadPackages,
+} = require('./analyze-package-groups');
+
+test('every repository package belongs to exactly one package group', async () => {
+  const root = path.resolve(__dirname, '..');
+  const config = yaml.parse(
+    fs.readFileSync(path.join(root, 'backstage-workspaces.yaml'), 'utf8'),
+  );
+  const { unassigned } = getMembership(config, await loadPackages(root));
+  assert.deepEqual(
+    unassigned,
+    [],
+    `Assign these packages in backstage-workspaces.yaml: ${unassigned.join(
+      ', ',
+    )}`,
+  );
+});
 
 test('distinguishes source links, private helpers and published dependencies', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'package-groups-'));
