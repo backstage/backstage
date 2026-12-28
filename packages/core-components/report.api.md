@@ -443,15 +443,15 @@ export function EmailIcon(
   props: IconComponentProps,
 ): import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export function EmptyState(
   props: Props_4,
 ): import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export type EmptyStateClassKey = 'root' | 'action' | 'imageContainer';
 
-// @public
+// @public @deprecated
 export type EmptyStateImageClassKey = 'generalImg';
 
 // @public
@@ -1257,12 +1257,12 @@ export function StarIcon(
   props: IconComponentProps,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// @public @deprecated
 export function StatusAborted(
   props: import('react').PropsWithChildren<{}>,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// @public @deprecated
 export type StatusClassKey =
   | 'status'
   | 'ok'
@@ -1272,27 +1272,27 @@ export type StatusClassKey =
   | 'running'
   | 'aborted';
 
-// Missing release tag
+// @public @deprecated
 export function StatusError(
   props: import('react').PropsWithChildren<{}>,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// @public @deprecated
 export function StatusOK(
   props: import('react').PropsWithChildren<{}>,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// @public @deprecated
 export function StatusPending(
   props: import('react').PropsWithChildren<{}>,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// @public @deprecated
 export function StatusRunning(
   props: import('react').PropsWithChildren<{}>,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// @public @deprecated
 export function StatusWarning(
   props: import('react').PropsWithChildren<{}>,
 ): import('react/jsx-runtime').JSX.Element;
