@@ -15,9 +15,13 @@
  */
 
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { toastApiRef } from '@backstage/frontend-plugin-api';
-import { Notification } from '@backstage/plugin-notifications-common';
+import {
+  Notification,
+  NotificationSignal,
+} from '@backstage/plugin-notifications-common';
+import { signalApiRef, type SignalApi } from '@backstage/plugin-signals-react';
 import { NotificationsApi, notificationsApiRef } from '../../api';
 import { NotificationsPage } from './NotificationsPage';
 
@@ -104,5 +108,56 @@ describe('NotificationsPage deep linking', () => {
       await screen.findByText('Important notification'),
     ).toBeInTheDocument();
     expect(notificationsApi.getNotification).not.toHaveBeenCalled();
+  });
+
+  it('refetches when a notification signal is received', async () => {
+    const handlers = new Set<(message: NotificationSignal) => void>();
+    const signalApi: SignalApi = {
+      subscribe: (_channel, onMessage) => {
+        const handler = onMessage as unknown as (
+          message: NotificationSignal,
+        ) => void;
+        handlers.add(handler);
+        return {
+          unsubscribe: () => {
+            handlers.delete(handler);
+          },
+        };
+      },
+    };
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [notificationsApiRef, notificationsApi],
+          [toastApiRef, { post: jest.fn() }],
+          [signalApiRef, signalApi],
+        ]}
+      >
+        <NotificationsPage />
+      </TestApiProvider>,
+    );
+
+    expect(
+      await screen.findByText('Important notification'),
+    ).toBeInTheDocument();
+
+    const callsAfterLoad = notificationsApi.getNotifications.mock.calls.length;
+    expect(callsAfterLoad).toBeGreaterThan(0);
+
+    await act(async () => {
+      handlers.forEach(handler =>
+        handler({
+          action: 'new_notification',
+          notification_id: 'notification-2',
+        }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(
+        notificationsApi.getNotifications.mock.calls.length,
+      ).toBeGreaterThan(callsAfterLoad);
+    });
   });
 });
