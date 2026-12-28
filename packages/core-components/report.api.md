@@ -261,7 +261,7 @@ export type CreateButtonProps = {
   title: string;
 } & Partial<Pick<import('react-router-dom').LinkProps, 'to'>>;
 
-// @public
+// @public @deprecated
 export type CustomProviderClassKey = 'form' | 'button';
 
 // @public @deprecated
@@ -708,7 +708,7 @@ export type IconLinkVerticalProps = {
   title?: string;
 };
 
-// @public
+// @public @deprecated
 export type IdentityProviders = ('guest' | 'custom' | SignInProviderConfig)[];
 
 // @public @deprecated
@@ -1213,15 +1213,15 @@ export type SidebarSubmenuProps = {
   children: import('react').ReactNode;
 };
 
-// Missing release tag
+// @public @deprecated
 export function SignInPage(
   props: Props_17,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// @public @deprecated
 export type SignInPageClassKey = 'container' | 'item';
 
-// Missing release tag
+// @public @deprecated
 export type SignInProviderConfig = {
   id: string;
   title: string;

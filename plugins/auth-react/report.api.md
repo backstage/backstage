@@ -8,6 +8,19 @@ export const authReactTranslationRef: import('@backstage/frontend-plugin-api').T
   'auth-react',
   {
     readonly 'proxiedSignInPage.title': 'You do not appear to be signed in. Please try reloading the browser page.';
+    readonly 'signIn.customProvider.continue': 'Continue';
+    readonly 'signIn.customProvider.idToken': 'ID Token (optional)';
+    readonly 'signIn.customProvider.subtitle': 'Enter your own User ID and credentials.\n This selection will not be stored.';
+    readonly 'signIn.customProvider.title': 'Custom User';
+    readonly 'signIn.customProvider.tokenInvalid': 'Token is not a valid OpenID Connect JWT Token';
+    readonly 'signIn.customProvider.userId': 'User ID';
+    readonly 'signIn.guestProvider.enter': 'Enter';
+    readonly 'signIn.guestProvider.fallback': 'Failed to sign in as a guest using the auth backend. Do you want to fallback to the legacy guest token?';
+    readonly 'signIn.guestProvider.subtitle': 'Enter as a Guest User.\n You will not have a verified identity, meaning some features might be unavailable.';
+    readonly 'signIn.guestProvider.switch': 'You are currently using the legacy guest token, but you have the new guest backend module installed. Do you want to use the new module?';
+    readonly 'signIn.guestProvider.title': 'Guest';
+    readonly 'signIn.loginFailed': 'Login failed';
+    readonly 'signIn.title': 'Sign In';
   }
 >;
 
@@ -28,6 +41,9 @@ export type CookieAuthRefreshProviderProps = {
 };
 
 // @public
+export type IdentityProviders = ('guest' | 'custom' | SignInProviderConfig)[];
+
+// @public
 export function ProxiedSignInPage(
   props: ProxiedSignInPageProps,
 ): import('react/jsx-runtime').JSX.Element | null;
@@ -41,6 +57,42 @@ export type ProxiedSignInPageProps =
       error?: Error;
     }>;
   };
+
+// @public
+export function SignInPage(
+  props: SignInPageProps,
+): import('react/jsx-runtime').JSX.Element;
+
+// @public
+export type SignInPageProps =
+  import('@backstage/plugin-app-react').SignInPageProps & {
+    ErrorComponent?: import('react').ComponentType<{
+      error?: Error;
+    }>;
+  } & (
+      | {
+          provider: SignInProviderConfig;
+          auto?: boolean;
+        }
+      | {
+          providers: IdentityProviders;
+          title?: string;
+          titleComponent?: import('react').ReactNode;
+          align?: 'center' | 'left';
+        }
+    );
+
+// @public
+export type SignInProviderConfig = {
+  id: string;
+  title: string;
+  message: string;
+  apiRef: import('@backstage/frontend-plugin-api').ApiRef<
+    import('@backstage/frontend-plugin-api').ProfileInfoApi &
+      import('@backstage/frontend-plugin-api').BackstageIdentityApi &
+      import('@backstage/frontend-plugin-api').SessionApi
+  >;
+};
 
 // @public
 export function useCookieAuthRefresh(options: { pluginId: string }):
