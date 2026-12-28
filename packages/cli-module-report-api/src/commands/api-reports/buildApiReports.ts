@@ -59,30 +59,50 @@ export async function buildApiReports(paths: string[] = [], opts: Options) {
   const { tsPackageDirs, cliPackageDirs, sqlPackageDirs } =
     await categorizePackageDirs(selectedPackageDirs);
 
+  const reports: Promise<void>[] = [];
+  const runSql = sqlPackageDirs.length > 0 && opts.sqlReports;
   if (tsPackageDirs.length > 0) {
     console.log('# Generating package API reports');
-    await runApiExtraction({
-      packageDirs: tsPackageDirs,
-      isLocalBuild: !isCiBuild,
-      allowWarnings: allowAllWarnings || allowWarnings,
-      validateReleaseTags: opts.validateReleaseTags,
-    });
+    reports.push(
+      runApiExtraction({
+        packageDirs: tsPackageDirs,
+        isLocalBuild: !isCiBuild,
+        allowWarnings: allowAllWarnings || allowWarnings,
+        validateReleaseTags: opts.validateReleaseTags,
+      }),
+    );
   }
 
   if (cliPackageDirs.length > 0) {
     console.log('# Generating package CLI reports');
-    await runCliExtraction({
-      packageDirs: cliPackageDirs,
-      isLocalBuild: !isCiBuild,
-    });
+    reports.push(
+      runCliExtraction({
+        packageDirs: cliPackageDirs,
+        // Leave room for the compiler and PostgreSQL on larger machines.
+        maxConcurrency: tsPackageDirs.length || runSql ? 6 : undefined,
+        isLocalBuild: !isCiBuild,
+      }),
+    );
   }
 
-  if (sqlPackageDirs.length > 0 && opts.sqlReports) {
+  if (runSql) {
     console.log('# Generating package SQL reports');
-    await runSqlExtraction({
-      packageDirs: sqlPackageDirs,
-      isLocalBuild: !isCiBuild,
-    });
+    reports.push(
+      runSqlExtraction({
+        packageDirs: sqlPackageDirs,
+        isLocalBuild: !isCiBuild,
+      }),
+    );
+  }
+  // Let every generator finish its writes and cleanup before the CLI exits.
+  const results = await Promise.allSettled(reports);
+  const failures = results.filter(result => result.status === 'rejected');
+  if (failures.length === 1) throw failures[0].reason;
+  if (failures.length > 1) {
+    throw new AggregateError(
+      failures.map(failure => failure.reason),
+      failures.map(failure => String(failure.reason)).join('\n'),
+    );
   }
 }
 

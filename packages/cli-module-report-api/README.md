@@ -15,6 +15,9 @@ each migration target in a separate database.
 | :----------------------- | :------------------------------------------------------ |
 | `api-reports [paths...]` | Generate API, CLI and SQL reports for selected packages |
 
+When generating multiple report types, the command runs them concurrently.
+If one fails, it waits for the others to finish before exiting.
+
 ## CLI reports
 
 CLI reports discover commands and options recursively through `--help`.

@@ -22,6 +22,7 @@ import { categorizePackageDirs } from './categorizePackageDirs';
 
 import { buildApiReports } from './buildApiReports';
 import { PackageGraph } from '@backstage/cli-node';
+import { runSqlExtraction } from '../../lib/sql-reports';
 import { runCliExtraction } from '../../lib/cli-reports';
 import { runApiExtraction } from '../../lib/api-reports';
 
@@ -108,6 +109,49 @@ describe('buildApiReports', () => {
 
   jest.spyOn(console, 'log').mockImplementation(() => {});
 
+  it('starts all reports together and waits for cleanup even when a report fails', async () => {
+    jest.mocked(categorizePackageDirs).mockResolvedValueOnce({
+      tsPackageDirs: ['ts'],
+      cliPackageDirs: ['cli'],
+      sqlPackageDirs: ['sql'],
+    });
+    const steps: string[] = [];
+    jest.mocked(runApiExtraction).mockImplementationOnce(async () => {
+      steps.push('ts');
+      await Promise.resolve();
+      steps.push('failed');
+      throw new Error('TypeScript failed');
+    });
+    jest.mocked(runCliExtraction).mockImplementationOnce(async () => {
+      steps.push('cli');
+    });
+    jest.mocked(runSqlExtraction).mockImplementationOnce(async () => {
+      steps.push('sql');
+      await new Promise(resolve => setImmediate(resolve));
+      steps.push('cleanup');
+    });
+
+    await expect(buildApiReports([], { sqlReports: true })).rejects.toThrow(
+      'TypeScript failed',
+    );
+    expect(steps).toEqual(['ts', 'cli', 'sql', 'failed', 'cleanup']);
+  });
+
+  it('leaves CLI concurrency uncapped when no other reports run', async () => {
+    jest.mocked(categorizePackageDirs).mockResolvedValueOnce({
+      tsPackageDirs: [],
+      cliPackageDirs: ['cli'],
+      sqlPackageDirs: ['sql'],
+    });
+    await buildApiReports([], {});
+    expect(runCliExtraction).toHaveBeenCalledWith({
+      packageDirs: ['cli'],
+      isLocalBuild: true,
+      maxConcurrency: undefined,
+    });
+    expect(runSqlExtraction).not.toHaveBeenCalled();
+  });
+
   it('should run without any options', async () => {
     const opts = {};
     const paths: string[] = [];
@@ -134,6 +178,7 @@ describe('buildApiReports', () => {
       isLocalBuild: true,
     });
     expect(runCliExtraction).toHaveBeenCalledWith({
+      maxConcurrency: 6,
       packageDirs: [
         normalize('packages/package-a'),
         normalize('packages/package-b'),
@@ -162,6 +207,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
+        maxConcurrency: 6,
         packageDirs: [normalize('packages/package-a')],
         isLocalBuild: true,
       });
@@ -186,6 +232,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
+        maxConcurrency: 6,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('packages/package-b'),
@@ -213,6 +260,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
+        maxConcurrency: 6,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('packages/package-b'),
@@ -243,6 +291,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
+        maxConcurrency: 6,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('packages/package-b'),
@@ -276,6 +325,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
+        maxConcurrency: 6,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('plugins/plugin-a'),
@@ -386,6 +436,7 @@ describe('buildApiReports', () => {
         isLocalBuild: false,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
+        maxConcurrency: 6,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('packages/package-b'),

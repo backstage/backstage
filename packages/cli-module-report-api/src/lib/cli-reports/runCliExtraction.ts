@@ -34,15 +34,17 @@ import { logReportDiff } from '../logReportDiff';
 interface CliExtractionOptions {
   packageDirs: string[];
   isLocalBuild: boolean;
+  maxConcurrency?: number;
 }
 
 export async function runCliExtraction({
   packageDirs,
   isLocalBuild,
+  maxConcurrency = Infinity,
 }: CliExtractionOptions) {
   // Share a single concurrency limiter across all packages so that we run
   // multiple help-page invocations in parallel without exhausting resources.
-  const limit = pLimit(os.cpus().length);
+  const limit = pLimit(Math.min(os.availableParallelism(), maxConcurrency));
 
   const packages = await Promise.all(
     packageDirs.map(async packageDir => {
