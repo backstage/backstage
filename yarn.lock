@@ -20680,9 +20680,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@uiw/codemirror-extensions-basic-setup@npm:4.25.14":
-  version: 4.25.14
-  resolution: "@uiw/codemirror-extensions-basic-setup@npm:4.25.14"
+"@uiw/codemirror-extensions-basic-setup@npm:4.25.16":
+  version: 4.25.16
+  resolution: "@uiw/codemirror-extensions-basic-setup@npm:4.25.16"
   dependencies:
     "@codemirror/autocomplete": "npm:^6.0.0"
     "@codemirror/commands": "npm:^6.0.0"
@@ -20699,19 +20699,19 @@ __metadata:
     "@codemirror/search": ">=6.0.0"
     "@codemirror/state": ">=6.0.0"
     "@codemirror/view": ">=6.0.0"
-  checksum: 10/11c1286089b1fe2aba753ee1ad4e585efa41595a9402d2a931ec5a48926ce0b507ad6dc900ad84e6672179752b72f68415f9f4dec317b2efe71ab4fb604907ec
+  checksum: 10/f64d86df22ba1902e50f37a6b05a6fef9e7496c26e48132d8a3912ac87aff4294cfb8cd60a3d2697b5294d2a9574561df0bdbdd31b9b562b6ffd67870c109acc
   languageName: node
   linkType: hard
 
 "@uiw/react-codemirror@npm:^4.9.3":
-  version: 4.25.14
-  resolution: "@uiw/react-codemirror@npm:4.25.14"
+  version: 4.25.16
+  resolution: "@uiw/react-codemirror@npm:4.25.16"
   dependencies:
     "@babel/runtime": "npm:^7.18.6"
     "@codemirror/commands": "npm:^6.1.0"
     "@codemirror/state": "npm:^6.1.1"
     "@codemirror/theme-one-dark": "npm:^6.0.0"
-    "@uiw/codemirror-extensions-basic-setup": "npm:4.25.14"
+    "@uiw/codemirror-extensions-basic-setup": "npm:4.25.16"
     codemirror: "npm:^6.0.0"
   peerDependencies:
     "@babel/runtime": ">=7.11.0"
@@ -20721,7 +20721,7 @@ __metadata:
     codemirror: ">=6.0.0"
     react: ">=17.0.0"
     react-dom: ">=17.0.0"
-  checksum: 10/3d9ba83167fcd563c80aac8223715d20be419b26b1eae699d29e17c86035169fd1e03cf509b0869b9e514819cf8fec1955064d2916e02c0c0b1880bf39fc96bf
+  checksum: 10/86f8fff731094096885ddcedc109f7b5bde0bf15befcfd210060b5d7bb5150ab119b8bc522f59745c072fdcf29d5ba4be795bbf9ec5ebf4c839ecc6751797174
   languageName: node
   linkType: hard
 
