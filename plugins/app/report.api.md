@@ -290,6 +290,39 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         import('@backstage/frontend-plugin-api').ApiFactory
       >;
     }>;
+    'api:app/document-title': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
+      config: {
+        template: string;
+        separator: string;
+        order: 'innermost-first' | 'outermost-first';
+      };
+      configInput: {
+        template?: string | undefined;
+        separator?: string | undefined;
+        order?: 'innermost-first' | 'outermost-first' | undefined;
+      };
+      output: import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        import('@backstage/frontend-plugin-api').ApiFactory,
+        'core.api.factory',
+        {}
+      >;
+      inputs: {};
+      kind: 'api';
+      name: 'document-title';
+      params: <
+        TApi,
+        TImpl extends TApi,
+        TDeps extends { [name in string]: unknown },
+      >(
+        params: import('@backstage/frontend-plugin-api').ApiFactory<
+          TApi,
+          TImpl,
+          TDeps
+        >,
+      ) => import('@backstage/frontend-plugin-api').ExtensionBlueprintParams<
+        import('@backstage/frontend-plugin-api').ApiFactory
+      >;
+    }>;
     'api:app/error': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
       kind: 'api';
       name: 'error';

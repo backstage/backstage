@@ -73,6 +73,19 @@ export const AppRootWrapperBlueprint: import('@backstage/frontend-plugin-api').E
 }>;
 
 // @public
+export interface DocumentTitleApi {
+  setTitle(options: { segments: string[] }): void;
+}
+
+// @public
+export const documentTitleApiRef: import('@backstage/frontend-plugin-api').ApiRef<
+  DocumentTitleApi,
+  'core.document-title'
+> & {
+  readonly $$type: '@backstage/ApiRef';
+};
+
+// @public
 export const IconBundleBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'icon-bundle';
   params: {
