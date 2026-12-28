@@ -24,7 +24,10 @@ AS $function$
       ORDER BY entity_ref
       ON CONFLICT (entity_ref) DO UPDATE
         SET stitch_ticket = EXCLUDED.stitch_ticket,
-            failure_count = 0;
+            failure_count = 0,
+            next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
+              THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
+              ELSE stitch_queue.next_stitch_at END;
       RETURN NULL;
     END $function$
 ```
