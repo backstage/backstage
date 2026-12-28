@@ -138,7 +138,7 @@ export class GiteaUrlReader implements UrlReaderService {
     url: string,
     options?: UrlReaderServiceReadTreeOptions,
   ): Promise<UrlReaderServiceReadTreeResponse> {
-    const lastCommitHash = await this.getLastCommitHash(url);
+    const lastCommitHash = await this.getLastCommitHash(url, options?.signal);
     if (options?.etag && options.etag === lastCommitHash) {
       throw new NotModifiedError();
     }
@@ -208,13 +208,16 @@ export class GiteaUrlReader implements UrlReaderService {
     )}}`;
   }
 
-  private async getLastCommitHash(url: string): Promise<string> {
+  private async getLastCommitHash(
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
     const commitUri = getGiteaLatestCommitUrl(this.integration.config, url);
 
-    const response = await fetch(
-      commitUri,
-      getGiteaRequestOptions(this.integration.config),
-    );
+    const response = await fetch(commitUri, {
+      ...getGiteaRequestOptions(this.integration.config),
+      ...(signal && { signal: signal as any }),
+    });
     if (!response.ok) {
       const message = `Failed to retrieve latest commit information from ${commitUri}, ${response.status} ${response.statusText}`;
       if (response.status === 404) {

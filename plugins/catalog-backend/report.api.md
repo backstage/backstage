@@ -79,6 +79,9 @@ export class PlaceholderProcessor implements CatalogProcessor {
     entity: Entity,
     location: LocationSpec,
     emit: CatalogProcessorEmit,
+    _originLocation?: LocationSpec,
+    _cache?: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<Entity>;
 }
 
@@ -106,6 +109,7 @@ export class UrlReaderProcessor implements CatalogProcessor {
     emit: CatalogProcessorEmit,
     parser: CatalogProcessorParser,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<boolean>;
 }
 ```

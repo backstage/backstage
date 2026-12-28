@@ -246,6 +246,36 @@ Setting this value too low risks exhausting rate limits on external systems that
 are queried by processors, such as version control systems housing catalog-info
 files.
 
+## Processing Timeout
+
+A single entity's processing run can be given a deadline with the
+`catalog.processingTimeout` app-config parameter.
+
+```yaml
+catalog:
+  processingTimeout: { seconds: 30 }
+```
+
+The value is a duration object with the same fields as `processingInterval`, or
+a duration string such as `30s`. It must be greater than zero and no longer than
+2147483647 milliseconds (roughly 24.8 days). There is no default: when the
+setting is absent, processing has no deadline — entities are processed without
+a timeout, and processors are not sent a timeout cancellation signal.
+
+When the deadline is reached, the catalog logs a warning, increments the
+`catalog.processing.timeouts.count` metric, and aborts a cancellation signal
+that is passed to each processor and on to the built-in URL readers. Readers and
+processors that honor that signal stop their work early.
+
+Cancellation is cooperative. An `AbortSignal` cannot forcibly stop an arbitrary
+JavaScript promise, and processors that do not observe the signal keep running
+regardless. Work that ignores cancellation keeps running and keeps its
+processing slot until it actually settles. The catalog does not free the slot or
+start replacement work while that happens, since doing so would hide work that
+still consumes memory and other resources. A processor that ignores the signal
+can therefore still delay processing of other entities. Only configure a
+deadline for processors whose cancellation behavior you know.
+
 ## Stitching
 
 [Stitching](./life-of-an-entity.md#stitching) finalizes entities asynchronously via a worker queue. You can tune the following parameters under `catalog.stitchingStrategy`:

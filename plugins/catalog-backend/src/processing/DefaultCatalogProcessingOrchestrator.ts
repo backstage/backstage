@@ -70,6 +70,7 @@ type Context = {
   originLocation: LocationSpec;
   collector: ProcessorOutputCollector;
   cache: ProcessorCacheManager;
+  signal?: AbortSignal;
 };
 
 function addProcessorAttributes(
@@ -112,12 +113,17 @@ export class DefaultCatalogProcessingOrchestrator
   async process(
     request: EntityProcessingRequest,
   ): Promise<EntityProcessingResult> {
-    return this.processSingleEntity(request.entity, request.state);
+    return this.processSingleEntity(
+      request.entity,
+      request.state,
+      request.signal,
+    );
   }
 
   private async processSingleEntity(
     unprocessedEntity: Entity,
     state: JsonValue | undefined,
+    signal?: AbortSignal,
   ): Promise<EntityProcessingResult> {
     const collector = new ProcessorOutputCollector(
       this.options.logger,
@@ -154,6 +160,7 @@ export class DefaultCatalogProcessingOrchestrator
         originLocation: parseLocationRef(getEntityOriginLocationRef(entity)),
         cache,
         collector,
+        signal,
       };
 
       // Run the steps
@@ -226,6 +233,7 @@ export class DefaultCatalogProcessingOrchestrator
                 context.collector.forProcessor(processor),
                 context.originLocation,
                 context.cache.forProcessor(processor),
+                context.signal,
               );
             } catch (e) {
               throw new InputError(
@@ -314,7 +322,10 @@ export class DefaultCatalogProcessingOrchestrator
               async span => {
                 addEntityAttributes(span, entity);
                 addProcessorAttributes(span, 'validateEntityKind', processor);
-                return await processor.validateEntityKind!(entity);
+                return await processor.validateEntityKind!(
+                  entity,
+                  context.signal,
+                );
               },
             );
             if (thisValid) {
@@ -417,6 +428,7 @@ export class DefaultCatalogProcessingOrchestrator
                     context.collector.forProcessor(processor),
                     this.options.parser,
                     context.cache.forProcessor(processor, target),
+                    context.signal,
                   );
                 },
               );
@@ -468,6 +480,7 @@ export class DefaultCatalogProcessingOrchestrator
                 context.location,
                 context.collector.forProcessor(processor),
                 context.cache.forProcessor(processor),
+                context.signal,
               );
             } catch (e) {
               throw new InputError(

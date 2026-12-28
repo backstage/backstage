@@ -100,6 +100,7 @@ export type CatalogProcessor = {
     emit: CatalogProcessorEmit,
     parser: CatalogProcessorParser,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<boolean>;
   preProcessEntity?(
     entity: Entity,
@@ -107,13 +108,15 @@ export type CatalogProcessor = {
     emit: CatalogProcessorEmit,
     originLocation: LocationSpec_2,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<Entity>;
-  validateEntityKind?(entity: Entity): Promise<boolean>;
+  validateEntityKind?(entity: Entity, signal?: AbortSignal): Promise<boolean>;
   postProcessEntity?(
     entity: Entity,
     location: LocationSpec_2,
     emit: CatalogProcessorEmit,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<Entity>;
   getPriority?(): number;
 };

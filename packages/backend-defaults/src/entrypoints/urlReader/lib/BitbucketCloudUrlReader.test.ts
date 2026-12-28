@@ -416,6 +416,23 @@ describe('BitbucketCloudUrlReader', () => {
       );
     });
 
+    it('passes the abort signal through to the tree read', async () => {
+      const controller = new AbortController();
+      const readTree = jest.spyOn(reader, 'readTree');
+      try {
+        await reader.search(
+          'https://bitbucket.org/backstage/mock/src/master/**/index.*',
+          { signal: controller.signal },
+        );
+        expect(readTree).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({ signal: controller.signal }),
+        );
+      } finally {
+        readTree.mockRestore();
+      }
+    });
+
     it('works in nested folders', async () => {
       const result = await reader.search(
         'https://bitbucket.org/backstage/mock/src/master/docs/index.*',
