@@ -299,10 +299,10 @@ export const ApiPicker = ({
   const helperText = error
     ? 'Could not load options, please try again later'
     : loading
-      ? 'Loading options...'
-      : options?.length === 0
-        ? 'No options available'
-        : undefined;
+    ? 'Loading options...'
+    : options?.length === 0
+    ? 'No options available'
+    : undefined;
 
   return (
     <FormControl
