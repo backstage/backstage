@@ -11,7 +11,7 @@
 <li><a href="../modules/_backstage_core-components.html">@backstage/core-components</a></li>
 <li><a href="../modules/_backstage_core-components.index.html">index</a></li>
 <li><a href="" aria-current="page">ProxiedSignInPageProps</a></li></ul>
-<h1>Type Alias ProxiedSignInPageProps</h1></div>
+<h1 class="deprecated">Type Alias ProxiedSignInPageProps</h1></div>
 <div class="tsd-signature"><span class="tsd-kind-type-alias">ProxiedSignInPageProps</span><span class="tsd-signature-symbol">:</span> <a href="_backstage_core-app-api.SignInPageProps.html" class="tsd-signature-type tsd-kind-type-alias">SignInPageProps</a> <span class="tsd-signature-symbol">&amp;</span> <span class="tsd-signature-symbol">{</span><br/>    <span class="tsd-kind-property">ErrorComponent</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">ComponentType</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">error</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Error</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">headers</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">HeadersInit</span> <span class="tsd-signature-symbol">|</span> (<span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">HeadersInit</span>) <span class="tsd-signature-symbol">|</span> (<span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">HeadersInit</span><span class="tsd-signature-symbol">&gt;</span>)<span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">provider</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
 <div class="tsd-comment tsd-typography"><p>Props for <a href="../functions/_backstage_core-components.index.ProxiedSignInPage.html" class="tsd-kind-function">ProxiedSignInPage</a>.</p>
 </div>
@@ -32,9 +32,13 @@ underlying provider</p>
 <h5><span class="tsd-kind-property">provider</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
 <div class="tsd-comment tsd-typography"><p>The provider to use, e.g. &quot;gcpIap&quot; or &quot;awsalb&quot;. This must correspond to
 a properly configured auth provider ID in the auth backend.</p>
-</div></li></ul></div><aside class="tsd-sources">
+</div></li></ul></div>
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-deprecated">
+<h4 class="tsd-anchor-link" id="deprecated">Deprecated<a href="#deprecated" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>For the new frontend system, import from <code>@backstage/plugin-auth-react</code> instead.</p>
+</div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/84336b988ac5d62ac6ec9e04ba7453072ad009b3/packages/core-components/src/layout/ProxiedSignInPage/ProxiedSignInPage.tsx#L35">packages/core-components/src/layout/ProxiedSignInPage/ProxiedSignInPage.tsx:35</a></li></ul></aside></div>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/95b585a550ea7cb201116fef5c2ef2eb73b45a48/packages/core-components/src/layout/ProxiedSignInPage/ProxiedSignInPage.tsx#L36">packages/core-components/src/layout/ProxiedSignInPage/ProxiedSignInPage.tsx:36</a></li></ul></aside></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
