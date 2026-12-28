@@ -1188,6 +1188,90 @@ describe('Catalog Backend Integration', () => {
     };
   }
 
+  it('uses the last definition of the first nonempty key even when an owned child changes keys', async () => {
+    const db = await databases.init('SQLITE_3');
+    const parentRef = 'component:default/parent';
+    const childRef = 'component:default/child';
+    const parent = {
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: {
+        name: 'parent',
+        annotations: {
+          'backstage.io/managed-by-location': 'url:.',
+          'backstage.io/managed-by-origin-location': 'url:.',
+        },
+      },
+    };
+    let firstKey = 'old';
+    let otherKey = 'new';
+    let selected = 'selected';
+    let discarded = 'discarded';
+    const harness = await TestHarness.create({
+      db,
+      async processEntity(entity, location, emit) {
+        if (entity.metadata.name === 'parent') {
+          const child = (title: string, locationKey: string | null) =>
+            processingResult.entity(
+              location,
+              { ...parent, metadata: { name: 'child', title } },
+              { locationKey },
+            );
+          emit(child('keyless', null));
+          emit(child('first', firstKey));
+          emit(child('conflict', otherKey));
+          emit(child(selected, firstKey));
+          emit(child(discarded, otherKey));
+          emit(child('also keyless', null));
+        }
+        return entity;
+      },
+    });
+    const parentHash = async () =>
+      (
+        await db('refresh_state')
+          .where({ entity_ref: parentRef })
+          .first('result_hash')
+      ).result_hash;
+    const childRefs = () =>
+      db('refresh_state_references')
+        .where({ source_entity_ref: parentRef })
+        .pluck('target_entity_ref');
+
+    await harness.setInputEntities([parent]);
+    await expect(harness.process()).resolves.toEqual({});
+    const original = (await harness.getOutputEntities())[childRef];
+    expect(original.metadata).toMatchObject({
+      uid: expect.any(String),
+      title: 'selected',
+    });
+    expect((await harness.getRefreshState())[childRef].locationKey).toBe('old');
+    expect(await childRefs()).toEqual([childRef]);
+    const hash = await parentHash();
+
+    discarded = 'changed';
+    await expect(harness.process()).resolves.toEqual({});
+    expect(await parentHash()).toBe(hash);
+
+    selected = 'updated';
+    await expect(harness.process()).resolves.toEqual({});
+    expect(await parentHash()).not.toBe(hash);
+    expect((await harness.getOutputEntities())[childRef].metadata.title).toBe(
+      'updated',
+    );
+
+    firstKey = 'new';
+    otherKey = 'old';
+    await expect(harness.process()).resolves.toEqual({});
+    expect((await harness.getRefreshState())[childRef].locationKey).toBe('new');
+    const moved = (await harness.getOutputEntities())[childRef];
+    expect(moved.metadata).toMatchObject({
+      uid: original.metadata.uid,
+      title: 'updated',
+    });
+    expect(await childRefs()).toEqual([childRef]);
+  });
+
   it('should fully replace existing entities when emitting override entities during processing', async () => {
     const baseEntity = {
       apiVersion: 'backstage.io/v1alpha1',

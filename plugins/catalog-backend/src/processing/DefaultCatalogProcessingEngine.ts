@@ -38,6 +38,7 @@ import { deleteOrphanedEntities } from '../database/operations/util/deleteOrphan
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
 import { createMissingStitchRepair } from '../database/operations/stitcher/repairMissingStitches';
 import { EventsService } from '@backstage/plugin-events-node';
+import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { CATALOG_ERRORS_TOPIC } from '../constants';
 import { retryOnDeadlock } from '../database/util';
 import { LoggerService, SchedulerService } from '@backstage/backend-plugin-api';
@@ -142,6 +143,23 @@ export class DefaultCatalogProcessingEngine {
     }
   }
 
+  // Keep raw emissions for dry runs, which reject duplicate nested entities.
+  private normalizeChildren(parent: string, emitted: DeferredEntity[]) {
+    const children = new Map<string, DeferredEntity>();
+    for (const child of emitted) {
+      const ref = stringifyEntityRef(child.entity);
+      const key = children.get(ref)?.locationKey;
+      if (key && key !== child.locationKey) {
+        this.logger.warn(
+          `Ignoring conflicting emission of ${ref} while processing ${parent}; keeping the first location key ${key}`,
+        );
+        continue;
+      }
+      children.set(ref, child);
+    }
+    return children;
+  }
+
   private startPipeline(): () => void {
     return startTaskPipeline<RefreshStateItem>({
       lowWatermark: 5,
@@ -230,23 +248,24 @@ export class DefaultCatalogProcessingEngine {
 
             let hashBuilder = this.createHash().update(errorsString);
             let unreferencedChildren: Set<string> | undefined;
+            let deferredEntities: DeferredEntity[] = [];
 
             if (result.ok) {
+              const children = this.normalizeChildren(
+                entityRef,
+                result.deferredEntities,
+              );
+              deferredEntities = [...children.values()];
               const { entityRefs: parents, unreferencedRefs } =
                 await this.processingDatabase.listParents({
-                  entityRefs: [
-                    entityRef,
-                    ...result.deferredEntities.map(e =>
-                      stringifyEntityRef(e.entity),
-                    ),
-                  ],
+                  entityRefs: [entityRef, ...children.keys()],
                 });
               unreferencedChildren = unreferencedRefs;
               unreferencedChildren.delete(entityRef);
 
               hashBuilder = hashBuilder
                 .update(stableStringify({ ...result.completedEntity }))
-                .update(stableStringifyArray([...result.deferredEntities]))
+                .update(stableStringifyArray(deferredEntities))
                 .update(stableStringifyArray([...result.relations]))
                 .update(stableStringifyArray([...result.refreshKeys]))
                 .update(stableStringifyArray([...parents]));
@@ -327,7 +346,7 @@ export class DefaultCatalogProcessingEngine {
                       resultHash,
                       errors: errorsString,
                       relations: result.relations,
-                      deferredEntities: result.deferredEntities,
+                      deferredEntities,
                       locationKey,
                       refreshKeys: result.refreshKeys,
                     });

@@ -14,7 +14,14 @@
  * limitations under the License.
  */
 
-import { Hash } from 'node:crypto';
+import { createHash, Hash } from 'node:crypto';
+import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
+import {
+  DeferredEntity,
+  processingResult,
+} from '@backstage/plugin-catalog-node';
+import { locationSpecToLocationEntity } from '../util/conversion';
+import { ProcessorOutputCollector } from './ProcessorOutputCollector';
 import { DateTime } from 'luxon';
 import waitForExpect from 'wait-for-expect';
 import { DefaultProcessingDatabase } from '../database/DefaultProcessingDatabase';
@@ -379,6 +386,148 @@ describe('DefaultCatalogProcessingEngine', () => {
     } finally {
       await engine.stop();
     }
+  });
+
+  async function processChildren(
+    parent: Entity,
+    deferredEntities: DeferredEntity[],
+    resultHash = '',
+  ) {
+    orchestrator.process.mockResolvedValue({
+      ok: true,
+      completedEntity: parent,
+      deferredEntities,
+      relations: [],
+      errors: [],
+      state: {},
+      refreshKeys: [],
+    });
+    const result = createHash('sha1');
+    const digest = jest.spyOn(result, 'digest');
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({}),
+      logger: mockServices.logger.mock(),
+      processingDatabase: db,
+      knex: {} as any,
+      orchestrator,
+      scheduler: mockServices.scheduler(),
+      createHash: () => result,
+      events: mockServices.events.mock(),
+      metrics: metricsServiceMock.mock(),
+    });
+    db.transaction.mockImplementation(cb => cb((() => {}) as any));
+    db.getProcessableEntities
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: '1',
+            entityRef: stringifyEntityRef(parent),
+            unprocessedEntity: parent,
+            resultHash,
+            state: {},
+            nextUpdateAt: DateTime.now(),
+          },
+        ],
+      })
+      .mockResolvedValue({ items: [] });
+    db.updateProcessedEntity.mockResolvedValue({
+      relationsChange: { deleted: [], inserted: [] },
+    });
+    await engine.start();
+    try {
+      await waitForExpect(() => expect(digest).toHaveBeenCalled());
+    } finally {
+      await engine.stop();
+    }
+  }
+
+  it('keeps the last definition for the first nonempty key and the last keyless definition when no key is given', async () => {
+    const location = { type: 'url', target: 'https://example.com/parent' };
+    const parent = locationSpecToLocationEntity({ location });
+    const child = { type: 'url', target: 'https://example.com/child' };
+    const generated = locationSpecToLocationEntity({
+      location: child,
+      parentEntity: parent,
+    });
+    const collector = new ProcessorOutputCollector(
+      mockServices.logger.mock(),
+      parent,
+    );
+    const emit = collector.generic();
+    const component = {
+      apiVersion: '1',
+      kind: 'Component',
+      metadata: { name: 'foo' },
+    };
+    emit(processingResult.entity(location, generated, { locationKey: null }));
+    emit(processingResult.entity(location, component, { locationKey: null }));
+    emit(processingResult.location(child));
+    emit(
+      processingResult.entity(location, {
+        ...generated,
+        metadata: { ...generated.metadata, title: 'latest' },
+      }),
+    );
+    emit(
+      processingResult.entity(location, generated, { locationKey: 'conflict' }),
+    );
+    emit(processingResult.entity(location, generated, { locationKey: null }));
+    emit(
+      processingResult.entity(
+        location,
+        {
+          ...component,
+          metadata: { name: 'FOO', namespace: 'default', title: 'latest' },
+        },
+        { locationKey: null },
+      ),
+    );
+
+    await processChildren(parent, collector.results().deferredEntities);
+
+    expect(db.listParents.mock.calls[0][0].entityRefs).toEqual([
+      stringifyEntityRef(parent),
+      stringifyEntityRef(generated),
+      'component:default/foo',
+    ]);
+    expect(
+      db.updateProcessedEntity.mock.calls[0][1].deferredEntities,
+    ).toMatchObject([
+      {
+        entity: {
+          metadata: { name: generated.metadata.name, title: 'latest' },
+        },
+        locationKey: 'url:https://example.com/parent',
+      },
+      {
+        entity: { metadata: { name: 'FOO', title: 'latest' } },
+        locationKey: undefined,
+      },
+    ]);
+  });
+
+  it('skips writes for unchanged unique emissions with a legacy result hash', async () => {
+    const parent = {
+      apiVersion: '1',
+      kind: 'Location',
+      metadata: { name: 'parent' },
+    };
+    const children = [
+      {
+        entity: { apiVersion: '1', kind: 'Component', metadata: { name: 'b' } },
+        locationKey: 'key',
+      },
+      {
+        entity: { apiVersion: '1', kind: 'Component', metadata: { name: 'a' } },
+      },
+    ];
+    // The engine hashed unique children in sorted order before deduplication was introduced.
+    const legacyHash = 'e039fddb92e6740dde0eea86677290418b5c4ceb';
+    await processChildren(parent, children, legacyHash);
+
+    expect(db.updateProcessedEntity).not.toHaveBeenCalled();
+    expect(db.updateEntityCache).not.toHaveBeenCalled();
+    expect(mockMarkForStitching).not.toHaveBeenCalled();
   });
 
   it('runs fully when hash mismatches, early-outs when hash matches', async () => {

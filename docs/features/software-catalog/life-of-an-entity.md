@@ -148,6 +148,18 @@ the entity and that it should not replace whatever previously error-free version
 we had among the final entities. If relations are emitted, then they are put in
 a dedicated relations table to be picked up by the stitching process below.
 
+Processors should emit each child [entity reference](./references.md) only
+once per parent processing run. If several steps emit the same child, including
+locations that become `Location` entities, the catalog uses the **first non-empty
+location key and the last definition with that key**. If no emission has a key,
+the last definition wins. The catalog never merges fields.
+
+For example, if a parent emits `component:default/payments` with keys `a`, `b`,
+then `a`, the catalog uses the third definition, even if the stored key is `b`.
+Only the selected definition goes through the ownership check. This rule does
+not apply to provider mutations. Location dry runs still report duplicate
+nested entities as errors.
+
 > Optional low level detail note: When entities are emitted, the catalog keeps
 > track of the edges between the emitting entity and the ones emitted. This
 > happens behind the scenes, hidden from the outside, and is used to form a

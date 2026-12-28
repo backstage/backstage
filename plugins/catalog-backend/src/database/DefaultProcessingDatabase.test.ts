@@ -836,16 +836,12 @@ describe.each(databases.eachSupportedId())(
               expectedLocationKey: 'y',
               testKey: 'g',
               expectedTestKey: 'g',
-              duplicateKey: 'z',
-              expectConflict: true,
             },
             {
               locationKey: undefined,
               expectedLocationKey: null,
               testKey: 'h',
               expectedTestKey: 'h',
-              duplicateKey: 'z',
-              expectConflict: true,
             },
           ];
           for (const step of steps) {
@@ -867,14 +863,6 @@ describe.each(databases.eachSupportedId())(
               refreshKeys: [],
               deferredEntities: [
                 { entity: child, locationKey: step.locationKey },
-                ...(step.duplicateKey
-                  ? [
-                      {
-                        entity: { ...child, spec: { type: 'duplicate' } },
-                        locationKey: step.duplicateKey,
-                      },
-                    ]
-                  : []),
               ],
             });
 
