@@ -94,7 +94,9 @@ export function EntityRefLinks<
           >
             {expanded
               ? t('entityRefLinks.showLess')
-              : t('entityRefLinks.showMore', { hiddenCount })}
+              : t('entityRefLinks.showMore', {
+                  hiddenCount: String(hiddenCount),
+                })}
           </button>
         </>
       )}
