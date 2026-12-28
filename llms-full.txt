@@ -5218,7 +5218,15 @@ Using an authentication provider for sign-in is something you need to configure 
 
 Sign-in is configured by providing a custom `SignInPage` app component. It will be rendered before any other routes in the app and is responsible for providing the identity of the current user. The `SignInPage` can render any number of pages and components, or just blank space with logic running in the background. In the end, however, it must provide a valid Backstage user identity through the `onSignInSuccess` callback prop, at which point the rest of the app is rendered.
 
-If you want to, you can use the `SignInPage` component that is provided by `@backstage/core-components`, which takes either a `provider` or `providers` (array) prop of `SignInProviderConfig` definitions.
+To use the Backstage UI sign-in page, add `@backstage/plugin-auth-react` to your app.
+
+```sh
+yarn --cwd packages/app add @backstage/plugin-auth-react
+```
+
+Pass a `SignInProviderConfig` to `provider` to check for an existing session on every visit. Set `auto` to start sign-in automatically if there's no session. With `providers`, the page checks the last selected provider before showing the available options.
+
+If you're migrating from `@backstage/core-components`, change the imports for `SignInPage`, `SignInProviderConfig`, and `IdentityProviders` to `@backstage/plugin-auth-react`. Keep your provider IDs stable to preserve the user's selection. Move any `signIn.*` translation overrides to the `auth-react` namespace using `authReactTranslationRef`. Material UI class overrides don't apply to the Backstage UI page.
 
 The following example for GitHub shows the additions needed to `packages/app/src/App.tsx`, and can be adapted to any of the built-in providers:
 
@@ -5228,10 +5236,12 @@ import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import { navModule } from './modules/nav';
 
 /* highlight-add-start */
-import { githubAuthApiRef } from '@backstage/core-plugin-api';
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { SignInPage } from '@backstage/plugin-auth-react';
+import {
+  createFrontendModule,
+  githubAuthApiRef,
+} from '@backstage/frontend-plugin-api';
 
 const signInPage = SignInPageBlueprint.make({
   params: {
@@ -5276,10 +5286,12 @@ You can configure sign-in to use a redirect flow with no pop-up by adding `enabl
 You can also use the `providers` prop to enable multiple sign-in methods, for example to allow guest access:
 
 ```tsx title="packages/app/src/App.tsx"
-import { githubAuthApiRef } from '@backstage/core-plugin-api';
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { SignInPage } from '@backstage/plugin-auth-react';
+import {
+  createFrontendModule,
+  githubAuthApiRef,
+} from '@backstage/frontend-plugin-api';
 
 const signInPage = SignInPageBlueprint.make({
   params: {
@@ -5322,20 +5334,20 @@ export default createApp({
 In the above example, you have both Guest and GitHub sign-in options; this is helpful for non-production, but in Production you will most likely not want to offer Guest access. You can easily use information from your config to help conditionally render the provider:
 
 ```tsx title="packages/app/src/App.tsx"
+import { SignInPageBlueprint } from '@backstage/plugin-app-react';
+import { SignInPage } from '@backstage/plugin-auth-react';
 import {
-  configApiRef,
+  coreApis,
+  createFrontendModule,
   githubAuthApiRef,
   useApi,
-} from '@backstage/core-plugin-api';
-import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+} from '@backstage/frontend-plugin-api';
 
 const signInPage = SignInPageBlueprint.make({
   params: {
     /* highlight-add-start */
     loader: async () => props => {
-      const configApi = useApi(configApiRef);
+      const configApi = useApi(coreApis.config);
       if (configApi.getString('auth.environment') === 'development') {
         return (
           <SignInPage
@@ -5453,8 +5465,7 @@ A downside of this method is that it can be cumbersome to set up for local devel
 
 ```tsx title="packages/app/src/App.tsx"
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { ProxiedSignInPage } from '@backstage/plugin-auth-react';
-import { SignInPage } from '@backstage/core-components';
+import { ProxiedSignInPage, SignInPage } from '@backstage/plugin-auth-react';
 import {
   coreApis,
   createFrontendModule,
@@ -6808,21 +6819,19 @@ For a more detailed explanation about resolvers, see the [Identity Resolver](htt
 
 The last step is to configure the sign-in page in the frontend to use your OIDC provider.
 
-Since OIDC does not have a built-in auth API ref in `@backstage/core-plugin-api`, you need to create a custom one and wire it up using a `SignInPageBlueprint`. The following example shows how to set this up for a Keycloak-branded OIDC provider in `packages/app/src/App.tsx`:
+Since OIDC does not have a built-in auth API ref in `@backstage/frontend-plugin-api`, you need to create a custom one and wire it up using a `SignInPageBlueprint`. The following example shows how to set this up for a Keycloak-branded OIDC provider in `packages/app/src/App.tsx`:
 
 ```tsx title="packages/app/src/App.tsx"
 import { createApp } from '@backstage/frontend-defaults';
 /* highlight-add-start */
+import { OAuth2 } from '@backstage/core-app-api';
+import { SignInPageBlueprint } from '@backstage/plugin-app-react';
+import { SignInPage } from '@backstage/plugin-auth-react';
 import {
   OpenIdConnectApi,
   ProfileInfoApi,
   BackstageIdentityApi,
   SessionApi,
-} from '@backstage/core-plugin-api';
-import { OAuth2 } from '@backstage/core-app-api';
-import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import {
   createApiRef,
   createFrontendModule,
   configApiRef,
@@ -57960,16 +57969,18 @@ The next step is to change the sign-in page. For this, you'll actually need to w
 First let's add the packages we need, do this from the root:
 
 ```shell
-yarn --cwd packages/app add @backstage/core-plugin-api @backstage/plugin-app-react
+yarn --cwd packages/app add @backstage/frontend-plugin-api @backstage/plugin-app-react @backstage/plugin-auth-react
 ```
 
 Then open `packages/app/src/App.tsx` and below the last `import` line, add:
 
 ```typescript title="packages/app/src/App.tsx"
-import { githubAuthApiRef } from '@backstage/core-plugin-api';
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { SignInPage } from '@backstage/plugin-auth-react';
+import {
+  createFrontendModule,
+  githubAuthApiRef,
+} from '@backstage/frontend-plugin-api';
 ```
 
 Now below this we are going to use the `SignInPageBlueprint` to create an extension, add this code block to do that:
@@ -647384,7 +647395,24 @@ Options:
   -h, --help        display help for command
   --pattern <glob>  Override glob for matching packages to upgrade
   --release <version|next|main> Bump to a specific Backstage release line or version (default: "main")
+  --skip-install    Skips the install step
+  --skip-migrate    Skips migration of any moved packages
+  --catalog <name>  Only bump the entries of this pnpm catalog, instead of version ranges and the default catalog
+  --dry-run         Show the version bumps without changing any files
+  --json            Print the resolved versions as JSON, only together with --dry-run
 ```
+
+Each new version is written where the dependency is declared. A version range is updated in the `package.json` file that declares it. In pnpm workspaces, a `catalog:` reference is updated in the default catalog of `pnpm-workspace.yaml` instead. In Yarn projects, the command doesn't read the catalogs, so it leaves `catalog:` references as they are and warns about them. References to named catalogs are left alone, unless the catalog is passed with `--catalog`, in which case only that catalog is updated, and the release in `backstage.json` stays as it is. When no dependency is bumped, for example because all dependencies refer to named catalogs and `--catalog` isn't passed, the command changes nothing, not even the release in `backstage.json` or the Backstage Yarn plugin. Passing a catalog is useful when you deliberately keep a second release line, such as a `backstage-next` catalog during a migration:
+
+```bash
+backstage-cli versions:bump --catalog backstage-next --release next
+```
+
+A catalog belongs to the whole pnpm workspace, so bumping it also moves every other package in the workspace that refers to it, including packages outside of the Backstage installation that you run the command in. If a Backstage dependency of the installation refers to a catalog that `pnpm-workspace.yaml` doesn't define, the command fails before it changes any files.
+
+`--dry-run --json` prints the resolved versions for the selected dependencies without changing any files. With `--catalog <name>`, the output includes only dependencies that use that catalog. Automatic migration of moved packages applies only to dependencies selected for the bump that have a resolved target version.
+
+In pnpm workspaces, `overrides` in `pnpm-workspace.yaml` take precedence over both version ranges and catalogs. The command warns about overrides of packages that match the pattern, also when no package depends on them directly, since those packages keep the versions from the overrides until you update or remove them. An override that refers to a catalog, such as `catalog:next`, follows the bump only when the bump updates the entry of the overridden package in that catalog. One that refers to a dependency of the root `package.json`, such as `$@backstage/core`, follows it only when the bump updates that dependency, which it doesn't for a Backstage installation in a subdirectory of the workspace.
 
 ### versions\:migrate
 
@@ -647394,7 +647422,11 @@ have a `backstage.moved` field in their `package.json`, updates the dependency
 names in `package.json` files, and optionally rewrites import paths in source
 files.
 
-After making changes the command runs `yarn install` to update the lockfile.
+If the new package name is already declared with a different range in the same dependency field, the command warns and skips that migration in the affected package. Its imports stay unchanged.
+
+In pnpm workspaces, a dependency that refers to a catalog keeps its `catalog:` reference, and the new package name gets an entry with the same version in that catalog, unless the catalog already has one. When the catalog has no entry for either name, the dependency is left as it is, with a warning. So are `catalog:` references in Yarn projects, since the command doesn't read their catalogs.
+
+After making changes the command installs dependencies with the package manager of the project, such as `yarn install`, to update the lockfile.
 
 ```text
 Usage: backstage-cli versions:migrate [options]
@@ -648690,7 +648722,7 @@ auth:
       dangerouslyAllowOutsideDevelopment: true
 ```
 
-That's all you need for guest authentication! The default `SignInPage` from `@backstage/core-components` will detect and use the guest provider if it's enabled.
+That's all you need for guest authentication! The default sign-in page will detect and use the guest provider if it's enabled.
 
 Since the default auth policy is in effect for all plugins running in the new backend system, you do not need to worry about whether individual plugins are protected or not. The impact of plugins not yet being migrated is that they may have endpoints that should allow unauthenticated requests, but are now blocked by the default auth policy. If you want to temporarily work around this for individual plugins, you can install a module for the plugin that adds the required policy via the [http router service](https://backstage.io/docs/backend-system/core-services/http-router.md).
 
