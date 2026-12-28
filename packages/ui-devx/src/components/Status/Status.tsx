@@ -85,3 +85,5 @@ export const Status = forwardRef<HTMLSpanElement, StatusProps>((props, ref) => {
     </span>
   );
 });
+
+Status.displayName = 'Status';
