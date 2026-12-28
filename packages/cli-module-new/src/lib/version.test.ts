@@ -235,7 +235,7 @@ describe('createPackageVersionProvider', () => {
 `,
     });
 
-    const lockfile = await YarnLockfile.load(mockDir.resolve('yarn.lock'));
+    const lockfile = await Lockfile.load(mockDir.resolve('yarn.lock'));
     const provider = createPackageVersionProvider(lockfile, {
       defaultCatalog: {
         '@backstage/core-plugin-api': '^1.0.0',

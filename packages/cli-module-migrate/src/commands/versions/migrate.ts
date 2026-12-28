@@ -176,7 +176,17 @@ export async function migrateMovedPackages(options?: {
           continue;
         }
 
-        const catalogName = catalogs ? getCatalogName(depVersion) : undefined;
+        const catalogName = getCatalogName(depVersion);
+        // The new name can't get an entry in a catalog that can't be read
+        if (catalogName && !catalogs) {
+          console.warn(
+            chalk.yellow(
+              `Skipping the moved package ${depName} in ${pkgName} (${depType}), since versions:migrate does not support catalogs with ${packageManager.name()}`,
+            ),
+          );
+          leftAlone.add(depName);
+          continue;
+        }
         const catalog = catalogName ? catalogs?.[catalogName] : undefined;
         let catalogEntry: { catalogName: string; version: string } | undefined;
         if (catalogName && catalog?.[movedPackageName] === undefined) {

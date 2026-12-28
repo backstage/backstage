@@ -1487,6 +1487,9 @@ overrides:
     ).rejects.toThrow(
       "There is no catalog named 'backstage-nxet' in the workspace",
     );
+    await expect(bump({ args: ['--catalog='], info })).rejects.toThrow(
+      "There is no catalog named '' in the workspace",
+    );
     expect(mockFetchPackageInfo).not.toHaveBeenCalled();
   });
 

@@ -407,6 +407,33 @@ overrides:
     });
   });
 
+  it('should read and update the grouped forms of the default catalog and overrides', async () => {
+    const local = await Pnpm.create({ workspaceRootDir: mockDir.path });
+    const workspaceYaml = `catalog:
+  entries:
+    foo: ^1.0.0
+  unused: prune
+overrides:
+  rules:
+    bar: 1.0.0
+  unused: warn
+`;
+    mockDir.setContent({ 'pnpm-workspace.yaml': workspaceYaml });
+
+    await expect(local.readCatalogs()).resolves.toEqual({
+      default: { foo: '^1.0.0' },
+    });
+    await expect(local.readOverrides()).resolves.toEqual({ bar: '1.0.0' });
+
+    await local.updateCatalogs({ default: { foo: '^1.1.0', baz: '^2.0.0' } });
+    expect(mockDir.content()).toEqual({
+      'pnpm-workspace.yaml': workspaceYaml.replace(
+        'foo: ^1.0.0',
+        'foo: ^1.1.0\n    baz: ^2.0.0',
+      ),
+    });
+  });
+
   it('should preserve neighboring entries when updating YAML block scalars', async () => {
     const local = await Pnpm.create({ workspaceRootDir: mockDir.path });
     mockDir.setContent({
@@ -415,14 +442,22 @@ overrides:
     ^1.0.0
   bar: >-
     ^2.0.0
+  empty:
   baz: ^3.0.0
 `,
     });
 
-    await local.updateCatalogs({ default: { foo: '^1.1.0', bar: '^2.1.0' } });
+    await local.updateCatalogs({
+      default: { foo: '^1.1.0', bar: '^2.1.0', empty: '^4.0.0' },
+    });
 
     await expect(local.readCatalogs()).resolves.toEqual({
-      default: { foo: '^1.1.0', bar: '^2.1.0', baz: '^3.0.0' },
+      default: {
+        foo: '^1.1.0',
+        bar: '^2.1.0',
+        empty: '^4.0.0',
+        baz: '^3.0.0',
+      },
     });
   });
 

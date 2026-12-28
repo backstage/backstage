@@ -25,7 +25,7 @@ import {
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
 import semver from 'semver';
-import { Document, isScalar, parseDocument, Scalar, visit } from 'yaml';
+import { Document, isMap, isScalar, parseDocument, Scalar, visit } from 'yaml';
 import {
   PackageInfo,
   PackageManager,
@@ -290,11 +290,17 @@ export class Pnpm implements PackageManager {
   async readCatalogs(): Promise<Record<string, Record<string, string>>> {
     const { doc } = (await this.readWorkspaceDocument()) ?? {};
     const data = (doc?.toJS() ?? {}) as {
-      catalog?: Record<string, string>;
+      catalog?: Record<string, string> | { entries: Record<string, string> };
       catalogs?: Record<string, Record<string, string>>;
     };
+    // Newer pnpm versions also accept the entries in an `entries` field, next
+    // to the options for them
+    const entries = data.catalog?.entries;
+    const catalog = (
+      entries && typeof entries === 'object' ? entries : data.catalog
+    ) as Record<string, string> | undefined;
     return {
-      ...(data.catalog ? { default: data.catalog } : {}),
+      ...(catalog ? { default: catalog } : {}),
       ...data.catalogs,
     };
   }
@@ -306,8 +312,13 @@ export class Pnpm implements PackageManager {
   async readOverrides(): Promise<Record<string, string>> {
     const { doc } = (await this.readWorkspaceDocument()) ?? {};
     const data = (doc?.toJS() ?? {}) as { overrides?: Record<string, unknown> };
+    // Newer pnpm versions also accept the overrides in a `rules` field, next
+    // to the options for them
+    const rules = data.overrides?.rules;
+    const overrides =
+      rules && typeof rules === 'object' ? rules : data.overrides;
     return Object.fromEntries(
-      Object.entries(data.overrides ?? {}).filter(
+      Object.entries(overrides ?? {}).filter(
         (entry): entry is [string, string] => typeof entry[1] === 'string',
       ),
     );
@@ -335,7 +346,9 @@ export class Pnpm implements PackageManager {
     for (const [name, versions] of Object.entries(updates)) {
       let path: string[] | undefined;
       if (name === 'default' && doc?.has('catalog')) {
-        path = ['catalog'];
+        path = isMap(doc.getIn(['catalog', 'entries']))
+          ? ['catalog', 'entries']
+          : ['catalog'];
       } else if (doc?.hasIn(['catalogs', name])) {
         path = ['catalogs', name];
       }
@@ -350,6 +363,8 @@ export class Pnpm implements PackageManager {
         if (
           isScalar(node) &&
           node.range &&
+          // An entry without a value has no text to replace
+          node.source &&
           node.type !== Scalar.BLOCK_LITERAL &&
           node.type !== Scalar.BLOCK_FOLDED
         ) {
@@ -379,7 +394,7 @@ export class Pnpm implements PackageManager {
       updated = updated.slice(0, start) + text + updated.slice(end);
     }
 
-    // Block scalars need the surrounding indentation and line breaks.
+    // Empty entries and block scalars need the surrounding indentation and line breaks.
     if (documentUpdates.length > 0) {
       const updatedDoc = parseDocument(updated);
       for (const { path, version } of documentUpdates) {

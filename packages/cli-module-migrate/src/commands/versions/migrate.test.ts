@@ -172,6 +172,45 @@ describe('versions:migrate', () => {
     });
   });
 
+  it('should leave catalog references alone when the catalogs cannot be read', async () => {
+    const packageJson = JSON.stringify({
+      name: 'a',
+      dependencies: { '@backstage/custom': 'catalog:' },
+    });
+    const source = "import { x } from '@backstage/custom';";
+    mockDir.setContent({
+      'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+      'yarn.lock': '',
+      node_modules: {
+        '@backstage': {
+          custom: {
+            'package.json': JSON.stringify({
+              name: '@backstage/custom',
+              version: '1.0.1',
+              backstage: { moved: '@backstage-community/custom' },
+            }),
+          },
+        },
+      },
+      packages: {
+        a: { 'package.json': packageJson, src: { 'index.ts': source } },
+      },
+    });
+
+    const { warn } = await withLogCollector(async () => {
+      await expect(migrateMovedPackages()).resolves.toBe(false);
+    });
+    expect(warn).toEqual([
+      'Skipping the moved package @backstage/custom in a (dependencies), since versions:migrate does not support catalogs with yarn',
+    ]);
+    await expect(
+      fs.readFile(mockDir.resolve('packages/a/package.json'), 'utf8'),
+    ).resolves.toBe(packageJson);
+    await expect(
+      fs.readFile(mockDir.resolve('packages/a/src/index.ts'), 'utf8'),
+    ).resolves.toBe(source);
+  });
+
   it('should add catalog entries for moved packages that use a pnpm catalog', async () => {
     // The detected package manager is cached per directory
     const pnpmDir = createMockDirectory();
