@@ -46,7 +46,7 @@ export function DefaultNotFoundPage() {
       direction="column"
       align="start"
       gap="4"
-      p={{ initial: '4', md: '8' }}
+      style={{ padding: 'clamp(var(--bui-space-4), 4%, var(--bui-space-8))' }}
     >
       <Text color="secondary">404</Text>
       <Text as="h1" variant="title-large">

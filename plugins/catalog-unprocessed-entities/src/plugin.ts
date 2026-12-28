@@ -50,7 +50,7 @@ export const catalogUnprocessedEntitiesPlugin = createPlugin({
  *
  * @public
  */
-export const CatalogUnprocessedEntitiesPage =
+export const CatalogUnprocessedEntitiesPage: () => JSX.Element =
   catalogUnprocessedEntitiesPlugin.provide(
     createRoutableExtension({
       name: 'CatalogUnprocessedEntitiesPage',

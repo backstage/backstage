@@ -279,9 +279,24 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       .whereIn('target_entity_ref', options.entityRefs)
       .select();
 
-    const entityRefs = rows.map(r => r.source_entity_ref!).filter(Boolean);
+    const entityRefs: string[] = [];
+    const unreferencedRefs = new Set(options.entityRefs);
+    for (const row of rows) {
+      unreferencedRefs.delete(row.target_entity_ref);
+      if (row.source_entity_ref) {
+        entityRefs.push(row.source_entity_ref);
+      }
+    }
 
-    return { entityRefs };
+    return { entityRefs, unreferencedRefs };
+  }
+
+  async hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean> {
+    const [row] = await this.options
+      .database<DbRefreshStateRow>('refresh_state')
+      .where(whereInArray('entity_ref', [...entityRefs]))
+      .count({ count: '*' });
+    return Number(row.count) < entityRefs.size;
   }
 
   async transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {

@@ -1,5 +1,12 @@
 # @backstage/backend-app-api
 
+## 1.9.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 1.9.1
 
 ### Patch Changes

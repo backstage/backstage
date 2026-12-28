@@ -1,5 +1,15 @@
 # @backstage/plugin-catalog-backend-module-gcp
 
+## 0.3.27-next.0
+
+### Patch Changes
+
+- 2aa3cca: Updated dependency `@google-cloud/container` to `^7.0.0`.
+- ca1c69b: The scheduled refreshes of the AWS S3 and GKE entity providers now stop when the scheduler aborts the task, for example when it times out or the backend shuts down. An aborted refresh no longer applies a partial result to the catalog.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+
 ## 0.3.26
 
 ### Patch Changes

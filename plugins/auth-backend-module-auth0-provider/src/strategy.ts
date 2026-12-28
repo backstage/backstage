@@ -19,7 +19,6 @@ import type { StateStore } from 'passport-oauth2';
 import type express from 'express';
 import { InputError } from '@backstage/errors';
 
-/** @public */
 export interface Auth0StrategyOptionsWithRequest {
   clientID: string;
   clientSecret: string;
@@ -30,7 +29,6 @@ export interface Auth0StrategyOptionsWithRequest {
   organization?: string;
 }
 
-/** @public */
 export class Auth0Strategy extends Auth0InternalStrategy {
   private organization: string | undefined;
 

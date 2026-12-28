@@ -15,6 +15,7 @@
  */
 
 import { forwardRef, useEffect, useState } from 'react';
+import { useId } from 'react-aria';
 import {
   Input,
   TextField as AriaTextField,
@@ -56,6 +57,7 @@ export const PasswordField = forwardRef<HTMLDivElement, PasswordFieldProps>(
 
     // Manage secret visibility toggle
     const [isVisible, setIsVisible] = useState(false);
+    const inputId = useId(restProps.id);
 
     return (
       <AriaTextField
@@ -63,6 +65,7 @@ export const PasswordField = forwardRef<HTMLDivElement, PasswordFieldProps>(
         {...dataAttributes}
         type="password"
         {...restProps}
+        id={inputId}
         ref={ref}
       >
         <FieldLabel
@@ -94,7 +97,7 @@ export const PasswordField = forwardRef<HTMLDivElement, PasswordFieldProps>(
             data-size={dataAttributes['data-size']}
             data-variant={'tertiary'}
             aria-label={isVisible ? 'Hide value' : 'Show value'}
-            aria-controls={isVisible ? 'text' : 'password'}
+            aria-controls={inputId}
             aria-expanded={isVisible}
             onPress={() => setIsVisible(v => !v)}
             className={classes.inputVisibility}

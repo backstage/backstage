@@ -241,201 +241,204 @@ const useStyles = makeStyles(theme => ({
  *
  * @public
  */
-export const EntityLayout = (props: EntityLayoutProps) => {
-  const {
-    UNSTABLE_extraContextMenuItems,
-    UNSTABLE_contextMenuOptions,
-    children,
-    NotFoundComponent,
-    parentEntityRelations,
-  } = props;
-  const classes = useStyles();
-  const { kind, namespace, name } = useRouteRefParams(entityRouteRef);
-  const { entity, loading, error } = useAsyncEntity();
-  const location = useLocation();
-  const routes = useElementFilter(
-    children,
-    elements =>
-      elements
-        .selectByComponentData({
-          key: dataKey,
-          withStrictError:
-            'Child of EntityLayout must be an EntityLayout.Route',
-        })
-        .getElements<EntityLayoutRouteProps>() // all nodes, element data, maintain structure or not?
-        .flatMap(({ props: elementProps }) => {
-          if (!entity) {
-            return [];
-          } else if (elementProps.if && !elementProps.if(entity)) {
-            return [];
-          }
+export const EntityLayout = Object.assign(
+  (props: EntityLayoutProps) => {
+    const {
+      UNSTABLE_extraContextMenuItems,
+      UNSTABLE_contextMenuOptions,
+      children,
+      NotFoundComponent,
+      parentEntityRelations,
+    } = props;
+    const classes = useStyles();
+    const { kind, namespace, name } = useRouteRefParams(entityRouteRef);
+    const { entity, loading, error } = useAsyncEntity();
+    const location = useLocation();
+    const routes = useElementFilter(
+      children,
+      elements =>
+        elements
+          .selectByComponentData({
+            key: dataKey,
+            withStrictError:
+              'Child of EntityLayout must be an EntityLayout.Route',
+          })
+          .getElements<EntityLayoutRouteProps>() // all nodes, element data, maintain structure or not?
+          .flatMap(({ props: elementProps }) => {
+            if (!entity) {
+              return [];
+            } else if (elementProps.if && !elementProps.if(entity)) {
+              return [];
+            }
 
-          return [
-            {
-              path: elementProps.path,
-              title: elementProps.title,
-              children: elementProps.children,
-              tabProps: elementProps.tabProps,
-            },
-          ];
-        }),
-    [entity],
-  );
-
-  const { headerTitle, headerType } = headerProps(
-    kind,
-    namespace,
-    name,
-    entity,
-  );
-
-  const [confirmationDialogOpen, setConfirmationDialogOpen] = useState(false);
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  const catalogRoute = useRouteRef(rootRouteRef);
-  const unregisterRedirectRoute = useRouteRef(unregisterRedirectRouteRef);
-  const { t } = useTranslationRef(catalogTranslationRef);
-
-  const cleanUpAfterRemoval = async () => {
-    setConfirmationDialogOpen(false);
-    navigate(
-      unregisterRedirectRoute ? unregisterRedirectRoute() : catalogRoute(),
+            return [
+              {
+                path: elementProps.path,
+                title: elementProps.title,
+                children: elementProps.children,
+                tabProps: elementProps.tabProps,
+              },
+            ];
+          }),
+      [entity],
     );
-  };
 
-  const parentEntity = findParentRelation(
-    entity?.relations ?? [],
-    parentEntityRelations ?? [],
-  );
+    const { headerTitle, headerType } = headerProps(
+      kind,
+      namespace,
+      name,
+      entity,
+    );
 
-  const catalogApi = useApi(catalogApiRef);
-  const { value: ancestorEntity } = useAsync(async () => {
-    if (parentEntity) {
-      return findParentRelation(
-        (await catalogApi.getEntityByRef(parentEntity?.targetRef))?.relations,
-        parentEntityRelations,
+    const [confirmationDialogOpen, setConfirmationDialogOpen] = useState(false);
+    const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
+
+    const catalogRoute = useRouteRef(rootRouteRef);
+    const unregisterRedirectRoute = useRouteRef(unregisterRedirectRouteRef);
+    const { t } = useTranslationRef(catalogTranslationRef);
+
+    const cleanUpAfterRemoval = async () => {
+      setConfirmationDialogOpen(false);
+      navigate(
+        unregisterRedirectRoute ? unregisterRedirectRoute() : catalogRoute(),
       );
-    }
-    return null;
-  }, [parentEntity]);
+    };
 
-  // Make sure to close the dialog if the user clicks links in it that navigate
-  // to another entity.
-  useEffect(() => {
-    setConfirmationDialogOpen(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
+    const parentEntity = findParentRelation(
+      entity?.relations ?? [],
+      parentEntityRelations ?? [],
+    );
 
-  const selectedInspectTab = searchParams.get('inspect');
-  const showInspectTab = typeof selectedInspectTab === 'string';
+    const catalogApi = useApi(catalogApiRef);
+    const { value: ancestorEntity } = useAsync(async () => {
+      if (parentEntity) {
+        return findParentRelation(
+          (await catalogApi.getEntityByRef(parentEntity?.targetRef))?.relations,
+          parentEntityRelations,
+        );
+      }
+      return null;
+    }, [parentEntity]);
 
-  return (
-    <Page themeId={entity?.spec?.type?.toString() ?? 'home'}>
-      <Header
-        title={<EntityLayoutTitle title={headerTitle} entity={entity!} />}
-        pageTitleOverride={headerTitle}
-        type={headerType}
-        subtitle={
-          parentEntity && (
-            <Breadcrumbs separator=">" className={classes.breadcrumbs}>
-              {ancestorEntity && (
+    // Make sure to close the dialog if the user clicks links in it that navigate
+    // to another entity.
+    useEffect(() => {
+      setConfirmationDialogOpen(false);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.pathname]);
+
+    const selectedInspectTab = searchParams.get('inspect');
+    const showInspectTab = typeof selectedInspectTab === 'string';
+
+    return (
+      <Page themeId={entity?.spec?.type?.toString() ?? 'home'}>
+        <Header
+          title={<EntityLayoutTitle title={headerTitle} entity={entity!} />}
+          pageTitleOverride={headerTitle}
+          type={headerType}
+          subtitle={
+            parentEntity && (
+              <Breadcrumbs separator=">" className={classes.breadcrumbs}>
+                {ancestorEntity && (
+                  <EntityRefLink
+                    entityRef={ancestorEntity.targetRef}
+                    disableTooltip
+                  />
+                )}
                 <EntityRefLink
-                  entityRef={ancestorEntity.targetRef}
+                  entityRef={parentEntity.targetRef}
                   disableTooltip
                 />
-              )}
-              <EntityRefLink
-                entityRef={parentEntity.targetRef}
-                disableTooltip
+                {name}
+              </Breadcrumbs>
+            )
+          }
+        >
+          {entity && (
+            <>
+              <EntityLabels entity={entity} />
+              <EntityContextMenu
+                UNSTABLE_extraContextMenuItems={UNSTABLE_extraContextMenuItems}
+                UNSTABLE_contextMenuOptions={UNSTABLE_contextMenuOptions}
+                onUnregisterEntity={() => setConfirmationDialogOpen(true)}
+                onInspectEntity={() => {
+                  setSearchParams(prev => {
+                    const newParams = new URLSearchParams(prev);
+                    newParams.set('inspect', '');
+                    return newParams;
+                  });
+                }}
               />
-              {name}
-            </Breadcrumbs>
-          )
-        }
-      >
-        {entity && (
-          <>
-            <EntityLabels entity={entity} />
-            <EntityContextMenu
-              UNSTABLE_extraContextMenuItems={UNSTABLE_extraContextMenuItems}
-              UNSTABLE_contextMenuOptions={UNSTABLE_contextMenuOptions}
-              onUnregisterEntity={() => setConfirmationDialogOpen(true)}
-              onInspectEntity={() => {
-                setSearchParams(prev => {
-                  const newParams = new URLSearchParams(prev);
-                  newParams.set('inspect', '');
-                  return newParams;
-                });
-              }}
-            />
-          </>
-        )}
-      </Header>
-
-      {loading && <Progress />}
-
-      {entity && <RoutedTabs routes={routes} />}
-
-      {error && (
-        <Content>
-          <Alert severity="error">{error.toString()}</Alert>
-        </Content>
-      )}
-
-      {!loading && !error && !entity && (
-        <Content>
-          {NotFoundComponent ? (
-            NotFoundComponent
-          ) : (
-            <WarningPanel title={t('entityLabels.warningPanelTitle')}>
-              {t('entityPage.notFoundMessage', {
-                kind,
-                link: (
-                  <Link to="https://backstage.io/docs/features/software-catalog/references">
-                    {t('entityPage.notFoundLinkText')}
-                  </Link>
-                ),
-              })}
-            </WarningPanel>
+            </>
           )}
-        </Content>
-      )}
+        </Header>
 
-      {showInspectTab && (
-        <InspectEntityDialog
+        {loading && <Progress />}
+
+        {entity && <RoutedTabs routes={routes} />}
+
+        {error && (
+          <Content>
+            <Alert severity="error">{error.toString()}</Alert>
+          </Content>
+        )}
+
+        {!loading && !error && !entity && (
+          <Content>
+            {NotFoundComponent ? (
+              NotFoundComponent
+            ) : (
+              <WarningPanel title={t('entityLabels.warningPanelTitle')}>
+                {t('entityPage.notFoundMessage', {
+                  kind,
+                  link: (
+                    <Link to="https://backstage.io/docs/features/software-catalog/references">
+                      {t('entityPage.notFoundLinkText')}
+                    </Link>
+                  ),
+                })}
+              </WarningPanel>
+            )}
+          </Content>
+        )}
+
+        {showInspectTab && (
+          <InspectEntityDialog
+            entity={entity!}
+            initialTab={
+              (selectedInspectTab as ComponentProps<
+                typeof InspectEntityDialog
+              >['initialTab']) || undefined
+            }
+            onSelect={newTab =>
+              setSearchParams(prev => {
+                const newParams = new URLSearchParams(prev);
+                newParams.set('inspect', newTab);
+                return newParams;
+              })
+            }
+            open
+            onClose={() =>
+              setSearchParams(prev => {
+                const newParams = new URLSearchParams(prev);
+                newParams.delete('inspect');
+                return newParams;
+              })
+            }
+          />
+        )}
+
+        <UnregisterEntityDialog
+          open={confirmationDialogOpen}
           entity={entity!}
-          initialTab={
-            (selectedInspectTab as ComponentProps<
-              typeof InspectEntityDialog
-            >['initialTab']) || undefined
-          }
-          onSelect={newTab =>
-            setSearchParams(prev => {
-              const newParams = new URLSearchParams(prev);
-              newParams.set('inspect', newTab);
-              return newParams;
-            })
-          }
-          open
-          onClose={() =>
-            setSearchParams(prev => {
-              const newParams = new URLSearchParams(prev);
-              newParams.delete('inspect');
-              return newParams;
-            })
-          }
+          onConfirm={cleanUpAfterRemoval}
+          onClose={() => setConfirmationDialogOpen(false)}
         />
-      )}
-
-      <UnregisterEntityDialog
-        open={confirmationDialogOpen}
-        entity={entity!}
-        onConfirm={cleanUpAfterRemoval}
-        onClose={() => setConfirmationDialogOpen(false)}
-      />
-    </Page>
-  );
-};
-
-EntityLayout.Route = Route;
+      </Page>
+    );
+  },
+  {
+    Route: Route,
+  },
+);
