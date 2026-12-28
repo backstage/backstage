@@ -19,4 +19,4 @@ backend:
         enableOfflineQueue: false
 ```
 
-Cluster `rootNodes` entries now also accept connection URLs in addition to iovalkey connection option objects.
+Cluster `rootNodes` entries now also accept connection URLs in addition to iovalkey connection option objects. Credentials in a node entry only apply to that node — nodes discovered through `CLUSTER SLOTS` only receive the options under `defaults` — so put `username` and `password` under `defaults` unless every node of the cluster is listed.

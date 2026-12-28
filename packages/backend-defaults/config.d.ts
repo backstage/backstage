@@ -980,6 +980,10 @@ export interface Config {
                * (`redis://user:pass@host:port`) or an object of iovalkey
                * connection options (such as `host` and `port`). Passed to the
                * iovalkey `Cluster` client used by the `@keyv/valkey` store.
+               * Credentials in a node entry only apply to that node; nodes
+               * discovered through `CLUSTER SLOTS` only receive the options
+               * in `defaults`. Unless every node of the cluster is listed,
+               * put `username` and `password` under `defaults`.
                *
                * @visibility secret
                */
@@ -1019,9 +1023,12 @@ export interface Config {
                * yet ready are rejected immediately instead of being queued.
                * Useful when cache callers prefer fast failures (or their own
                * timeouts) over stalled requests during cluster startup and
-               * reconnection. This applies to the cluster client's own queue
-               * only; the underlying node connections always keep an offline
-               * queue.
+               * reconnection. Note that with `minimizeConnections` enabled
+               * the client only starts connecting when the first command is
+               * issued, so that first command is always rejected when this
+               * option is `false`. This applies to the cluster client's own
+               * queue only; the underlying node connections always keep an
+               * offline queue.
                */
               enableOfflineQueue?: boolean;
             };
