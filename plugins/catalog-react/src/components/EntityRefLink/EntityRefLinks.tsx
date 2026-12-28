@@ -21,6 +21,8 @@ import {
 import { Fragment, useState } from 'react';
 import { EntityRefLink } from './EntityRefLink';
 import { LinkProps } from '@backstage/core-components';
+import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import { catalogReactTranslationRef } from '../../translation';
 
 /**
  * Props for {@link EntityRefLink}.
@@ -54,6 +56,7 @@ export function EntityRefLinks<
 >(props: EntityRefLinksProps<TRef>) {
   const { entityRefs, hideIcons, max, ...linkProps } = props;
   const [expanded, setExpanded] = useState(false);
+  const { t } = useTranslationRef(catalogReactTranslationRef);
 
   const collapsible = max !== undefined && entityRefs.length > max;
   const visibleRefs =
@@ -89,7 +92,9 @@ export function EntityRefLinks<
               textDecoration: 'underline',
             }}
           >
-            {expanded ? 'show less' : `+${hiddenCount} more`}
+            {expanded
+              ? t('entityRefLinks.showLess')
+              : t('entityRefLinks.showMore', { hiddenCount })}
           </button>
         </>
       )}

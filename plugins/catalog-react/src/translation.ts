@@ -59,6 +59,10 @@ export const catalogReactTranslationRef = createTranslationRef({
       errorMessage: 'Failed to load entity types',
       optionAllTitle: 'all',
     },
+    entityRefLinks: {
+      showLess: 'show less',
+      showMore: '+{{hiddenCount}} more',
+    },
     favoriteEntity: {
       addToFavorites: 'Add to favorites',
       removeFromFavorites: 'Remove from favorites',
