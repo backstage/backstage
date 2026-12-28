@@ -61,7 +61,7 @@
     "@backstage/plugin-catalog-node": "workspace:^",
     "@backstage/plugin-events-node": "workspace:^",
     "lodash": "^4.17.21",
-    "minimatch": "^10.2.1"
+    "minimatch": "^11.0.1"
   },
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
