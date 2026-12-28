@@ -10747,9 +10747,9 @@ __metadata:
   linkType: hard
 
 "node-forge@npm:^1":
-  version: 1.4.4
-  resolution: "node-forge@npm:1.4.4"
-  checksum: 10/e5f7c47e846286dce1394471713e5c8c5dca06ba29ba2ea3d4de2c7f51871ca93244a6bd3719461c6c067664a43c38867c978d537a0ed4bb1f406ac05172eff2
+  version: 1.5.0
+  resolution: "node-forge@npm:1.5.0"
+  checksum: 10/449eeccb05b057bdbda1a2cc11220e0c8df6bde447985b4f14af482b52a89809411b38b0a225fdcf9f94235d8e624212b9f0fb5687dab4d9878f8cf879f06e6d
   languageName: node
   linkType: hard
 
