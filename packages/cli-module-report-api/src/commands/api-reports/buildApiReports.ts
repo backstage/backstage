@@ -79,7 +79,7 @@ export async function buildApiReports(paths: string[] = [], opts: Options) {
       runCliExtraction({
         packageDirs: cliPackageDirs,
         // Leave room for the compiler and PostgreSQL on larger machines.
-        maxConcurrency: tsPackageDirs.length || runSql ? 6 : undefined,
+        maxConcurrency: tsPackageDirs.length || runSql ? 4 : undefined,
         isLocalBuild: !isCiBuild,
       }),
     );

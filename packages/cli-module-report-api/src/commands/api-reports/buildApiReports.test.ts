@@ -178,7 +178,7 @@ describe('buildApiReports', () => {
       isLocalBuild: true,
     });
     expect(runCliExtraction).toHaveBeenCalledWith({
-      maxConcurrency: 6,
+      maxConcurrency: 4,
       packageDirs: [
         normalize('packages/package-a'),
         normalize('packages/package-b'),
@@ -207,7 +207,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
-        maxConcurrency: 6,
+        maxConcurrency: 4,
         packageDirs: [normalize('packages/package-a')],
         isLocalBuild: true,
       });
@@ -232,7 +232,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
-        maxConcurrency: 6,
+        maxConcurrency: 4,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('packages/package-b'),
@@ -260,7 +260,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
-        maxConcurrency: 6,
+        maxConcurrency: 4,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('packages/package-b'),
@@ -291,7 +291,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
-        maxConcurrency: 6,
+        maxConcurrency: 4,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('packages/package-b'),
@@ -325,7 +325,7 @@ describe('buildApiReports', () => {
         isLocalBuild: true,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
-        maxConcurrency: 6,
+        maxConcurrency: 4,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('plugins/plugin-a'),
@@ -436,7 +436,7 @@ describe('buildApiReports', () => {
         isLocalBuild: false,
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
-        maxConcurrency: 6,
+        maxConcurrency: 4,
         packageDirs: [
           normalize('packages/package-a'),
           normalize('packages/package-b'),
