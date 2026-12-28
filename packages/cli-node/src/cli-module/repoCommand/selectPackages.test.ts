@@ -19,6 +19,7 @@ import { getEnvironmentConcurrency } from '../../concurrency/concurrency';
 import { PackageGraph } from '../../monorepo';
 import {
   formatForwardArgs,
+  inspectPackageCommandScript,
   parseRepoArgs,
   parseScriptArgs,
 } from './parseRepoArgs';
@@ -295,6 +296,51 @@ describe('repo command helpers', () => {
     ).toBe('nested');
     expect(
       findPackageOwner(path.resolve('/repo/packages/abc/x'), matchers),
+    ).toBeUndefined();
+  });
+});
+
+describe('inspectPackageCommandScript', () => {
+  const command = ['package', 'lint'];
+
+  it('reports nothing for the bare command and argument-free wrappers', () => {
+    expect(
+      inspectPackageCommandScript('backstage-cli package lint', command),
+    ).toEqual({ args: [], env: {} });
+    expect(
+      inspectPackageCommandScript('yarn backstage-cli package lint', command),
+    ).toEqual({ args: [], env: {} });
+    expect(
+      inspectPackageCommandScript(
+        'cross-env backstage-cli package lint',
+        command,
+      ),
+    ).toEqual({ args: [], env: {} });
+    expect(inspectPackageCommandScript(undefined, command)).toBeUndefined();
+  });
+
+  it('reports env assignments, extra arguments, and other commands', () => {
+    expect(
+      inspectPackageCommandScript(
+        'cross-env CI=true backstage-cli package lint',
+        command,
+      ),
+    ).toEqual({ args: [], env: { CI: 'true' } });
+    expect(
+      inspectPackageCommandScript(
+        'NODE_OPTIONS=--foo backstage-cli package lint',
+        command,
+      ),
+    ).toEqual({ args: [], env: { NODE_OPTIONS: '--foo' } });
+    expect(
+      inspectPackageCommandScript(
+        'backstage-cli package lint --max-warnings 5',
+        command,
+      ),
+    ).toEqual({ args: ['--max-warnings', '5'], env: {} });
+    expect(inspectPackageCommandScript('eslint .', command)).toBeUndefined();
+    expect(
+      inspectPackageCommandScript('backstage-cli package test', command),
     ).toBeUndefined();
   });
 });

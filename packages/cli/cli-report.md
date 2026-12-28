@@ -805,16 +805,13 @@ Options:
 ### `backstage-cli repo lint`
 
 ```
-Usage: backstage-cli repo lint [flags...]
+Usage: backstage-cli repo lint [options]
 
 Options:
   --fix
-  --format <string>
-  --max-warnings <string>
-  --output-file <string>
-  --since <string>
-  --success-cache
-  --success-cache-dir <string>
+  --fix-dangerously
+  --fix-suggestions
+  --max-warnings <number>
   -h, --help
 ```
 

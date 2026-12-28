@@ -5,7 +5,7 @@
 ```ts
 import { CliModule } from '@backstage/cli-node';
 
-// @public (undocumented)
+// @public
 const _default: CliModule;
 export default _default;
 

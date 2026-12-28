@@ -59,6 +59,9 @@ function runDispatcher(
     exitCode?: number;
     exitCodes?: number[];
     fix?: boolean;
+    nested?: boolean;
+    typeAware?: boolean;
+    typeCheck?: boolean;
     maxWarnings?: number;
     stderr?: string;
     launcher?: string | null;
@@ -74,7 +77,6 @@ function runDispatcher(
       BACKSTAGE_TEST_ROOT: rootDir,
       OXLINT_ABORT_ARG: options.abortArg ?? '',
       OXLINT_BIN: options.launcher ?? workspace.launcher,
-
       OXLINT_EXIT_CODE_BY: (
         options.targets ?? [
           { configDir: workspace.dir, directories: [workspace.dir] },
@@ -89,12 +91,15 @@ function runDispatcher(
       OXLINT_LATE_ARG: options.lateArg ?? '',
       OXLINT_MAX_WARNINGS:
         options.maxWarnings === undefined ? '' : String(options.maxWarnings),
+      OXLINT_NESTED: String(options.nested ?? false),
       OXLINT_STDERR: options.stderr ?? '',
       OXLINT_TARGETS: JSON.stringify(
         options.targets ?? [
           { configDir: workspace.dir, directories: [workspace.dir] },
         ],
       ),
+      OXLINT_TYPE_AWARE: String(options.typeAware ?? false),
+      OXLINT_TYPE_CHECK: String(options.typeCheck ?? false),
     },
     maxBuffer: 16 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -125,6 +130,32 @@ describe('Oxlint through runCli subprocess', () => {
       expect(result.stdout).toContain('--fix');
       expect(result.stdout).toContain('--max-warnings');
       expect(result.stdout).toContain('3');
+      expect(result.stdout).toContain(target);
+    } finally {
+      rmSync(workspace.dir, { force: true, recursive: true });
+      rmSync(target, { force: true, recursive: true });
+    }
+  });
+
+  it('runs without -c and with the type-aware flags in nested mode', () => {
+    const workspace = createWorkspace();
+    const target = mkdtempSync(join(tmpdir(), 'oxlint-target-'));
+    try {
+      // The workspace root has an oxlint.config.mts that discovery would
+      // find; a nested run must not pass it via -c, which would disable
+      // Oxlint's nested discovery entirely
+      const result = runDispatcher(workspace, {
+        nested: true,
+        targets: [{ configDir: workspace.dir, directories: [target] }],
+        typeAware: true,
+        typeCheck: true,
+      });
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).not.toContain('"-c"');
+      expect(result.stdout).not.toContain('oxlint.config.mts');
+      expect(result.stdout).toContain('--type-aware');
+      expect(result.stdout).toContain('--type-check');
       expect(result.stdout).toContain(target);
     } finally {
       rmSync(workspace.dir, { force: true, recursive: true });

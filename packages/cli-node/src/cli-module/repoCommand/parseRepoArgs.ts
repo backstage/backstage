@@ -170,6 +170,32 @@ export function formatForwardArgs(
   return result;
 }
 
+/**
+ * Inspects a package script against the package command that it should
+ * run, with the same parser that `repo run` dispatch uses, so every surface
+ * agrees on what a plain script is.
+ *
+ * Command wrappers such as `yarn` and `cross-env` are allowed in front of
+ * the command. Returns `undefined` when the script does not run the command
+ * at all, `'unparseable'` when its arguments cannot be determined, and
+ * otherwise the arguments and environment assignments that the script adds.
+ * A script runs the command plainly when both are empty.
+ *
+ * @public
+ */
+export function inspectPackageCommandScript(
+  script: string | undefined,
+  packageCommand: string[],
+): { args: string[]; env: Record<string, string> } | 'unparseable' | undefined {
+  let parsed;
+  try {
+    parsed = parseScriptArgs(script, packageCommand);
+  } catch {
+    return 'unparseable';
+  }
+  return parsed;
+}
+
 export function parseRepoArgs(
   allArgs: string[],
   name: string,

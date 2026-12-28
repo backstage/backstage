@@ -43,7 +43,11 @@ export type RunTargetOptions = CliRepoRunOptions & {
   packageCommand: string[];
 };
 
-/** @internal */
+/**
+ * The flags of a `repo` command run, as parsed from its command line.
+ *
+ * @public
+ */
 export interface RepoCommandFlags {
   since?: string;
   /** Package names, globs or directories, from --package and positional arguments */

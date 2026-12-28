@@ -58,7 +58,9 @@ export type OxlintRuleSetting =
  * @public
  */
 export interface OxlintPluginReference {
+  /** The name that rules of the plugin are prefixed with */
   name: string;
+  /** A resolvable module path that Oxlint loads the plugin from */
   specifier: string;
 }
 /**
@@ -66,9 +68,13 @@ export interface OxlintPluginReference {
  * @public
  */
 export interface OxlintOverride {
+  /** The glob patterns of files that the override applies to */
   files?: string[];
+  /** Plugins that only the overridden files enable */
   plugins?: (string | OxlintPluginReference)[];
+  /** Rule settings that only the overridden files use */
   rules?: Record<string, OxlintRuleSetting>;
+  /** Native Oxlint configuration keys that the override passes through */
   [key: string]: unknown;
 }
 
