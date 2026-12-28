@@ -33,6 +33,13 @@
       matchPackageNames: ['/^@opentelemetry\\//'],
       separateMajorMinor: false,
     },
+    // Compiled agentic workflows pin the action versions of the gh-aw compiler
+    // that generated them, so update them by recompiling, see doc-updater.md
+    {
+      matchManagers: ['github-actions'],
+      matchFileNames: ['.github/workflows/*.lock.yml'],
+      enabled: false,
+    },
     // We update yarn packages manually as it's gzip'd and we don't want to pollute the repository too much.
     {
       matchSourceUrls: ['https://github.com/yarnpkg/berry'],
