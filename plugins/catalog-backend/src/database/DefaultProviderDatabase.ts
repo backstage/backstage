@@ -26,7 +26,10 @@ import { deleteWithEagerPruningOfChildren } from './operations/provider/deleteWi
 import { refreshByRefreshKeys } from './operations/provider/refreshByRefreshKeys';
 import { checkLocationKeyConflict } from './operations/refreshState/checkLocationKeyConflict';
 import { insertUnprocessedEntity } from './operations/refreshState/insertUnprocessedEntity';
-import { updateUnprocessedEntity } from './operations/refreshState/updateUnprocessedEntity';
+import {
+  moveOwnedEntities,
+  updateUnprocessedEntity,
+} from './operations/refreshState/updateUnprocessedEntity';
 import { DbRefreshStateReferencesRow, DbRefreshStateRow } from './tables';
 import {
   PrepareUnprocessedEntitiesOptions,
@@ -182,8 +185,14 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       );
       return;
     }
-    const { toAdd, toUpsert, toRemove, keyChanges, acceptedKeys } =
-      await this.createDelta(tx, options);
+    const {
+      toAdd,
+      toUpsert,
+      toRemove,
+      keyChanges,
+      acceptedKeys,
+      unchangedAfterMove,
+    } = await this.createDelta(tx, options);
 
     if (toRemove.length) {
       const removedCount = await deleteWithEagerPruningOfChildren({
@@ -252,22 +261,33 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     }
 
     if (toUpsert.length) {
-      const moved = keyChanges?.size
-        ? await this.moveOwnedEntities(
-            tx,
-            options.sourceKey,
-            toUpsert,
-            keyChanges,
-            acceptedKeys,
-          )
-        : undefined;
+      const moves = new Map<string, PreparedDeferredEntity>();
+      if (keyChanges?.size) {
+        // Only the first pending copy may move a ref. Later copies still
+        // go through the accepted-key checks below.
+        for (const item of toUpsert) {
+          const { entityRef } = item;
+          if (
+            keyChanges.has(entityRef) &&
+            !acceptedKeys?.has(entityRef) &&
+            !moves.has(entityRef)
+          ) {
+            moves.set(entityRef, item);
+          }
+        }
+      }
+      const moved = await moveOwnedEntities(
+        tx,
+        { sourceKey: options.sourceKey },
+        moves,
+      );
       for (const item of toUpsert) {
         const {
           deferred: { entity, locationKey },
           entityRef,
           hash,
         } = item;
-        if (moved?.has(item)) {
+        if (moved.has(item)) {
           keyChanges?.delete(entityRef);
           acceptedKeys?.set(entityRef, locationKey ?? null);
           continue;
@@ -290,7 +310,6 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             entityRef,
             hash,
             locationKey,
-            source: changingKey ? { sourceKey: options.sourceKey } : undefined,
           });
           if (!ok) {
             ok = await insertUnprocessedEntity({
@@ -315,11 +334,26 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             });
             acceptedKeys?.set(entityRef, locationKey ?? null);
           } else {
-            // A conflicting duplicate in a delta must not unlink the accepted copy.
-            if (options.type === 'full') {
+            // A rejected move relinquishes only this provider's reference.
+            // Never unlink a copy already accepted in the same delta.
+            if (
+              options.type === 'full' ||
+              (changingKey &&
+                acceptedKey === undefined &&
+                !unchangedAfterMove?.has(entityRef))
+            ) {
               await tx<DbRefreshStateReferencesRow>('refresh_state_references')
                 .where('target_entity_ref', entityRef)
                 .andWhere({ source_key: options.sourceKey })
+                .modify(qb => {
+                  // MySQL's default collation can match a different provider.
+                  if (tx.client.config.client.includes('mysql')) {
+                    qb.whereRaw(
+                      'CAST(source_key AS BINARY) = CAST(? AS BINARY)',
+                      [options.sourceKey],
+                    );
+                  }
+                })
                 .delete();
             }
 
@@ -345,82 +379,6 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         }
       }
     }
-  }
-
-  private async moveOwnedEntities(
-    tx: Knex,
-    sourceKey: string,
-    toUpsert: PreparedDeferredEntity[],
-    keyChanges: ReadonlySet<string>,
-    acceptedKeys?: ReadonlyMap<string, string | null>,
-  ) {
-    // Only the first pending copy can move a ref. Later copies still go
-    // through the same accepted-key checks as individual writes.
-    const moves = new Map<string, PreparedDeferredEntity>();
-    for (const item of toUpsert) {
-      const { entityRef } = item;
-      if (
-        keyChanges.has(entityRef) &&
-        !acceptedKeys?.has(entityRef) &&
-        !moves.has(entityRef)
-      ) {
-        moves.set(entityRef, item);
-      }
-    }
-
-    const moved = new Set<PreparedDeferredEntity>();
-    for (const refs of lodash.chunk([...moves.keys()], 1_000)) {
-      // Match pruning's lock order. A concurrent writer may replace the
-      // reference while we wait, so read ownership in a fresh statement.
-      const candidates = await tx<DbRefreshStateRow>('refresh_state')
-        .select('entity_id', 'entity_ref')
-        .where(whereInArray('entity_ref', refs))
-        .orderBy('entity_id')
-        .forUpdate();
-      const references = await tx<DbRefreshStateReferencesRow>(
-        'refresh_state_references',
-      )
-        .select('target_entity_ref', 'source_key')
-        .where(whereInArray('target_entity_ref', refs))
-        .forUpdate();
-      const owners = lodash.groupBy(references, 'target_entity_ref');
-      const rows = [];
-      for (const candidate of candidates) {
-        const ref = candidate.entity_ref;
-        const edges = owners[ref];
-        const item = moves.get(ref);
-        // Shared or foreign references need the ordinary conflict handling.
-        if (!item || edges?.length !== 1 || edges[0].source_key !== sourceKey) {
-          continue;
-        }
-        rows.push({
-          entity_id: candidate.entity_id,
-          entity_ref: ref,
-          unprocessed_entity: JSON.stringify(item.deferred.entity),
-          unprocessed_hash: item.hash,
-          location_key: item.deferred.locationKey ?? null,
-          errors: '',
-          next_update_at: tx.fn.now(),
-          last_discovery_at: tx.fn.now(),
-        });
-        moved.add(item);
-      }
-      // Both unique keys identify the same locked row, including on MySQL
-      // which ignores the conflict target. Preserve its processing state.
-      for (const chunk of lodash.chunk(rows, BATCH_SIZE)) {
-        await tx('refresh_state')
-          .insert(chunk)
-          .onConflict('entity_ref')
-          .merge([
-            'unprocessed_entity',
-            'unprocessed_hash',
-            'location_key',
-            'next_update_at',
-            'last_discovery_at',
-          ]);
-      }
-    }
-    return moved;
   }
 
   async listReferenceSourceKeys(txOpaque: Transaction): Promise<string[]> {
@@ -454,12 +412,14 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     toRemove: string[];
     keyChanges?: Set<string>;
     acceptedKeys?: Map<string, string | null>;
+    unchangedAfterMove?: Set<string>;
   }> {
     if (options.type === 'delta') {
       const toAdd = new Array<PreparedDeferredEntity>();
       const toUpsert = new Array<PreparedDeferredEntity>();
       const removed = new Set(options.removed.map(e => e.entityRef));
       const keyChanges = new Set<string>();
+      const unchangedAfterMove = new Set<string>();
       const prepared =
         options.preparedItems ?? (await prepareDeferredEntities(options.added));
       // A null key represents an accepted keyless copy, distinct from an unseen ref.
@@ -499,8 +459,11 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             toUpsert.push(item);
           } else if (hash !== oldState.unprocessed_hash) {
             toUpsert.push(item);
-          } else if (!keyChanges.has(entityRef)) {
-            // Remember no-ops too, unless an earlier copy already requested a move.
+          } else if (keyChanges.has(entityRef)) {
+            // Don't preempt the earlier move, but retain the current reference
+            // if that move is rejected and the provider still emits this copy.
+            unchangedAfterMove.add(entityRef);
+          } else {
             acceptedKeys?.set(entityRef, deferred.locationKey ?? null);
           }
         }
@@ -512,6 +475,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         toRemove: [...removed],
         keyChanges,
         acceptedKeys,
+        unchangedAfterMove,
       };
     }
 

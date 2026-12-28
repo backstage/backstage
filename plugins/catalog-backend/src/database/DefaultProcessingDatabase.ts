@@ -31,6 +31,7 @@ import {
   GetProcessableEntitiesResult,
   ListParentsOptions,
   ListParentsResult,
+  PreparedDeferredEntity,
   ProcessingDatabase,
   RefreshStateItem,
   Transaction,
@@ -40,7 +41,10 @@ import {
 } from './types';
 import { checkLocationKeyConflict } from './operations/refreshState/checkLocationKeyConflict';
 import { insertUnprocessedEntity } from './operations/refreshState/insertUnprocessedEntity';
-import { updateUnprocessedEntity } from './operations/refreshState/updateUnprocessedEntity';
+import {
+  moveOwnedEntities,
+  updateUnprocessedEntity,
+} from './operations/refreshState/updateUnprocessedEntity';
 import { generateStableHash, generateTargetKey, whereInArray } from './util';
 import {
   syncRelations,
@@ -329,9 +333,10 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
     const targetRefs: string[] = [];
 
-    // Upsert all of the unprocessed entities into the refresh_state table, by
-    // their entity ref.
-    for (const { entity, locationKey } of options.entities) {
+    // Keep ownership reads off the common path where keys already match.
+    const pending = new Map<string, PreparedDeferredEntity>();
+    for (const deferred of options.entities) {
+      const { entity, locationKey } = deferred;
       const entityRef = stringifyEntityRef(entity);
       const hash = generateStableHash(entity);
 
@@ -339,18 +344,35 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         tx,
         entity,
         entityRef,
-        source: { sourceEntityRef: options.sourceEntityRef },
         hash,
         locationKey,
       });
       if (updated) {
         targetRefs.push(entityRef);
+      } else {
+        pending.set(entityRef, { deferred, entityRef, hash });
+      }
+    }
+
+    const moved = await moveOwnedEntities(
+      tx,
+      { sourceEntityRef: options.sourceEntityRef },
+      pending,
+    );
+    for (const item of pending.values()) {
+      const {
+        deferred: { entity, locationKey },
+        entityRef,
+        hash,
+      } = item;
+      if (moved.has(item)) {
+        targetRefs.push(entityRef);
         continue;
       }
-
       const inserted = await insertUnprocessedEntity({
         tx,
         entity,
+        entityRef,
         hash,
         locationKey,
         logger: this.options.logger,

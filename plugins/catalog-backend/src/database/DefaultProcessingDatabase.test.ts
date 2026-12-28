@@ -914,6 +914,74 @@ describe.each(databases.eachSupportedId())(
         });
       });
 
+      const otherSource = { source_entity_ref: 'location:default/other' };
+      const provider = { source_key: 'provider' };
+      const sameSource = { source_entity_ref: 'location:default/fakelocation' };
+      it.each([
+        { source: otherSource, locationKey: 'new', expectedKey: 'old' },
+        { source: otherSource, locationKey: undefined, expectedKey: 'old' },
+        { source: provider, locationKey: 'new', expectedKey: 'old' },
+        { source: provider, locationKey: undefined, expectedKey: 'old' },
+        { source: sameSource, locationKey: 'new', expectedKey: 'new' },
+      ])(
+        'stores $expectedKey when emitting $locationKey with a second edge from $source',
+        async ({ source, locationKey, expectedKey }) => {
+          const { knex, db } = await createDatabase();
+          const parentRef = stringifyEntityRef(processedEntity);
+          const childRef = 'component:default/child';
+          const parent = {
+            entity_id: id,
+            entity_ref: parentRef,
+            unprocessed_entity: '{}',
+            errors: '[]',
+            next_update_at: '2021-04-01 13:37:00',
+            last_discovery_at: '2021-04-01 13:37:00',
+          };
+          await insertRefreshStateRow(knex, parent);
+          await insertRefreshStateRow(knex, {
+            ...parent,
+            entity_id: uuid(),
+            entity_ref: otherSource.source_entity_ref,
+          });
+
+          const emit = (key: string | undefined, type: string) => {
+            const entity = {
+              apiVersion: '1',
+              kind: 'Component',
+              metadata: { name: 'child' },
+              spec: { type },
+            };
+            return db.transaction(tx =>
+              db.updateProcessedEntity(tx, {
+                id,
+                processedEntity,
+                resultHash: '',
+                relations: [],
+                refreshKeys: [],
+                deferredEntities: [{ entity, locationKey: key }],
+              }),
+            );
+          };
+
+          await emit('old', 'old');
+          const secondRef = { ...source, target_entity_ref: childRef };
+          await insertRefRow(knex, secondRef);
+          await emit(locationKey, 'new');
+
+          const child = await knex<DbRefreshStateRow>('refresh_state')
+            .where({ entity_ref: childRef })
+            .first();
+          expect(child?.location_key).toBe(expectedKey);
+          const entity = JSON.parse(child!.unprocessed_entity) as Entity;
+          expect(entity.spec?.type).toBe(expectedKey);
+          await expect(
+            knex<DbRefreshStateReferencesRow>('refresh_state_references')
+              .where({ target_entity_ref: childRef })
+              .select(),
+          ).resolves.toEqual([expect.objectContaining(secondRef)]);
+        },
+      );
+
       it('stores the refresh keys for the entity where key length is 255 chars or less', async () => {
         const mockLogger = {
           debug: jest.fn(),

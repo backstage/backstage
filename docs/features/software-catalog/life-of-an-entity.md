@@ -271,6 +271,12 @@ either, it becomes _orphaned_. The end result is as follows:
 - The catalog page in Backstage for the child entity detects the new annotation
   and informs users about the orphan status.
 
+Orphaning does not clear an entity's location key. A new parent can reclaim
+an orphan with a location key only by emitting it with the same key. For
+example, if a registered location moves and a nested location now emits the
+child with a different key, `orphanStrategy: keep` preserves the original
+entity as an orphan rather than accepting the conflicting definition.
+
 Orphaning can occur in several different scenarios.
 
 - If a catalog-info YAML file is moved from one place to another in the version

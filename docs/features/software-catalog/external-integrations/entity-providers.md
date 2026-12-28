@@ -310,13 +310,19 @@ identifies the provider and its instance properties.
 
 A conflict happens when two entity definitions share the same entity
 reference (kind, namespace, and name). In a delta mutation, a provider can
-change or clear the location key of an entity it already owns. Include the
+change or clear the location key of an entity it exclusively owns. Include the
 entity in `added` with the same reference and omit it from `removed`. The
 catalog keeps the existing entity available while it processes the update.
 
-A parent entity can also change the location key of a child it still owns.
-For example, if a registered location points to a new target and emits the
-same child reference, the child keeps its `metadata.uid`.
+A parent entity can also change or clear the location key of a child it
+exclusively owns. For example, if a registered location is the only source
+of a child and emits the same child reference after moving to a new target,
+the child keeps its `metadata.uid`.
+
+Exclusive ownership means that the catalog has at least one incoming reference
+and all such references come from that provider or parent. A different provider
+or parent may still emit the entity with the **same** location key. Becoming
+[orphaned](../life-of-an-entity.md#orphaning) does not clear the key.
 
 Otherwise, the following rules apply:
 

@@ -214,6 +214,7 @@ class TestHarness {
     db: Knex;
     permissions?: PermissionEvaluator;
     additionalProviders?: EntityProvider[];
+    orphanStrategy?: 'keep' | 'delete';
     readLocation?(location: LocationSpec): Promise<boolean>;
     processEntity?(
       entity: Entity,
@@ -291,7 +292,9 @@ class TestHarness {
     );
 
     const engine = new DefaultCatalogProcessingEngine({
-      config: new ConfigReader({}),
+      config: new ConfigReader({
+        catalog: { orphanStrategy: options.orphanStrategy },
+      }),
       logger,
       processingDatabase,
       knex: options.db,
@@ -892,9 +895,8 @@ describe('Catalog Backend Integration', () => {
     });
   });
 
-  it('updateLocation preserves Location and child UIDs and publishes changes only after processing and stitching', async () => {
-    const db = await databases.init('SQLITE_3');
-    const store = new DefaultLocationStore(
+  function createLocationStore(db: Knex) {
+    return new DefaultLocationStore(
       db,
       {
         subscribe: jest.fn(),
@@ -903,6 +905,91 @@ describe('Catalog Backend Integration', () => {
       },
       { refresh: false, unregister: false, move: false },
     );
+  }
+
+  it('only lets a new parent reclaim a retained keyed orphan with the matching key', async () => {
+    const db = await databases.init('SQLITE_3');
+    const store = createLocationStore(db);
+    const original = { type: 'url', target: 'https://example.com/old.yaml' };
+    const moved = { type: 'url', target: 'https://example.com/new.yaml' };
+    const nested = { type: 'url', target: 'https://example.com/nested.yaml' };
+    const childRef = 'component:default/child';
+    const originalKey = `url:${original.target}`;
+    let nestedKey = `url:${nested.target}`;
+    let nestedRef: string | undefined;
+    const harness = await TestHarness.create({
+      db,
+      orphanStrategy: 'keep',
+      additionalProviders: [store],
+      readLocation: async location => location.type === 'url',
+      async processEntity(entity, location, emit) {
+        if (entity.kind !== 'Location') {
+          return entity;
+        }
+        if (entity.spec?.target === moved.target) {
+          emit(processingResult.location(nested));
+        } else {
+          const isNested = entity.spec?.target === nested.target;
+          if (isNested) {
+            nestedRef = stringifyEntityRef(entity);
+          }
+          emit(
+            processingResult.entity(
+              isNested ? nested : location,
+              {
+                apiVersion: 'backstage.io/v1alpha1',
+                kind: 'Component',
+                metadata: {
+                  name: 'child',
+                  title: isNested ? 'Replacement' : 'Original',
+                },
+              },
+              { locationKey: isNested ? nestedKey : originalKey },
+            ),
+          );
+        }
+        return entity;
+      },
+    });
+    const parents = () =>
+      db('refresh_state_references')
+        .where({ target_entity_ref: childRef })
+        .pluck('source_entity_ref');
+    const { id, entityRef } = await store.createLocation(original);
+    await expect(harness.process()).resolves.toEqual({});
+    const { uid } = (await harness.getOutputEntities())[childRef].metadata;
+    expect(uid).toEqual(expect.any(String));
+    expect(await parents()).toEqual([entityRef]);
+
+    await store.updateLocation(id, moved);
+    await expect(harness.process()).resolves.toEqual({});
+    expect(nestedRef).toBeDefined();
+    expect(await parents()).toEqual([]);
+    expect((await harness.getRefreshState())[childRef].locationKey).toBe(
+      originalKey,
+    );
+    expect(
+      (await harness.getOutputEntities())[childRef].metadata,
+    ).toMatchObject({
+      uid,
+      title: 'Original',
+      annotations: { 'backstage.io/orphan': 'true' },
+    });
+
+    // Only the key changes; the new parent and its definition stay the same.
+    nestedKey = originalKey;
+    await expect(harness.process()).resolves.toEqual({});
+    expect(await parents()).toEqual([nestedRef]);
+    const reclaimed = (await harness.getOutputEntities())[childRef];
+    expect(reclaimed.metadata).toMatchObject({ uid, title: 'Replacement' });
+    expect(
+      reclaimed.metadata.annotations?.['backstage.io/orphan'],
+    ).toBeUndefined();
+  });
+
+  it('updateLocation preserves Location and child UIDs and publishes changes only after processing and stitching', async () => {
+    const db = await databases.init('SQLITE_3');
+    const store = createLocationStore(db);
     const oldTarget = 'https://example.com/old.yaml';
     const newTarget = 'https://example.com/new.yaml';
     const childRef = 'component:default/child';
