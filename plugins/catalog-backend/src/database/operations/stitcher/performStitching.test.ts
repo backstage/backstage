@@ -23,7 +23,6 @@ import {
   DbRefreshStateRow,
   DbRelationsRow,
   DbSearchRow,
-  DbStitchQueueRow,
 } from '../../tables';
 import { markForStitching } from './markForStitching';
 import { performStitching } from './performStitching';
@@ -576,9 +575,14 @@ describe.each(databases.eachSupportedId())(
         },
       );
 
-      it.each(['update', 'revive', 'insert'] as const)(
-        'makes a deletion wait for an in-flight %s, then tombstones it',
-        async publicationKind => {
+      it.each([
+        ['update', 'deletion'],
+        ['revive', 'deletion'],
+        ['insert', 'deletion'],
+        ['update', 'reclaim'],
+      ])(
+        'rolls back an in-flight %s on %s during search sync',
+        async (publicationKind, supersession) => {
           const knex = await databases.init(databaseId);
           await applyDatabaseMigrations(knex);
           const logger = mockServices.logger.mock();
@@ -620,135 +624,65 @@ describe.each(databases.eachSupportedId())(
             });
           }
           await markForStitching({ knex, entityRefs: ['k:ns/n'] });
+          const finalBefore = await knex('final_entities');
+          const searchBefore = await knex('search');
+          const counterBefore = await knex('catalog_generation_counter');
           const [claim] = await getDeferredStitchableEntities({
             knex,
             batchSize: 1,
-            stitchTimeout: { minutes: 1 },
+            stitchTimeout:
+              supersession === 'reclaim' ? { seconds: 0 } : { minutes: 1 },
           });
-
-          const deletion = await knex.transaction();
           const actualSync =
             jest.requireActual<typeof import('./syncSearchRows')>(
               './syncSearchRows',
             ).syncSearchRows;
-          let deleting: Promise<number> | undefined;
-          try {
-            syncSearchRowsMock.mockImplementationOnce(
-              async (tx, id, entries) => {
-                // The publication has written its body and passed its
-                // ownership checks. Deleting the candidate now must wait,
-                // since a stitch for the deletion would otherwise see the
-                // old state, and settle before this body is committed.
-                // Commit as soon as the deletion gets through, like an
-                // independent client would. The publication's settlement
-                // waits for the queue row that the deletion's trigger updates.
-                deleting = Promise.resolve(
-                  deletion('refresh_state')
-                    .where('entity_id', 'my-id')
-                    .delete(),
-                ).then(async count => {
-                  await deletion.commit();
-                  return count;
-                });
-                await expectStillWaiting(deleting, knex, databaseId);
-                await actualSync(tx, id, entries);
-              },
-            );
-            await expect(
-              performStitching({ knex, logger, ...claim }),
-            ).resolves.toBe('changed');
-            await expect(deleting).resolves.toBe(1);
-          } finally {
-            syncSearchRowsMock.mockReset().mockImplementation(actualSync);
-            if (!deletion.isCompleted()) await deletion.rollback();
-          }
-
-          const [published] = await knex<DbFinalEntitiesRow>('final_entities');
-          expect(published.entity_id).toBe(
-            publicationKind === 'revive' ? 'old-id' : 'my-id',
-          );
-          expect(JSON.parse(published.final_entity!).metadata.uid).toBe(
-            'my-id',
-          );
-
-          // The deletion's request outlives the publication's claim. It keeps
-          // that claim's lease, and is stitched once the lease runs out.
-          const queue = await knex<DbStitchQueueRow>('stitch_queue');
-          expect(queue.map(row => row.entity_ref)).toEqual(['k:ns/n']);
-          expect(queue[0].stitch_ticket).not.toBe(claim.stitchTicket);
-          await knex('stitch_queue').update({
-            next_stitch_at: '2000-01-01 00:00:00',
+          let successorResult: string | undefined;
+          syncSearchRowsMock.mockImplementationOnce(async (...args) => {
+            await actualSync(...args);
+            if (supersession === 'deletion') {
+              await knex.transaction(async tx => {
+                if (databaseId.startsWith('POSTGRES')) {
+                  await tx.raw("SET LOCAL lock_timeout = '2s'");
+                }
+                await tx('refresh_state').where('entity_id', 'my-id').delete();
+              });
+            } else {
+              // A → B → A: the successor still sees committed A and settles
+              // without writing the final row held by the stale B publication.
+              await knex('refresh_state').update({
+                processed_entity: JSON.stringify(entity),
+              });
+              const successor = await getStitchClaim(knex, 'k:ns/n');
+              successorResult = await performStitching({
+                knex,
+                logger,
+                ...successor,
+              });
+            }
           });
           await expect(
-            performStitching({
-              knex,
-              logger,
-              ...(await getStitchClaim(knex, 'k:ns/n')),
-            }),
-          ).resolves.toBe('changed');
-          const [tombstone] = await knex<DbFinalEntitiesRow>('final_entities');
-          expect(tombstone.final_entity).toBeNull();
-          expect(await knex('stitch_queue')).toEqual([]);
+            performStitching({ knex, logger, ...claim }),
+          ).resolves.toBe('abandoned');
+          expect(await knex('final_entities')).toEqual(finalBefore);
+          expect(await knex('search')).toEqual(searchBefore);
+          expect(await knex('catalog_generation_counter')).toEqual(
+            counterBefore,
+          );
+          expect(successorResult).toBe(
+            supersession === 'reclaim' ? 'unchanged' : undefined,
+          );
+          const pending = await getDeferredStitchableEntities({
+            knex,
+            batchSize: 1,
+            stitchTimeout: { minutes: 1 },
+          });
+          expect(pending.map(item => item.entityRef)).toEqual(
+            supersession === 'deletion' ? ['k:ns/n'] : [],
+          );
+          expect(await knex('stitch_queue')).toHaveLength(pending.length);
         },
       );
-
-      it('abandons a publication whose candidate is deleted before it is locked', async () => {
-        const knex = await databases.init(databaseId);
-        await applyDatabaseMigrations(knex);
-        const logger = mockServices.logger.mock();
-        await knex<DbRefreshStateRow>('refresh_state').insert({
-          entity_id: 'my-id',
-          entity_ref: 'k:ns/n',
-          unprocessed_entity: '{}',
-          processed_entity: JSON.stringify({
-            apiVersion: 'a',
-            kind: 'k',
-            metadata: { name: 'n', namespace: 'ns' },
-          }),
-          errors: '[]',
-          next_update_at: knex.fn.now(),
-          last_discovery_at: knex.fn.now(),
-        });
-        await markForStitching({ knex, entityRefs: ['k:ns/n'] });
-        const [claim] = await getDeferredStitchableEntities({
-          knex,
-          batchSize: 1,
-          stitchTimeout: { minutes: 1 },
-        });
-
-        // Hold the candidate, so that the publication reads it but then
-        // waits to lock it, and delete it meanwhile
-        const deletion = await knex.transaction();
-        let stitching: Promise<string> | undefined;
-        try {
-          await deletion('refresh_state')
-            .where('entity_id', 'my-id')
-            .forUpdate()
-            .select('entity_id');
-          stitching = performStitching({ knex, logger, ...claim });
-          await expectStillWaiting(stitching, knex, databaseId);
-          await deletion('refresh_state').where('entity_id', 'my-id').delete();
-          await deletion.commit();
-          await expect(stitching).resolves.toBe('abandoned');
-        } finally {
-          if (!deletion.isCompleted()) await deletion.rollback();
-          if (stitching) await stitching.catch(() => {});
-        }
-
-        expect(await knex('final_entities')).toEqual([]);
-        expect(await knex('search')).toEqual([]);
-        await knex('stitch_queue').update({
-          next_stitch_at: '2000-01-01 00:00:00',
-        });
-        await expect(
-          performStitching({
-            knex,
-            logger,
-            ...(await getStitchClaim(knex, 'k:ns/n')),
-          }),
-        ).resolves.toBe('abandoned');
-        expect(await knex('stitch_queue')).toEqual([]);
-      });
     }
     if (databaseId.startsWith('POSTGRES')) {
       it('rolls back body, search, and counter when generation assignment fails', async () => {
@@ -1142,6 +1076,49 @@ describe.each(databases.eachSupportedId())(
       );
     });
 
+    it('rolls back a tombstone when a legacy worker reclaimed only the lease', async () => {
+      const knex = await databases.init(databaseId);
+      await applyDatabaseMigrations(knex);
+      const entityRef = 'k:ns/n';
+      await knex('final_entities').insert({
+        entity_id: 'my-id',
+        entity_ref: entityRef,
+        final_entity: JSON.stringify({ metadata: { name: 'n' } }),
+        hash: 'live',
+        winner_candidate_id: 'my-id',
+      });
+      await knex('search').insert({
+        entity_id: 'my-id',
+        key: 'metadata.name',
+        value: 'n',
+        original_value: 'n',
+      });
+      await markForStitching({ knex, entityRefs: [entityRef] });
+      const claim = await getStitchClaim(knex, entityRef);
+
+      // The ticket still passes the early check, but the new lease must
+      // prevent the tombstone and search deletion from committing.
+      await knex('stitch_queue').update({
+        next_stitch_at: '2099-01-01 00:00:00',
+      });
+      const finalBefore = await knex('final_entities');
+      const searchBefore = await knex('search');
+      const queueBefore = await knex('stitch_queue');
+      const counterBefore = await knex('catalog_generation_counter');
+
+      await expect(
+        performStitching({
+          knex,
+          logger: mockServices.logger.mock(),
+          ...claim,
+        }),
+      ).resolves.toBe('abandoned');
+      expect(await knex('final_entities')).toEqual(finalBefore);
+      expect(await knex('search')).toEqual(searchBefore);
+      expect(await knex('stitch_queue')).toEqual(queueBefore);
+      expect(await knex('catalog_generation_counter')).toEqual(counterBefore);
+    });
+
     it('does not tombstone with a claim that a newer request superseded', async () => {
       const knex = await databases.init(databaseId);
       await applyDatabaseMigrations(knex);
@@ -1352,7 +1329,8 @@ describe.each(databases.eachSupportedId())(
       await markForStitching({ knex, entityRefs: ['k:ns/n'] });
       const freshClaim = await getStitchClaim(knex, 'k:ns/n');
 
-      // Attempt to stitch with a WRONG ticket (simulating a stale worker)
+      // A known stale ticket should skip search work, not just roll it back.
+      syncSearchRowsMock.mockClear();
       const result2 = await performStitching({
         knex,
         logger: mockServices.logger.mock(),
@@ -1360,6 +1338,7 @@ describe.each(databases.eachSupportedId())(
         stitchTicket: 'stale-ticket-that-does-not-match',
       });
       expect(result2).toBe('abandoned');
+      expect(syncSearchRowsMock).not.toHaveBeenCalled();
 
       // The final_entities row should still have the FIRST hash,
       // not be overwritten by the stale worker
@@ -1468,60 +1447,4 @@ async function getStitchClaim(knex: import('knex').Knex, entityRef: string) {
   const claim = claims.find(item => item.entityRef === entityRef);
   if (!claim) throw new Error(`No claim for ${entityRef}`);
   return claim;
-}
-
-/**
- * Asserts that an operation is blocked on a lock: some query starts waiting,
- * and the operation is still unfinished a while later.
- */
-async function expectStillWaiting(
-  operation: Promise<unknown>,
-  knex: import('knex').Knex,
-  databaseId: string,
-) {
-  let finished = false;
-  operation.then(
-    () => {
-      finished = true;
-    },
-    () => {
-      finished = true;
-    },
-  );
-  await waitForLockWait(knex, databaseId);
-  await new Promise(resolve => setTimeout(resolve, 250));
-  expect(finished).toBe(false);
-}
-
-/**
- * Waits until some transaction in this test's database is waiting for a lock.
- */
-async function waitForLockWait(knex: import('knex').Knex, databaseId: string) {
-  const deadline = Date.now() + 5_000;
-  for (;;) {
-    let waiting: number;
-    if (databaseId.startsWith('POSTGRES')) {
-      const { rows } = await knex.raw(`
-        SELECT count(*) AS n FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock'
-      `);
-      waiting = Number(rows[0].n);
-    } else {
-      // A locking primary key lookup can wait while it is still being
-      // planned, before InnoDB lists its transaction as waiting. Every other
-      // connection in these tests is idle, so any running query is blocked.
-      const [rows] = await knex.raw(`
-        SELECT count(*) AS n FROM information_schema.PROCESSLIST
-        WHERE DB = DATABASE() AND COMMAND = 'Query' AND ID <> CONNECTION_ID()
-      `);
-      waiting = Number(rows[0].n);
-    }
-    if (waiting > 0) {
-      return;
-    }
-    if (Date.now() >= deadline) {
-      throw new Error('No transaction started waiting for a lock');
-    }
-    await new Promise(resolve => setTimeout(resolve, 10));
-  }
 }
