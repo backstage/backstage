@@ -240,8 +240,9 @@ export async function readMicrosoftGraphGroups(
   groupMember: Map<string, Set<string>>;
   groupMemberOf: Map<string, Set<string>>;
 }> {
-  const groups = new Map<string, GroupEntity>();
-  const queriedEntityRefs = new Set<string>();
+  const groupsById = new Map<string, GroupEntity>();
+  const queriedGroups = new Map<string, MicrosoftGraph.Group>();
+  const includedSubGroups = new Set<string>();
   const groupMember: Map<string, Set<string>> = new Map();
   const groupMemberOf: Map<string, Set<string>> = new Map();
   const membershipReads = new Map<string, Promise<MicrosoftGraph.Group[]>>();
@@ -253,9 +254,6 @@ export async function readMicrosoftGraphGroups(
   });
   if (rootGroup) {
     groupMember.set(rootGroup.metadata.name, new Set<string>());
-    const rootRef = stringifyEntityRef(rootGroup);
-    groups.set(rootRef, rootGroup);
-    queriedEntityRefs.add(rootRef);
   }
 
   const transformer = options?.groupTransformer ?? defaultGroupTransformer;
@@ -294,7 +292,9 @@ export async function readMicrosoftGraphGroups(
     return pending;
   }
 
-  for await (const group of client.getGroups(
+  let groupsToRead:
+    | Iterable<MicrosoftGraph.Group>
+    | AsyncIterable<MicrosoftGraph.Group> = client.getGroups(
     {
       expand: options?.groupExpand,
       filter: options?.groupFilter,
@@ -305,7 +305,18 @@ export async function readMicrosoftGraphGroups(
     options?.queryMode,
     options?.groupPath,
     options?.signal,
-  )) {
+  );
+
+  if (options?.groupIncludeSubGroups) {
+    // Read every query page first so that a partial membership result cannot
+    // override a queried group's identity or a transformer's decision to omit it.
+    for await (const group of groupsToRead) {
+      queriedGroups.set(group.id!, group);
+    }
+    groupsToRead = queriedGroups.values();
+  }
+
+  for await (const group of groupsToRead) {
     // Process all groups in parallel, otherwise it can take quite some time
     promises.push(
       limiter(async () => {
@@ -314,30 +325,29 @@ export async function readMicrosoftGraphGroups(
           return;
         }
 
-        const entityRef = stringifyEntityRef(entity);
-        queriedEntityRefs.add(entityRef);
         const childGroups = await readMemberships(group.id!);
         if (options?.groupIncludeSubGroups) {
           for (const member of childGroups) {
+            if (
+              queriedGroups.has(member.id!) ||
+              includedSubGroups.has(member.id!)
+            ) {
+              continue;
+            }
+            // Claim the Graph ID before awaiting the transformer, since several
+            // parents may discover the same subgroup concurrently.
+            includedSubGroups.add(member.id!);
             const memberEntity = await transformer(member);
             if (!memberEntity) {
               continue;
             }
 
-            const memberRef = stringifyEntityRef(memberEntity);
-            // The same Graph group can have different catalog names or
-            // namespaces in query and membership results. Keep both references
-            // so that existing ownership references continue to resolve.
-            if (!queriedEntityRefs.has(memberRef)) {
-              groups.set(memberRef, memberEntity);
-            }
+            groupsById.set(member.id!, memberEntity);
             await readMemberships(member.id!);
           }
         }
 
-        // Query results take precedence only for the same catalog reference,
-        // regardless of which Graph page or membership request finishes first.
-        groups.set(entityRef, entity);
+        groupsById.set(group.id!, entity);
       }),
     );
   }
@@ -345,7 +355,7 @@ export async function readMicrosoftGraphGroups(
   await Promise.all(promises);
 
   return {
-    groups: [...groups.values()],
+    groups: [...(rootGroup ? [rootGroup] : []), ...groupsById.values()],
     rootGroup,
     groupMember,
     groupMemberOf,

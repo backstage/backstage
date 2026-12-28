@@ -154,10 +154,11 @@ microsoftGraphOrg:
       includeSubGroups: true
 ```
 
-With `includeSubGroups`, repeated discoveries of the same catalog entity
-reference are imported once. If query and membership results produce the same
-reference, the query result determines its properties. If they produce different
-names or namespaces, both catalog entities are retained.
+With `includeSubGroups`, each Microsoft Graph group ID produces at most one
+catalog Group entity. If the group is returned by the configured query, that
+result determines its name, namespace, properties, and whether a custom
+transformer excludes it. Membership results are used only for groups not
+returned by the query.
 
 For consistent names and email addresses between query and membership results,
 include `mailNickname`, `securityEnabled`, and `mail` when restricting
