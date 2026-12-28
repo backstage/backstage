@@ -130,6 +130,33 @@ patchedDependencies:
       '.pnpmfile.cjs': 'default hooks',
     });
 
+    // The newer forms of the patch settings keep their options
+    const groupedPatches = `patchedDependencies:
+  rules:
+    a@1.0.0: ../outside/a.patch
+    b@1.0.0:
+      path: ../outside/a.patch
+      unused: warn
+  unused: warn
+`;
+    mockDir.setContent({
+      'outside/a.patch': 'a',
+      project: {},
+      dist: { 'pnpm-workspace.yaml': groupedPatches },
+    });
+    await preparePnpmDistWorkspace({
+      workspaceRootDir: mockDir.resolve('project'),
+      targetDir: mockDir.resolve('dist'),
+      bundledPackageDirs: [],
+    });
+    expect(mockDir.content({ path: 'dist', shouldReadAsText: true })).toEqual({
+      'pnpm-workspace.yaml': groupedPatches.replaceAll(
+        '../outside/a.patch',
+        'patches/a.patch',
+      ),
+      patches: { 'a.patch': 'a' },
+    });
+
     // A pnpmfile from the settings replaces the default ones
     mockDir.setContent({
       'outside/hooks.cjs': 'hooks',

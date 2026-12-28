@@ -243,7 +243,8 @@ const yarnSteps: BundlePackageManagerSteps = {
  * The first group makes the offline steps work. The offline steps rely on the
  * metadata cache that the install in the source project filled, which is
  * kept per registry, and `minimumReleaseAge` and `resolutionMode` select
- * between separate metadata caches, and `allowBuilds` builds the same native
+ * between separate metadata caches. `allowBuilds`, `permissions`,
+ * `dangerouslyAllowAllBuilds`, and `strictDepBuilds` build the same native
  * dependencies as the source project. `pmOnFail` decides what pnpm does when it isn't the version that
  * the bundle `package.json` pins, which offline environments often set to
  * keep pnpm from downloading that version.
@@ -260,6 +261,9 @@ const PNPM_SETTINGS_TO_COPY = [
   'minimumReleaseAgeExclude',
   'resolutionMode',
   'allowBuilds',
+  'permissions',
+  'dangerouslyAllowAllBuilds',
+  'strictDepBuilds',
   'pmOnFail',
   'packageExtensions',
   'peerDependencyRules',
@@ -268,6 +272,8 @@ const PNPM_SETTINGS_TO_COPY = [
   'autoInstallPeers',
   'excludeLinksFromLockfile',
   'dedupePeerDependents',
+  'dedupePeers',
+  'peersSuffixMaxLength',
   'injectWorkspacePackages',
   'catalog',
   'catalogs',
@@ -345,8 +351,8 @@ const ENV_PLACEHOLDER_PATTERN = /\$\{[^}]*\}/;
  * offline steps still find it. The path is kept, since it is part of the
  * registry.
  *
- * Returns undefined for a URL with a `${VAR}` placeholder. pnpm ignores such
- * a project setting, so the source project used another registry, and the
+ * Returns undefined for a URL with a `${VAR}` placeholder. pnpm doesn't expand
+ * those in project settings, and either ignores the setting or fails, and the
  * URL without its credentials and placeholders would point the bundle at a
  * registry that the source didn't use. Also returns undefined for a URL that
  * can't be parsed, which pnpm can't use either, and whose credentials can't
@@ -420,7 +426,7 @@ function hasControlCharacter(value: string): boolean {
 }
 
 // Removes the credentials from the URLs in a registry setting, and leaves out
-// the URLs that pnpm ignores. A registry is either listed with its URL as the
+// the URLs that pnpm can't use. A registry is either listed with its URL as the
 // value, for example by scope, or declared with its URL as the key and its
 // settings as the value, which are kept as they are.
 function stripUrlCredentials(value: unknown): unknown {
@@ -454,6 +460,21 @@ async function readPnpmWorkspaceConfig(
 }
 
 /**
+ * Reads a setting that newer pnpm versions also accept in a grouped form,
+ * where the entries are in a field next to the options for them.
+ */
+function readGroupedSetting(
+  setting: unknown,
+  field: string,
+): Record<string, unknown> | undefined {
+  const entries = setting as Record<string, unknown> | null | undefined;
+  const grouped = entries?.[field];
+  return grouped && typeof grouped === 'object'
+    ? (grouped as Record<string, unknown>)
+    : entries ?? undefined;
+}
+
+/**
  * Replaces the catalog ranges of an embedded package with the ranges in the
  * catalogs of the source project. pnpm only resolves catalog ranges in the
  * projects of a workspace, and the embedded packages are directory
@@ -470,6 +491,7 @@ async function resolveEmbeddedCatalogRanges(
     string,
     Record<string, unknown> | undefined
   >;
+  const defaultCatalog = readGroupedSetting(rootConfig.catalog, 'entries');
   let changed = false;
   for (const field of [
     'dependencies',
@@ -485,8 +507,7 @@ async function resolveEmbeddedCatalogRanges(
       const catalogName = range.slice('catalog:'.length).trim() || 'default';
       const catalog =
         catalogName === 'default'
-          ? (rootConfig.catalog as Record<string, unknown> | undefined) ??
-            catalogs.default
+          ? defaultCatalog ?? catalogs.default
           : catalogs[catalogName];
       const resolved = catalog?.[name];
       if (typeof resolved === 'string') {
@@ -530,10 +551,26 @@ async function readPnpmStorePath(rootDir: string): Promise<string | undefined> {
 }
 
 /**
+ * Reads the cacheDir setting of the project like pnpm does, with its
+ * placeholders expanded. A path that starts with `~/` is in the home directory
+ * in pnpm 11, which expands it here, and relative to the project in pnpm 12.
+ */
+async function readPnpmCachePath(rootDir: string): Promise<string> {
+  const cachePath = (
+    await runOutput(['pnpm', 'config', 'get', 'cacheDir'], {
+      cwd: rootDir,
+      env: { pnpm_config_lockfile: 'false' },
+    })
+  ).trim();
+  return resolvePath(rootDir, cachePath);
+}
+
+/**
  * Returns the environment that points the offline steps at the store and the
- * metadata cache of the source project, which its install filled. Without a
- * storeDir setting, pnpm uses a store on the disk of the project, so a bundle
- * on another disk would look in another store. These are paths on the
+ * metadata cache of the source project, which its install filled. pnpm tells
+ * where they are, since it expands placeholders in the settings, prefers the
+ * environment over them, and otherwise uses a store on the disk of the
+ * project, while the bundle may be on another disk. These are paths on the
  * machine that builds the bundle, so they are not written into the bundle,
  * where pnpm would create them on another machine.
  */
@@ -541,17 +578,18 @@ async function readPnpmCacheEnv(
   rootDir: string,
 ): Promise<Record<string, string>> {
   const rootConfig = await readPnpmWorkspaceConfig(rootDir);
-  // Relative paths are relative to the source project root
-  const resolveSetting = (value: unknown) =>
-    typeof value === 'string' && !isAbsolute(value) && !value.startsWith('~')
-      ? resolvePath(rootDir, value)
-      : value;
-  const storeDir =
-    resolveSetting(rootConfig.storeDir) ?? (await readPnpmStorePath(rootDir));
-  const cacheDir = resolveSetting(rootConfig.cacheDir);
+  const storeDir = await readPnpmStorePath(rootDir);
+  // The offline steps already get a cache directory from the environment
+  const hasCacheEnv = Object.keys(process.env).some(
+    key => key.toLowerCase() === 'pnpm_config_cache_dir',
+  );
+  const cacheDir =
+    rootConfig.cacheDir && !hasCacheEnv
+      ? await readPnpmCachePath(rootDir)
+      : undefined;
   return {
-    ...(typeof storeDir === 'string' && { pnpm_config_store_dir: storeDir }),
-    ...(typeof cacheDir === 'string' && { pnpm_config_cache_dir: cacheDir }),
+    ...(storeDir && { pnpm_config_store_dir: storeDir }),
+    ...(cacheDir && { pnpm_config_cache_dir: cacheDir }),
   };
 }
 
@@ -696,9 +734,12 @@ export function describeMissingFromPnpmCache(
   const text = output.replace(/[│├╰─▶×]|\x1b\[[0-9;]*m/g, ' ');
   const collapsed = text.replace(/\s+/g, ' ');
 
-  const tarball = collapsed.match(/Failed to fetch tarball for (\S+) from/);
+  // Long names are wrapped after a slash or a dash
+  const unwrap = (name?: string) => name?.replace(/([/-]) /g, '$1');
+
+  const tarball = collapsed.match(/Failed to fetch tarball for (.+?) from/);
   if (tarball || collapsed.includes('ERR_PNPM_NO_OFFLINE_TARBALL')) {
-    const name = tarball?.[1] ?? 'a package';
+    const name = unwrap(tarball?.[1]) ?? 'a package';
     return (
       `pnpm has no stored copy of ${name}. The bundle uses the package ` +
       `store of the project, from the storeDir setting in its ` +
@@ -707,9 +748,11 @@ export function describeMissingFromPnpmCache(
     );
   }
 
-  const metadata = collapsed.match(/Failed to resolve (\S+) in package mirror/);
+  const metadata = collapsed.match(
+    /.*Failed to resolve (.+?) in package mirror/,
+  );
   if (metadata || collapsed.includes('ERR_PNPM_NO_OFFLINE_META')) {
-    const name = metadata?.[1] ?? 'a package';
+    const name = unwrap(metadata?.[1]) ?? 'a package';
     return (
       `pnpm has no cached metadata for ${name}. The bundle reads the ` +
       `metadata cache of the project, which pnpm keeps per registry, so it ` +
@@ -814,7 +857,8 @@ const pnpmSteps: BundlePackageManagerSteps = {
   },
 
   async readRootOverrides({ rootDir, rootPkg }) {
-    const { overrides } = await readPnpmWorkspaceConfig(rootDir);
+    const rootConfig = await readPnpmWorkspaceConfig(rootDir);
+    const overrides = readGroupedSetting(rootConfig.overrides, 'rules');
     if (!overrides || typeof overrides !== 'object') {
       return undefined;
     }
@@ -925,6 +969,24 @@ const pnpmSteps: BundlePackageManagerSteps = {
     delete targetPkg.resolutions;
     if (overrides && Object.keys(overrides).length > 0) {
       config.overrides = overrides;
+    }
+    // pnpm resolves these against the directory of the pnpm-workspace.yaml
+    const relativeOverrides = Object.entries(overrides ?? {}).filter(
+      ([, range]) =>
+        /^(?:file|link):(?!~|[A-Za-z]:)/.test(range) &&
+        !range.startsWith('file:./embedded/') &&
+        !isAbsolute(range.slice('file:'.length)),
+    );
+    if (relativeOverrides.length > 0) {
+      console.warn(
+        chalk.yellow(
+          `The overrides of ${relativeOverrides
+            .map(([selector]) => chalk.cyan(selector))
+            .join(
+              ', ',
+            )} have relative paths, which point to other places from the bundle than from the project. If the bundle depends on these packages, it can't be installed correctly.`,
+        ),
+      );
     }
     for (const range of Object.values(overrides ?? {})) {
       if (range.startsWith('file:./embedded/')) {

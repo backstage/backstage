@@ -42,6 +42,23 @@ const PACKAGE_IMPORT_PATTERN =
   /(?:\brequire(?:\.resolve)?\s*\(\s*|\bimport\s*\(\s*|^\s*import\s*(?:[^'"`;]*?\bfrom\s*)?|^\s*export\s[^'"`;]*?\bfrom\s*)(['"`])([@a-zA-Z0-9][^'"`]*)\1/gm;
 
 /**
+ * Reads the names and paths of the patches. Newer pnpm versions also accept
+ * an entry with the path in a `path` field, and the entries in a `rules` field
+ * next to the options for them.
+ */
+function readPatchPaths(patchedDependencies: unknown): Array<[string, string]> {
+  const setting = (patchedDependencies ?? {}) as Record<string, unknown>;
+  const entries =
+    setting.rules && typeof setting.rules === 'object'
+      ? setting.rules
+      : setting;
+  return Object.entries(entries).flatMap(([name, entry]) => {
+    const path = typeof entry === 'string' ? entry : entry?.path;
+    return typeof path === 'string' ? [[name, path] as [string, string]] : [];
+  });
+}
+
+/**
  * Copies the files that the settings of a pnpm workspace point at into
  * another directory that is installed with the same lockfile. These are the
  * patch files of `patchedDependencies` and the pnpmfiles, whose checksum is
@@ -56,7 +73,8 @@ const PACKAGE_IMPORT_PATTERN =
  * is not installed where the target directory is gets a warning.
  *
  * Returns the copied files, relative to the target directory, and the
- * settings that point at the copies. `pnpmfile` is only returned when the
+ * settings that point at the copies. The patches are returned by name and
+ * path, also when the workspace has them in one of the newer forms. `pnpmfile` is only returned when the
  * workspace sets it, since the default pnpmfile keeps its name.
  */
 export async function copyPnpmWorkspaceFiles(options: {
@@ -85,9 +103,7 @@ export async function copyPnpmWorkspaceFiles(options: {
     checkPackageImports,
   } = options;
 
-  const patches = Object.entries(
-    (settings.patchedDependencies ?? {}) as Record<string, unknown>,
-  ).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  const patches = readPatchPaths(settings.patchedDependencies);
 
   let pnpmfiles: string[];
   if (typeof settings.pnpmfile === 'string') {

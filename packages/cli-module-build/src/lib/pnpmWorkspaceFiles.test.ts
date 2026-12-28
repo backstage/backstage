@@ -56,6 +56,7 @@ describe('copyPnpmWorkspaceFiles', () => {
           'c@1.0.0': 'patches/fix.patch',
           'd@1.0.0': 'patches/missing.patch',
           'e@1.0.0': true,
+          'f@1.0.0': { path: 'patches/fix.patch', unused: 'warn' },
         },
         pnpmfile: ['hooks/hooks.cjs', '../shared-b/hooks.cjs', 'missing.cjs'],
       }),
@@ -72,6 +73,7 @@ describe('copyPnpmWorkspaceFiles', () => {
         'a@2.0.0': 'patches/fix-2.patch',
         'b@1.0.0': 'patches/Fix-3.patch',
         'c@1.0.0': 'patches/fix.patch',
+        'f@1.0.0': 'patches/fix.patch',
       },
       missingPatches: [
         {
@@ -93,6 +95,21 @@ describe('copyPnpmWorkspaceFiles', () => {
         'hooks.cjs': 'outside hooks',
       },
     );
+
+    // The patches may also be grouped next to the options for them
+    mockDir.setContent({ 'project/a.patch': 'a', target: {} });
+    await expect(
+      copy({
+        patchedDependencies: {
+          rules: { 'a@1.0.0': 'a.patch' },
+          unused: 'warn',
+        },
+      }),
+    ).resolves.toEqual({
+      files: ['a.patch'],
+      patchedDependencies: { 'a@1.0.0': 'a.patch' },
+      missingPatches: [],
+    });
 
     // A single pnpmfile setting stays a single path, and copying again into
     // the same directory gives the same names

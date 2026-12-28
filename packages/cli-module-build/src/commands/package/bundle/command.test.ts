@@ -775,6 +775,7 @@ nodeLinker: isolated
 enableGlobalVirtualStore: true
 virtualStoreType: global
 storeDir: .pnpm-store
+cacheDir: ~/.pnpm-cache
 minimumReleaseAge: 4320
 pmOnFail: ignore
 overrides:
@@ -803,8 +804,13 @@ customSetting: true
 
       beforeEach(() => {
         mockPackageManagerName.mockReturnValue('pnpm');
-        mockRunOutput.mockImplementation(async (args: string[]) =>
-          args.join(' ') === 'pnpm --version' ? '12.7.0\n' : '/mock-cache',
+        mockRunOutput.mockImplementation(
+          async (args: string[]) =>
+            ({
+              'pnpm --version': '12.7.0\n',
+              'pnpm store path': '/ci/store/v11\n',
+              'pnpm config get cacheDir': '~/.pnpm-cache\n',
+            }[args.join(' ')] ?? '/mock-cache'),
         );
         mockDir.setContent({
           [joinPath(backendPluginDir, 'package.json')]:
@@ -908,10 +914,12 @@ customSetting: true
         expect(pkg.packageManager).toBe('pnpm@12.7.0');
         expect(pkg.bundleDependencies).toBe(true);
 
-        // The offline steps use the store of the project, which is a path on
-        // this machine, so it is passed to them rather than written
+        // The offline steps use the store and the cache that pnpm uses for the
+        // project, which are paths on this machine, so they are passed to them
+        // rather than written
         const storeEnv = {
-          pnpm_config_store_dir: joinPath(mockDir.path, '.pnpm-store'),
+          pnpm_config_store_dir: '/ci/store/v11',
+          pnpm_config_cache_dir: joinPath(mockDir.path, '~/.pnpm-cache'),
         };
         expect(mockRun).toHaveBeenCalledWith(
           [
@@ -943,6 +951,63 @@ customSetting: true
         expect(console.warn).not.toHaveBeenCalledWith(
           expect.stringMatching(/enableGlobalVirtualStore|virtualStoreType/),
         );
+      });
+
+      it('should carry the grouped forms of settings and leave the cache directory to the environment', async () => {
+        await fs.writeFile(
+          mockDir.resolve('pnpm-workspace.yaml'),
+          `cacheDir: .pnpm-cache
+dedupePeers: true
+overrides:
+  rules:
+    some-dep: 1.0.0
+    linked-dep: link:../linked-dep
+  unused: warn
+patchedDependencies:
+  rules:
+    patched-dep@2.0.0:
+      path: patches/patched-dep.patch
+  unused: warn
+`,
+        );
+        process.env.PNPM_CONFIG_CACHE_DIR = '/ci/cache';
+        try {
+          await bundleCommand(defaultOpts);
+        } finally {
+          delete process.env.PNPM_CONFIG_CACHE_DIR;
+        }
+
+        expect(
+          parseYaml(
+            await fs.readFile(
+              joinPath(ctx.targetDir, 'pnpm-workspace.yaml'),
+              'utf8',
+            ),
+          ),
+        ).toEqual({
+          nodeLinker: 'hoisted',
+          dedupePeers: true,
+          overrides: {
+            'some-dep': '1.0.0',
+            'linked-dep': 'link:../linked-dep',
+          },
+          patchedDependencies: {
+            'patched-dep@2.0.0': 'patches/patched-dep.patch',
+          },
+          allowUnusedPatches: true,
+        });
+        expect(console.warn).toHaveBeenCalledWith(
+          expect.stringMatching(
+            /The overrides of \S*linked-dep\S* have relative paths/,
+          ),
+        );
+        const installs = mockRun.mock.calls.filter(
+          ([args]) => args[0] === 'pnpm' && args[1] === 'install',
+        );
+        expect(installs).toHaveLength(2);
+        for (const [, options] of installs) {
+          expect(options.env).not.toHaveProperty('pnpm_config_cache_dir');
+        }
       });
 
       it('should use the store and the pnpm pin of the project without settings for them', async () => {
@@ -1122,64 +1187,77 @@ packages:
         );
       });
 
-      it('should resolve the catalog ranges of embedded packages', async () => {
-        mockDir.addContent({
-          'pnpm-workspace.yaml': `${pnpmWorkspace}catalogs:\n  named:\n    left-pad: ^1.3.0\n`,
-        });
-        const commonRelDir = 'plugins/foo-common';
-        const embeddedCommon = {
-          name: '@scope/plugin-foo-common',
-          version: '1.0.0',
-          main: 'dist/index.js',
-          dependencies: {
-            react: 'catalog:',
-            'left-pad': 'catalog:named',
-            other: '^1.0.0',
-          } as Record<string, string>,
-          peerDependencies: { 'peer-only': 'catalog:' },
-        };
-        mockCreateDistWorkspace.mockImplementation(async (_pkgNames, opts) => {
-          await fs.copy(
-            joinPath(fixturesDir, 'dist-workspace', 'backend'),
-            opts.targetDir,
-          );
-          await fs.writeJson(
-            joinPath(opts.targetDir, commonRelDir, 'package.json'),
-            embeddedCommon,
-          );
-          return {
-            targets: [
-              { name: backendPkg.name, dir: ctx.pluginDir },
-              {
-                name: '@scope/plugin-foo-common',
-                dir: mockDir.resolve(commonRelDir),
-              },
-            ],
-          };
-        });
-
-        await bundleCommand(defaultOpts);
-
-        // pnpm only resolves catalog ranges in workspace projects, and the
-        // embedded packages are directory dependencies of the bundle
-        await expect(
-          fs.readJson(
-            joinPath(ctx.targetDir, 'embedded', commonRelDir, 'package.json'),
+      it.each([
+        ['plain', pnpmWorkspace],
+        [
+          'grouped',
+          pnpmWorkspace.replace(
+            'catalog:\n  react: ^18.0.0',
+            'catalog:\n  entries:\n    react: ^18.0.0\n  unused: prune',
           ),
-        ).resolves.toEqual({
-          ...embeddedCommon,
-          dependencies: {
-            react: '^18.0.0',
-            'left-pad': '^1.3.0',
-            other: '^1.0.0',
-          },
-        });
+        ],
+      ])(
+        'should resolve the ranges of a %s catalog in embedded packages',
+        async (_, workspace) => {
+          mockDir.addContent({
+            'pnpm-workspace.yaml': `${workspace}catalogs:\n  named:\n    left-pad: ^1.3.0\n`,
+          });
+          const commonRelDir = 'plugins/foo-common';
+          const embeddedCommon = {
+            name: '@scope/plugin-foo-common',
+            version: '1.0.0',
+            main: 'dist/index.js',
+            dependencies: {
+              react: 'catalog:',
+              'left-pad': 'catalog:named',
+              other: '^1.0.0',
+            } as Record<string, string>,
+            peerDependencies: { 'peer-only': 'catalog:' },
+          };
+          mockCreateDistWorkspace.mockImplementation(
+            async (_pkgNames, opts) => {
+              await fs.copy(
+                joinPath(fixturesDir, 'dist-workspace', 'backend'),
+                opts.targetDir,
+              );
+              await fs.writeJson(
+                joinPath(opts.targetDir, commonRelDir, 'package.json'),
+                embeddedCommon,
+              );
+              return {
+                targets: [
+                  { name: backendPkg.name, dir: ctx.pluginDir },
+                  {
+                    name: '@scope/plugin-foo-common',
+                    dir: mockDir.resolve(commonRelDir),
+                  },
+                ],
+              };
+            },
+          );
 
-        // The embedded packages get the versions that the lockfile of the
-        // project has for them, from the registry, since their lockfile
-        // entries don't carry over to the bundle
-        mockDir.addContent({
-          'pnpm-lock.yaml': `lockfileVersion: '9.0'
+          await bundleCommand(defaultOpts);
+
+          // pnpm only resolves catalog ranges in workspace projects, and the
+          // embedded packages are directory dependencies of the bundle
+          await expect(
+            fs.readJson(
+              joinPath(ctx.targetDir, 'embedded', commonRelDir, 'package.json'),
+            ),
+          ).resolves.toEqual({
+            ...embeddedCommon,
+            dependencies: {
+              react: '^18.0.0',
+              'left-pad': '^1.3.0',
+              other: '^1.0.0',
+            },
+          });
+
+          // The embedded packages get the versions that the lockfile of the
+          // project has for them, from the registry, since their lockfile
+          // entries don't carry over to the bundle
+          mockDir.addContent({
+            'pnpm-lock.yaml': `lockfileVersion: '9.0'
 
 importers:
 
@@ -1197,27 +1275,28 @@ importers:
         specifier: ^17.0.0
         version: 17.0.2
 `,
-        });
-        await bundleCommand(defaultOpts);
-        await expect(
-          fs.readJson(
-            joinPath(ctx.targetDir, 'embedded', commonRelDir, 'package.json'),
-          ),
-        ).resolves.toEqual({
-          ...embeddedCommon,
-          dependencies: {
-            // The range of the package is not the one that was locked
-            react: '^18.0.0',
-            'left-pad': '1.3.0',
-            other: '1.4.2',
-          },
-        });
+          });
+          await bundleCommand(defaultOpts);
+          await expect(
+            fs.readJson(
+              joinPath(ctx.targetDir, 'embedded', commonRelDir, 'package.json'),
+            ),
+          ).resolves.toEqual({
+            ...embeddedCommon,
+            dependencies: {
+              // The range of the package is not the one that was locked
+              react: '^18.0.0',
+              'left-pad': '1.3.0',
+              other: '1.4.2',
+            },
+          });
 
-        embeddedCommon.dependencies['not-in-catalog'] = 'catalog:';
-        await expect(bundleCommand(defaultOpts)).rejects.toThrow(
-          'not-in-catalog in @scope/plugin-foo-common refers to the default catalog, which does not define it',
-        );
-      });
+          embeddedCommon.dependencies['not-in-catalog'] = 'catalog:';
+          await expect(bundleCommand(defaultOpts)).rejects.toThrow(
+            'not-in-catalog in @scope/plugin-foo-common refers to the default catalog, which does not define it',
+          );
+        },
+      );
 
       it('should fail when an override refers to a dependency that the root does not have', async () => {
         mockDir.addContent({
@@ -1660,6 +1739,22 @@ describe('describeMissingFromPnpmCache', () => {
     ).toMatch(
       /^pnpm has no cached metadata for is-odd\. .*per registry, .*registry settings from the \.npmrc and pnpm-workspace\.yaml .*cacheDir, minimumReleaseAge, and resolutionMode/,
     );
+
+    // Long names are wrapped after a slash or a dash, and ranges have spaces
+    expect(
+      describeMissingFromPnpmCache(`Error: ERR_PNPM_NO_OFFLINE_TARBALL
+  ╰─▶ Failed to fetch tarball for @backstage/
+      plugin-catalog-backend-module-github@0.13.0 from https://
+`),
+    ).toMatch(
+      /^pnpm has no stored copy of @backstage\/plugin-catalog-backend-module-github@0\.13\.0\. /,
+    );
+    expect(
+      describeMissingFromPnpmCache(`Error: ERR_PNPM_NO_OFFLINE_META
+  ╰─▶ Failed to resolve dependency tree: Failed to resolve is-odd@>=1.0.0
+      <3 in package mirror /cache
+`),
+    ).toMatch(/^pnpm has no cached metadata for is-odd@>=1\.0\.0 <3\. /);
 
     expect(
       describeMissingFromPnpmCache(
