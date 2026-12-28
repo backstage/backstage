@@ -463,6 +463,13 @@ export async function createRouter(
   );
   const isTaskAuthorized = createConditionAuthorizer(taskRuleset);
 
+  // Suspension rules evaluate against the live suspension, so task
+  // permission checks that may use them carry it on the resource.
+  const withLiveSuspension = async (task: SerializedTask) => ({
+    ...task,
+    suspension: await taskBroker.getLiveSuspension?.({ taskId: task.id }),
+  });
+
   const taskTransformConditions: ConditionTransformer<TaskFilters> =
     createConditionTransformer(taskRuleset);
 
@@ -484,9 +491,9 @@ export async function createRouter(
     rules: taskRules,
     getResources: async resourceRefs => {
       return Promise.all(
-        resourceRefs.map(async taskId => {
-          return await taskBroker.get(taskId);
-        }),
+        resourceRefs.map(async taskId =>
+          withLiveSuspension(await taskBroker.get(taskId)),
+        ),
       );
     },
   });
@@ -790,7 +797,7 @@ export async function createRouter(
           credentials,
           permissions: [taskReadPermission],
           permissionService: permissions,
-          task: task,
+          task: await withLiveSuspension(task),
           isTaskAuthorized,
         });
 
@@ -870,18 +877,24 @@ export async function createRouter(
         },
       });
 
+      let suspension:
+        | Awaited<ReturnType<NonNullable<TaskBroker['getLiveSuspension']>>>
+        | undefined;
+      let requestedSuspension:
+        | Awaited<ReturnType<NonNullable<TaskBroker['getSuspension']>>>
+        | undefined;
       try {
         const credentials = await httpAuth.credentials(req);
         const task = await taskBroker.get(taskId);
-        if (!taskBroker.getSuspension || !taskBroker.resume) {
+        if (
+          !taskBroker.getSuspension ||
+          !taskBroker.getLiveSuspension ||
+          !taskBroker.resume
+        ) {
           throw new InputError(
             'TaskBroker does not support resuming suspended tasks',
           );
         }
-        const suspension = await taskBroker.getSuspension({
-          taskId,
-          key: body.key,
-        });
         const [readDecision, resumeDecision] = await getTaskPermissionDecisions(
           {
             credentials,
@@ -889,6 +902,20 @@ export async function createRouter(
             permissionService: permissions,
           },
         );
+        // Load the live suspension of the current attempt, independent of
+        // the requested key, so a retry that parked on a different key
+        // cannot pull back a previous attempt's suspension. The exact
+        // requested suspension is only used, after authorization, to
+        // distinguish a consumed key from an unknown one.
+        suspension = await taskBroker.getLiveSuspension({ taskId });
+        requestedSuspension =
+          suspension?.attempt === body.attempt && suspension?.key === body.key
+            ? suspension
+            : await taskBroker.getSuspension({
+                taskId,
+                attempt: body.attempt,
+                key: body.key,
+              });
 
         let callerRefs: string[] = [];
         let resumedBy = 'none';
@@ -914,7 +941,9 @@ export async function createRouter(
           task,
           callerRefs,
           suspension,
+          requestedSuspension,
           attempt: body.attempt,
+          key: body.key,
           triggerId: body.triggerId,
         });
         if (authorization.result === 'deny') {
@@ -950,10 +979,27 @@ export async function createRouter(
           resumedBy,
         });
 
-        await auditorEvent?.success({ meta: { resumedBy } });
+        await auditorEvent?.success({
+          meta: {
+            resumedBy,
+            outcome: 'resumed',
+            policyContext:
+              suspension?.policyContext ?? requestedSuspension?.policyContext,
+          },
+        });
         res.status(200).json({ status: 'resumed' });
       } catch (err) {
-        await auditorEvent?.fail({ error: err });
+        await auditorEvent?.fail({
+          error: err,
+          meta: {
+            outcome: 'rejected',
+            // Fall back to the requested suspension so a rejected resume
+            // against an already-consumed key still records the policy
+            // context that governed it.
+            policyContext:
+              suspension?.policyContext ?? requestedSuspension?.policyContext,
+          },
+        });
         throw err;
       }
     })
@@ -985,7 +1031,7 @@ export async function createRouter(
           credentials,
           permissions: [taskReadPermission],
           permissionService: permissions,
-          task: task,
+          task: await withLiveSuspension(task),
           isTaskAuthorized,
         });
 
@@ -1067,7 +1113,7 @@ export async function createRouter(
           credentials,
           permissions: [taskReadPermission],
           permissionService: permissions,
-          task: task,
+          task: await withLiveSuspension(task),
           isTaskAuthorized,
         });
 
@@ -1161,7 +1207,7 @@ export async function createRouter(
           credentials,
           permissions: [taskReadPermission],
           permissionService: permissions,
-          task: task,
+          task: await withLiveSuspension(task),
           isTaskAuthorized,
         });
 

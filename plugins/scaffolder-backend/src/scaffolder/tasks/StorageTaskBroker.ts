@@ -32,6 +32,7 @@ import {
   TaskFilters,
   TaskSecrets,
   TaskStatus,
+  TaskBrokerGetLiveSuspensionOptions,
   TaskBrokerGetSuspensionOptions,
   TaskBrokerResumeOptions,
   TaskSuspension,
@@ -588,6 +589,12 @@ export class StorageTaskBroker implements TaskBroker {
     options: TaskBrokerGetSuspensionOptions,
   ): Promise<TaskSuspension | undefined> {
     return this.storage.getSuspension?.(options);
+  }
+
+  async getLiveSuspension(
+    options: TaskBrokerGetLiveSuspensionOptions,
+  ): Promise<TaskSuspension | undefined> {
+    return this.storage.getLiveSuspension?.(options);
   }
 
   async resume(options: TaskBrokerResumeOptions): Promise<void> {

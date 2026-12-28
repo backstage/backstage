@@ -26,7 +26,10 @@ import {
   ResourcePermission,
 } from '@backstage/plugin-permission-common';
 import { ConditionTransformer } from '@backstage/plugin-permission-node';
-import { SerializedTask } from '@backstage/plugin-scaffolder-node';
+import {
+  SerializedTask,
+  TaskSuspension,
+} from '@backstage/plugin-scaffolder-node';
 import { TaskFilters } from '@backstage/plugin-scaffolder-node';
 
 export type checkPermissionOptions = {
@@ -39,10 +42,10 @@ export type checkTaskPermissionOptions = {
   credentials: BackstageCredentials;
   permissions: ResourcePermission[];
   permissionService?: PermissionsService;
-  task: SerializedTask;
+  task: SerializedTask & { suspension?: TaskSuspension };
   isTaskAuthorized: (
     decision: PolicyDecision,
-    resource: SerializedTask | undefined,
+    resource: (SerializedTask & { suspension?: TaskSuspension }) | undefined,
   ) => boolean;
 };
 

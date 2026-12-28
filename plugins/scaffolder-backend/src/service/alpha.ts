@@ -115,3 +115,5 @@ export const createScaffolderTaskConditionalDecision =
  * @alpha
  */
 export const scaffolderTaskConditions = taskConditionExports.conditions;
+
+export type { TaskPermissionResource } from './rules';

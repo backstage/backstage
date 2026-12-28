@@ -66,10 +66,14 @@ export class TaskSuspensionStore {
     return row ? this.#parseRow(row) : undefined;
   }
 
-  async getByKey({ taskId, key }: { taskId: string; key: string }) {
-    const row = await this.db('task_suspensions')
-      .where({ task_id: taskId, key })
-      .orderBy('attempt', 'desc')
+  async getLive({ taskId }: { taskId: string }) {
+    const row = await this.db('task_suspensions as s')
+      .join('tasks as t', function joinTask() {
+        this.on('t.id', 's.task_id').andOn('t.attempt', 's.attempt');
+      })
+      .where({ 's.task_id': taskId })
+      .whereNull('s.consumed_at')
+      .select('s.*')
       .first();
     return row ? this.#parseRow(row) : undefined;
   }
@@ -80,6 +84,10 @@ export class TaskSuspensionStore {
       attempt: Number(row.attempt),
       key: row.key as string,
       stepId: row.step_id as string,
+      reason: (row.reason as string | null) ?? undefined,
+      policyContext: row.policy_context
+        ? (JSON.parse(row.policy_context as string) as JsonObject)
+        : undefined,
       resumeOn: JSON.parse(row.resume_on as string) as ManualTrigger[],
       expiresAt: Number(row.expires_at),
       outcome: row.outcome as 'resumed' | 'timed_out' | 'cancelled' | null,

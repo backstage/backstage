@@ -25,16 +25,22 @@ export type ResumeAuthorizationResult =
   | { result: 'allow' }
   | { result: 'deny'; status: 403 | 404 | 409; message: string };
 
+import type { TaskPermissionResource } from './rules';
+
 function normalizeRef(ref: string): string {
   return ref.trim().toLowerCase();
 }
 
 /**
  * Decides whether a caller may resume a suspended task without consuming
- * the suspension. Authorization intentionally lives outside the storage
+ * the suspension. Read access is checked first, then the caller is
+ * authorized against the live suspension of the task's current attempt,
+ * and only then is the requested key compared. This keeps a retry that
+ * parked on a different key from pulling back a previous attempt's
+ * suspension. Authorization intentionally lives outside the storage
  * layer: policy decides whether the caller may act on the task, and a
  * conditional policy decision is additionally narrowed by the principals
- * named on the suspension trigger. An unconditional ALLOW is not narrowed,
+ * named on the specific trigger. An unconditional ALLOW is not narrowed,
  * which is the administrator and service identity path when policy grants it.
  */
 export function authorizeTaskResume(options: {
@@ -42,12 +48,20 @@ export function authorizeTaskResume(options: {
   resumeDecision: PolicyDecision;
   isTaskAuthorized: (
     decision: PolicyDecision,
-    resource: SerializedTask | undefined,
+    resource: TaskPermissionResource | undefined,
   ) => boolean;
   task: SerializedTask;
   callerRefs: string[];
+  /** Live suspension of the current attempt, independent of the request key. */
   suspension: TaskSuspension | undefined;
+  /**
+   * The suspension named by the requested attempt and key, if any. Only
+   * used to distinguish a consumed key (409) from an unknown one (404)
+   * after authorization against the live suspension.
+   */
+  requestedSuspension?: TaskSuspension | undefined;
   attempt: number;
+  key: string;
   triggerId: string;
   now?: number;
 }): ResumeAuthorizationResult {
@@ -58,7 +72,9 @@ export function authorizeTaskResume(options: {
     task,
     callerRefs,
     suspension,
+    requestedSuspension,
     attempt,
+    key,
     triggerId,
   } = options;
   const now = options.now ?? Date.now();
@@ -68,22 +84,37 @@ export function authorizeTaskResume(options: {
     status: 403,
     message: 'Not allowed to resume this task',
   } as const;
+  const consumedOrUnknown = (): ResumeAuthorizationResult =>
+    requestedSuspension && requestedSuspension.outcome !== null
+      ? {
+          result: 'deny',
+          status: 409,
+          message: 'Suspension is no longer active',
+        }
+      : { result: 'deny', status: 404, message: 'Unknown suspension' };
 
+  // Read access first, before any suspension state is revealed.
   if (
     readDecision.result === AuthorizeResult.DENY ||
-    !isTaskAuthorized(readDecision, task) ||
-    resumeDecision.result === AuthorizeResult.DENY ||
-    !isTaskAuthorized(resumeDecision, task)
+    !isTaskAuthorized(readDecision, { ...task, suspension }) ||
+    resumeDecision.result === AuthorizeResult.DENY
   ) {
     return forbidden;
   }
 
   if (!suspension) {
-    // Do not reveal whether a suspension key exists to a caller whose
-    // conditional authorization cannot be checked against trigger principals.
+    // No live suspension to authorize a conditional caller against, so do
+    // not reveal whether the requested key was consumed. Unconditional
+    // callers get the BEP distinction: consumed in this attempt is a
+    // conflict, anything else is unknown.
     return resumeDecision.result === AuthorizeResult.ALLOW
-      ? { result: 'deny', status: 404, message: 'Unknown suspension' }
+      ? consumedOrUnknown()
       : forbidden;
+  }
+
+  // Authorize against the live suspension, including suspension rules.
+  if (!isTaskAuthorized(resumeDecision, { ...task, suspension })) {
+    return forbidden;
   }
 
   const trigger = suspension.resumeOn.find(t => t.id === triggerId);
@@ -97,15 +128,16 @@ export function authorizeTaskResume(options: {
     }
   }
 
+  // Only now compare the requested attempt and key with the live wait.
+  if (suspension.attempt !== attempt || suspension.key !== key) {
+    return consumedOrUnknown();
+  }
+
   if (!trigger) {
     return { result: 'deny', status: 404, message: 'Unknown trigger' };
   }
 
-  if (
-    suspension.attempt !== attempt ||
-    suspension.outcome !== null ||
-    suspension.expiresAt <= now
-  ) {
+  if (suspension.outcome !== null || suspension.expiresAt <= now) {
     return {
       result: 'deny',
       status: 409,

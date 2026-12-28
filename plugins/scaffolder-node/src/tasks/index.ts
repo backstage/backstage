@@ -23,6 +23,7 @@ export type {
   TaskBroker,
   TaskBrokerDispatchOptions,
   TaskBrokerDispatchResult,
+  TaskBrokerGetLiveSuspensionOptions,
   TaskBrokerGetSuspensionOptions,
   TaskBrokerResumeOptions,
   TaskSuspension,

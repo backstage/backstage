@@ -491,6 +491,9 @@ export interface TaskBroker {
   getSuspension?(
     options: TaskBrokerGetSuspensionOptions,
   ): Promise<TaskSuspension | undefined>;
+  getLiveSuspension?(
+    options: TaskBrokerGetLiveSuspensionOptions,
+  ): Promise<TaskSuspension | undefined>;
   resume?(options: TaskBrokerResumeOptions): Promise<void>;
   claim(options?: { signal?: AbortSignal }): Promise<TaskContext>;
   recoverTasks(): Promise<void>;
@@ -538,8 +541,14 @@ export type TaskBrokerDispatchResult = {
 };
 
 // @public
+export type TaskBrokerGetLiveSuspensionOptions = {
+  taskId: string;
+};
+
+// @public
 export type TaskBrokerGetSuspensionOptions = {
   taskId: string;
+  attempt: number;
   key: string;
 };
 
@@ -644,6 +653,8 @@ export type TaskSuspension = {
   attempt: number;
   key: string;
   stepId: string;
+  reason?: string;
+  policyContext?: import('@backstage/types').JsonObject;
   resumeOn: TaskSuspensionTrigger[];
   expiresAt: number;
   outcome: 'resumed' | 'timed_out' | 'cancelled' | null;

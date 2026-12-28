@@ -80,6 +80,7 @@ function authorize(
     callerRefs: ['user:default/approver'],
     suspension: suspension(),
     attempt: 2,
+    key: 'approval',
     triggerId: 'approve',
     now: 1_000,
     ...overrides,
@@ -136,10 +137,61 @@ describe('authorizeTaskResume', () => {
     expect(
       authorize({ suspension: undefined, resumeDecision: allow }),
     ).toMatchObject({ status: 404 });
+    expect(
+      authorize({
+        suspension: undefined,
+        resumeDecision: allow,
+        requestedSuspension: suspension({ outcome: 'resumed' }),
+      }),
+    ).toMatchObject({ status: 409 });
+  });
+
+  it('authorizes the live suspension before comparing the requested key', () => {
+    // Retry parked on a different key in a later attempt: the previous
+    // attempt's consumed key is a conflict, an unknown key is not found,
+    // and a caller who is not a principal of the live wait still gets 403.
+    const live = suspension({ attempt: 3, key: 'second-approval' });
+    expect(
+      authorize({
+        suspension: live,
+        requestedSuspension: suspension({ outcome: 'cancelled' }),
+      }),
+    ).toMatchObject({ status: 409 });
+    expect(authorize({ suspension: live })).toMatchObject({ status: 404 });
+    expect(
+      authorize({
+        suspension: live,
+        callerRefs: ['user:default/other'],
+        requestedSuspension: suspension({ outcome: 'cancelled' }),
+      }),
+    ).toMatchObject({ status: 403 });
+  });
+
+  it('passes the live suspension to conditional policy checks', () => {
+    const seen: unknown[] = [];
+    expect(
+      authorize({
+        isTaskAuthorized: (_decision, resource) => {
+          seen.push(resource);
+          return true;
+        },
+      }),
+    ).toEqual({ result: 'allow' });
+    expect(seen).toContainEqual(
+      expect.objectContaining({
+        id: 'task-1',
+        suspension: expect.objectContaining({ key: 'approval' }),
+      }),
+    );
   });
 
   it('returns conflict for wrong attempt, expiry, and consumed waits', () => {
-    expect(authorize({ attempt: 1 })).toMatchObject({ status: 409 });
+    expect(
+      authorize({
+        attempt: 1,
+        requestedSuspension: suspension({ attempt: 1, outcome: 'resumed' }),
+      }),
+    ).toMatchObject({ status: 409 });
     expect(
       authorize({ suspension: suspension({ expiresAt: 1_000 }) }),
     ).toMatchObject({ status: 409 });

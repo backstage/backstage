@@ -729,8 +729,14 @@ describe('StorageTaskBroker', () => {
     await expect(Promise.race([claim, 'waiting'])).resolves.toBe('waiting');
 
     await expect(
-      broker.getSuspension({ taskId, key: 'approval' }),
+      broker.getSuspension({ taskId, attempt: 1, key: 'approval' }),
     ).resolves.toMatchObject({ taskId, attempt: 1, outcome: null });
+    await expect(broker.getLiveSuspension({ taskId })).resolves.toMatchObject({
+      taskId,
+      attempt: 1,
+      key: 'approval',
+      outcome: null,
+    });
     await broker.resume({
       taskId,
       attempt: 1,

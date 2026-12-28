@@ -24,6 +24,7 @@ import {
   SerializedTask,
   TaskStatus,
   TaskFilters,
+  TaskBrokerGetLiveSuspensionOptions,
   TaskBrokerGetSuspensionOptions,
   TaskBrokerResumeOptions,
   TaskSuspension,
@@ -120,6 +121,10 @@ export interface TaskStore {
 
   getSuspension?(
     options: TaskBrokerGetSuspensionOptions,
+  ): Promise<TaskSuspension | undefined>;
+
+  getLiveSuspension?(
+    options: TaskBrokerGetLiveSuspensionOptions,
   ): Promise<TaskSuspension | undefined>;
 
   resumeTask?(options: TaskBrokerResumeOptions): Promise<void>;

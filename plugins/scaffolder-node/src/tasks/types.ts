@@ -222,6 +222,8 @@ export type TaskSuspension = {
   attempt: number;
   key: string;
   stepId: string;
+  reason?: string;
+  policyContext?: JsonObject;
   resumeOn: TaskSuspensionTrigger[];
   expiresAt: number;
   outcome: 'resumed' | 'timed_out' | 'cancelled' | null;
@@ -231,13 +233,24 @@ export type TaskSuspension = {
 };
 
 /**
- * Options for looking up a suspended scaffolder task by key.
+ * Options for looking up a specific suspension of a scaffolder task.
  *
  * @public
  */
 export type TaskBrokerGetSuspensionOptions = {
   taskId: string;
+  attempt: number;
   key: string;
+};
+
+/**
+ * Options for looking up the live suspension of a scaffolder task's
+ * current attempt, independent of any suspension key.
+ *
+ * @public
+ */
+export type TaskBrokerGetLiveSuspensionOptions = {
+  taskId: string;
 };
 
 /**
@@ -270,6 +283,10 @@ export interface TaskBroker {
 
   getSuspension?(
     options: TaskBrokerGetSuspensionOptions,
+  ): Promise<TaskSuspension | undefined>;
+
+  getLiveSuspension?(
+    options: TaskBrokerGetLiveSuspensionOptions,
   ): Promise<TaskSuspension | undefined>;
 
   resume?(options: TaskBrokerResumeOptions): Promise<void>;
