@@ -115,7 +115,17 @@ microsoftGraphOrg:
     clientSecret: REDACTED
 ```
 
-To authenticate with a certificate rather than a client secret, you can set the `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_CERTIFICATE_PATH` environments
+To authenticate with a certificate rather than a client secret, you can set the `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_CERTIFICATE_PATH` environments, or specify the certificate in configuration. Provide the PEM-encoded certificate including its private key, either inline via `clientCertificate` or as a file via `clientCertificatePath`:
+
+```yaml
+microsoftGraphOrg:
+  default:
+    ##...
+    clientId: 9ef1aac6-b454-4e69-9cf5-7199df049281
+    clientCertificatePath: /path/to/cert.pem # or clientCertificate: ${AZURE_CLIENT_CERTIFICATE}
+```
+
+Only one of `clientSecret`, `clientCertificate` and `clientCertificatePath` can be set, and `clientId` is required with any of them.
 
 ### Managed Identity
 
@@ -214,6 +224,8 @@ microsoftGraphOrg:
 Using the transitive members endpoint will return all the users and groups that are members of the group `someRootGroup` on all levels.
 
 ### User photos
+
+Imported photos are limited to 120 pixels in height. If no available photo fits that limit, the photo is omitted.
 
 By default, the photos of users will be fetched and added to each user entity. For huge organizations this may be unfeasible, as it will take a _very_ long time, and can be disabled by setting `loadPhotos` to `false`:
 

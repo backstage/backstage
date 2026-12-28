@@ -71,6 +71,7 @@ function defaultConfigure({ applyDefaults }: RootHttpRouterConfigureContext) {
   applyDefaults();
 }
 
+/** @ignore */
 const rootHttpRouterServiceFactoryWithOptions = (
   options?: RootHttpRouterFactoryOptions,
 ) =>

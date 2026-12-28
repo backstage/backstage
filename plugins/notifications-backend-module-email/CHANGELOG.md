@@ -1,5 +1,14 @@
 # @backstage/plugin-notifications-backend-module-email
 
+## 0.3.29-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+  - @backstage/plugin-notifications-node@0.2.34-next.0
+
 ## 0.3.28
 
 ### Patch Changes

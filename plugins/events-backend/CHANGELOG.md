@@ -1,5 +1,14 @@
 # @backstage/plugin-events-backend
 
+## 0.6.10-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/backend-openapi-utils@0.8.1-next.0
+
 ## 0.6.9
 
 ### Patch Changes

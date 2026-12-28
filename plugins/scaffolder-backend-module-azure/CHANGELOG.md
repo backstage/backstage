@@ -1,5 +1,13 @@
 # @backstage/plugin-scaffolder-backend-module-azure
 
+## 0.2.30-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-scaffolder-node@3.0.0-next.0
+
 ## 0.2.29
 
 ### Patch Changes

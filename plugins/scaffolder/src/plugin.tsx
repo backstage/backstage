@@ -85,6 +85,8 @@ import {
   RepoOwnerPicker,
   RepoOwnerPickerSchema,
 } from './components/fields/RepoOwnerPicker';
+import type { PropsWithChildren } from 'react';
+import type { RouterProps } from './components';
 
 /**
  * The main plugin export for the scaffolder.
@@ -220,7 +222,9 @@ export const MyGroupsPickerFieldExtension = scaffolderPlugin.provide(
  *
  * @public
  */
-export const ScaffolderPage = scaffolderPlugin.provide(
+export const ScaffolderPage: (
+  props: PropsWithChildren<RouterProps>,
+) => JSX.Element = scaffolderPlugin.provide(
   createRoutableExtension({
     name: 'ScaffolderPage',
     component: () => import('./components/Router').then(m => m.Router),

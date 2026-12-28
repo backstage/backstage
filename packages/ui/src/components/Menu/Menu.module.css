@@ -112,6 +112,11 @@
       color: var(--bui-fg-danger);
     }
 
+    &[data-disabled] {
+      cursor: not-allowed;
+      color: var(--bui-fg-disabled);
+    }
+
     &[data-has-submenu] {
       & > .bui-MenuItemArrow {
         display: block;
@@ -146,6 +151,15 @@
       & > svg {
         opacity: 1;
         color: var(--bui-fg-primary);
+      }
+    }
+
+    &[data-disabled] {
+      cursor: not-allowed;
+      color: var(--bui-fg-disabled);
+
+      & .bui-MenuItemListBoxCheck > svg {
+        color: inherit;
       }
     }
   }

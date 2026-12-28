@@ -291,6 +291,7 @@ export class LdapOrgEntityProvider implements EntityProvider {
       this.options.logger,
       this.options.provider,
       !this.options.provider.disableParallelReads,
+      signal,
     );
 
     try {
@@ -356,21 +357,19 @@ async function createClients(
   logger: LoggerService,
   provider: LdapProviderConfig,
   parallelReads: boolean,
+  signal?: AbortSignal,
 ): Promise<[LdapClient, LdapClient]> {
+  const create = () =>
+    LdapClient.create(logger, provider.target, provider.bind, provider.tls, {
+      signal,
+    });
+
   if (!parallelReads) {
-    const client = await LdapClient.create(
-      logger,
-      provider.target,
-      provider.bind,
-      provider.tls,
-    );
+    const client = await create();
     return [client, client];
   }
 
-  const results = await Promise.allSettled([
-    LdapClient.create(logger, provider.target, provider.bind, provider.tls),
-    LdapClient.create(logger, provider.target, provider.bind, provider.tls),
-  ]);
+  const results = await Promise.allSettled([create(), create()]);
   const [userClient, groupClient] = results;
 
   if (userClient.status === 'rejected' || groupClient.status === 'rejected') {

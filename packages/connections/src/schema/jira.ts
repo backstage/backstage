@@ -33,8 +33,6 @@ const urlOptions = withBaseUrl(
 
 /**
  * A Jira Cloud site or Data Center installation. API roots exclude `/rest`.
- *
- * @public
  */
 export const JiraConnectionType = createConnectionType({
   type: 'jira',

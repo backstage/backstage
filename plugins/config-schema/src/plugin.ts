@@ -29,7 +29,7 @@ export const configSchemaPlugin = createPlugin({
 });
 
 /** @public */
-export const ConfigSchemaPage = configSchemaPlugin.provide(
+export const ConfigSchemaPage: () => JSX.Element = configSchemaPlugin.provide(
   createRoutableExtension({
     name: 'ConfigSchemaPage',
     component: () =>

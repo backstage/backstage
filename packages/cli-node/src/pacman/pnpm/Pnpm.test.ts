@@ -281,6 +281,15 @@ describe('Pnpm', () => {
       new NotFoundError(`No package information found for package my-package`),
     );
 
+    // A signal wins over a 404 that was printed before it
+    const interrupted = Object.assign(new SignalError('SIGINT', 'pnpm view'), {
+      stdout: JSON.stringify({
+        error: { code: 'ERR_PNPM_FETCH_404', message: 'Not Found - 404' },
+      }),
+    });
+    mockRunOutput.mockRejectedValueOnce(interrupted);
+    await expect(pnpm.fetchPackageInfo('my-package')).rejects.toBe(interrupted);
+
     mockRunOutput.mockResolvedValueOnce('');
     await expect(pnpm.fetchPackageInfo('my-package')).rejects.toThrow(
       NotFoundError,
