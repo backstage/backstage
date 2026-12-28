@@ -369,8 +369,8 @@ __metadata:
   linkType: hard
 
 "@asyncapi/react-component@npm:^3.0.0":
-  version: 3.3.0
-  resolution: "@asyncapi/react-component@npm:3.3.0"
+  version: 3.3.6
+  resolution: "@asyncapi/react-component@npm:3.3.6"
   dependencies:
     "@asyncapi/avro-schema-parser": "npm:^3.1.0"
     "@asyncapi/converter": "npm:^2.0.2"
@@ -387,7 +387,7 @@ __metadata:
   peerDependencies:
     react: ">=18.0.0"
     react-dom: ">=18.0.0"
-  checksum: 10/f01590897241f97a4715c902d71881bfd5698880956cde93f8c5c29bfe187eaae1fd0aa7b2063f31814ddb3aadad87e26163337d95a892d2a02e12d68bdea981
+  checksum: 10/62ad012035dfb1017dc96a9c47104160da4bcf663a2c94ce0df368c98f0faa16a6b4c7e0b31c9e7930a2d45617b0cb47ad555c8f6a1f6294bb1d81a15c319547
   languageName: node
   linkType: hard
 
