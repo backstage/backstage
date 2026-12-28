@@ -27,6 +27,13 @@
 </tr>
 </tbody>
 </table>
+<h2 id="cli-reports" class="tsd-anchor-link">CLI reports<a href="#cli-reports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>CLI reports discover commands and options recursively through <code>--help</code>.
+For packages with the <code>cli-module</code> role and a single string <code>bin</code>, the reporter
+loads the default export and runs <code>--help</code> on a shared worker thread.
+Other CLIs and modules that fail to load use the package binary.</p>
+<p>Set <code>BACKSTAGE_CLI_REPORTS_GENERIC=1</code> to always use the binary, for example
+if its wrapper customizes the commands.</p>
 <h2 id="documentation" class="tsd-anchor-link">Documentation<a href="#documentation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
 <li><a href="https://github.com/backstage/backstage/blob/master/README.md">Backstage Readme</a></li>
@@ -52,6 +59,7 @@
 <div class="tsd-accordion-details"><a href="#backstagecli-module-report-api"><span>@backstage/cli-<wbr/>module-<wbr/>report-<wbr/>api</span></a>
 <ul>
 <li><a href="#commands"><span>Commands</span></a></li>
+<li><a href="#cli-reports"><span>CLI reports</span></a></li>
 <li><a href="#documentation"><span>Documentation</span></a></li></ul>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Variables"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Variables</summary>
 <div><a href="#index"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Variable"><use href="../assets/icons.svg#icon-32"></use></svg><span>index</span></a></div></details></div></details></div>
