@@ -31,11 +31,3 @@ export const usage = `import { MetadataTable } from '@backstage/ui-devx';
   data={{ api_name: 'Orders', api_version: 'v2' }}
   formatKey={key => key.replaceAll('_', ' ')}
 />`;
-
-export const yaml = `<MetadataTable
-  data={{
-    name: 'orders',
-    spec: { replicas: 3, selector: { matchLabels: { app: 'orders' } } },
-  }}
-  nestedFormat="yaml"
-/>`;

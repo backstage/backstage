@@ -33,7 +33,7 @@ import {
   withStyles,
 } from '@material-ui/core/styles';
 
-/** @deprecated Use the CSS classes of `MetadataTable` from `@backstage/ui-devx`. */
+/** @deprecated `MetadataTable` from `@backstage/ui-devx` only supports styling the table itself. */
 export type StructuredMetadataTableListClassKey = 'root';
 
 const listStyle = createStyles({
@@ -43,7 +43,7 @@ const listStyle = createStyles({
   },
 });
 
-/** @deprecated Use the CSS classes of `MetadataTable` from `@backstage/ui-devx`. */
+/** @deprecated `MetadataTable` from `@backstage/ui-devx` only supports styling the table itself. */
 export type StructuredMetadataTableNestedListClassKey = 'root';
 const nestedListStyle = (theme: Theme) =>
   createStyles({

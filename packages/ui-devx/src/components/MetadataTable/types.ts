@@ -25,8 +25,6 @@ export interface MetadataTableProps extends MarginProps {
   data: Record<string, unknown>;
   /** Format keys at every level of the tree. Defaults to preserving each key. */
   formatKey?: (key: string) => string;
-  /** Render nested objects and arrays as a tree (default) or YAML with original keys. */
-  nestedFormat?: 'tree' | 'yaml';
   /** Additional CSS class for the table. */
   className?: string;
   /** Inline styles for the table. */

@@ -17,20 +17,20 @@
 @layer tokens, base, components, theme, utilities;
 
 @layer components {
-  .bui-MetadataTable {
+  .root {
     display: block;
     container-type: inline-size;
     width: 100%;
     overflow-wrap: anywhere;
   }
 
-  .bui-MetadataTable > tbody {
+  .root > tbody {
     display: grid;
     grid-template-columns: fit-content(min(224px, 38cqi)) minmax(0, 1fr);
     column-gap: var(--bui-space-4);
   }
 
-  .bui-MetadataTable > tbody > tr {
+  .root > tbody > tr {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
@@ -39,71 +39,71 @@
     padding-block: var(--bui-space-1_5);
   }
 
-  .bui-MetadataTableTitle,
-  .bui-MetadataTableValue {
+  .title,
+  .value {
     text-align: start;
     padding: 0;
     line-height: 1.4;
   }
 
-  .bui-MetadataTableTitle {
+  .title {
     min-width: 112px;
   }
 
-  .bui-MetadataTableValue {
+  .value {
     container-type: inline-size;
   }
 
-  .bui-MetadataTableValue:only-child {
+  .value:only-child {
     grid-column: 1 / -1;
   }
 
   @container (max-width: 515px) {
-    .bui-MetadataTable > tbody {
+    .root > tbody {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .bui-MetadataTableTitle {
+    .title {
       min-width: 0;
     }
   }
 
-  .bui-MetadataTableList,
-  .bui-MetadataTableRecord,
-  .bui-MetadataTableChips {
+  .list,
+  .record,
+  .chips {
     list-style: none;
     padding: 0;
     margin: 0;
   }
 
-  .bui-MetadataTableList {
+  .list {
     display: grid;
     gap: var(--bui-space-2);
   }
 
-  .bui-MetadataTableField {
+  .field {
     display: flex;
     flex-wrap: wrap;
     align-items: start;
     gap: var(--bui-space-1) var(--bui-space-3);
   }
 
-  .bui-MetadataTableList > .bui-MetadataTableField > :first-child {
+  .list > .field > :first-child {
     min-width: min(64px, 100%);
   }
 
-  .bui-MetadataTableBranch > .bui-MetadataTableList {
+  .branch > .list {
     margin-block-start: var(--bui-space-2);
     margin-inline-start: var(--bui-space-1);
   }
 
   /* Connect children below a group, leaving the first level flush. */
-  .bui-MetadataTableBranch > .bui-MetadataTableList > li {
+  .branch > .list > li {
     position: relative;
     padding-inline-start: var(--bui-space-4);
   }
 
-  .bui-MetadataTableBranch > .bui-MetadataTableList > li::before {
+  .branch > .list > li::before {
     content: '';
     position: absolute;
     inset-inline-start: 0;
@@ -112,9 +112,7 @@
     border-top: 1px solid var(--bui-border-1);
   }
 
-  .bui-MetadataTableBranch
-    > .bui-MetadataTableList
-    > li:not(:last-child)::after {
+  .branch > .list > li:not(:last-child)::after {
     content: '';
     position: absolute;
     inset-inline-start: 0;
@@ -123,7 +121,7 @@
     border-inline-start: 1px solid var(--bui-border-1);
   }
 
-  .bui-MetadataTableRecord {
+  .record {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: var(--bui-space-1) var(--bui-space-4);
@@ -131,43 +129,37 @@
     background-color: var(--bui-bg-neutral-2);
   }
 
-  .bui-MetadataTableRecord > .bui-MetadataTableBranch,
-  .bui-MetadataTableRecord > :only-child {
+  .record > .branch,
+  .record > :only-child {
     grid-column: 1 / -1;
   }
 
   @container (max-width: 290px) {
-    .bui-MetadataTableRecord {
+    .record {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  .bui-MetadataTableChips {
+  .chips {
     display: flex;
     flex-wrap: wrap;
     gap: var(--bui-space-2);
   }
 
-  .bui-MetadataTableChips > li {
+  .chips > li {
     background-color: var(--bui-bg-neutral-1-hover);
     border-radius: var(--bui-radius-2);
     padding-inline: var(--bui-space-1_5);
   }
 
-  .bui-MetadataTableChips > li > code {
+  .chips > li > code {
     font-family: var(--bui-font-monospace);
     font-size: var(--bui-font-size-2);
   }
 
-  .bui-MetadataTableBoolean {
+  .boolean {
     display: flex;
     align-items: center;
     height: 1.4em;
-  }
-
-  .bui-MetadataTableYaml {
-    margin: 0;
-    white-space: pre-wrap;
-    color: var(--bui-fg-primary);
   }
 }

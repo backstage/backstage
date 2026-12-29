@@ -1,12 +1,10 @@
 import { PropsTable } from '@/components/PropsTable';
 import { Snippet } from '@/components/Snippet';
 import { CodeBlock } from '@/components/CodeBlock';
-import { Default, Yaml } from './components';
+import { Default } from './components';
 import { metadataPropDefs } from './props-definition';
-import { usage, preview, yaml } from './snippets';
+import { usage, preview } from './snippets';
 import { PageTitle } from '@/components/PageTitle';
-import { Theming } from '@/components/Theming';
-import { MetadataTableDefinition } from '../../../utils/definitions';
 
 <PageTitle
   title="MetadataTable"
@@ -28,22 +26,11 @@ Empty arrays and objects appear as `[]` and `{}`. A null value appears as `null`
 
 <PropsTable data={metadataPropDefs} />
 
-## Examples
-
-### Nested values as YAML
-
-Use YAML for configuration that readers need to copy. Nested keys keep their
-original spelling. Rows containing React elements or values that cannot be serialized as YAML keep the tree view.
-
-<Snippet py={4} open preview={<Yaml />} code={yaml} />
-
 ## Migrating from core components
 
 Replace `StructuredMetadataTable` from `@backstage/core-components` with `MetadataTable` from `@backstage/ui-devx`.
 
 - Rename `metadata` to `data` and remove `dense`. Rows always use compact spacing.
 - Move `options.titleFormat` to `formatKey`. Omit identity formatters. To retain the old default labels, pass Lodash's `startCase` to `formatKey`.
-- Replace `options.nestedValuesAsYaml: true` with `nestedFormat="yaml"`. YAML wraps without syntax highlighting.
-- Replace Material UI theme overrides with the classes below.
-
-<Theming definition={MetadataTableDefinition} />
+- Remove `options.nestedValuesAsYaml`. Nested objects and arrays display as a tree. To show YAML for a particular field, pass a React element such as `<pre>{yamlText}</pre>` as its value.
+- Use `className` or `style` on the table. Internal elements have no supported styling hooks.

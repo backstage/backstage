@@ -27,7 +27,7 @@ import TableCell from '@material-ui/core/TableCell';
 import TableRow from '@material-ui/core/TableRow';
 import { ReactNode } from 'react';
 
-/** @deprecated Use the CSS classes of `MetadataTable` from `@backstage/ui-devx`. */
+/** @deprecated `MetadataTable` from `@backstage/ui-devx` only supports styling the table itself. */
 export type MetadataTableTitleCellClassKey = 'root';
 
 const tableTitleCellStyles = (theme: Theme) =>
@@ -41,7 +41,7 @@ const tableTitleCellStyles = (theme: Theme) =>
     },
   });
 
-/** @deprecated Use the CSS classes of `MetadataTable` from `@backstage/ui-devx`. */
+/** @deprecated `MetadataTable` from `@backstage/ui-devx` only supports styling the table itself. */
 export type MetadataTableCellClassKey = 'root';
 
 const tableContentCellStyles = {
@@ -51,7 +51,7 @@ const tableContentCellStyles = {
   },
 };
 
-/** @deprecated Use the CSS classes of `MetadataTable` from `@backstage/ui-devx`. */
+/** @deprecated `MetadataTable` from `@backstage/ui-devx` only supports styling the table itself. */
 export type MetadataTableListClassKey = 'root';
 
 const listStyles = (theme: Theme) =>
@@ -61,7 +61,7 @@ const listStyles = (theme: Theme) =>
     },
   });
 
-/** @deprecated Use the CSS classes of `MetadataTable` from `@backstage/ui-devx`. */
+/** @deprecated `MetadataTable` from `@backstage/ui-devx` only supports styling the table itself. */
 export type MetadataTableListItemClassKey = 'root' | 'random';
 
 const listItemStyles = (theme: Theme) =>

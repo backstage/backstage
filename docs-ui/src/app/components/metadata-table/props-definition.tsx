@@ -36,12 +36,6 @@ export const metadataPropDefs: Record<string, PropDef> = {
     description:
       'Format keys throughout the tree. By default, labels preserve the original keys.',
   },
-  nestedFormat: {
-    type: 'enum',
-    values: ['tree', 'yaml'],
-    default: 'tree',
-    description: 'How to display nested objects and arrays.',
-  },
   'aria-label': {
     type: 'string',
     description: 'Accessible name when the table has no visible heading.',

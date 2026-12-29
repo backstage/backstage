@@ -30,13 +30,3 @@ export const Default = () => (
     }}
   />
 );
-
-export const Yaml = () => (
-  <MetadataTable
-    data={{
-      name: 'orders',
-      spec: { replicas: 3, selector: { matchLabels: { app: 'orders' } } },
-    }}
-    nestedFormat="yaml"
-  />
-);

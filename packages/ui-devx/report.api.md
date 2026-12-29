@@ -28,7 +28,6 @@ export interface MetadataTableProps
   extends import('@backstage/ui').MarginProps {
   data: Record<string, unknown>;
   formatKey?: (key: string) => string;
-  nestedFormat?: 'tree' | 'yaml';
   className?: string;
   style?: import('react').CSSProperties;
   'aria-label'?: string;

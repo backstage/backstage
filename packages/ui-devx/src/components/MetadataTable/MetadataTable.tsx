@@ -17,42 +17,9 @@
 import { isValidElement, type ReactNode } from 'react';
 import { Box, Text } from '@backstage/ui';
 import { RiCheckboxCircleLine, RiCloseCircleLine } from '@remixicon/react';
-import { dump } from 'js-yaml';
-import { createClassName } from '../../createClassName';
-import { MetadataTableDefinition } from './definition';
+import clsx from 'clsx';
 import type { MetadataTableProps } from './types';
 import styles from './MetadataTable.module.css';
-
-const getClassName = createClassName(
-  MetadataTableDefinition.classNames,
-  styles,
-);
-
-function containsElement(
-  value: unknown,
-  seen = new WeakSet<object>(),
-): boolean {
-  if (isValidElement(value)) {
-    return true;
-  }
-  if (value === null || typeof value !== 'object' || seen.has(value)) {
-    return false;
-  }
-  seen.add(value);
-  return Object.values(value).some(item => containsElement(item, seen));
-}
-
-function formatYaml(value: object) {
-  if (containsElement(value)) {
-    return undefined;
-  }
-  try {
-    return dump(value);
-  } catch {
-    // YAML cannot represent every value, such as a bigint.
-    return undefined;
-  }
-}
 
 function isScalar(value: unknown) {
   return value === null || typeof value !== 'object' || isValidElement(value);
@@ -75,7 +42,7 @@ function renderLabel(title: string, bold: boolean) {
 }
 
 /**
- * Displays key-value pairs with an expanded tree or YAML for structured values.
+ * Displays key-value pairs with a tree for nested objects and arrays.
  *
  * @public
  */
@@ -83,7 +50,6 @@ export function MetadataTable(props: MetadataTableProps) {
   const {
     data,
     formatKey = key => key,
-    nestedFormat = 'tree',
     className,
     m,
     mb,
@@ -110,16 +76,6 @@ export function MetadataTable(props: MetadataTableProps) {
       if (ancestors.includes(value)) {
         return <Text as="span">[Circular]</Text>;
       }
-      if (ancestors.length === 0 && nestedFormat === 'yaml') {
-        const yaml = formatYaml(value);
-        if (yaml !== undefined) {
-          return (
-            <pre className={getClassName('yaml')}>
-              <code>{yaml}</code>
-            </pre>
-          );
-        }
-      }
       if (Object.keys(value).length === 0) {
         return (
           <Text as="span" color="secondary">
@@ -131,7 +87,7 @@ export function MetadataTable(props: MetadataTableProps) {
       if (Array.isArray(value)) {
         const chips = value.every(isScalar);
         return (
-          <ul className={getClassName(chips ? 'chips' : 'list')}>
+          <ul className={chips ? styles.chips : styles.list}>
             {value.map((item, index) => (
               <li key={index}>{renderValue(item, parents)}</li>
             ))}
@@ -140,14 +96,11 @@ export function MetadataTable(props: MetadataTableProps) {
       }
 
       return (
-        <ul className={getClassName(inArray ? 'record' : 'list')}>
+        <ul className={inArray ? styles.record : styles.list}>
           {Object.entries(value).map(([key, item]) => {
             const group = isGroup(item);
             return (
-              <li
-                key={key}
-                className={getClassName(group ? 'branch' : 'field')}
-              >
+              <li key={key} className={group ? styles.branch : styles.field}>
                 <span>{renderLabel(formatKey(key), group)}</span>
                 {renderValue(item, parents)}
               </li>
@@ -159,11 +112,7 @@ export function MetadataTable(props: MetadataTableProps) {
     if (typeof value === 'boolean') {
       const Icon = value ? RiCheckboxCircleLine : RiCloseCircleLine;
       return (
-        <span
-          className={getClassName('boolean')}
-          role="img"
-          aria-label={String(value)}
-        >
+        <span className={styles.boolean} role="img" aria-label={String(value)}>
           <Icon
             aria-hidden
             size={18}
@@ -186,7 +135,7 @@ export function MetadataTable(props: MetadataTableProps) {
   return (
     <Box m={m} mb={mb} ml={ml} mr={mr} mt={mt} mx={mx} my={my}>
       <table
-        className={getClassName('root', className)}
+        className={clsx(styles.root, className)}
         style={props.style}
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}
@@ -197,11 +146,11 @@ export function MetadataTable(props: MetadataTableProps) {
             return (
               <tr key={key}>
                 {title && (
-                  <th className={getClassName('title')} scope="row">
+                  <th className={styles.title} scope="row">
                     {renderLabel(title, true)}
                   </th>
                 )}
-                <td className={getClassName('value')} colSpan={title ? 1 : 2}>
+                <td className={styles.value} colSpan={title ? 1 : 2}>
                   {renderValue(value)}
                 </td>
               </tr>

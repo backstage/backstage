@@ -57,7 +57,6 @@ export const Kubernetes = meta.story({
       name: 'orders',
       spec: { replicas: 3, selector: { matchLabels: { app: 'orders' } } },
     },
-    nestedFormat: 'yaml',
   },
 });
 

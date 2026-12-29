@@ -69,23 +69,23 @@ describe('MetadataTable', () => {
     }
   });
 
-  it('falls back to the tree for unsupported YAML and handles circular references', () => {
+  it('renders shared objects and stops at circular references', () => {
     const shared = { count: BigInt(123) };
     const metadata = { first: shared, second: shared };
     Object.assign(shared, { parent: metadata });
-    render(<MetadataTable data={metadata} nestedFormat="yaml" />);
+    render(<MetadataTable data={metadata} />);
     expect(screen.getAllByText('123')).toHaveLength(2);
     expect(screen.getAllByText('[Circular]')).toHaveLength(4);
   });
 
-  it('formats keys recursively except within serialized YAML', () => {
+  it('formats keys recursively and supports custom table labels and styles', () => {
     const metadata = {
       links: [{ owner: <a href="/team">Team</a> }],
       envVars: [{ appName: 'orders' }],
       '': 'Unlabelled',
     };
     const formatKey = (key: string) => key.toUpperCase();
-    const { rerender } = render(
+    render(
       <>
         <h2 id="config">Configuration</h2>
         <MetadataTable
@@ -105,13 +105,6 @@ describe('MetadataTable', () => {
       'colspan',
       '2',
     );
-    rerender(
-      <MetadataTable
-        data={metadata}
-        formatKey={formatKey}
-        nestedFormat="yaml"
-      />,
-    );
     expect(
       screen.getByRole('rowheader', { name: 'ENVVARS' }),
     ).toBeInTheDocument();
@@ -119,6 +112,5 @@ describe('MetadataTable', () => {
       'href',
       '/team',
     );
-    expect(screen.getByText('- appName: orders')).toBeInTheDocument();
   });
 });
