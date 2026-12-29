@@ -1,5 +1,23 @@
 # @backstage/repo-tools
 
+## 0.21.0-next.1
+
+### Minor Changes
+
+- 97c8d3c: **BREAKING** The `backstage-repo-tools api-reports` command is now provided by `@backstage/cli-module-report-api`. If you use this command, see the [`@backstage/cli-module-report-api` changelog](https://github.com/backstage/backstage/blob/master/packages/cli-module-report-api/CHANGELOG.md) for breaking changes and migration instructions.
+
+### Patch Changes
+
+- d98c371: Internal update to how `package-docs` reads the lockfile.
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/repo-tools-defaults@0.0.1-next.1
+  - @backstage/config-loader@1.11.7-next.1
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.20.1-next.0
 
 ### Patch Changes

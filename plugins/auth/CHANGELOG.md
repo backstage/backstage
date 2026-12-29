@@ -1,5 +1,14 @@
 # @backstage/plugin-auth
 
+## 0.1.16-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/errors@1.4.2-next.0
+
 ## 0.1.16-next.0
 
 ### Patch Changes

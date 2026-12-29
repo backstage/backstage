@@ -1,5 +1,15 @@
 # @backstage/cli-module-maintenance
 
+## 0.1.9-next.1
+
+### Patch Changes
+
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.1.9-next.0
 
 ### Patch Changes

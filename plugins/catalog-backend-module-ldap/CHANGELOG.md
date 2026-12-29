@@ -1,5 +1,19 @@
 # @backstage/plugin-catalog-backend-module-ldap
 
+## 0.13.2-next.1
+
+### Patch Changes
+
+- ba492fd: Fixed an issue where an LDAP server that stopped responding could block the scheduled refresh of the LDAP entity provider until the backend was restarted. The refresh now closes its LDAP connections when the task times out or the backend shuts down, so that the next refresh can run. `LdapClient.create` accepts an optional `signal` option for the same purpose.
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-catalog-common@1.2.4-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+
 ## 0.13.2-next.0
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @internal/scaffolder
 
+## 0.0.29-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-scaffolder-react@3.1.1-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+
 ## 0.0.29-next.0
 
 ### Patch Changes

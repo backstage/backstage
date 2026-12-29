@@ -1,5 +1,18 @@
 # @backstage/cli-module-migrate
 
+## 0.2.5-next.1
+
+### Patch Changes
+
+- f6023e6: Added pnpm catalog support to `versions:bump` and `versions:migrate`. By default, `versions:bump` updates explicit version ranges and the default catalog. Use `--catalog <name>` to update a named catalog separately.
+
+  Added `--dry-run` to preview version bumps and `--dry-run --json` to output the resolved versions as JSON.
+
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.2.5-next.0
 
 ### Patch Changes

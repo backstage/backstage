@@ -1,5 +1,22 @@
 # @backstage/plugin-kubernetes
 
+## 0.12.27-next.1
+
+### Patch Changes
+
+- 5db56f1: The Kubernetes entity content and its missing annotation state now use Backstage UI components for layout, headings and buttons. The package no longer depends on Material UI.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/plugin-kubernetes-common@0.10.1-next.0
+  - @backstage/plugin-kubernetes-react@0.7.1-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+
 ## 0.12.27-next.0
 
 ### Patch Changes

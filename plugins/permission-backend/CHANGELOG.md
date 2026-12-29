@@ -1,5 +1,17 @@
 # @backstage/plugin-permission-backend
 
+## 0.7.20-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-permission-node@0.11.8-next.1
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-auth-node@0.8.1-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+
 ## 0.7.20-next.0
 
 ### Patch Changes

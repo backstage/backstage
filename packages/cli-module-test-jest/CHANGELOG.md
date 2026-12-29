@@ -1,5 +1,14 @@
 # @backstage/cli-module-test-jest
 
+## 0.1.10-next.1
+
+### Patch Changes
+
+- 7f3baec: With Jest 30, `package test --help` now displays help without starting the test runner.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.1.10-next.0
 
 ### Patch Changes

@@ -1,5 +1,32 @@
 # @backstage/plugin-scaffolder
 
+## 1.41.2-next.1
+
+### Patch Changes
+
+- 7f8f920: Fixed a bug in the BUI `EntityPicker` where blurring the field replaced the selected entity ref with its display label when `allowArbitraryValues` was enabled.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/plugin-scaffolder-react@3.1.1-next.1
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/catalog-client@1.16.6-next.0
+  - @backstage/plugin-catalog-common@1.2.4-next.0
+  - @backstage/plugin-scaffolder-common@2.4.2-next.0
+  - @backstage/plugin-techdocs-react@1.5.2-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/integration-react@1.3.2-next.0
+  - @backstage/plugin-home-react@0.1.46-next.1
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+  - @backstage/integration@2.4.1-next.0
+  - @backstage/plugin-techdocs-common@0.1.5-next.0
+
 ## 1.41.2-next.0
 
 ### Patch Changes

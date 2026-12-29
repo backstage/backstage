@@ -1,5 +1,14 @@
 # @backstage/plugin-mui-to-bui
 
+## 0.2.15-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+
 ## 0.2.15-next.0
 
 ### Patch Changes

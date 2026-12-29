@@ -1,5 +1,21 @@
 # @backstage/plugin-devtools
 
+## 0.1.47-next.1
+
+### Patch Changes
+
+- e42c8c9: Updated the external dependencies table to use Backstage UI status icons for dependency health.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/plugin-devtools-common@0.1.30-next.0
+  - @backstage/ui-devx@0.1.1-next.0
+  - @backstage/core-compat-api@0.6.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+
 ## 0.1.47-next.0
 
 ### Patch Changes

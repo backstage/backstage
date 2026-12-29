@@ -1,5 +1,24 @@
 # @backstage/plugin-user-settings
 
+## 0.9.11-next.1
+
+### Patch Changes
+
+- b3007ac: The profile, appearance and identity cards now use Backstage UI. Errors in these cards propagate to the nearest enclosing error boundary.
+- 70f72c0: Fixed the example shown when no feature flags are registered so that the line declaring the feature flag is highlighted.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/core-app-api@1.20.10-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/plugin-signals-react@0.0.30-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-user-settings-common@0.1.2-next.0
+
 ## 0.9.11-next.0
 
 ### Patch Changes
