@@ -499,7 +499,7 @@ describe('type-deps', () => {
     // hoisting, but only some of it is declared
     writeFixture({ deps: { '@fake/dep': '1.0.0' }, distFiles, installed });
 
-    await typeDeps();
+    await typeDeps(context);
 
     const output = error.mock.calls.map(args => args.join(' ')).join('\n');
     for (const name of ['@fake/peer', '@fake/dev', '@fake/augmented']) {
@@ -522,7 +522,7 @@ describe('type-deps', () => {
     exit.mockClear();
     error.mockClear();
 
-    await typeDeps();
+    await typeDeps(context);
 
     const movedOutput = error.mock.calls.map(args => args.join(' ')).join('\n');
     expect(movedOutput).toMatch(
@@ -577,7 +577,7 @@ describe('type-deps', () => {
       packageImports,
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -589,7 +589,7 @@ describe('type-deps', () => {
       packageImports,
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     const output = error.mock.calls.map(args => args.join(' ')).join('\n');
     for (const name of Object.keys(typesDeps)) {
