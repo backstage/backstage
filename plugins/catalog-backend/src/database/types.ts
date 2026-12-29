@@ -177,6 +177,9 @@ export interface ProcessingDatabase {
 
   /** Checks whether any of the given refs are absent from refresh state. */
   hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean>;
+
+  /** Requests a stitch if a published orphan annotation is stale. */
+  repairOrphanAnnotation(entityRef: string): Promise<void>;
 }
 
 /**

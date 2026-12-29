@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { randomUUID } from 'node:crypto';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
@@ -25,6 +26,7 @@ import {
   DbRefreshStateReferencesRow,
   DbRefreshStateRow,
   DbRelationsRow,
+  DbStitchQueueRow,
 } from './tables';
 import {
   GetProcessableEntitiesResult,
@@ -313,6 +315,40 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     }
 
     return { entityRefs, unreferencedRefs };
+  }
+
+  async repairOrphanAnnotation(entityRef: string): Promise<void> {
+    const knex = this.options.database;
+    // Compare the published annotation and live references in one snapshot.
+    // Do not replace an outstanding stitch ticket on every failed processing run.
+    const row = await knex('final_entities as f')
+      .leftJoin(
+        'refresh_state_references as r',
+        'r.target_entity_ref',
+        'f.entity_ref',
+      )
+      .leftJoin('stitch_queue as q', 'q.entity_ref', 'f.entity_ref')
+      .where('f.entity_ref', entityRef)
+      .whereNotNull('f.final_entity')
+      .whereNull('q.entity_ref')
+      .first('f.final_entity', 'r.target_entity_ref');
+    if (!row) {
+      return;
+    }
+    const entity: Entity = JSON.parse(row.final_entity);
+    const marked =
+      entity.metadata.annotations?.['backstage.io/orphan'] === 'true';
+    if (marked !== (row.target_entity_ref === null)) {
+      await knex<DbStitchQueueRow>('stitch_queue')
+        .insert({
+          entity_ref: entityRef,
+          stitch_ticket: randomUUID(),
+          failure_count: 0,
+          next_stitch_at: knex.fn.now(),
+        })
+        .onConflict('entity_ref')
+        .ignore();
+    }
   }
 
   async hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean> {

@@ -77,6 +77,42 @@ describe.each(databases.eachSupportedId())(
       await db<DbRefreshStateRow>('refresh_state').insert(ref);
     };
 
+    it('repairs a stale orphan annotation without replacing pending work', async () => {
+      const { knex, db } = await createDatabase();
+      const ref = 'component:default/reclaimed';
+      const repair = () => db.repairOrphanAnnotation(ref);
+      const queue = () => knex('stitch_queue').select();
+      const id = uuid();
+      await insertRefreshStateRow(knex, {
+        entity_id: id,
+        entity_ref: ref,
+        unprocessed_entity: '{}',
+        errors: '[]',
+        next_update_at: '2021-04-01 13:37:00',
+        last_discovery_at: '2021-04-01 13:37:00',
+      });
+      await knex('final_entities').insert({
+        entity_ref: ref,
+        entity_id: id,
+        hash: 'previous',
+        last_updated_at: knex.fn.now(),
+        final_entity: JSON.stringify({
+          metadata: { annotations: { 'backstage.io/orphan': 'true' } },
+        }),
+      });
+      await repair();
+      expect(await queue()).toEqual([]);
+      await insertRefRow(knex, {
+        source_key: 'provider',
+        target_entity_ref: ref,
+      });
+      await repair();
+      const pending = await queue();
+      expect(pending).toMatchObject([{ entity_ref: ref }]);
+      await repair();
+      expect(await queue()).toEqual(pending);
+    });
+
     it('validates the revision and location key for unchanged errors', async () => {
       const { knex, db } = await createDatabase();
       const id = uuid();

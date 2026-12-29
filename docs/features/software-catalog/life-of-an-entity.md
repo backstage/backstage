@@ -283,6 +283,10 @@ example, if a registered location moves and a nested location now emits the
 child with a different key, `orphanStrategy: keep` preserves the original
 entity as an orphan rather than accepting the conflicting definition.
 
+With `orphanStrategy: keep`, the catalog updates the `backstage.io/orphan`
+annotation on the last published version even if the child keeps failing
+processing. The annotation is removed when a parent reclaims the child.
+
 Orphaning can occur in several different scenarios.
 
 - If a catalog-info YAML file is moved from one place to another in the version

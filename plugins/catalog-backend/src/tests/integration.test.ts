@@ -586,6 +586,56 @@ describe('Catalog Backend Integration', () => {
     });
   });
 
+  it('updates retained orphan annotations while child processing keeps failing', async () => {
+    const db = await databases.init('SQLITE_3');
+    const ref = 'component:default/child';
+    const component = (name: string): Entity => ({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: {
+        name,
+        annotations: {
+          'backstage.io/managed-by-location': 'url:.',
+          'backstage.io/managed-by-origin-location': 'url:.',
+        },
+      },
+    });
+    let linked = true;
+    let failing = false;
+    const harness = await TestHarness.create({
+      db,
+      orphanStrategy: 'keep',
+      async processEntity(entity, location, emit) {
+        if (entity.metadata.name === 'parent') {
+          if (linked) {
+            emit(processingResult.entity(location, component('child')));
+          }
+        } else if (failing) {
+          throw new Error('persistent failure');
+        }
+        return entity;
+      },
+    });
+    await harness.setInputEntities([component('parent')]);
+    await harness.process();
+    const uid = (await harness.getOutputEntities())[ref].metadata.uid;
+    failing = true;
+    for (const attached of [true, false, false, true, true]) {
+      linked = attached;
+      await harness.process();
+      const child = (await harness.getOutputEntities())[ref];
+      expect(child.metadata.uid).toBe(uid);
+      expect(child).toMatchObject({
+        status: {
+          items: [{ message: expect.stringContaining('persistent failure') }],
+        },
+      });
+      expect(child.metadata.annotations?.['backstage.io/orphan']).toBe(
+        attached ? undefined : 'true',
+      );
+    }
+  });
+
   it('should orphan entities', async () => {
     const generatedApis = ['api-1', 'api-2'];
 

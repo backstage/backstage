@@ -291,6 +291,17 @@ export class DefaultCatalogProcessingEngine {
                 // Unchanged results may have skipped all guarded writes.
                 if (result.errors.length) {
                   await this.processingDatabase.assertProcessingClaim(claim);
+                  // Repeated failures leave the last successful entity published.
+                  // Its orphan status can change independently of the errors.
+                  if (
+                    !result.ok &&
+                    this.config.getOptionalString('catalog.orphanStrategy') ===
+                      'keep'
+                  ) {
+                    await this.processingDatabase.repairOrphanAnnotation(
+                      entityRef,
+                    );
+                  }
                   publishErrors();
                 }
                 track.markSuccessfulWithNoChanges();
