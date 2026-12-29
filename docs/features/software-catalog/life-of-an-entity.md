@@ -113,9 +113,10 @@ refresh requests, for example from a burst of source control events, can
 delay updates until a run finishes without interruption. The last published
 version remains available in the meantime.
 
-When a parent emits the same child again with unchanged content and location
-key, the child keeps its processing schedule. A change to the parent alone
-doesn't interrupt processing of the child.
+When a parent emits a child again with unchanged content and location key,
+the child keeps its processing schedule only if that parent is already its
+sole owner. Reclaiming an orphan or taking over a child from another parent
+or provider still schedules the child for immediate processing.
 
 Each catalog deployment has a number of _processors_ installed. They are
 responsible for receiving unprocessed entities that the catalog decided are due
