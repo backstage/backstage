@@ -231,7 +231,7 @@ These all live in [`backstage/backstage`](https://github.com/backstage/backstage
 | Generate command source            | [`packages/repo-tools/src/commands/package/schema/openapi/generate/`](https://github.com/backstage/backstage/tree/master/packages/repo-tools/src/commands/package/schema/openapi/generate) |
 | Spec lint command source           | [`packages/repo-tools/src/commands/repo/schema/openapi/lint.ts`](https://github.com/backstage/backstage/blob/master/packages/repo-tools/src/commands/repo/schema/openapi/lint.ts)          |
 | `wrapServer` implementation        | [`packages/backend-openapi-test-utils/src/index.ts`](https://github.com/backstage/backstage/blob/master/packages/backend-openapi-test-utils/src/index.ts)                                  |
-| `wrapServer` implementation        | [`packages/backend-openapi-utils/src/testUtils.ts`](https://github.com/backstage/backstage/blob/master/packages/backend-openapi-utils/src/testUtils.ts)                                    |
+| Client output reference            | [`plugins/events-node/src/schema/openapi/generated/`](https://github.com/backstage/backstage/tree/master/plugins/events-node/src/schema/openapi/generated)                                 |
 
 ## Things to refuse / hand back to the user
 
