@@ -193,8 +193,14 @@ export type SearchPaginationProps = Omit<
  * @public
  */
 export const SearchPagination = (props: SearchPaginationProps) => {
-  const { pageLimit, setPageLimit, pageCursor, setPageCursor, fetchNextPage } =
-    useSearch();
+  const {
+    pageLimit,
+    setPageLimit,
+    pageCursor,
+    setPageCursor,
+    fetchNextPage,
+    result,
+  } = useSearch();
 
   const handlePageLimitChange = useCallback(
     (newPageLimit: number) => {
@@ -206,6 +212,7 @@ export const SearchPagination = (props: SearchPaginationProps) => {
 
   return (
     <SearchPaginationBase
+      total={result.value?.numberOfResults}
       {...props}
       hasNextPage={!!fetchNextPage}
       limit={pageLimit}

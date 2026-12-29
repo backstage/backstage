@@ -132,6 +132,29 @@ describe('SearchPagination', () => {
     expect(screen.getByText('of 100')).toBeInTheDocument();
   });
 
+  it('Uses numberOfResults from search context when total prop is omitted', async () => {
+    const searchApiWithTotal = {
+      query: jest.fn().mockResolvedValue({
+        results: [],
+        numberOfResults: 42,
+      }),
+    };
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiWithTotal],
+          [configApiRef, configApiMock],
+        ]}
+      >
+        <SearchContextProvider>
+          <SearchPagination />
+        </SearchContextProvider>
+      </TestApiProvider>,
+    );
+
+    expect(await screen.findByText('of 42')).toBeInTheDocument();
+  });
+
   it('Accept custom page limit text', async () => {
     await renderInTestApp(
       <TestApiProvider
