@@ -466,12 +466,12 @@ export type ErrorBoundaryProps = import('react').PropsWithChildren<{
   onError?: (error: Error, errorInfo: string) => null;
 }>;
 
-// @public
+// @public @deprecated
 export function ErrorPage(
   props: IErrorPageProps,
 ): import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export type ErrorPageClassKey = 'container' | 'title' | 'subtitle';
 
 // @public
