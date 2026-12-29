@@ -18,9 +18,3 @@ import { catalog, demoCatalog } from '@backstage-microsite/embedded-backstage/fe
 
 <EmbeddedBackstageApp features={[catalog, demoCatalog]} />
 ```
-
-## Attribution
-
-The way an app is embedded (`src/embedded`, `src/catalog`) comes from
-[astro-backstage-experiment](https://github.com/christoph-jerolimov/astro-backstage-experiment)
-by Christoph Jerolimov, used with permission.
