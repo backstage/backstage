@@ -56,6 +56,23 @@ export type ExtensionDefinitionLiterals = {
   attachTo?: unknown;
   disabled?: boolean;
   if?: unknown;
+  /**
+   * What `makeWithOverrides` changes compared to `make`, which is only
+   * recorded for extensions made with `makeWithOverrides`. The params are
+   * only recorded if the factory returns the result of the original factory.
+   */
+  overrides?: {
+    /** The names of the config keys that the overrides add. */
+    configKeys: string;
+    /** Whether the overrides replace the outputs of the blueprint. */
+    output: boolean;
+    /**
+     * Whether the params are those that the factory passes to the original
+     * factory. If not, the params are unknown, and are recorded as
+     * `undefined`.
+     */
+    originalParams: boolean;
+  };
 };
 
 /**

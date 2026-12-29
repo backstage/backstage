@@ -115,6 +115,21 @@ const _default: OverridableFrontendPlugin<
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
         type?: EntityCardType;
       };
+      literals: {
+        params: {};
+        paramKeys: 'filter' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys:
+            | 'showAggregateMembersToggle'
+            | 'initialRelationAggregation';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'entity-card:org/ownership': OverridableExtensionDefinition<{
       config: {
@@ -162,6 +177,22 @@ const _default: OverridableFrontendPlugin<
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
         type?: EntityCardType;
       };
+      literals: {
+        params: {};
+        paramKeys: 'filter' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys:
+            | 'showAggregateMembersToggle'
+            | 'initialRelationAggregation'
+            | 'ownedKinds';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'entity-card:org/user-profile': OverridableExtensionDefinition<{
       config: {
@@ -206,6 +237,21 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
         type?: EntityCardType;
+      };
+      literals: {
+        params: {
+          type: 'info';
+        };
+        paramKeys: 'filter' | 'type' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'hideIcons' | 'maxRelations';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
   },

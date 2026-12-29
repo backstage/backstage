@@ -329,9 +329,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -389,9 +389,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -448,9 +448,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -483,6 +483,19 @@ const _default: OverridableFrontendPlugin<
       name: 'kind';
       params: {
         loader: () => Promise<JSX.Element>;
+      };
+      literals: {
+        params: {};
+        paramKeys: 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'initialFilter';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
     'catalog-filter:catalog/lifecycle': OverridableExtensionDefinition<{
@@ -518,6 +531,19 @@ const _default: OverridableFrontendPlugin<
       params: {
         loader: () => Promise<JSX.Element>;
       };
+      literals: {
+        params: {};
+        paramKeys: 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'initialFilter';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'catalog-filter:catalog/mode': OverridableExtensionDefinition<{
       config: {
@@ -532,6 +558,19 @@ const _default: OverridableFrontendPlugin<
       name: 'mode';
       params: {
         loader: () => Promise<JSX.Element>;
+      };
+      literals: {
+        params: {};
+        paramKeys: 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'mode';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
     'catalog-filter:catalog/namespace': OverridableExtensionDefinition<{
@@ -676,6 +715,21 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
         type?: EntityCardType;
+      };
+      literals: {
+        params: {
+          type: 'info';
+        };
+        paramKeys: 'filter' | 'type' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: never;
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
     'entity-card:catalog/depends-on-components': OverridableExtensionDefinition<{
@@ -1255,6 +1309,23 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
       };
+      literals: {
+        params: {
+          path: '/';
+          title: 'Overview';
+          group: 'overview';
+        };
+        paramKeys: 'title' | 'path' | 'group' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: never;
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'entity-context-menu-item:catalog/copy-entity-url': OverridableExtensionDefinition<{
       kind: 'entity-context-menu-item';
@@ -1545,6 +1616,22 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
         noHeader?: boolean;
       };
+      literals: {
+        params: {
+          path: '/catalog';
+          title: 'Catalog';
+        };
+        paramKeys: 'title' | 'path' | 'icon' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'pagination' | 'exportSettings';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'page:catalog/entity': OverridableExtensionDefinition<{
       config: {
@@ -1775,6 +1862,21 @@ const _default: OverridableFrontendPlugin<
         loader?: () => Promise<JSX_2.Element>;
         routeRef?: RouteRef_2;
         noHeader?: boolean;
+      };
+      literals: {
+        params: {
+          path: '/catalog/:namespace/:kind/:name';
+        };
+        paramKeys: 'path' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'groups' | 'defaultContentOrder' | 'showNavItemIcons';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
     'search-result-list-item:catalog': OverridableExtensionDefinition<{

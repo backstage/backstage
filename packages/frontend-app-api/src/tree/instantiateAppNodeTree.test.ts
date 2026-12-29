@@ -1280,7 +1280,7 @@ describe('instantiateAppNodeTree', () => {
               ...baseOpts,
               factory: badFactory,
             }).makeWithOverrides({
-              factory: orig => orig({ params: {} }),
+              factory: orig => orig({}),
             }),
             orig => orig(),
           ),

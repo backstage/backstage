@@ -79,9 +79,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -153,13 +153,30 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
       >;
+      literals: {
+        params: undefined;
+        paramKeys: undefined;
+        paramsCallback: {
+          apiRefId: string;
+          apiIsPromise: false;
+          deps: {};
+        };
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: never;
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'api:techdocs/storage': OverridableExtensionDefinition<{
       kind: 'api';
@@ -198,9 +215,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -351,6 +368,19 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
       };
+      literals: {
+        params: undefined;
+        paramKeys: undefined;
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'withoutFeedbackLink';
+          output: false;
+          originalParams: false;
+        };
+      };
     }>;
     'entity-icon-link:techdocs/read-docs': OverridableExtensionDefinition<{
       kind: 'entity-icon-link';
@@ -490,6 +520,22 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
         noHeader?: boolean;
       };
+      literals: {
+        params: {
+          path: '/docs';
+          title: 'Docs';
+        };
+        paramKeys: 'title' | 'path' | 'icon' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'initialFilter';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'page:techdocs/reader': OverridableExtensionDefinition<{
       config: {
@@ -598,6 +644,21 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
         noHeader?: boolean;
       };
+      literals: {
+        params: {
+          path: '/docs/:namespace/:kind/:name';
+        };
+        paramKeys: 'path' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'withoutSearch' | 'withoutHeader' | 'withoutFeedbackLink';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'plugin-header-action:techdocs': OverridableExtensionDefinition<{
       kind: 'plugin-header-action';
@@ -674,6 +735,19 @@ const _default: OverridableFrontendPlugin<
       kind: 'search-result-list-item';
       name: undefined;
       params: SearchResultListItemBlueprintParams;
+      literals: {
+        params: {};
+        paramKeys: 'icon' | 'component' | 'predicate';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'title' | 'lineClamp' | 'asListItem' | 'asLink';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
   },
   {
@@ -726,6 +800,19 @@ export const techDocsSearchResultListItemExtension: OverridableExtensionDefiniti
   kind: 'search-result-list-item';
   name: undefined;
   params: SearchResultListItemBlueprintParams;
+  literals: {
+    params: {};
+    paramKeys: 'icon' | 'component' | 'predicate';
+    paramsCallback: undefined;
+    attachTo: undefined;
+    disabled: undefined;
+    if: undefined;
+    overrides: {
+      configKeys: 'title' | 'lineClamp' | 'asListItem' | 'asLink';
+      output: false;
+      originalParams: true;
+    };
+  };
 }>;
 
 // @alpha (undocumented)

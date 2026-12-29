@@ -107,9 +107,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -689,6 +689,22 @@ const _default: OverridableFrontendPlugin<
         loader?: () => Promise<JSX_2.Element>;
         routeRef?: RouteRef_2;
         noHeader?: boolean;
+      };
+      literals: {
+        params: {
+          path: '/api-docs';
+          title: 'APIs';
+        };
+        paramKeys: 'title' | 'path' | 'icon' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'initiallySelectedFilter';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
   },

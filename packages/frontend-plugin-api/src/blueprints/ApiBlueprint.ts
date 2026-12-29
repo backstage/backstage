@@ -59,12 +59,13 @@ export const ApiBlueprint = createExtensionBlueprint({
       ApiFactory,
       {
         apiRefId: TApiRef['id'];
-        // Whether the ref declares the API as a promise. It's a boolean for
-        // a ref with no declared type, so that it can be assigned from any ref
+        // Whether the ref declares that the API may be a promise, such as
+        // `Promise<MyApi>` or `MyApi | Promise<MyApi>`. It's a boolean for a
+        // ref with no declared type, so that it can be assigned from any ref
         apiIsPromise: TApiRef extends { readonly T: infer TValue }
-          ? [TValue] extends [PromiseLike<unknown>]
-            ? true
-            : false
+          ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+            ? false
+            : true
           : boolean;
         deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
       }

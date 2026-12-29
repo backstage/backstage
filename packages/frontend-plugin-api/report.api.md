@@ -147,9 +147,9 @@ export const ApiBlueprint: ExtensionBlueprint_2<{
       apiIsPromise: TApiRef extends {
         readonly T: infer TValue;
       }
-        ? [TValue] extends [PromiseLike<unknown>]
-          ? true
-          : false
+        ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+          ? false
+          : true
         : boolean;
       deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
     }
@@ -1207,17 +1207,24 @@ export interface ExtensionBlueprint<
     TNewExtensionConfigSchema extends {
       [key in string]: StandardSchemaV1;
     } = {},
+    TFactoryResult = unknown,
+    const TAttachTo extends
+      | ExtensionDefinitionAttachTo<UParentInputs>
+      | undefined = undefined,
+    TDisabled extends boolean | undefined = undefined,
+    const TIf extends FilterPredicate | undefined = undefined,
   >(args: {
     name?: TName;
-    attachTo?: ExtensionDefinitionAttachTo<UParentInputs> &
+    attachTo?: TAttachTo &
+      ExtensionDefinitionAttachTo<UParentInputs> &
       VerifyExtensionAttachTo<
         ExtensionDataRef extends UNewOutput
           ? NonNullable<T['output']>
           : UNewOutput,
         UParentInputs
       >;
-    disabled?: boolean;
-    if?: FilterPredicate;
+    disabled?: TDisabled;
+    if?: TIf;
     inputs?: TExtraInputs & {
       [KName in keyof T['inputs']]?: `Error: Input '${KName &
         string}' is already defined in parent definition`;
@@ -1230,18 +1237,20 @@ export interface ExtensionBlueprint<
     };
     factory(
       originalFactory: <
-        TParamsInput extends AnyParamsInput_2<NonNullable<T['params']>>,
+        const TParamsInput extends AnyParamsInput_2<NonNullable<T['params']>>,
+        TContext extends
+          | {
+              config?: T['config'];
+              inputs?: ResolvedInputValueOverrides<NonNullable<T['inputs']>>;
+            }
+          | undefined = undefined,
       >(
-        params: TParamsInput extends ExtensionBlueprintDefineParams
-          ? TParamsInput
-          : T['params'] extends ExtensionBlueprintDefineParams
-          ? 'Error: This blueprint uses advanced parameter types and requires you to pass parameters as using the following callback syntax: `originalFactory(defineParams => defineParams(<params>))`'
-          : T['params'],
-        context?: {
-          config?: T['config'];
-          inputs?: ResolvedInputValueOverrides<NonNullable<T['inputs']>>;
-        },
-      ) => ExtensionDataContainer<NonNullable<T['output']>>,
+        params: TParamsInput &
+          OriginalFactoryParamsCheck<T['params'], TParamsInput>,
+        context?: TContext,
+      ) => ExtensionDataContainer<NonNullable<T['output']>> & {
+        readonly literals?: OriginalFactoryLiterals<TParamsInput, TContext>;
+      },
       context: {
         node: AppNode;
         apis: ApiHolder;
@@ -1253,6 +1262,7 @@ export interface ExtensionBlueprint<
         inputs: Expand<ResolvedExtensionInputs<T['inputs'] & TExtraInputs>>;
       },
     ): Iterable<UFactoryOutput> &
+      TFactoryResult &
       VerifyExtensionFactoryOutput<
         ExtensionDataRef extends UNewOutput
           ? NonNullable<T['output']>
@@ -1279,6 +1289,19 @@ export interface ExtensionBlueprint<
     kind: T['kind'];
     name: string | undefined extends TName ? undefined : TName;
     params: T['params'];
+    literals: {
+      params: MakeWithOverridesParamsLiterals<TFactoryResult>['params'];
+      paramKeys: MakeWithOverridesParamsLiterals<TFactoryResult>['paramKeys'];
+      paramsCallback: MakeWithOverridesParamsLiterals<TFactoryResult>['paramsCallback'];
+      attachTo: PickLiteralAttachTo<TAttachTo>;
+      disabled: TDisabled;
+      if: TIf;
+      overrides: {
+        configKeys: keyof TNewExtensionConfigSchema & string;
+        output: ExtensionDataRef extends UNewOutput ? false : true;
+        originalParams: MakeWithOverridesParamsLiterals<TFactoryResult>['originalParams'];
+      };
+    };
   }>;
 }
 
@@ -1427,6 +1450,11 @@ export type ExtensionDefinitionLiterals = {
   attachTo?: unknown;
   disabled?: boolean;
   if?: unknown;
+  overrides?: {
+    configKeys: string;
+    output: boolean;
+    originalParams: boolean;
+  };
 };
 
 // @public (undocumented)
@@ -1694,6 +1722,32 @@ export interface InternalCoreApis {
 }
 
 // @public
+export type MakeWithOverridesParamsLiterals<
+  TFactoryResult,
+  TUnknown = {
+    params: undefined;
+    paramKeys: undefined;
+    paramsCallback: undefined;
+    originalParams: false;
+  },
+> = [TFactoryResult] extends [
+  {
+    readonly literals?: infer ILiterals;
+  },
+]
+  ? [ILiterals] extends [OriginalFactoryLiterals<any, any>]
+    ? [ILiterals['context']] extends [false]
+      ? {
+          params: ILiterals['params'];
+          paramKeys: ILiterals['paramKeys'];
+          paramsCallback: ILiterals['paramsCallback'];
+          originalParams: true;
+        }
+      : TUnknown
+    : TUnknown
+  : TUnknown;
+
+// @public
 export const microsoftAuthApiRef: ApiRef_2<
   OAuthApi &
     OpenIdConnectApi &
@@ -1789,6 +1843,20 @@ export const openshiftAuthApiRef: ApiRef_2<
   'core.auth.openshift'
 > & {
   readonly $$type: '@backstage/ApiRef';
+};
+
+// @public
+export type OriginalFactoryLiterals<TParamsInput, TContext> = {
+  params: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+    ? undefined
+    : PickLiteralParams<TParamsInput>;
+  paramKeys: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+    ? undefined
+    : keyof TParamsInput & string;
+  paramsCallback: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+    ? PickCallbackLiterals<TParamsInput>
+    : undefined;
+  context: [TContext] extends [undefined] ? false : true;
 };
 
 // @public (undocumented)

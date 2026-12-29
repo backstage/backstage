@@ -64,9 +64,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -219,6 +219,19 @@ const _default: OverridableFrontendPlugin<
       kind: 'home-page-widget';
       name: 'toolkit';
       params: HomePageWidgetBlueprintParams;
+      literals: {
+        params: undefined;
+        paramKeys: undefined;
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'tools';
+          output: false;
+          originalParams: false;
+        };
+      };
     }>;
     'home-page-widget:home/world-clock': OverridableExtensionDefinition<{
       config: {
@@ -252,6 +265,19 @@ const _default: OverridableFrontendPlugin<
       kind: 'home-page-widget';
       name: 'world-clock';
       params: HomePageWidgetBlueprintParams;
+      literals: {
+        params: undefined;
+        paramKeys: undefined;
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'clockConfigs' | 'customTimeFormat';
+          output: false;
+          originalParams: false;
+        };
+      };
     }>;
     'page:home': OverridableExtensionDefinition<{
       config: {
@@ -389,6 +415,29 @@ const _default: OverridableFrontendPlugin<
         loader?: () => Promise<JSX_2.Element>;
         routeRef?: RouteRef;
         noHeader?: boolean;
+      };
+      literals: {
+        params: {
+          path: '/home';
+          noHeader: true;
+          title: 'Home';
+        };
+        paramKeys:
+          | 'title'
+          | 'path'
+          | 'icon'
+          | 'routeRef'
+          | 'loader'
+          | 'noHeader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'defaultConfig';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
   },
