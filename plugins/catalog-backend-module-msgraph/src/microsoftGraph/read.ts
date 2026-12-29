@@ -158,31 +158,33 @@ export async function readMicrosoftGraphUsersInGroups(
     options.signal,
   )) {
     // Process all groups in parallel, otherwise it can take quite some time
-    userGroupMemberPromises.push(
-      limiter(async () => {
-        let groupMemberCount = 0;
-        for await (const user of filterDisabledUsers(
-          client.getGroupUserMembers(
-            group.id!,
-            {
-              expand: options.userExpand,
-              select: ensureMinimumSelect(options.userSelect),
-              top: PAGE_SIZE,
-            },
-            options.queryMode,
-            options.signal,
-          ),
-        )) {
-          userGroupMembers.set(user.id!, user);
-          groupMemberCount++;
-        }
-        options.logger.debug('Read users from group', {
-          groupId: group.id,
-          groupName: group.displayName,
-          memberCount: groupMemberCount,
-        });
-      }),
-    );
+    // Mark as handled right away, since a rejection can happen while we are
+    // still paging; Promise.all below still surfaces the error
+    const promise = limiter(async () => {
+      let groupMemberCount = 0;
+      for await (const user of filterDisabledUsers(
+        client.getGroupUserMembers(
+          group.id!,
+          {
+            expand: options.userExpand,
+            select: ensureMinimumSelect(options.userSelect),
+            top: PAGE_SIZE,
+          },
+          options.queryMode,
+          options.signal,
+        ),
+      )) {
+        userGroupMembers.set(user.id!, user);
+        groupMemberCount++;
+      }
+      options.logger.debug('Read users from group', {
+        groupId: group.id,
+        groupName: group.displayName,
+        memberCount: groupMemberCount,
+      });
+    });
+    promise.catch(() => {});
+    userGroupMemberPromises.push(promise);
   }
 
   // Wait for all group members
@@ -270,74 +272,76 @@ export async function readMicrosoftGraphGroups(
     options?.signal,
   )) {
     // Process all groups in parallel, otherwise it can take quite some time
-    promises.push(
-      limiter(async () => {
-        // TODO: Loading groups photos doesn't work right now as Microsoft Graph
-        // doesn't allows this yet: https://microsoftgraph.uservoice.com/forums/920506-microsoft-graph-feature-requests/suggestions/37884922-allow-application-to-set-or-update-a-group-s-photo
-        /* const groupPhoto = await client.getGroupPhotoWithSizeLimit(
-          group.id!,
-          // We are limiting the photo size, as groups with full resolution photos
-          // can make the Backstage API slow
-          120,
-        );*/
+    // Mark as handled right away, since a rejection can happen while we are
+    // still paging; Promise.all below still surfaces the error
+    const promise = limiter(async () => {
+      // TODO: Loading groups photos doesn't work right now as Microsoft Graph
+      // doesn't allows this yet: https://microsoftgraph.uservoice.com/forums/920506-microsoft-graph-feature-requests/suggestions/37884922-allow-application-to-set-or-update-a-group-s-photo
+      /* const groupPhoto = await client.getGroupPhotoWithSizeLimit(
+        group.id!,
+        // We are limiting the photo size, as groups with full resolution photos
+        // can make the Backstage API slow
+        120,
+      );*/
 
-        const entity = await transformer(group /* , groupPhoto*/);
+      const entity = await transformer(group /* , groupPhoto*/);
 
-        if (!entity) {
-          return;
+      if (!entity) {
+        return;
+      }
+
+      for await (const member of client.getGroupMembers(
+        group.id!,
+        {
+          top: PAGE_SIZE,
+        },
+        undefined,
+        options?.signal,
+      )) {
+        if (!member.id) {
+          continue;
         }
 
-        for await (const member of client.getGroupMembers(
-          group.id!,
-          {
-            top: PAGE_SIZE,
-          },
-          undefined,
-          options?.signal,
-        )) {
-          if (!member.id) {
-            continue;
-          }
+        if (member['@odata.type'] === '#microsoft.graph.user') {
+          ensureItem(groupMemberOf, member.id, group.id!);
+        }
 
-          if (member['@odata.type'] === '#microsoft.graph.user') {
-            ensureItem(groupMemberOf, member.id, group.id!);
-          }
+        if (member['@odata.type'] === '#microsoft.graph.group') {
+          ensureItem(groupMember, group.id!, member.id);
 
-          if (member['@odata.type'] === '#microsoft.graph.group') {
-            ensureItem(groupMember, group.id!, member.id);
+          if (options?.groupIncludeSubGroups) {
+            const groupMemberEntity = await transformer(member);
 
-            if (options?.groupIncludeSubGroups) {
-              const groupMemberEntity = await transformer(member);
+            if (groupMemberEntity) {
+              groups.push(groupMemberEntity);
 
-              if (groupMemberEntity) {
-                groups.push(groupMemberEntity);
+              for await (const subMember of client.getGroupMembers(
+                member.id!,
+                { top: PAGE_SIZE },
+                undefined,
+                options?.signal,
+              )) {
+                if (!subMember.id) {
+                  continue;
+                }
 
-                for await (const subMember of client.getGroupMembers(
-                  member.id!,
-                  { top: PAGE_SIZE },
-                  undefined,
-                  options?.signal,
-                )) {
-                  if (!subMember.id) {
-                    continue;
-                  }
+                if (subMember['@odata.type'] === '#microsoft.graph.user') {
+                  ensureItem(groupMemberOf, subMember.id, member.id!);
+                }
 
-                  if (subMember['@odata.type'] === '#microsoft.graph.user') {
-                    ensureItem(groupMemberOf, subMember.id, member.id!);
-                  }
-
-                  if (subMember['@odata.type'] === '#microsoft.graph.group') {
-                    ensureItem(groupMember, member.id!, subMember.id);
-                  }
+                if (subMember['@odata.type'] === '#microsoft.graph.group') {
+                  ensureItem(groupMember, member.id!, subMember.id);
                 }
               }
             }
           }
         }
+      }
 
-        groups.push(entity);
-      }),
-    );
+      groups.push(entity);
+    });
+    promise.catch(() => {});
+    promises.push(promise);
   }
 
   // Wait for all group members and photos to be loaded
@@ -557,32 +561,34 @@ async function transformUsers(
 
   // Process all users in parallel, otherwise it can take quite some time
   for await (const user of users) {
-    promises.push(
-      limiter(async () => {
-        let userPhoto;
-        try {
-          if (loadUserPhotos) {
-            userPhoto = await client.getUserPhotoWithSizeLimit(
-              user.id!,
-              // We are limiting the photo size, as users with full resolution photos
-              // can make the Backstage API slow
-              120,
-            );
-          }
-        } catch (e) {
-          logger.debug(`Unable to load user photo for`, {
-            user: user.id,
-            error: e,
-          });
+    // Mark as handled right away, since a rejection can happen while we are
+    // still paging; Promise.all below still surfaces the error
+    const promise = limiter(async () => {
+      let userPhoto;
+      try {
+        if (loadUserPhotos) {
+          userPhoto = await client.getUserPhotoWithSizeLimit(
+            user.id!,
+            // We are limiting the photo size, as users with full resolution photos
+            // can make the Backstage API slow
+            120,
+          );
         }
+      } catch (e) {
+        logger.debug(`Unable to load user photo for`, {
+          user: user.id,
+          error: e,
+        });
+      }
 
-        const entity = await resolvedTransformer(user, userPhoto);
+      const entity = await resolvedTransformer(user, userPhoto);
 
-        if (entity) {
-          entities.push(entity);
-        }
-      }),
-    );
+      if (entity) {
+        entities.push(entity);
+      }
+    });
+    promise.catch(() => {});
+    promises.push(promise);
   }
 
   // Wait for all users and photos to be downloaded

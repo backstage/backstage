@@ -196,6 +196,22 @@ describe('InternalOpenApiDocumentationProvider', () => {
       );
     });
 
+    it('accepts plugin specs without paths', async () => {
+      const { paths: _paths, ...specWithoutPaths } = minimalSpec;
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...specWithoutPaths }),
+        status: 200,
+        statusText: 'OK',
+      });
+      const provider = makeProvider({}, makeSystemMetadata(['catalog']));
+      await provider.connect(connection);
+
+      expect(connection.applyMutation).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'full' }),
+      );
+    });
+
     it('emits the catalog entity after a successful refresh', async () => {
       const systemMetadata = makeSystemMetadata(['catalog']);
       const provider = makeProvider({}, systemMetadata);

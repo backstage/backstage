@@ -342,6 +342,33 @@ describe('GiteaEntityProvider', () => {
       );
     });
 
+    it('should not apply a mutation when the catalog file check fails transiently', async () => {
+      await provider.connect(mockConnection);
+
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          {
+            name: 'repo',
+            html_url: 'https://gitea.example.com/test-org/repo',
+            empty: false,
+            default_branch: 'main',
+          },
+        ],
+      });
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: async () => [],
+      });
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+      });
+
+      await expect(provider.refresh(logger)).rejects.toThrow('status: 503');
+      expect(mockConnection.applyMutation).not.toHaveBeenCalled();
+    });
+
     it('should handle empty results', async () => {
       await provider.connect(mockConnection);
 

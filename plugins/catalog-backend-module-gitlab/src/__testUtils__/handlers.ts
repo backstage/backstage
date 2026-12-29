@@ -566,7 +566,16 @@ const graphqlHandlers = [
       });
     }
 
-    return new HttpResponse(null, { status: 200 });
+    return HttpResponse.json({
+      data: {
+        group: {
+          groupMembers: {
+            nodes: [],
+            pageInfo: { endCursor: 'end', hasNextPage: false },
+          },
+        },
+      },
+    });
   }),
 
   graphql
@@ -732,7 +741,16 @@ const graphqlHandlers = [
       });
     }
 
-    return new HttpResponse(null, { status: 200 });
+    return HttpResponse.json({
+      data: {
+        group: {
+          groupMembers: {
+            nodes: [],
+            pageInfo: { endCursor: 'end', hasNextPage: false },
+          },
+        },
+      },
+    });
   }),
 
   graphql

@@ -236,6 +236,32 @@ describe('GitlabOrgDiscoveryEntityProvider - refresh', () => {
     expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(1);
   });
 
+  it('should not apply a full update when fetching group members fails', async () => {
+    server.use(
+      http.post(mock.graphQlBaseUrl, async ({ request }) => {
+        const body = (await request.clone().json()) as { query?: string };
+        if (body.query?.includes('getGroupMembers')) {
+          return new HttpResponse(null, { status: 503 });
+        }
+        return undefined;
+      }),
+    );
+    const schedule = new PersistingTaskRunner();
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabOrgDiscoveryEntityProvider.fromConfig(
+      new ConfigReader(mock.config_org_integration),
+      { logger, schedule },
+    )[0];
+
+    await provider.connect(entityProviderConnection);
+    await schedule.getTasks()[0].fn(new AbortController().signal);
+
+    expect(entityProviderConnection.applyMutation).not.toHaveBeenCalled();
+  });
+
   it('should exclude inactive user', async () => {
     const config = new ConfigReader(mock.config_org_integration);
     const schedule = new PersistingTaskRunner();

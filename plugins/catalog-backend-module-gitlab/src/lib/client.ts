@@ -409,10 +409,9 @@ export class GitLabClient {
       }
 
       if (!response.data.group?.groupMembers?.nodes) {
-        this.logger.warn(
+        throw new Error(
           `Couldn't get members for group ${groupPath}. The provided token might not have sufficient permissions`,
         );
-        continue;
       }
 
       for (const userItem of response.data.group.groupMembers.nodes.filter(
@@ -460,8 +459,10 @@ export class GitLabClient {
     });
 
     if (!response.ok) {
-      if (response.status >= 500) {
-        this.logger.debug(
+      // Treating transient errors as a missing file would make the provider
+      // delete the corresponding locations, so fail the refresh instead.
+      if (response.status >= 500 || response.status === 429) {
+        throw new Error(
           `Unexpected response when fetching ${request.toString()}. Expected 200 but got ${
             response.status
           } - ${response.statusText}`,

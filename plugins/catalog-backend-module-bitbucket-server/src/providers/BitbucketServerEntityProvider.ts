@@ -262,35 +262,25 @@ export class BitbucketServerEntityProvider implements EntityProvider {
           continue;
         }
         if (this.config.validateLocationsExist) {
-          try {
-            const response = await client.getFile({
-              projectKey: project.key,
-              repo: repository.slug,
-              path: this.config.catalogPath,
-            });
-            if (!response.ok) {
-              if (response.status === 404) {
-                this.logger.debug(
-                  `Skipping repository ${repository.slug} in project ${project.key} because the catalog file does not exist.`,
-                );
-              } else {
-                this.logger.warn(
-                  `Unexpected response code ${
-                    response.status
-                  } while fetching the catalog file from repository ${
-                    repository.slug
-                  } in project ${
-                    project.key
-                  }. Response details: ${JSON.stringify(response)}`,
-                );
-              }
+          const response = await client.getFile({
+            projectKey: project.key,
+            repo: repository.slug,
+            path: this.config.catalogPath,
+          });
+          if (!response.ok) {
+            if (response.status === 404) {
+              this.logger.debug(
+                `Skipping repository ${repository.slug} in project ${project.key} because the catalog file does not exist.`,
+              );
               continue;
             }
-          } catch (error) {
-            signal?.throwIfAborted();
-            this.logger.error(
-              `An error occurred while fetching the catalog file from repository ${repository.slug} in project ${project.key}: ${error}`,
-            );
+            const message = `Unexpected response code ${response.status} ${response.statusText} while fetching the catalog file from repository ${repository.slug} in project ${project.key}`;
+            // A full mutation would either drop an existing location or add an unverified one.
+            if (response.status >= 500 || response.status === 429) {
+              throw new Error(message);
+            }
+            this.logger.warn(message);
+            continue;
           }
         }
         for await (const entity of this.parser({

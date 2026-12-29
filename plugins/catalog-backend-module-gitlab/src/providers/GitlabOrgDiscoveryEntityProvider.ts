@@ -488,18 +488,11 @@ export class GitlabOrgDiscoveryEntityProvider implements EntityProvider {
 
       groupRes.matches.push(group);
 
-      let groupUsers: PagedResponse<GitLabUser> = { items: [] };
-      try {
-        const relations = this.getRelations(this.config);
-        groupUsers = await this.gitLabClient.getGroupMembers(
-          group.full_path,
-          relations,
-        );
-      } catch (e) {
-        logger.error(
-          `Failed fetching users for group '${group.full_path}': ${e}`,
-        );
-      }
+      // A failure here must abort the refresh, since a group without members
+      // is left out of the full mutation below and would get deleted.
+      const relations = this.getRelations(this.config);
+      const groupUsers: PagedResponse<GitLabUser> =
+        await this.gitLabClient.getGroupMembers(group.full_path, relations);
       for (const groupUser of groupUsers.items) {
         const user = idMappedUser[groupUser.id];
 
