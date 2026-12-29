@@ -27,6 +27,7 @@ import TableCell from '@material-ui/core/TableCell';
 import TableRow from '@material-ui/core/TableRow';
 import { ReactNode } from 'react';
 
+/** @deprecated Use the CSS classes of `StructuredMetadataTable` from `@backstage/ui-devx`. */
 export type MetadataTableTitleCellClassKey = 'root';
 
 const tableTitleCellStyles = (theme: Theme) =>
@@ -40,6 +41,7 @@ const tableTitleCellStyles = (theme: Theme) =>
     },
   });
 
+/** @deprecated Use the CSS classes of `StructuredMetadataTable` from `@backstage/ui-devx`. */
 export type MetadataTableCellClassKey = 'root';
 
 const tableContentCellStyles = {
@@ -49,6 +51,7 @@ const tableContentCellStyles = {
   },
 };
 
+/** @deprecated Use the CSS classes of `StructuredMetadataTable` from `@backstage/ui-devx`. */
 export type MetadataTableListClassKey = 'root';
 
 const listStyles = (theme: Theme) =>
@@ -58,6 +61,7 @@ const listStyles = (theme: Theme) =>
     },
   });
 
+/** @deprecated Use the CSS classes of `StructuredMetadataTable` from `@backstage/ui-devx`. */
 export type MetadataTableListItemClassKey = 'root' | 'random';
 
 const listItemStyles = (theme: Theme) =>

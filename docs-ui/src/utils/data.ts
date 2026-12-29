@@ -153,6 +153,12 @@ export const components: Page[] = [
     status: 'new',
   },
   {
+    title: 'StructuredMetadataTable',
+    slug: 'structured-metadata-table',
+    packageName: '@backstage/ui-devx',
+    status: 'new',
+  },
+  {
     title: 'Switch',
     slug: 'switch',
   },

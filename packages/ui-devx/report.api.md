@@ -28,4 +28,20 @@ export interface StatusProps extends React.HTMLAttributes<HTMLSpanElement> {
   status: 'success' | 'warning' | 'danger' | 'pending' | 'running' | 'aborted';
   children?: React.ReactNode;
 }
+
+// @public
+export const StructuredMetadataTable: import('react').ForwardRefExoticComponent<
+  StructuredMetadataTableProps & import('react').RefAttributes<HTMLTableElement>
+>;
+
+// @public
+export interface StructuredMetadataTableProps
+  extends React.TableHTMLAttributes<HTMLTableElement> {
+  metadata: Record<string, unknown>;
+  dense?: boolean;
+  options?: {
+    titleFormat?: (key: string) => string;
+    nestedValuesAsYaml?: boolean;
+  };
+}
 ```

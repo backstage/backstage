@@ -1,0 +1,47 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { CodeBlock } from '@/components/CodeBlock';
+import { Default, Yaml } from './components';
+import { metadataPropDefs } from './props-definition';
+import { usage, preview, yaml } from './snippets';
+import { PageTitle } from '@/components/PageTitle';
+import { Theming } from '@/components/Theming';
+import { StructuredMetadataTableDefinition } from '../../../utils/definitions';
+
+<PageTitle
+  title="StructuredMetadataTable"
+  description="Display resource details or review form values as labelled rows."
+/>
+
+<Snippet py={4} preview={<Default />} code={preview} />
+
+## Usage
+
+By default, the table turns keys like `serviceName` into “Service Name”.
+Pass an identity function to keep labels from a form schema or translation.
+
+<CodeBlock code={usage} />
+
+## API reference
+
+### StructuredMetadataTable
+
+<PropsTable data={metadataPropDefs} />
+
+## Examples
+
+### Nested values as YAML
+
+Use YAML for configuration that readers need to copy. Nested keys keep their
+original spelling. Rows containing React elements or values that cannot be serialized as YAML keep the tree view.
+
+<Snippet py={4} open preview={<Yaml />} code={yaml} />
+
+## Migrating from core components
+
+Change the import from `@backstage/core-components` to `@backstage/ui-devx`.
+Keep your `metadata`, `dense` and `options` props. YAML is displayed as wrapping
+plain code without syntax highlighting. Replace Material UI theme overrides
+with the classes below.
+
+<Theming definition={StructuredMetadataTableDefinition} />
