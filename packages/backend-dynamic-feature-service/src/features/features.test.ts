@@ -22,6 +22,7 @@ import {
 import { dynamicPluginsFeatureLoader } from './features';
 import { DynamicPlugin, dynamicPluginsServiceRef } from '../manager';
 import path, { resolve as resolvePath } from 'node:path';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import {
   BackendFeature,
   createBackendPlugin,
@@ -552,18 +553,39 @@ Require stack:
     });
   });
 
+  let bundledPlugins: string | undefined;
+  afterAll(() => {
+    if (bundledPlugins) {
+      rmSync(bundledPlugins, { recursive: true, force: true });
+    }
+  });
+
   it('should load a backend plugin that bundles its own @backstage/backend-plugin-api', async () => {
     const dynamicPluginsLister = new DynamicPluginLister();
-    const dynamicPluginsRootForBundled = resolvePath(
-      __dirname,
-      '__fixtures__/dynamic-plugins-root-for-bundled',
+    // Keep the plugin under the workspace root, but assemble node_modules
+    // at test time so dependency caches can't replace the bundled API.
+    const fixtures = resolvePath(__dirname, '__fixtures__');
+    bundledPlugins = mkdtempSync(resolvePath(fixtures, 'bundled-'));
+    const name = 'test-backend-bundled-dynamic';
+    const fixture = resolvePath(
+      fixtures,
+      'dynamic-plugins-root-for-bundled',
+      name,
     );
+    const target = resolvePath(bundledPlugins, name);
+    for (const entry of ['package.json', 'dist', 'bundled']) {
+      cpSync(
+        resolvePath(fixture, entry),
+        resolvePath(target, entry === 'bundled' ? 'node_modules' : entry),
+        { recursive: true },
+      );
+    }
     await startTestBackend({
       features: [
         mockServices.rootConfig.factory({
           data: {
             dynamicPlugins: {
-              rootDirectory: dynamicPluginsRootForBundled,
+              rootDirectory: bundledPlugins,
             },
             backend: {
               baseUrl: `http://localhost:0`,

@@ -1,2 +1,5 @@
 !dist
 !node_modules
+
+# Old copies of the bundled plugin can still be restored from CI caches.
+/dynamic-plugins-root-for-bundled/*/node_modules/
