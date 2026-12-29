@@ -24,6 +24,7 @@ import { locationSpecToLocationEntity } from '../util/conversion';
 import { ProcessorOutputCollector } from './ProcessorOutputCollector';
 import { DateTime } from 'luxon';
 import waitForExpect from 'wait-for-expect';
+import { StaleProcessingError } from '../database/types';
 import { DefaultProcessingDatabase } from '../database/DefaultProcessingDatabase';
 import { DefaultCatalogProcessingEngine } from './DefaultCatalogProcessingEngine';
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
@@ -42,6 +43,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     updateProcessedEntity: jest.fn(),
     updateProcessedEntityErrors: jest.fn(),
     updateEntityCache: jest.fn(),
+    assertProcessingClaim: jest.fn(),
     listParents: jest.fn(),
     hasMissingEntities: jest.fn(),
     setRefreshKeys: jest.fn(),
@@ -101,6 +103,7 @@ describe('DefaultCatalogProcessingEngine', () => {
           {
             entityRef: 'foo',
             id: '1',
+            processingRevision: 'claimed-revision',
             unprocessedEntity: {
               apiVersion: '1',
               kind: 'Location',
@@ -129,7 +132,7 @@ describe('DefaultCatalogProcessingEngine', () => {
       });
       expect(db.updateProcessedEntity).toHaveBeenCalledWith(
         tx,
-        expect.anything(),
+        expect.objectContaining({ processingRevision: 'claimed-revision' }),
       );
       expect(mockMarkForStitching).toHaveBeenCalledWith({
         knex: tx,
@@ -137,6 +140,91 @@ describe('DefaultCatalogProcessingEngine', () => {
       });
     });
     await engine.stop();
+  });
+
+  it.each([
+    'assertProcessingClaim',
+    'updateEntityCache',
+    'updateProcessedEntityErrors',
+    'updateProcessedEntity',
+  ] as const)('discards stale work rejected by %s', async write => {
+    const entity = {
+      apiVersion: '1',
+      kind: 'Location',
+      metadata: { name: 'test' },
+    };
+    const errors = [new Error('obsolete error')];
+    const unchanged = write === 'assertProcessingClaim';
+    hash.digest.mockReturnValue(
+      unchanged ? 'old-result-hash' : 'new-result-hash',
+    );
+    orchestrator.process.mockResolvedValue(
+      write === 'updateProcessedEntityErrors'
+        ? { ok: false, errors }
+        : {
+            ok: true,
+            completedEntity: entity,
+            relations: [],
+            errors,
+            deferredEntities: [],
+            state: unchanged ? {} : { changed: true },
+            refreshKeys: [],
+          },
+    );
+    db.transaction.mockImplementation(cb => cb((() => {}) as any));
+    db.getProcessableEntities
+      .mockResolvedValue({ items: [] })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: '1',
+            processingRevision: 'claimed-revision',
+            entityRef: 'location:default/test',
+            unprocessedEntity: entity,
+            resultHash: 'old-result-hash',
+            nextUpdateAt: DateTime.now(),
+          },
+        ],
+      });
+    db[write].mockRejectedValueOnce(new StaleProcessingError('stale'));
+    const logger = mockServices.logger.mock();
+    const events = mockServices.events.mock();
+    const onProcessingError = jest.fn();
+    const add = jest.fn();
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({}),
+      logger,
+      processingDatabase: db,
+      knex: { client: { config: { client: 'pg' } } } as any,
+      orchestrator,
+      createHash: () => hash,
+      scheduler: mockServices.scheduler(),
+      events,
+      onProcessingError,
+      metrics: metricsServiceMock.mock({ createCounter: () => ({ add }) }),
+    });
+
+    await engine.start();
+    try {
+      await waitForExpect(() => {
+        expect(logger.debug).toHaveBeenCalledWith(
+          'Discarding stale processing result for location:default/test',
+        );
+      });
+      expect(db[write]).toHaveBeenCalledTimes(1);
+      expect(db.updateEntityCache).toHaveBeenCalledTimes(unchanged ? 0 : 1);
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledWith(1, { result: 'stale' });
+      expect(logger.warn).not.toHaveBeenCalled();
+      expect(mockMarkForStitching).not.toHaveBeenCalled();
+      expect(events.publish).not.toHaveBeenCalled();
+      expect(onProcessingError).not.toHaveBeenCalled();
+      expect(db.updateProcessedEntity).toHaveBeenCalledTimes(
+        write === 'updateProcessedEntity' ? 1 : 0,
+      );
+    } finally {
+      await engine.stop();
+    }
   });
 
   it('should process stuff even if the first attempt fail', async () => {
@@ -178,6 +266,7 @@ describe('DefaultCatalogProcessingEngine', () => {
           {
             entityRef: 'foo',
             id: '1',
+            processingRevision: 'claimed-revision',
             unprocessedEntity: {
               apiVersion: '1',
               kind: 'Location',
@@ -244,6 +333,7 @@ describe('DefaultCatalogProcessingEngine', () => {
           {
             entityRef: 'location:default/test',
             id: '1',
+            processingRevision: 'claimed-revision',
             unprocessedEntity: entity,
             resultHash: 'old-result-hash',
             locationKey: 'key',
@@ -259,6 +349,7 @@ describe('DefaultCatalogProcessingEngine', () => {
       const tx2 = db.updateProcessedEntityErrors.mock.calls[1]?.[0];
       expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
         id: '1',
+        processingRevision: 'claimed-revision',
         locationKey: 'key',
         state: {},
       });
@@ -267,6 +358,7 @@ describe('DefaultCatalogProcessingEngine', () => {
         tx1,
         expect.objectContaining({
           id: '1',
+          processingRevision: 'claimed-revision',
           locationKey: 'key',
           resultHash: 'new-result-hash',
         }),
@@ -350,6 +442,7 @@ describe('DefaultCatalogProcessingEngine', () => {
           {
             entityRef: 'location:default/test',
             id: '1',
+            processingRevision: 'claimed-revision',
             unprocessedEntity: entity,
             resultHash: 'old-result-hash',
             state: {},
@@ -423,6 +516,7 @@ describe('DefaultCatalogProcessingEngine', () => {
             id: '1',
             entityRef: stringifyEntityRef(parent),
             unprocessedEntity: parent,
+            processingRevision: 'claimed-revision',
             resultHash,
             state: {},
             nextUpdateAt: DateTime.now(),
@@ -539,6 +633,7 @@ describe('DefaultCatalogProcessingEngine', () => {
 
     const refreshState = {
       id: '',
+      processingRevision: 'claimed-revision',
       entityRef: '',
       unprocessedEntity: entity,
       resultHash: 'the matching hash',
@@ -613,10 +708,12 @@ describe('DefaultCatalogProcessingEngine', () => {
       expect(db.updateEntityCache).toHaveBeenCalledTimes(1);
       expect(db.listParents).toHaveBeenCalledTimes(2);
       expect(db.hasMissingEntities).not.toHaveBeenCalled();
+      expect(db.assertProcessingClaim).not.toHaveBeenCalled();
       expect(mockMarkForStitching).toHaveBeenCalledTimes(1);
     });
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
       id: '',
+      processingRevision: 'claimed-revision',
       locationKey: 'key',
       state: { ttl: 5 },
     });
@@ -632,6 +729,7 @@ describe('DefaultCatalogProcessingEngine', () => {
 
     const refreshState = {
       id: '',
+      processingRevision: 'claimed-revision',
       entityRef: '',
       unprocessedEntity: entity,
       resultHash: 'the matching hash',
@@ -678,6 +776,7 @@ describe('DefaultCatalogProcessingEngine', () => {
 
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
       id: '',
+      processingRevision: 'claimed-revision',
       state: { some: 'value', ttl: 0 },
     });
 
@@ -700,6 +799,7 @@ describe('DefaultCatalogProcessingEngine', () => {
 
     expect(db.updateEntityCache).toHaveBeenCalledWith(expect.anything(), {
       id: '',
+      processingRevision: 'claimed-revision',
       state: {},
     });
 
@@ -730,6 +830,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     const processableEntity = {
       entityRef: 'foo',
       id: '1',
+      processingRevision: 'claimed-revision',
       unprocessedEntity: entity,
       resultHash: '',
       state: [] as any,
@@ -860,6 +961,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     const processableEntity = {
       entityRef: 'foo',
       id: '1',
+      processingRevision: 'claimed-revision',
       unprocessedEntity: entity,
       resultHash: '',
       state: [] as any,
@@ -981,6 +1083,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     const processableEntity = {
       entityRef: 'foo',
       id: '1',
+      processingRevision: 'claimed-revision',
       unprocessedEntity: entity,
       resultHash: '',
       state: [] as any,
@@ -1050,6 +1153,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     const processableEntity = {
       entityRef: 'foo',
       id: '1',
+      processingRevision: 'claimed-revision',
       unprocessedEntity: entity,
       resultHash: '',
       state: [] as any,
@@ -1133,6 +1237,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     const processableEntity = {
       entityRef: 'foo',
       id: '1',
+      processingRevision: 'claimed-revision',
       unprocessedEntity: entity,
       resultHash: '',
       state: [] as any,

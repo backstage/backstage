@@ -19,7 +19,7 @@ import { Knex } from 'knex';
 import lodash from 'lodash';
 import { DbRefreshStateReferencesRow, DbRefreshStateRow } from '../../tables';
 import { PreparedDeferredEntity } from '../../types';
-import { whereInArray } from '../../util';
+import { processingSchedule, whereInArray } from '../../util';
 
 /**
  * Updates an existing entity if its key matches or it has no key. Changes to
@@ -49,7 +49,7 @@ export async function updateUnprocessedEntity(options: {
       // We only get to this point if a processed entity actually had any changes, or
       // if an entity provider requested this mutation, meaning that we can safely
       // bump the deferred entities to the front of the queue for immediate processing.
-      next_update_at: tx.fn.now(),
+      ...processingSchedule(tx),
     })
     .where('entity_ref', entityRef)
     .andWhere(inner => {
@@ -76,11 +76,25 @@ export async function moveOwnedEntities(
   moves: ReadonlyMap<string, PreparedDeferredEntity>,
 ): Promise<Set<PreparedDeferredEntity>> {
   const moved = new Set<PreparedDeferredEntity>();
+  const revisionType = tx.client.config.client.includes('mysql')
+    ? 'char'
+    : 'text';
   for (const refs of lodash.chunk([...moves.keys()], 1_000)) {
     // Match pruning's lock order. A concurrent writer may replace the
     // reference while we wait, so read ownership in a fresh statement.
     const candidates = await tx<DbRefreshStateRow>('refresh_state')
-      .select('entity_id', 'entity_ref')
+      .select<
+        (Pick<DbRefreshStateRow, 'entity_id' | 'entity_ref'> & {
+          next_revision: string;
+        })[]
+      >(
+        'entity_id',
+        'entity_ref',
+        // Compute under the row lock and return text to preserve BIGINT precision.
+        tx.raw(
+          `cast(processing_revision + 1 as ${revisionType}) as next_revision`,
+        ),
+      )
       .where(whereInArray('entity_ref', refs))
       .orderBy('entity_id')
       .forUpdate();
@@ -115,6 +129,7 @@ export async function moveOwnedEntities(
       rows.push({
         entity_id: candidate.entity_id,
         entity_ref: ref,
+        processing_revision: candidate.next_revision,
         unprocessed_entity: JSON.stringify(item.deferred.entity),
         unprocessed_hash: item.hash,
         location_key: item.deferred.locationKey ?? null,
@@ -134,6 +149,7 @@ export async function moveOwnedEntities(
           'unprocessed_entity',
           'unprocessed_hash',
           'location_key',
+          'processing_revision',
           'next_update_at',
           'last_discovery_at',
         ]);

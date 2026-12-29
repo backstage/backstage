@@ -34,7 +34,7 @@ describe.each(databases.eachSupportedId())(
       return knex;
     }
 
-    it('works for the simple path', async () => {
+    it('reschedules each matching entity once even for multiple keys', async () => {
       const knex = await createDatabase();
 
       const eid1 = uuid();
@@ -61,6 +61,7 @@ describe.each(databases.eachSupportedId())(
 
       await knex<DbRefreshKeysRow>('refresh_keys').insert([
         { entity_id: eid1, key: generateTargetKey('k1') },
+        { entity_id: eid1, key: generateTargetKey('k3') },
         { entity_id: eid2, key: generateTargetKey('k2') },
       ]);
 
@@ -69,12 +70,14 @@ describe.each(databases.eachSupportedId())(
         .select('next_update_at')
         .orderBy('entity_ref');
 
-      await refreshByRefreshKeys({ tx: knex, keys: ['k1'] });
+      await refreshByRefreshKeys({ tx: knex, keys: ['k1', 'k3'] });
 
       const [after1, after2] = await knex
         .from('refresh_state')
-        .select('next_update_at')
+        .select('next_update_at', 'processing_revision')
         .orderBy('entity_ref');
+      expect(Number(after1.processing_revision)).toBe(1);
+      expect(Number(after2.processing_revision)).toBe(0);
 
       function normalizeTimestamp(t: string | Date): number {
         return typeof t === 'string' ? new Date(t).getTime() : t.getTime();

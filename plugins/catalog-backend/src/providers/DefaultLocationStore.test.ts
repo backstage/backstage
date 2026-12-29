@@ -212,6 +212,7 @@ describe.each(databases.eachSupportedId())(
           next_update_at: oldDate,
           last_discovery_at: oldDate,
           result_hash: 'old-hash',
+          processing_revision: 7,
         });
 
         // Re-register the same location with onConflict: 'refresh'
@@ -222,6 +223,7 @@ describe.each(databases.eachSupportedId())(
           entity_ref: entityRef,
         });
         expect(row.result_hash).toBe('');
+        expect(Number(row.processing_revision)).toBe(8);
         expect(new Date(row.next_update_at).getTime()).toBeGreaterThan(
           oldDate.getTime(),
         );

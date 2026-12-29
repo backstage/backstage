@@ -33,6 +33,7 @@ import {
   DbRefreshStateRow,
   DbSearchRow,
 } from '../database/tables';
+import { processingSchedule } from '../database/util';
 import { ScmEventHandlingConfig } from '../util/readScmEventHandlingConfig';
 
 /**
@@ -139,7 +140,7 @@ export class GenericScmEventRefreshProvider implements EntityProvider {
     // table also lets MySQL read refresh_state while updating it.
     const matches = byRefreshKey.union(bySearch).as('matches');
     const result = await this.#knex<DbRefreshStateRow>('refresh_state')
-      .update({ next_update_at: this.#knex.fn.now() })
+      .update(processingSchedule(this.#knex))
       .whereIn('entity_id', this.#knex.select('entity_id').from(matches));
     return Number(result);
   }
