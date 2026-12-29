@@ -2630,7 +2630,10 @@ describe.each(databases.eachSupportedId())(
         ]);
         await addEntity(unrelated1, []);
         await addEntity(unrelated2, []);
-        await knex('refresh_state').update({ result_hash: 'not-changed' });
+        await knex('refresh_state').update({
+          result_hash: 'not-changed',
+          processing_revision: 7,
+        });
         await knex('relations').insert({
           originating_entity_id: uid,
           type: 't',
@@ -2662,6 +2665,10 @@ describe.each(databases.eachSupportedId())(
           { entity_ref: 'k:default/unrelated1', result_hash: 'not-changed' },
           { entity_ref: 'k:default/unrelated2', result_hash: 'not-changed' },
         ]);
+        const revisions = await knex('refresh_state')
+          .orderBy('entity_ref')
+          .pluck('processing_revision');
+        expect(revisions.map(Number)).toEqual([7, 8, 8, 7, 7]);
         const stitchQueue = await knex('stitch_queue')
           .select('entity_ref')
           .orderBy('entity_ref');

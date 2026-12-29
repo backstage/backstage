@@ -15,7 +15,6 @@
  */
 
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
-import { ConflictError } from '@backstage/errors';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
 import { ProcessingIntervalFunction } from '../processing/refresh';
@@ -31,15 +30,22 @@ import {
   GetProcessableEntitiesResult,
   ListParentsOptions,
   ListParentsResult,
+  PreparedDeferredEntity,
+  ProcessingClaim,
   ProcessingDatabase,
   RefreshStateItem,
+  StaleProcessingError,
   Transaction,
   UpdateEntityCacheOptions,
+  UpdateProcessedEntityErrorsOptions,
   UpdateProcessedEntityOptions,
 } from './types';
 import { checkLocationKeyConflict } from './operations/refreshState/checkLocationKeyConflict';
 import { insertUnprocessedEntity } from './operations/refreshState/insertUnprocessedEntity';
-import { updateUnprocessedEntity } from './operations/refreshState/updateUnprocessedEntity';
+import {
+  moveOwnedEntities,
+  updateUnprocessedEntity,
+} from './operations/refreshState/updateUnprocessedEntity';
 import { generateStableHash, generateTargetKey, whereInArray } from './util';
 import {
   syncRelations,
@@ -91,29 +97,12 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       relations,
       deferredEntities,
       refreshKeys,
-      locationKey,
     } = options;
-    const refreshResult = await tx<DbRefreshStateRow>('refresh_state')
-      .update({
-        processed_entity: JSON.stringify(processedEntity),
-        result_hash: resultHash,
-        errors,
-        location_key: locationKey,
-      })
-      .where('entity_id', id)
-      .andWhere(inner => {
-        if (!locationKey) {
-          return inner.whereNull('location_key');
-        }
-        return inner
-          .where('location_key', locationKey)
-          .orWhereNull('location_key');
-      });
-    if (refreshResult === 0) {
-      throw new ConflictError(
-        `Conflicting write of processing result for ${id} with location key '${locationKey}'`,
-      );
-    }
+    await this.updateProcessingState(tx, options, {
+      processed_entity: JSON.stringify(processedEntity),
+      result_hash: resultHash,
+      errors,
+    });
     const sourceEntityRef = stringifyEntityRef(processedEntity);
 
     // Schedule all deferred entities for future processing.
@@ -157,29 +146,69 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
   async updateProcessedEntityErrors(
     txOpaque: Transaction,
-    options: UpdateProcessedEntityOptions,
+    options: UpdateProcessedEntityErrorsOptions,
   ): Promise<void> {
-    const tx = txOpaque as Knex.Transaction;
-    const { id, errors, resultHash } = options;
-
-    await tx<DbRefreshStateRow>('refresh_state')
-      .update({
-        errors,
-        result_hash: resultHash,
-      })
-      .where('entity_id', id);
+    await this.updateProcessingState(txOpaque, options, {
+      errors: options.errors,
+      result_hash: options.resultHash,
+    });
   }
 
   async updateEntityCache(
     txOpaque: Transaction,
     options: UpdateEntityCacheOptions,
   ): Promise<void> {
-    const tx = txOpaque as Knex.Transaction;
-    const { id, state } = options;
+    await this.updateProcessingState(txOpaque, options, {
+      cache: JSON.stringify(options.state ?? {}),
+    });
+  }
 
-    await tx<DbRefreshStateRow>('refresh_state')
-      .update({ cache: JSON.stringify(state ?? {}) })
-      .where('entity_id', id);
+  private currentClaim(
+    db: Knex,
+    { id, locationKey, processingRevision }: ProcessingClaim,
+  ) {
+    const query = db<DbRefreshStateRow>('refresh_state').where({
+      entity_id: id,
+      processing_revision: processingRevision,
+    });
+    // Older writers may still change the key without advancing the revision
+    // during a rolling upgrade.
+    if (typeof locationKey !== 'string') {
+      query.whereNull('location_key');
+    } else if (db.client.config.client.includes('mysql')) {
+      // MySQL's default collation would accept a stale claim after a case-only move.
+      query.whereRaw('CAST(location_key AS BINARY) = CAST(? AS BINARY)', [
+        locationKey,
+      ]);
+    } else {
+      query.where('location_key', locationKey);
+    }
+    return query;
+  }
+
+  async assertProcessingClaim(claim: ProcessingClaim): Promise<void> {
+    const row = await this.currentClaim(this.options.database, claim).first(
+      'entity_id',
+    );
+    if (!row) {
+      throw new StaleProcessingError(`Stale processing result for ${claim.id}`);
+    }
+  }
+
+  private async updateProcessingState(
+    txOpaque: Transaction,
+    claim: ProcessingClaim,
+    changes: Partial<DbRefreshStateRow>,
+  ): Promise<void> {
+    const updated = await this.currentClaim(
+      txOpaque as Knex.Transaction,
+      claim,
+    ).update(changes);
+    if (updated === 0) {
+      throw new StaleProcessingError(
+        `Conflicting write of processing result for ${claim.id} with location key '${claim.locationKey}'`,
+      );
+    }
   }
 
   async getProcessableEntities(
@@ -192,69 +221,70 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     );
 
     const interval = this.options.refreshInterval();
-
-    const nextUpdateAt = (
-      tx: Knex | Knex.Transaction,
-      refreshInterval: number,
-    ) => {
-      if (tx.client.config.client.includes('sqlite3')) {
-        return tx.raw(`datetime('now', ?)`, [`${refreshInterval} seconds`]);
-      } else if (tx.client.config.client.includes('mysql')) {
-        return tx.raw(`now() + interval ${refreshInterval} second`);
+    const sqlite = knex.client.config.client.includes('sqlite3');
+    const mysql = knex.client.config.client.includes('mysql');
+    const nextUpdateAt = (tx: Knex) => {
+      if (sqlite) {
+        return tx.raw(`datetime('now', ?)`, [`${interval} seconds`]);
+      } else if (mysql) {
+        return tx.raw(`now() + interval ${interval} second`);
       }
-      return tx.raw(`now() + interval '${refreshInterval} seconds'`);
+      return tx.raw(`now() + interval '${interval} seconds'`);
     };
 
-    // The SELECT FOR UPDATE SKIP LOCKED + UPDATE must run inside a
-    // single transaction so that the row locks persist until
-    // next_update_at has been bumped.
+    // Periodic claims must not invalidate slower runs over the same input.
+    // Read the revision as text to preserve BIGINT precision across drivers.
     const run = async (tx: Knex | Knex.Transaction) => {
-      const items: DbRefreshStateRow[] = await tx('refresh_state')
-        .select([
-          'entity_id',
-          'entity_ref',
-          'unprocessed_entity',
-          'result_hash',
-          'cache',
-          'errors',
-          'location_key',
-          'next_update_at',
-        ])
-        .where('next_update_at', '<=', tx.fn.now())
-        .limit(request.processBatchSize)
-        .orderBy('next_update_at', 'asc')
-        .modify(qb => {
-          if (useLocking) {
-            qb.forUpdate().skipLocked();
-          }
-        });
+      const items: (DbRefreshStateRow & { claimed_revision: string })[] =
+        await tx('refresh_state')
+          .select([
+            'entity_id',
+            'entity_ref',
+            'unprocessed_entity',
+            'result_hash',
+            'cache',
+            'errors',
+            'location_key',
+            'next_update_at',
+            tx.raw(
+              `cast(processing_revision as ${
+                mysql ? 'char' : 'text'
+              }) as claimed_revision`,
+            ),
+          ])
+          .where('next_update_at', '<=', tx.fn.now())
+          .limit(request.processBatchSize)
+          .orderBy('next_update_at', 'asc')
+          .modify(qb => {
+            if (useLocking) {
+              qb.forUpdate().skipLocked();
+            }
+          });
 
       if (items.length > 0) {
         await tx('refresh_state')
           .where(
             whereInArray(
-              'entity_ref',
-              items.map(i => i.entity_ref),
+              'entity_id',
+              items.map(i => i.entity_id),
             ),
           )
-          .update({
-            next_update_at: nextUpdateAt(tx, interval),
-          });
+          .update({ next_update_at: nextUpdateAt(tx) });
       }
 
       return items;
     };
 
-    const items =
-      knex.isTransaction || !useLocking
-        ? await run(knex)
-        : await knex.transaction(run);
+    const items = knex.isTransaction
+      ? await run(knex)
+      : await knex.transaction(run);
 
     return {
       items: items.map(
         i =>
           ({
             id: i.entity_id,
+            processingRevision: i.claimed_revision,
             entityRef: i.entity_ref,
             unprocessedEntity: JSON.parse(i.unprocessed_entity) as Entity,
             resultHash: i.result_hash || '',
@@ -329,35 +359,54 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
   ): Promise<void> {
     const tx = txOpaque as Knex.Transaction;
 
-    // Keeps track of the entities that we end up inserting to update refresh_state_references afterwards
-    const stateReferences = new Array<string>();
+    const targetRefs: string[] = [];
 
-    // Upsert all of the unprocessed entities into the refresh_state table, by
-    // their entity ref.
-    for (const { entity, locationKey } of options.entities) {
+    // Keep ownership reads off the common path where keys already match.
+    const pending = new Map<string, PreparedDeferredEntity>();
+    for (const deferred of options.entities) {
+      const { entity, locationKey } = deferred;
       const entityRef = stringifyEntityRef(entity);
       const hash = generateStableHash(entity);
 
       const updated = await updateUnprocessedEntity({
         tx,
         entity,
+        entityRef,
         hash,
         locationKey,
       });
       if (updated) {
-        stateReferences.push(entityRef);
+        targetRefs.push(entityRef);
+      } else {
+        pending.set(entityRef, { deferred, entityRef, hash });
+      }
+    }
+
+    const moved = await moveOwnedEntities(
+      tx,
+      { sourceEntityRef: options.sourceEntityRef },
+      pending,
+    );
+    for (const item of pending.values()) {
+      const {
+        deferred: { entity, locationKey },
+        entityRef,
+        hash,
+      } = item;
+      if (moved.has(item)) {
+        targetRefs.push(entityRef);
         continue;
       }
-
       const inserted = await insertUnprocessedEntity({
         tx,
         entity,
+        entityRef,
         hash,
         locationKey,
         logger: this.options.logger,
       });
       if (inserted) {
-        stateReferences.push(entityRef);
+        targetRefs.push(entityRef);
         continue;
       }
 
@@ -394,11 +443,11 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       // Remove all existing references from the originating entity
       .where({ source_entity_ref: options.sourceEntityRef })
       // And remove any existing references to entities that we're inserting new references for
-      .orWhereIn('target_entity_ref', stateReferences)
+      .orWhereIn('target_entity_ref', targetRefs)
       .delete();
     await tx.batchInsert(
       'refresh_state_references',
-      stateReferences.map(entityRef => ({
+      targetRefs.map(entityRef => ({
         source_entity_ref: options.sourceEntityRef,
         target_entity_ref: entityRef,
       })),

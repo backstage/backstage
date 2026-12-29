@@ -25,6 +25,7 @@ import {
   DbRefreshStateRow,
   DbSearchRow,
 } from '../database/tables';
+import { processingSchedule } from '../database/util';
 import { getEntityLocationRef } from '../processing/util';
 import {
   EntityProvider,
@@ -131,7 +132,7 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       await this.db<DbRefreshStateRow>('refresh_state')
         .where({ entity_ref: entityRef })
         .update({
-          next_update_at: this.db.fn.now(),
+          ...processingSchedule(this.db),
           result_hash: '',
         });
     }

@@ -21,6 +21,8 @@ import { randomUUID as uuid } from 'node:crypto';
 import { Logger } from 'winston';
 import { DateTime } from 'luxon';
 import { applyDatabaseMigrations } from './migrations';
+import { StaleProcessingError } from './types';
+import { DefaultCatalogDatabase } from './DefaultCatalogDatabase';
 import { DefaultProcessingDatabase } from './DefaultProcessingDatabase';
 import { markForStitching } from './operations/stitcher/markForStitching';
 import { DefaultProviderDatabase } from './DefaultProviderDatabase';
@@ -75,6 +77,29 @@ describe.each(databases.eachSupportedId())(
       await db<DbRefreshStateRow>('refresh_state').insert(ref);
     };
 
+    it('validates the revision and location key for unchanged errors', async () => {
+      const { knex, db } = await createDatabase();
+      const id = uuid();
+      await insertRefreshStateRow(knex, {
+        entity_id: id,
+        entity_ref: 'location:default/unchanged',
+        location_key: 'A',
+        processing_revision: '2',
+        unprocessed_entity: '{}',
+        errors: '["unchanged"]',
+        next_update_at: '2021-04-01 13:37:00',
+        last_discovery_at: '2021-04-01 13:37:00',
+      });
+      const claim = { id, locationKey: 'A', processingRevision: '2' };
+      await expect(db.assertProcessingClaim(claim)).resolves.toBeUndefined();
+      await expect(
+        db.assertProcessingClaim({ ...claim, processingRevision: '1' }),
+      ).rejects.toThrow(StaleProcessingError);
+      await expect(
+        db.assertProcessingClaim({ ...claim, locationKey: 'B' }),
+      ).rejects.toThrow(StaleProcessingError);
+    });
+
     describe('updateProcessedEntity', () => {
       let id: string;
       let processedEntity: Entity;
@@ -100,6 +125,7 @@ describe.each(databases.eachSupportedId())(
           await expect(() =>
             db.updateProcessedEntity(tx, {
               id,
+              processingRevision: '0',
               processedEntity,
               resultHash: '',
               relations: [],
@@ -112,53 +138,203 @@ describe.each(databases.eachSupportedId())(
         });
       });
 
-      it('fails when the locationKey is different', async () => {
-        const options = {
-          id,
-          processedEntity,
-          resultHash: '',
-          relations: [],
-          deferredEntities: [],
-          locationKey: 'key',
-          refreshKeys: [],
-          errors: "['something broke']",
-        };
+      it.each(['other', 'KEY', undefined])(
+        'rejects stale writes with stored key %p',
+        async locationKey => {
+          const options = {
+            id,
+            processingRevision: '0',
+            processedEntity,
+            resultHash: '',
+            relations: [],
+            deferredEntities: [],
+            locationKey: 'key',
+            refreshKeys: [],
+            errors: "['something broke']",
+          };
+          const { knex, db } = await createDatabase();
+          await insertRefreshStateRow(knex, {
+            entity_id: id,
+            entity_ref: 'location:default/fakelocation',
+            unprocessed_entity: '{}',
+            processed_entity: '{}',
+            location_key: locationKey,
+            errors: '[]',
+            next_update_at: '2021-04-01 13:37:00',
+            last_discovery_at: '2021-04-01 13:37:00',
+          });
+          await db.transaction(async tx => {
+            const conflict = `Conflicting write of processing result for ${id} with location key 'key'`;
+            await expect(db.updateProcessedEntity(tx, options)).rejects.toThrow(
+              conflict,
+            );
+            await expect(db.updateEntityCache(tx, options)).rejects.toThrow(
+              conflict,
+            );
+            await expect(
+              db.updateProcessedEntityErrors(tx, options),
+            ).rejects.toThrow(conflict);
+          });
+        },
+      );
+
+      it.each([
+        { scenario: 'a move from A to B and back to A', moves: ['B', 'A'] },
+        { scenario: 'an explicit refresh', moves: [] },
+      ])(
+        'rejects stale processing writes after $scenario',
+        async ({ moves }) => {
+          const { knex, db } = await createDatabase();
+          const entityRef = stringifyEntityRef(processedEntity);
+          const hash = generateStableHash(processedEntity);
+          const due = '2021-04-01 13:37:00';
+          await insertRefreshStateRow(knex, {
+            entity_id: id,
+            entity_ref: entityRef,
+            location_key: 'A',
+            unprocessed_entity: JSON.stringify(processedEntity),
+            unprocessed_hash: hash,
+            errors: '[]',
+            next_update_at: due,
+            last_discovery_at: due,
+          });
+          await insertRefRow(knex, {
+            source_key: 'provider',
+            target_entity_ref: entityRef,
+          });
+
+          const claim = async () => {
+            const { items } = await db.transaction(tx =>
+              db.getProcessableEntities(tx, { processBatchSize: 1 }),
+            );
+            expect(items).toHaveLength(1);
+            return items[0];
+          };
+          const first = await claim();
+          const parent = () =>
+            knex<DbRefreshStateRow>('refresh_state').where({ entity_id: id });
+          const provider = new DefaultProviderDatabase({
+            database: knex,
+            logger: defaultLogger,
+          });
+          for (const locationKey of moves) {
+            const added = [{ entity: processedEntity, locationKey }];
+            await provider.transaction(tx =>
+              provider.replaceUnprocessedEntities(tx, {
+                type: 'delta',
+                sourceKey: 'provider',
+                added,
+                removed: [],
+              }),
+            );
+            expect((await parent().first())?.location_key).toBe(locationKey);
+          }
+          if (moves.length === 0) {
+            const catalog = new DefaultCatalogDatabase({
+              database: knex,
+              logger: defaultLogger,
+            });
+            await catalog.transaction(tx => catalog.refresh(tx, { entityRef }));
+          }
+          const stale = {
+            id,
+            locationKey: 'A',
+            processingRevision: first.processingRevision,
+            state: { processor: { value: 'stale' } },
+            errors: '["stale"]',
+            resultHash: 'stale',
+            processedEntity,
+            relations: [],
+            refreshKeys: [],
+            deferredEntities: [
+              { entity: { ...processedEntity, metadata: { name: 'child' } } },
+            ],
+          };
+          const before = await parent().first();
+          expect(before?.location_key).toBe('A');
+          await db.transaction(async tx => {
+            await expect(db.updateEntityCache(tx, stale)).rejects.toThrow(
+              StaleProcessingError,
+            );
+            await expect(
+              db.updateProcessedEntityErrors(tx, stale),
+            ).rejects.toThrow(StaleProcessingError);
+            await expect(db.updateProcessedEntity(tx, stale)).rejects.toThrow(
+              StaleProcessingError,
+            );
+          });
+          expect(await knex('refresh_state').select()).toEqual([before]);
+
+          await parent().update({ next_update_at: due });
+          const current = await claim();
+          expect(current.processingRevision).not.toBe(first.processingRevision);
+          await db.transaction(tx =>
+            db.updateProcessedEntity(tx, {
+              ...stale,
+              processingRevision: current.processingRevision,
+              resultHash: 'current',
+              errors: '[]',
+            }),
+          );
+          expect(await parent().first()).toMatchObject({
+            result_hash: 'current',
+          });
+          expect(await knex('refresh_state').pluck('entity_ref')).toContain(
+            'location:default/child',
+          );
+        },
+      );
+
+      it('allows a slow worker to commit after another periodic claim of the same input', async () => {
         const { knex, db } = await createDatabase();
+        const due = '2021-04-01 13:37:00';
         await insertRefreshStateRow(knex, {
           entity_id: id,
-          entity_ref: 'location:default/fakelocation',
-          unprocessed_entity: '{}',
-          processed_entity: '{}',
-          location_key: 'key',
+          entity_ref: stringifyEntityRef(processedEntity),
+          unprocessed_entity: JSON.stringify(processedEntity),
           errors: '[]',
-          next_update_at: '2021-04-01 13:37:00',
-          last_discovery_at: '2021-04-01 13:37:00',
+          next_update_at: due,
+          last_discovery_at: due,
         });
-        await db.transaction(tx => db.updateProcessedEntity(tx, options));
-
-        const entities = await knex<DbRefreshStateRow>(
-          'refresh_state',
-        ).select();
-        expect(entities.length).toBe(1);
+        const claim = () =>
+          db.transaction(tx =>
+            db.getProcessableEntities(tx, { processBatchSize: 1 }),
+          );
+        const {
+          items: [first],
+        } = await claim();
+        await knex('refresh_state')
+          .where({ entity_id: id })
+          .update({ next_update_at: due });
+        const {
+          items: [second],
+        } = await claim();
+        expect(first.processingRevision).toBe('0');
+        expect(second.processingRevision).toBe(first.processingRevision);
 
         await db.transaction(tx =>
-          expect(
-            db.updateProcessedEntity(tx, {
-              ...options,
-              resultHash: '',
-              locationKey: 'fail',
-              refreshKeys: [],
-            }),
-          ).rejects.toThrow(
-            `Conflicting write of processing result for ${id} with location key 'fail'`,
-          ),
+          db.updateProcessedEntity(tx, {
+            id: first.id,
+            processingRevision: first.processingRevision,
+            processedEntity,
+            resultHash: 'slow',
+            relations: [],
+            deferredEntities: [],
+            refreshKeys: [],
+          }),
         );
+        expect(
+          await knex('refresh_state').where({ entity_id: id }).first(),
+        ).toMatchObject({
+          result_hash: 'slow',
+        });
       });
 
       it('updates the refresh state entry with the cache, processed entity and errors', async () => {
         const { knex, db } = await createDatabase();
         await insertRefreshStateRow(knex, {
           entity_id: id,
+          location_key: 'key',
           entity_ref: 'location:default/fakelocation',
           unprocessed_entity: '{}',
           processed_entity: '{}',
@@ -170,6 +346,7 @@ describe.each(databases.eachSupportedId())(
         await db.transaction(tx =>
           db.updateProcessedEntity(tx, {
             id,
+            processingRevision: '0',
             processedEntity,
             resultHash: '',
             relations: [],
@@ -206,6 +383,7 @@ describe.each(databases.eachSupportedId())(
         await db.transaction(async tx => {
           await db.updateProcessedEntity(tx, {
             id,
+            processingRevision: '0',
             processedEntity,
             resultHash: 'new-result-hash',
             relations: [],
@@ -249,6 +427,7 @@ describe.each(databases.eachSupportedId())(
           db.transaction(async tx => {
             await db.updateProcessedEntity(tx, {
               id,
+              processingRevision: '0',
               processedEntity,
               resultHash: 'new-result-hash',
               relations: [],
@@ -309,6 +488,7 @@ describe.each(databases.eachSupportedId())(
             const processing = db.transaction(async tx => {
               await db.updateProcessedEntity(tx, {
                 id,
+                processingRevision: '0',
                 processedEntity,
                 resultHash: 'new-result-hash',
                 relations: [],
@@ -390,9 +570,6 @@ describe.each(databases.eachSupportedId())(
               items: entities.map(entity => ({ entity })),
             }),
           );
-          const c = await knex<DbRefreshStateRow>('refresh_state')
-            .where('entity_ref', 'component:default/c')
-            .first();
           // Deleting a cascades to its relation and queues the source b.
           const a = await knex<DbRefreshStateRow>('refresh_state')
             .where('entity_ref', 'component:default/a')
@@ -421,6 +598,10 @@ describe.each(databases.eachSupportedId())(
           const input = { ...entities[2], spec: { input: 'new' } };
           const output = { ...entities[2], spec: { output: 'new' } };
 
+          // Deadlock retries must reuse the original claim, not adopt new input.
+          const c = await knex<DbRefreshStateRow>('refresh_state')
+            .where('entity_ref', 'component:default/c')
+            .first();
           const results = await Promise.allSettled([
             provider.transaction(async tx => {
               attempts.provider++;
@@ -456,6 +637,7 @@ describe.each(databases.eachSupportedId())(
                       tx,
                       {
                         id: c!.entity_id,
+                        processingRevision: String(c!.processing_revision),
                         processedEntity: output,
                         resultHash: 'new-result',
                         errors: '[]',
@@ -501,11 +683,16 @@ describe.each(databases.eachSupportedId())(
               knex,
             ),
           ]);
+          expect(Object.values(attempts).sort()).toEqual([1, 2]);
+          const stale = attempts.processing === 2;
+          const rejected = {
+            status: 'rejected',
+            reason: expect.any(StaleProcessingError),
+          };
           expect(results).toEqual([
             { status: 'fulfilled', value: undefined },
-            { status: 'fulfilled', value: undefined },
+            stale ? rejected : { status: 'fulfilled', value: undefined },
           ]);
-          expect(Object.values(attempts).sort()).toEqual([1, 2]);
           const rows = await knex<DbRefreshStateRow>('refresh_state').orderBy(
             'entity_ref',
           );
@@ -514,19 +701,21 @@ describe.each(databases.eachSupportedId())(
             'component:default/c',
           ]);
           expect(JSON.parse(rows[1].unprocessed_entity)).toEqual(input);
-          expect(JSON.parse(rows[1].processed_entity!)).toEqual(output);
-          expect(rows[1].result_hash).toBe('new-result');
+          expect(JSON.parse(rows[1].processed_entity!)).toEqual(
+            stale ? null : output,
+          );
+          expect(rows[1].result_hash).toBe(stale ? null : 'new-result');
           expect(
             await knex<DbRelationsRow>('relations')
               .select('source_entity_ref', 'target_entity_ref', 'type')
               .orderBy('target_entity_ref'),
-          ).toEqual([
-            {
+          ).toEqual(
+            (stale ? [] : ['c']).map(name => ({
               source_entity_ref: 'component:default/b',
-              target_entity_ref: 'component:default/c',
+              target_entity_ref: `component:default/${name}`,
               type: 'dependsOn',
-            },
-          ]);
+            })),
+          );
           const queued = await knex<DbStitchQueueRow>('stitch_queue').orderBy(
             'entity_ref',
           );
@@ -535,7 +724,7 @@ describe.each(databases.eachSupportedId())(
           expect(queued.map(row => row.entity_ref)).toEqual([
             'component:default/a',
             'component:default/b',
-            'component:default/c',
+            ...(stale ? [] : ['component:default/c']),
           ]);
           expect(
             queued.find(row => row.entity_ref === 'component:default/b')!
@@ -563,6 +752,7 @@ describe.each(databases.eachSupportedId())(
               if (result === 'success') {
                 await db.updateProcessedEntity(tx, {
                   id,
+                  processingRevision: '0',
                   processedEntity,
                   resultHash: 'new-result-hash',
                   errors: '["processing error"]',
@@ -573,10 +763,7 @@ describe.each(databases.eachSupportedId())(
               } else {
                 await db.updateProcessedEntityErrors(tx, {
                   id,
-                  processedEntity,
-                  relations: [],
-                  deferredEntities: [],
-                  refreshKeys: [],
+                  processingRevision: '0',
                   resultHash: 'new-result-hash',
                   errors: '["processing error"]',
                 });
@@ -660,6 +847,7 @@ describe.each(databases.eachSupportedId())(
         let updateResult = await db.transaction(tx =>
           db.updateProcessedEntity(tx, {
             id,
+            processingRevision: '0',
             processedEntity,
             resultHash: '',
             relations: relations,
@@ -692,6 +880,7 @@ describe.each(databases.eachSupportedId())(
         updateResult = await db.transaction(tx =>
           db.updateProcessedEntity(tx, {
             id,
+            processingRevision: '0',
             processedEntity,
             resultHash: '',
             relations: relations,
@@ -745,6 +934,7 @@ describe.each(databases.eachSupportedId())(
         await db.transaction(tx =>
           db.updateProcessedEntity(tx, {
             id,
+            processingRevision: '0',
             processedEntity,
             resultHash: '',
             relations: [],
@@ -783,6 +973,17 @@ describe.each(databases.eachSupportedId())(
           last_discovery_at: '2021-04-01 13:37:00',
         });
 
+        const otherId = uuid();
+        const otherParent = { ...processedEntity, metadata: { name: 'other' } };
+        await insertRefreshStateRow(knex, {
+          entity_id: otherId,
+          entity_ref: 'location:default/other',
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: '2021-04-01 13:37:00',
+          last_discovery_at: '2021-04-01 13:37:00',
+        });
+
         await db.transaction(async tx => {
           const knexTx = tx as Knex.Transaction;
 
@@ -808,6 +1009,7 @@ describe.each(databases.eachSupportedId())(
             {
               locationKey: 'y',
               expectedLocationKey: 'x',
+              otherParent: true,
               testKey: 'd',
               expectedTestKey: 'c',
               expectConflict: true,
@@ -815,6 +1017,7 @@ describe.each(databases.eachSupportedId())(
             {
               locationKey: undefined,
               expectedLocationKey: 'x',
+              otherParent: true,
               testKey: 'e',
               expectedTestKey: 'c',
               expectConflict: true,
@@ -825,32 +1028,39 @@ describe.each(databases.eachSupportedId())(
               testKey: 'f',
               expectedTestKey: 'f',
             },
+            {
+              locationKey: 'y',
+              expectedLocationKey: 'y',
+              testKey: 'g',
+              expectedTestKey: 'g',
+            },
+            {
+              locationKey: undefined,
+              expectedLocationKey: null,
+              testKey: 'h',
+              expectedTestKey: 'h',
+            },
           ];
           for (const step of steps) {
             mockLogger.debug.mockClear();
             mockLogger.warn.mockClear();
             mockLogger.error.mockClear();
 
+            const child = {
+              apiVersion: '1',
+              kind: 'Component',
+              metadata: { name: '1' },
+              spec: { type: step.testKey },
+            };
             await db.updateProcessedEntity(tx, {
-              id,
-              processedEntity,
+              id: step.otherParent ? otherId : id,
+              processingRevision: '0',
+              processedEntity: step.otherParent ? otherParent : processedEntity,
               resultHash: '',
               relations: [],
               refreshKeys: [],
               deferredEntities: [
-                {
-                  entity: {
-                    apiVersion: '1',
-                    kind: 'Component',
-                    metadata: {
-                      name: '1',
-                    },
-                    spec: {
-                      type: step.testKey,
-                    },
-                  },
-                  locationKey: step.locationKey,
-                },
+                { entity: child, locationKey: step.locationKey },
               ],
             });
 
@@ -890,22 +1100,86 @@ describe.each(databases.eachSupportedId())(
               knexTx<DbRefreshStateReferencesRow>(
                 'refresh_state_references',
               ).select(),
-            ).resolves.toEqual(
-              step.expectConflict
-                ? []
-                : [
-                    // eslint-disable-next-line jest/no-conditional-expect
-                    expect.objectContaining({
-                      source_entity_ref: 'location:default/fakelocation',
-                      target_entity_ref: 'component:default/1',
-                    }),
-                  ],
-            );
+            ).resolves.toEqual([
+              expect.objectContaining({
+                source_entity_ref: 'location:default/fakelocation',
+                target_entity_ref: 'component:default/1',
+              }),
+            ]);
 
             expect(mockLogger.error).not.toHaveBeenCalled();
           }
         });
       });
+
+      const otherSource = { source_entity_ref: 'location:default/other' };
+      const provider = { source_key: 'provider' };
+      const sameSource = { source_entity_ref: 'location:default/fakelocation' };
+      it.each([
+        { source: otherSource, locationKey: 'new', expectedKey: 'old' },
+        { source: otherSource, locationKey: undefined, expectedKey: 'old' },
+        { source: provider, locationKey: 'new', expectedKey: 'old' },
+        { source: provider, locationKey: undefined, expectedKey: 'old' },
+        { source: sameSource, locationKey: 'new', expectedKey: 'new' },
+      ])(
+        'stores $expectedKey when emitting $locationKey with a second edge from $source',
+        async ({ source, locationKey, expectedKey }) => {
+          const { knex, db } = await createDatabase();
+          const parentRef = stringifyEntityRef(processedEntity);
+          const childRef = 'component:default/child';
+          const parent = {
+            entity_id: id,
+            entity_ref: parentRef,
+            unprocessed_entity: '{}',
+            errors: '[]',
+            next_update_at: '2021-04-01 13:37:00',
+            last_discovery_at: '2021-04-01 13:37:00',
+          };
+          await insertRefreshStateRow(knex, parent);
+          await insertRefreshStateRow(knex, {
+            ...parent,
+            entity_id: uuid(),
+            entity_ref: otherSource.source_entity_ref,
+          });
+
+          const emit = (key: string | undefined, type: string) => {
+            const entity = {
+              apiVersion: '1',
+              kind: 'Component',
+              metadata: { name: 'child' },
+              spec: { type },
+            };
+            return db.transaction(tx =>
+              db.updateProcessedEntity(tx, {
+                id,
+                processingRevision: '0',
+                processedEntity,
+                resultHash: '',
+                relations: [],
+                refreshKeys: [],
+                deferredEntities: [{ entity, locationKey: key }],
+              }),
+            );
+          };
+
+          await emit('old', 'old');
+          const secondRef = { ...source, target_entity_ref: childRef };
+          await insertRefRow(knex, secondRef);
+          await emit(locationKey, 'new');
+
+          const child = await knex<DbRefreshStateRow>('refresh_state')
+            .where({ entity_ref: childRef })
+            .first();
+          expect(child?.location_key).toBe(expectedKey);
+          const entity = JSON.parse(child!.unprocessed_entity) as Entity;
+          expect(entity.spec?.type).toBe(expectedKey);
+          await expect(
+            knex<DbRefreshStateReferencesRow>('refresh_state_references')
+              .where({ target_entity_ref: childRef })
+              .select(),
+          ).resolves.toEqual([expect.objectContaining(secondRef)]);
+        },
+      );
 
       it('stores the refresh keys for the entity where key length is 255 chars or less', async () => {
         const mockLogger = {
@@ -942,6 +1216,7 @@ describe.each(databases.eachSupportedId())(
         await db.transaction(tx =>
           db.updateProcessedEntity(tx, {
             id,
+            processingRevision: '0',
             processedEntity,
             resultHash: '',
             relations: [],
@@ -995,6 +1270,7 @@ describe.each(databases.eachSupportedId())(
         await db.transaction(tx =>
           db.updateProcessedEntity(tx, {
             id,
+            processingRevision: '0',
             processedEntity,
             resultHash: '',
             relations: [],
@@ -1037,6 +1313,7 @@ describe.each(databases.eachSupportedId())(
         await db.transaction(tx =>
           db.updateEntityCache(tx, {
             id,
+            processingRevision: '0',
             state,
           }),
         );
@@ -1050,6 +1327,7 @@ describe.each(databases.eachSupportedId())(
         await db.transaction(tx =>
           db.updateEntityCache(tx, {
             id,
+            processingRevision: '0',
             state: undefined,
           }),
         );
@@ -1107,6 +1385,73 @@ describe.each(databases.eachSupportedId())(
               processBatchSize: 2,
             }),
           ).resolves.toEqual({ items: [] });
+        });
+      });
+
+      if (databaseId !== 'SQLITE_3') {
+        it('skips a concurrent claim and rolls back the schedule without changing the revision', async () => {
+          const { knex, db } = await createDatabase();
+          const due = '2021-04-01 13:37:00';
+          await insertRefreshStateRow(knex, {
+            entity_id: uuid(),
+            entity_ref: 'location:default/locked',
+            unprocessed_entity: '{}',
+            errors: '[]',
+            next_update_at: due,
+            last_discovery_at: due,
+          });
+          const claim = () =>
+            db.getProcessableEntities(knex, { processBatchSize: 1 });
+          const tx = await knex.transaction();
+          try {
+            const first = await db.getProcessableEntities(tx, {
+              processBatchSize: 1,
+            });
+            expect(first.items[0].processingRevision).toBe('0');
+            await expect(claim()).resolves.toEqual({ items: [] });
+          } finally {
+            await tx.rollback();
+          }
+          const afterRollback = await claim();
+          expect(afterRollback.items[0].processingRevision).toBe('0');
+        });
+      }
+
+      it('distinguishes adjacent revisions beyond Number.MAX_SAFE_INTEGER', async () => {
+        const { knex, db } = await createDatabase();
+        const id = uuid();
+        await insertRefreshStateRow(knex, {
+          entity_id: id,
+          entity_ref: 'location:default/large',
+          unprocessed_entity: '{}',
+          processing_revision: '9007199254740993',
+          errors: '[]',
+          next_update_at: '2021-04-01 13:37:00',
+          last_discovery_at: '2021-04-01 13:37:00',
+        });
+        const { items } = await db.transaction(tx =>
+          db.getProcessableEntities(tx, { processBatchSize: 1 }),
+        );
+        expect(items[0].processingRevision).toBe('9007199254740993');
+        await expect(
+          db.transaction(tx =>
+            db.updateEntityCache(tx, {
+              id,
+              processingRevision: '9007199254740992',
+              state: {},
+            }),
+          ),
+        ).rejects.toThrow(StaleProcessingError);
+        const state = { processor: { value: 'current' } };
+        await db.transaction(tx =>
+          db.updateEntityCache(tx, {
+            id,
+            processingRevision: items[0].processingRevision,
+            state,
+          }),
+        );
+        expect(await knex('refresh_state').first()).toMatchObject({
+          cache: JSON.stringify(state),
         });
       });
 

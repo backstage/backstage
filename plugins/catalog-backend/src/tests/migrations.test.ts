@@ -2051,6 +2051,37 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     );
   });
 
+  it('adds processing revisions without resetting existing values on restart', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20261227000000_processing_revision.js');
+    const row = {
+      entity_id: 'existing',
+      entity_ref: 'component:default/existing',
+      unprocessed_entity: '{}',
+      errors: '[]',
+      next_update_at: knex.fn.now(),
+      last_discovery_at: knex.fn.now(),
+    };
+    await knex('refresh_state').insert(row);
+    await migrateUpOnce(knex);
+    const existing = () =>
+      knex('refresh_state').where({ entity_id: row.entity_id });
+    expect(String((await existing().first()).processing_revision)).toBe('0');
+    await existing().update({ processing_revision: 42 });
+    const migration = jest.requireActual<{
+      up(db: Knex): Promise<void>;
+    }>('../../migrations/20261227000000_processing_revision');
+    await migration.up(knex);
+    expect(String((await existing().first()).processing_revision)).toBe('42');
+    await migrateDownOnce(knex);
+    expect(
+      await knex.schema.hasColumn('refresh_state', 'processing_revision'),
+    ).toBe(false);
+    expect(await existing().first('entity_ref')).toEqual({
+      entity_ref: row.entity_ref,
+    });
+  });
+
   it('20261221000000_locations_unique_target.js', async () => {
     const knex = await databases.init(databaseId);
     await migrateUntilBefore(knex, '20261221000000_locations_unique_target.js');
