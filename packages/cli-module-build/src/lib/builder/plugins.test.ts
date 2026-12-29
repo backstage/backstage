@@ -14,15 +14,20 @@
  * limitations under the License.
  */
 
+import { runInNewContext } from 'node:vm';
 import {
   NormalizedOutputOptions,
   OutputAsset,
   OutputChunk,
   PluginContext,
+  rollup,
 } from 'rollup';
 
-import { cssEntryPoints } from './plugins';
-import { createMockDirectory } from '@backstage/backend-test-utils';
+import { cssEntryPoints, cssImports, generateScopedName } from './plugins';
+import {
+  createMockDirectory,
+  MockDirectoryContent,
+} from '@backstage/backend-test-utils';
 
 // Helper to call generateBundle hook which can be a function or ObjectHook
 async function callGenerateBundle(
@@ -180,5 +185,255 @@ describe('cssEntryPoints', () => {
       );
       expect(emittedFiles).toHaveLength(2);
     });
+  });
+});
+
+describe('generateScopedName', () => {
+  it('should name classes after the file, without the suffix of any language', () => {
+    expect(
+      generateScopedName('root', '/src/Button.module.css', '.root {}'),
+    ).toBe('Button_root__23b4a8e2eb');
+    expect(
+      generateScopedName('root', '/src/Button.module.scss', '.root {}'),
+    ).toBe('Button_root__23b4a8e2eb');
+  });
+});
+
+describe('cssImports', () => {
+  const mockDir = createMockDirectory();
+
+  async function build(files: MockDirectoryContent, input = 'index.js') {
+    mockDir.setContent(files);
+    const bundle = await rollup({
+      input: mockDir.resolve(input),
+      plugins: [
+        cssImports({
+          // Without the hash, to keep the expected names short
+          generateScopedName: (...args) =>
+            generateScopedName(...args).replace(/__[0-9a-f]{10}$/, ''),
+        }),
+      ],
+    });
+    try {
+      const { output } = await bundle.generate({ format: 'cjs' });
+      return output[0].code;
+    } finally {
+      await bundle.close();
+    }
+  }
+
+  it('should turn CSS imports into modules that inject their styles', async () => {
+    const code = await build({
+      'index.js': `
+        import styles from './Button.module.css';
+        import globalCss from './global.css';
+        import './empty.css';
+        export { styles, globalCss };
+      `,
+      'Button.module.css': `
+        .base { color: red; }
+        .primary { composes: base; font-weight: bold; }
+        .shared { composes: text from './Text.module.css'; }
+        :global(.outside) { color: blue; }
+      `,
+      'Text.module.css': '.text { font-size: 1rem; }',
+      'global.css': '.global { margin: 0; }',
+      'empty.css': '',
+    });
+
+    const head: string[] = [];
+    const document = {
+      createElement: (tag: string) => {
+        const children: string[] = [];
+        return {
+          appendChild: (text: string) => children.push(text),
+          toString: () => `<${tag}>${children.join('')}`,
+        };
+      },
+      createTextNode: (text: string) => text,
+      head: { appendChild: (element: object) => head.push(String(element)) },
+    };
+    const exports: Record<string, unknown> = {};
+    runInNewContext(code, { document, exports });
+
+    expect(exports.styles).toEqual({
+      base: 'Button_base',
+      primary: 'Button_primary Button_base',
+      shared: 'Button_shared Text_text',
+    });
+    expect(exports.globalCss).toBe('.global { margin: 0; }');
+    expect(head).toEqual([
+      expect.stringMatching(/^<style>/),
+      '<style>.global { margin: 0; }',
+    ]);
+    expect(head[0]).toContain('.Button_base { color: red; }');
+    expect(head[0]).toContain('.Button_primary { font-weight: bold; }');
+    expect(head[0]).toContain('.outside { color: blue; }');
+    expect(head[0]).toContain('.Text_text { font-size: 1rem; }');
+
+    // Without a document, such as in server-side rendering, nothing is added
+    expect(() => runInNewContext(code, { exports: {} })).not.toThrow();
+  });
+
+  it('should fail on invalid CSS', async () => {
+    await expect(
+      build({
+        'index.js': `import './broken.css';`,
+        'broken.css': '.broken { color: red;',
+      }),
+    ).rejects.toThrow('Unclosed block');
+
+    await expect(
+      build({
+        'index.js': `import './Button.module.css';`,
+        'Button.module.css': `.base { composes: text from './missing.module.css'; }`,
+      }),
+    ).rejects.toThrow('missing.module.css');
+  });
+
+  it('should compile Sass, Less and Stylus files', async () => {
+    const compilers = Object.fromEntries(
+      ['sass', 'less', 'stylus'].map(name => [
+        name,
+        {
+          'index.js': `module.exports = require(${JSON.stringify(
+            require.resolve(name),
+          )});`,
+        },
+      ]),
+    );
+    const code = await build(
+      {
+        pkg: {
+          'index.js': `
+        import scss from './a.module.scss';
+        import sass from './b.sass';
+        import less from './c.module.less';
+        import stylus from './d.styl';
+        export { scss, sass, less, stylus };
+      `,
+          'a.module.scss': `
+        @use 'vars';
+        @use '~design/tokens';
+        @use '~@scope/design/tokens' as scoped;
+        @use '~theme' as theme;
+        .a { .b { color: vars.$color; margin: tokens.$space; padding: scoped.$space; top: theme.$space; } }
+      `,
+          '_vars.scss': '$color: red;',
+          'b.sass': '.a\n  .b\n    color: red\n',
+          'c.module.less': `@import './vars'; .a { .b { color: @color; } }`,
+          'vars.less': '@color: red;',
+          'd.styl': '@import "theme"\n.a\n  .b\n    margin space\n',
+          'theme.styl': 'space = 3px\n',
+          node_modules: {
+            ...compilers,
+            design: { '_tokens.scss': '$space: 1px;' },
+            theme: {
+              'package.json': '{ "main": "src/theme.scss" }',
+              src: { 'theme.scss': '$space: 4px;' },
+            },
+            '@scope': { design: { '_tokens.scss': '$space: 2px;' } },
+          },
+        },
+      },
+      'pkg/index.js',
+    );
+
+    const exports: Record<string, unknown> = {};
+    runInNewContext(code, { exports });
+    expect(exports.scss).toEqual({
+      a: 'a_a',
+      b: 'a_b',
+    });
+    expect(exports.less).toEqual({
+      a: 'c_a',
+      b: 'c_b',
+    });
+    expect(exports.sass).toMatch(/^\.a \.b \{\s+color: red;\s+\}\s*$/);
+    expect(exports.stylus).toMatch(/^\.a \.b \{\s+margin: 3px;\s+\}\s*$/);
+    expect(code).toMatch(
+      /\.a_a \.a_b \{\\n\s+color: red;\\n\s+margin: 1px;\\n\s+padding: 2px;\\n\s+top: 4px;/,
+    );
+    expect(code).toMatch(/\.c_a \.c_b \{\\n\s+color: red;/);
+
+    await expect(
+      build({
+        'index.js': `import './styles.scss';`,
+        'styles.scss': '.a { color: red; }',
+      }),
+    ).rejects.toThrow(/Install sass to build .*styles\.scss/);
+  });
+
+  it('should apply the PostCSS config of the directory', async () => {
+    const code = await build({
+      'postcss.config.js': `module.exports = {
+        plugins: [
+          {
+            postcssPlugin: 'test',
+            Once(root) {
+              root.append({ text: 'from config' });
+            },
+          },
+        ],
+      };`,
+      'index.js': `import './global.css';`,
+      'global.css': '.global { margin: 0; }',
+    });
+
+    expect(code).toContain('/* from config */');
+  });
+
+  it('should give config functions the context of each file', async () => {
+    // Separate directory, as Node caches config files by path
+    const code = await build(
+      {
+        'per-file/postcss.config.js': `module.exports = ctx => ({
+        plugins: [
+          {
+            postcssPlugin: 'test',
+            Once(root) {
+              root.append({
+                text: ctx.file.basename + ' ' + JSON.stringify(ctx.options),
+              });
+            },
+          },
+        ],
+      });`,
+        'per-file/index.js': `import './a.css'; import './b.css';`,
+        'per-file/a.css': '.a { margin: 0; }',
+        'per-file/b.css': '.b { margin: 0; }',
+      },
+      'per-file/index.js',
+    );
+
+    expect(code).toContain('/* a.css {} */');
+    expect(code).toContain('/* b.css {} */');
+  });
+
+  it('should apply config functions that return a shared object to each file', async () => {
+    const code = await build(
+      {
+        'shared/postcss.config.js': `
+          const config = {
+            plugins: [
+              {
+                postcssPlugin: 'test',
+                Once(root) {
+                  root.append({ text: 'shared config' });
+                },
+              },
+            ],
+          };
+          module.exports = () => config;
+        `,
+        'shared/index.js': `import './a.css'; import './b.css'; import './c.css';`,
+        'shared/a.css': '.a { margin: 0; }',
+        'shared/b.css': '.b { margin: 0; }',
+        'shared/c.css': '.c { margin: 0; }',
+      },
+      'shared/index.js',
+    );
+
+    expect(code.match(/shared config/g)).toHaveLength(3);
   });
 });
