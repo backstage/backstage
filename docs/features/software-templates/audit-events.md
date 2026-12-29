@@ -4,7 +4,7 @@
 
 > Tracking access to your Scaffolder.
 
-The Scaffolder backend emits audit events for various operations. Events are grouped logically by `eventId`, with `subEventId` providing further distinction when needed.
+The [Scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) backend emits audit events for various operations. Events are grouped logically by `eventId`, with `subEventId` providing further distinction when needed.
 
 ## Template Events
 

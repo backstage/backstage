@@ -4,8 +4,8 @@
 
 > Documentation describing the built-in template actions.
 
-The scaffolder comes with several built-in actions for fetching content,
-registering in the catalog and of course actions for creating and publishing a
+The [scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) comes with several built-in actions for fetching content,
+registering in the [catalog](https://backstage.io/docs/references/glossary.md#software-catalog) and of course actions for creating and publishing a
 git repository.
 
 ## Action Modules

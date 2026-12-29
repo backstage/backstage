@@ -37565,7 +37565,7 @@ status:
 
 ## Adding your own Templates
 
-Templates are stored in the **Software Catalog** under a kind `Template`. The
+Templates are stored in the **[Software Catalog](https://backstage.io/docs/references/glossary.md#software-catalog)** under a [kind](https://backstage.io/docs/references/glossary.md#kind) `Template`. The
 minimum that is needed to define a template is a `template.yaml` file, but it
 would be good to also have some files in there that can be templated in.
 
@@ -37645,11 +37645,11 @@ spec:
 contains more information about the required fields.
 
 Once we have a `template.yaml` ready, we can then add it to the software catalog
-for use by the scaffolder.
+for use by the [scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder).
 
 :::note
 
-When you add or modify a template, you will need to refresh the location entity.
+When you add or modify a template, you will need to refresh the location [entity](https://backstage.io/docs/references/glossary.md#entity).
 Otherwise, Backstage won't display the template in the available templates,
 or it will keep showing the old template. You can refresh the location instance by
 going into `Catalog` web page, choosing `Locations` instead of `Components`, and selecting the correct
@@ -37674,7 +37674,7 @@ catalog:
       target: template.yaml # Backstage will expect the file to be in packages/backend/template.yaml
 ```
 
-Or you can add the template using the `catalog-import` plugin, which unless
+Or you can add the template using the `catalog-import` [plugin](https://backstage.io/docs/references/glossary.md#plugin), which unless
 configured differently should be running on `/catalog-import`.
 
 For information about writing your own templates, you can check out the docs
@@ -38107,7 +38107,7 @@ import {useCurrentSidebarCategory} from '@docusaurus/theme-common';
 
 ## Audit Events (Software-templates)
 
-The Scaffolder backend emits audit events for various operations. Events are grouped logically by `eventId`, with `subEventId` providing further distinction when needed.
+The [Scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) backend emits audit events for various operations. Events are grouped logically by `eventId`, with `subEventId` providing further distinction when needed.
 
 ### Template Events
 
@@ -38138,7 +38138,7 @@ The Scaffolder backend emits audit events for various operations. Events are gro
 
 ## Authorizing scaffolder tasks, parameters, steps, and actions
 
-The scaffolder plugin integrates with the Backstage [permission framework](https://backstage.io/docs/permissions/overview.md), which allows you to control access to certain parameters and steps in your templates based on the user executing the template. It also allows you to control access to scaffolder tasks.
+The [scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) plugin integrates with the Backstage [permission framework](https://backstage.io/docs/permissions/overview.md), which allows you to control access to certain parameters and steps in your templates based on the user executing the template. It also allows you to control access to scaffolder tasks.
 
 :::tip
 
@@ -38158,7 +38158,7 @@ submit inline templates. Direct dry-run requests also require
 caller's credentials. The `actionExecutePermission` permission still
 authorizes each action that a dry run executes.
 
-For example, the following policy allows only the user `alice` to submit
+For example, the following [policy](https://backstage.io/docs/references/glossary.md#policy-permission-plugin) allows only the user `alice` to submit
 inline template dry runs:
 
 ```ts title="packages/backend/src/plugins/permission.ts"
@@ -38276,7 +38276,7 @@ class ExamplePermissionPolicy implements PermissionPolicy {
 
 In this example, the user `bob` is not authorized to read parameters or steps marked with the `secret` tag.
 
-By combining this feature with restricting the ingestion of templates in the Catalog as recommended in our threat model, you can create a solid system to restrict certain actions.
+By combining this feature with restricting the ingestion of templates in the [Catalog](https://backstage.io/docs/references/glossary.md#software-catalog) as recommended in our threat model, you can create a solid system to restrict certain actions.
 
 #### Authorizing actions
 
@@ -38319,7 +38319,7 @@ class ExamplePermissionPolicy implements PermissionPolicy {
 
 With this permission policy, the user `alice` won't be able to execute the `debug:log` action.
 
-You can also restrict the input provided to the action by combining multiple rules.
+You can also restrict the input provided to the action by combining multiple [rules](https://backstage.io/docs/references/glossary.md#rule-permission-plugin).
 In the example below, `alice` won't be able to execute `debug:log` when passing `{ "message": "not-this!" }` as action input:
 
 ```ts title="packages/backend/src/plugins/permission.ts"
@@ -38365,10 +38365,10 @@ class ExamplePermissionPolicy implements PermissionPolicy {
 
 The scaffolder plugin also exposes permissions that can restrict access to tasks, task logs, task creation, and task cancellation. This can be useful if you want to control who has access to these areas of the scaffolder. You can configure policies to restrict access to tasks to only their creators, while also granting specific users the permission to view all tasks.
 
-Backend modules can add custom rules for the `scaffolder-task` resource through
+Backend modules can add custom rules for the `scaffolder-task` [resource](https://backstage.io/docs/references/glossary.md#resource-permission-plugin) through
 `coreServices.permissionsRegistry.addPermissionRules`. These rules are evaluated
 for individual task access and task list filtering. Registering a rule does not
-grant access - the permission policy must return a condition using that rule.
+grant access - the permission policy must return a [condition](https://backstage.io/docs/references/glossary.md#condition-permission-plugin) using that rule.
 Read and cancellation permissions remain separate.
 
 The following is a simple example of how to do this:
@@ -38486,8 +38486,8 @@ Although the rules exported by the scaffolder are simple, combining them can hel
 
 ## Builtin actions
 
-The scaffolder comes with several built-in actions for fetching content,
-registering in the catalog and of course actions for creating and publishing a
+The [scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) comes with several built-in actions for fetching content,
+registering in the [catalog](https://backstage.io/docs/references/glossary.md#software-catalog) and of course actions for creating and publishing a
 git repository.
 
 ### Action Modules
@@ -38591,7 +38591,7 @@ add the `repoVisibility` key within a software template:
 
 #### Default Environment
 
-The scaffolder supports a `defaultEnvironment` configuration that provides default parameters and secrets to all templates. This reduces template complexity and improves security by centralizing common values.
+The [scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) supports a `defaultEnvironment` configuration that provides default parameters and secrets to all templates. This reduces template complexity and improves security by centralizing common values.
 
 ```yaml
 scaffolder:
@@ -38881,14 +38881,14 @@ export default createFrontendModule({
 });
 ```
 
-The hook can also query the catalog to implement organization-specific group
+The hook can also query the [catalog](https://backstage.io/docs/references/glossary.md#software-catalog) to implement organization-specific group
 hierarchy rules. If both this extension and the `templateFilter` config field
 are present, a template must pass both filters. Only one
 `ScaffolderTemplateFilterBlueprint` extension can be attached to the templates
 page.
 
-This filter only changes which cards are displayed. Use the permission
-framework when templates or their actions need access control.
+This filter only changes which cards are displayed. Use the
+[permission framework](https://backstage.io/docs/references/glossary.md#permission-permission-plugin) when templates or their actions need access control.
 
 #### Replacing the default `TemplateCard`
 
@@ -38929,7 +38929,7 @@ implementation you can use as a starting point.
 
 ### Featuring templates on the homepage (requires the new frontend system)
 
-The scaffolder plugin provides a homepage widget that promotes a curated set of templates.
+The scaffolder [plugin](https://backstage.io/docs/references/glossary.md#plugin) provides a homepage widget that promotes a curated set of templates.
 It shows templates tagged with a configurable catalog tag (`featured` by default) as a row of template cards,
 and uses the same swappable `TemplateCard` as the templates page.
 
@@ -38960,7 +38960,7 @@ app:
 
 ## Dry Run Testing
 
-Scaffolder templates can be tested using the dry run feature of scaffolder actions. This allows you to simulate the effects of running a scaffolder action without making any actual changes to your environment, for example creating a webhook in GitHub. Once dry run is enabled in the scaffolder action, you can add handling to actions you use in your scaffolder templates to define how an action should operate in a dry run scenario.
+[Scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) templates can be tested using the dry run feature of scaffolder actions. This allows you to simulate the effects of running a scaffolder action without making any actual changes to your environment, for example creating a webhook in GitHub. Once dry run is enabled in the scaffolder action, you can add handling to actions you use in your scaffolder templates to define how an action should operate in a dry run scenario.
 
 ### Enabling dry run testing
 
@@ -39040,7 +39040,7 @@ You will also need to add tests for the dry run handling, for example:
 
 ### Introduction
 
-This section contains information and guides on the experimental features that are currently available in the Scaffolder. Be advised that these features are still in development and may not be fully stable or complete, and are subject to change at any time.
+This section contains information and guides on the experimental features that are currently available in the [Scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder). Be advised that these features are still in development and may not be fully stable or complete, and are subject to change at any time.
 
 Please leave feedback on these features in the [Backstage Discord](https://discord.com/invite/MUpMjP2) or by [creating an issue](https://github.com/backstage/backstage/issues/new/choose) on the Backstage GitHub repository.
 
@@ -39058,7 +39058,7 @@ The experimental flags (`EXPERIMENTAL_recoverTasks`, `EXPERIMENTAL_workspaceSeri
 
 ### Form Decorators
 
-Form decorators provide the ability to run arbitrary code before the form is submitted along with secrets to the `scaffolder-backend` plugin.
+Form decorators provide the ability to run arbitrary code before the form is submitted along with secrets to the `scaffolder-backend` [plugin](https://backstage.io/docs/references/glossary.md#plugin).
 
 ##### Configuring templates
 
@@ -39148,8 +39148,8 @@ createApiFactory({
 
 ## Backstage Software Templates
 
-The Software Templates part of Backstage is a tool that can help you create
-Components inside Backstage. By default, it has the ability to load skeletons of
+The [Software Templates](https://backstage.io/docs/references/glossary.md#software-templates) part of Backstage is a tool that can help you create
+[Components](https://backstage.io/docs/references/glossary.md#component-catalog-plugin) inside Backstage. By default, it has the ability to load skeletons of
 code, template in some variables, and then publish the template to some
 locations like GitHub or GitLab.
 
@@ -39698,7 +39698,7 @@ documentation as a general syntax reference, and check the
 
 ## Templating Filters
 
-The [filter][] is a critical mechanism for rendering Scaffolder templates,
+The [filter][] is a critical mechanism for rendering [Scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) templates,
 providing a means of transforming values in a familiar [piped][] fashion.
 Templating filters are functions that help you transform data, extract specific
 information, and perform various operations in Scaffolder templates.
@@ -39729,7 +39729,7 @@ The `parseRepoUrl` filter parses a repository URL into its constituent parts:
 #### parseEntityRef
 
 The `parseEntityRef` filter allows you to extract different parts of
-an entity reference, such as the `kind`, `namespace`, and `name`.
+an [entity](https://backstage.io/docs/references/glossary.md#entity) reference, such as the `kind`, `namespace`, and `name`.
 
 **Usage example**
 
@@ -39797,7 +39797,7 @@ The `projectSlug` filter generates a project slug from a repository URL.
 
 In addition to its powerful filtering functionality, Nunjitsu allows access from
 the template expression context to specified globally-accessible references.
-Backstage propagates this capability via the scaffolder backend plugin, which we
+Backstage propagates this capability via the scaffolder backend [plugin](https://backstage.io/docs/references/glossary.md#plugin), which we
 shall soon see in action.
 
 ## Customizing the templating environment
@@ -40227,7 +40227,7 @@ The input props that can be specified under `ui:options` for the `EntityPicker` 
 
 Whether to allow arbitrary user input. Defaults to true.
 
-`allowArbitraryValues` provides input validation when selecting an entity as the values you enter will correspond to a valid entity.
+`allowArbitraryValues` provides input validation when selecting an [entity](https://backstage.io/docs/references/glossary.md#entity) as the values you enter will correspond to a valid entity.
 
 - Adding a valid entity with `allowArbitraryValues` as `false`
 
@@ -40261,7 +40261,7 @@ DEPRECATED: Use `catalogFilter` instead.
 
 `catalogFilter` supports filtering options by any field(s) of an entity.
 
-- Get all entities of kind `Group`
+- Get all entities of [kind](https://backstage.io/docs/references/glossary.md#kind) `Group`
 
 ```yaml
 entity:
@@ -40308,7 +40308,7 @@ system:
 
 #### `defaultNamespace`
 
-The ID of a namespace that the entity belongs to. The default value is `default`.
+The ID of a [namespace](https://backstage.io/docs/references/glossary.md#namespace-catalog-plugin) that the entity belongs to. The default value is `default`.
 
 - Listing all entities in the `default` namespace (default value)
 
@@ -40766,7 +40766,7 @@ repoUrl:
 
 The input props that can be specified under `ui:options` for the `RepoBranchPicker` field extension.
 
-GitLab branch autocompletion requires the GitLab Scaffolder backend module and
+GitLab branch autocompletion requires the GitLab [Scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) backend module and
 `requestUserCredentials`. The repository must be selected in a field named
 `repoUrl`. Nested GitLab namespaces are supported. Manual branch entry remains
 available when autocompletion is unavailable.
@@ -40854,7 +40854,7 @@ The supported `additionalScopes` values are `gerrit`, `github`, `gitlab`, `bitbu
 
 ## Writing Custom Actions
 
-If you want to extend the functionality of the Scaffolder, you can do so
+If you want to extend the functionality of the [Scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder), you can do so
 by writing custom actions which can be used alongside our
 [built-in actions](https://backstage.io/docs/features/software-templates/builtin-actions.md).
 
@@ -40933,7 +40933,7 @@ The `createTemplateAction` takes an object which specifies the following:
 
 - `id` - A **unique** ID for your custom action. We encourage you to namespace these
   in some way so that they won't collide with future built-in actions that we
-  may ship with the `scaffolder-backend` plugin.
+  may ship with the `scaffolder-backend` [plugin](https://backstage.io/docs/references/glossary.md#plugin).
 - `description` - An optional field to describe the purpose of the action. This will populate in the `/create/actions`
   endpoint.
 - `schema.input` - A `zod` schema object for input values to your function
@@ -40951,7 +40951,7 @@ We follow `provider:entity:verb` or as close to this as possible for our built-i
 Also feel free to use your company name to namespace them if you prefer too, for example `acme:file:create` like above.
 
 Prefer to use `camelCase` over `snake_case` or `kebab-case` for these actions if possible, which leads to better reading
-and writing of template entity definitions.
+and writing of template [entity](https://backstage.io/docs/references/glossary.md#entity) definitions.
 
 #### Adding a TemplateExample
 
@@ -41466,7 +41466,7 @@ instead.
 ::::
 
 Collecting input from the user is a very large part of the scaffolding process
-and Software Templates as a whole. Sometimes the built in components and fields
+and [Software Templates](https://backstage.io/docs/references/glossary.md#software-templates) as a whole. Sometimes the built in components and fields
 just aren't good enough, and sometimes you want to enrich the form that the
 users sees with better inputs that fit better.
 
@@ -41594,7 +41594,7 @@ export default app.createRoot();
 
 #### Async Validation Function
 
-A validation function can be asynchronous and use [Utility APIs](https://backstage.io/docs/api/utility-apis/) via the `ApiHolder` in the [field validation context](https://backstage.io/api/stable/types/_backstage_plugin-scaffolder-react.index.CustomFieldValidator.html). The example below uses the `catalogApiRef` to check if the submitted value (in this scenario an entity ref) exists in the catalog.
+A validation function can be asynchronous and use [Utility APIs](https://backstage.io/docs/api/utility-apis/) via the `ApiHolder` in the [field validation context](https://backstage.io/api/stable/types/_backstage_plugin-scaffolder-react.index.CustomFieldValidator.html). The example below uses the `catalogApiRef` to check if the submitted value (in this scenario an [entity](https://backstage.io/docs/references/glossary.md#entity) ref) exists in the [catalog](https://backstage.io/docs/references/glossary.md#software-catalog).
 
 ```tsx
 import { FieldValidation } from '@rjsf/utils';
@@ -41897,7 +41897,7 @@ instead.
 
 :::caution
 Custom step layouts are not yet supported in the new frontend system. The
-scaffolder plugin does not provide an extension blueprint or input for
+[scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) plugin does not provide an extension blueprint or input for
 registering custom layouts in the new system.
 
 If you need custom step layouts, you can continue using the
@@ -42012,7 +42012,7 @@ Let's dive in and pick apart what each of these sections do and what they are.
 These `parameters` are template variables which can be modified in the frontend
 as a sequence. It can either be one `Step` if you just want one big list of
 different fields in the frontend, or it can be broken up into multiple different
-steps which would be rendered as different steps in the scaffolder plugin
+steps which would be rendered as different steps in the [scaffolder](https://backstage.io/docs/references/glossary.md#scaffolder) plugin
 frontend.
 
 Each `Step` is `JSONSchema` with some extra goodies for styling what it might
@@ -42616,9 +42616,9 @@ The `RepoOwnerPicker` is a custom field that we provide part of the
 
 #### Accessing the signed-in users details
 
-Sometimes when authoring templates, you'll want to access the user that is running the template, and get details from the profile or the users `Entity` in the Catalog.
+Sometimes when authoring templates, you'll want to access the user that is running the template, and get details from the profile or the users `Entity` in the [Catalog](https://backstage.io/docs/references/glossary.md#software-catalog).
 
-If you have enabled a sign in provider and have a [sign in resolver](https://backstage.io/docs/auth/identity-resolver.md) that points to a user in the Catalog, then you can use the `${{ user.entity }}` templating expression to access the raw entity from the Catalog.
+If you have enabled a sign in provider and have a [sign in resolver](https://backstage.io/docs/auth/identity-resolver.md) that points to a user in the Catalog, then you can use the `${{ user.entity }}` templating expression to access the raw [entity](https://backstage.io/docs/references/glossary.md#entity) from the Catalog.
 
 This can be particularly useful if you have processors setup in the Catalog to write `spec.profile.email` of the `User Entities` to reference them and pass them into actions like below:
 
@@ -42641,7 +42641,7 @@ an owner for them. Ideally, users should be able to select an owner when they go
 through the scaffolder form from the users and groups already known to
 Backstage. The `OwnerPicker` is a custom field that generates a searchable list
 of groups and/or users already in the catalog to pick an owner from. You can
-specify which of the two kinds (or both) are listed in the `catalogFilter.kind` option:
+specify which of the two [kinds](https://backstage.io/docs/references/glossary.md#kind) (or both) are listed in the `catalogFilter.kind` option:
 
 ```yaml
 owner:
@@ -42660,7 +42660,7 @@ For a list of all possible `ui:options` input props for `OwnerPicker`, please vi
 
 The `catalogFilter` allow you to filter the list entities using any of the [catalog api filters](https://backstage.io/docs/features/software-catalog/software-catalog-api#filtering):
 
-For example, if you want to show users in the `default` namespace, and groups with the `github.com/team-slug` annotation, you can do the following:
+For example, if you want to show users in the `default` [namespace](https://backstage.io/docs/references/glossary.md#namespace-catalog-plugin), and groups with the `github.com/team-slug` annotation, you can do the following:
 
 ```yaml
 catalogFilter:
@@ -43069,7 +43069,7 @@ describe('github:autolinks:create', async () => {
 
 ### Mocking a Config Core Service
 
-If your custom Action requires the Config Core Service within execution of the `handler(ctx)` such as the custom action below, mocking the context object can be done by building a `mockContext` with the `ConfigReader` function within the `@backstage/config` package.
+If your custom Action requires the Config Core Service within execution of the `handler(ctx)` such as the custom action below, mocking the context object can be done by building a `mockContext` with the `ConfigReader` function within the `@backstage/config` [package](https://backstage.io/docs/references/glossary.md#package).
 
 ```typescript
 // custom-action.ts
@@ -646810,11 +646810,10 @@ JavaScript plugin, so rules, fixes, and diagnostics behave as they do under
 ESLint; ESLint itself is never loaded. The plugin host is in alpha, so rule
 behavior may drift from ESLint until both sides stabilize.
 
-The factory also loads `eslint-plugin-notice` as the `notice` plugin, off by
-default. Enable the Apache 2.0 copyright header check in each package's
-`.oxlintrc.js` with `notice/notice`, for example with
-`{ mustMatch: 'Copyright \\d{4} The Backstage Authors', templateFile: 'scripts/templates/copyright-header.txt', onNonMatchingHeader: 'replace' }`;
-with `--fix` the rule inserts the header from the template.
+To require a copyright header in each file, enable the
+`backstage/require-copyright-header` rule in each package's `.oxlintrc.js`, for
+example with `{ header: '// Copyright {{year}} The Example Authors' }`. The rule
+is off by default. With `--fix`, it adds a missing header.
 
 `package lint` accepts `--fix` and `--max-warnings`. Reports stream straight
 from Oxlint in its
