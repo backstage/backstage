@@ -194,9 +194,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-
+            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-
 
       - name: build API reference
         run: node --run backstage-repo-tools -- package-docs
@@ -215,7 +215,7 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-${{ github.run_id }}
 
       - name: Build Storybook
         run: node --run build-storybook
