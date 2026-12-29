@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { ApiResources } from '../ApiResources/ApiResources';
-import { Grid, Text } from '@backstage/ui';
+import { Grid, GridItem, Text } from '@backstage/ui';
 import { Nodes } from '../Nodes/Nodes';
 import { ClusterOverview } from '../ClusterOverview';
 import {
@@ -31,26 +31,26 @@ const ContentGrid = () => {
   const { error } = useKubernetesClusterError();
   return (
     <>
-      <Grid.Root columns="12" gap="4">
+      <Grid columns="12" gap="4">
         {error && (
-          <Grid.Item colSpan="12">
+          <GridItem colSpan="12">
             <WarningPanel title="Error loading Kubernetes Cluster Plugin">
               <Text as="p" variant="body-large">
                 {error}
               </Text>
             </WarningPanel>
-          </Grid.Item>
+          </GridItem>
         )}
-        <Grid.Item colSpan="6">
+        <GridItem colSpan="6">
           <ClusterOverview />
-        </Grid.Item>
-        <Grid.Item colSpan="6">
+        </GridItem>
+        <GridItem colSpan="6">
           <ApiResources />
-        </Grid.Item>
-        <Grid.Item colSpan="12">
+        </GridItem>
+        <GridItem colSpan="12">
           <Nodes />
-        </Grid.Item>
-      </Grid.Root>
+        </GridItem>
+      </Grid>
     </>
   );
 };
