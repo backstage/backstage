@@ -103,8 +103,8 @@
     ]
   },
   "resolutions": {
-    "@inquirer/type@npm:^4.0.5": "4.0.7",
-    "@inquirer/type@npm:^4.0.7": "4.0.7",
+    "@inquirer/type@npm:^4.0.5": "4.3.2",
+    "@inquirer/type@npm:^4.0.7": "4.3.2",
     "@remixicon/react": ">=4.6.0 <4.9.0",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
