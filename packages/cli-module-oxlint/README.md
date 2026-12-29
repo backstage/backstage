@@ -149,8 +149,8 @@ module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
 
 Findings from the correctness, suspicious and performance categories fail
 the lint. Restriction and style rules only warn: restrictions are
-target-platform bans such as `no-async-await`, and formatting is Prettier's
-job. Expect a fair number of those warnings in packages with traditional
+target-platform bans such as `no-async-await`, and Prettier handles
+formatting. Expect a fair number of those warnings in packages with traditional
 JavaScript; they carry signal, but they never fail the lint. The pedantic
 and nursery categories are curated rather than turned on wholesale. Rules
 that solve real bugs, and rules that the Backstage monorepo already
@@ -195,22 +195,18 @@ new violations while exiting successfully, so run plain lint after every
 
 ## Copyright headers
 
-The factory loads `eslint-plugin-notice` as the `notice` plugin so that a
-package can require the Apache 2.0 copyright header with `notice/notice`; the
-rule is off by default. With `--fix`, the rule inserts the header from the
-given template. The factory builds each package configuration on its own, so
-enable the rule in every package's `.oxlintrc.js`:
+The `backstage/require-copyright-header` rule from `@backstage/eslint-plugin`
+requires a copyright header at the top of each file, and `--fix` adds it when
+it's missing. The rule is off by default. The factory builds each package
+configuration on its own, so enable the rule in every package's
+`.oxlintrc.js`:
 
 ```javascript
 module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
   rules: {
-    'notice/notice': [
+    'backstage/require-copyright-header': [
       'error',
-      {
-        mustMatch: 'Copyright \\d{4} The Backstage Authors',
-        templateFile: 'scripts/templates/copyright-header.txt',
-        onNonMatchingHeader: 'replace',
-      },
+      { header: '// Copyright {{year}} The Example Authors' },
     ],
   },
 });

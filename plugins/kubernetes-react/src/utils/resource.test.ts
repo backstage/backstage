@@ -1,5 +1,3 @@
-import { currentToDeclaredResourceToPerc } from './resources';
-
 /*
  * Copyright 2025 The Backstage Authors
  *
@@ -15,6 +13,9 @@ import { currentToDeclaredResourceToPerc } from './resources';
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import { currentToDeclaredResourceToPerc } from './resources';
+
 describe('currentToDeclaredResourceToPerc', () => {
   it.each([
     [10, 100],
