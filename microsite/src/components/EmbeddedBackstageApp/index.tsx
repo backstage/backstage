@@ -6,32 +6,57 @@ import styles from './styles.module.scss';
 type EmbeddedBackstageModule = {
   mount: (
     element: HTMLElement,
-    app: string,
-    props?: { initialPath?: string },
-  ) => () => void;
+    options: { features: string[]; initialPath?: string; title?: string },
+  ) => Promise<() => void>;
 };
 
+// The runtime of the embedded apps is loaded once for the page, however many apps it has.
+// Apps that start at the same time wait for the same request.
+let runtime: Promise<EmbeddedBackstageModule> | undefined;
+
+function loadRuntime(bundleUrl: string) {
+  if (!runtime) {
+    // The bundle comes with its own copy of React 18 and is not part of the webpack build.
+    runtime = import(/* webpackIgnore: true */ bundleUrl).catch(error => {
+      runtime = undefined;
+      throw error;
+    });
+  }
+  return runtime;
+}
+
 function EmbeddedApp({
-  app,
+  features,
   initialPath,
   bundleUrl,
 }: {
-  app: string;
+  features: string[];
   initialPath?: string;
   bundleUrl: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();
   const [loaded, setLoaded] = useState(false);
+  // Props that are arrays change on every render of the page, compare their content.
+  const featuresKey = features.join(',');
 
   useEffect(() => {
     let unmount: (() => void) | undefined;
     let cancelled = false;
-    // The bundle comes with its own copy of React 18 and is not part of the webpack build.
-    import(/* webpackIgnore: true */ bundleUrl)
-      .then((module: EmbeddedBackstageModule) => {
-        if (!cancelled && container.current) {
-          unmount = module.mount(container.current, app, { initialPath });
+    loadRuntime(bundleUrl)
+      .then(module =>
+        cancelled
+          ? undefined
+          : module.mount(container.current!, { features, initialPath }),
+      )
+      .then(unmountApp => {
+        if (!unmountApp) {
+          return;
+        }
+        if (cancelled) {
+          unmountApp();
+        } else {
+          unmount = unmountApp;
           setLoaded(true);
         }
       })
@@ -40,7 +65,7 @@ function EmbeddedApp({
       cancelled = true;
       unmount?.();
     };
-  }, [app, initialPath, bundleUrl]);
+  }, [featuresKey, initialPath, bundleUrl]);
 
   return (
     <div className={styles.frame}>
@@ -52,14 +77,18 @@ function EmbeddedApp({
 }
 
 /**
- * Renders one of the Backstage apps from `microsite/packages/embedded-backstage`
+ * Renders a Backstage app, made of the named features, from `microsite/packages/embedded-backstage`
  * in the page. The apps use demo data and no backend.
  */
 export default function EmbeddedBackstageApp({
-  app,
+  features,
   initialPath,
 }: {
-  app: string;
+  /**
+   * The parts that the app is made of, loaded when needed, for example
+   * `['catalog', 'demo-catalog']`. See `microsite/packages/embedded-backstage`.
+   */
+  features: string[];
   /** The page of the app to open, for example `/catalog/default/component/shop-api`. */
   initialPath?: string;
 }) {
@@ -68,7 +97,7 @@ export default function EmbeddedBackstageApp({
     <BrowserOnly fallback={<div className={styles.frame} />}>
       {() => (
         <EmbeddedApp
-          app={app}
+          features={features}
           initialPath={initialPath}
           bundleUrl={new URL(bundleUrl, window.location.origin).href}
         />

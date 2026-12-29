@@ -37,7 +37,7 @@ You can change the initial setting for the [Owner](../features/software-catalog/
 
 The catalog below is a live demo with a few example entities. Try browsing and filtering it.
 
-<EmbeddedBackstageApp app="catalog" />
+<EmbeddedBackstageApp features={['catalog', 'demo-catalog']} initialPath="/catalog" />
 
 ## Informational columns for each entity
 
@@ -88,7 +88,7 @@ Selecting an entity in the main panel displays details of the entity. The type o
 
 Try it with the `shop-api` component below. Select the tabs and links to explore, and use the back button to return.
 
-<EmbeddedBackstageApp app="catalog" initialPath="/catalog/default/component/shop-api" />
+<EmbeddedBackstageApp features={['catalog', 'demo-catalog']} initialPath="/catalog/default/component/shop-api" />
 
 Selecting a System, such as `examples`, displays `About`, `Relations`, and `Links` similar to a Component, but it also includes `Has components`, `APIs` and `Has Resources`.
 

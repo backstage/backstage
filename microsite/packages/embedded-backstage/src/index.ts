@@ -16,24 +16,34 @@
 
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { apps, type AppProps, type EmbeddedAppName } from './apps';
+import EmbeddedBackstageApp from './embedded/EmbeddedBackstageApp';
+import { loadFeatures, type FeatureName } from './features';
 
-export type { EmbeddedAppName };
+export type { FeatureName };
+
+export interface MountOptions {
+  /** The features of the app, by name. They are loaded when needed. */
+  features: FeatureName[];
+  /** The page the app opens on, inside of the app. */
+  initialPath?: string;
+  /** The title of the app, shown in its header. */
+  title?: string;
+}
 
 /**
- * Renders one of the embedded Backstage apps into `element` and returns a function that
- * removes it again. Called by the microsite, which has no dependency on React 18 itself.
+ * Renders a Backstage app with the given features into `element` and returns a function that
+ * removes it again. This module is the shared runtime: React, the app framework and the
+ * styles are loaded once for the page, whatever number of apps it has. Called by the
+ * microsite, which has no dependency on React 18 itself.
  */
-export function mount(
+export async function mount(
   element: HTMLElement,
-  name: EmbeddedAppName,
-  props: AppProps = {},
-): () => void {
-  const App = apps[name];
-  if (!App) {
-    throw new Error(`Unknown embedded Backstage app '${name}'`);
-  }
+  { features: names, initialPath, title = 'Backstage' }: MountOptions,
+): Promise<() => void> {
+  const features = await loadFeatures(names);
   const root = createRoot(element);
-  root.render(createElement(App, props));
+  root.render(
+    createElement(EmbeddedBackstageApp, { title, features, initialPath }),
+  );
   return () => root.unmount();
 }
