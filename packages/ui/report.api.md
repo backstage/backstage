@@ -355,6 +355,16 @@ export interface BgProviderProps {
 }
 
 // @public
+export function BgReset(
+  props: BgResetProps,
+): import('react/jsx-runtime').JSX.Element;
+
+// @public
+export interface BgResetProps {
+  children: import('react').ReactNode;
+}
+
+// @public
 export type Border = 'none' | 'base' | 'error' | 'warning' | 'selected';
 
 // @public

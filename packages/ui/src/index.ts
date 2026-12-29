@@ -79,8 +79,17 @@ export * from './react-aria-components';
 
 // Hooks
 export { useBreakpoint } from './hooks/useBreakpoint';
-export { useBgProvider, useBgConsumer, BgProvider } from './hooks/useBg';
-export type { BgContextValue, BgProviderProps } from './hooks/useBg';
+export {
+  useBgProvider,
+  useBgConsumer,
+  BgProvider,
+  BgReset,
+} from './hooks/useBg';
+export type {
+  BgContextValue,
+  BgProviderProps,
+  BgResetProps,
+} from './hooks/useBg';
 export { useAsyncList } from './hooks/useAsyncList';
 export type {
   AsyncListSource,
