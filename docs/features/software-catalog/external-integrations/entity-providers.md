@@ -267,6 +267,13 @@ between runs is typically small. This is the default strategy in the
 generated template, and works well when you can batch-fetch all entities
 from the remote source.
 
+Supply each entity reference only once per full mutation. If several copies
+have different [location keys](#location-keys), the catalog logs a warning and
+prefers the copy matching the stored key, including a missing key. If no copy
+matches or the entity is new, the first non-empty key wins. The catalog uses
+the last definition with the selected key, or the last definition overall if
+none of the copies has a key. The usual ownership checks still apply.
+
 ```ts
 await connection.applyMutation({
   type: 'full',

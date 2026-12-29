@@ -897,7 +897,7 @@ describe.each(databases.eachSupportedId())(
           });
         });
 
-        expect(fakeLogger.debug).toHaveBeenCalledWith(
+        expect(fakeLogger.debug).not.toHaveBeenCalledWith(
           expect.stringMatching(
             /Fast insert path failed, falling back to slow path/,
           ),
@@ -923,6 +923,125 @@ describe.each(databases.eachSupportedId())(
             target_entity_ref: 'component:default/duplicate',
           }),
         );
+      });
+
+      it('keeps ownership when conflicting full snapshot copies change order', async () => {
+        const logger = mockServices.logger.mock();
+        const { knex, db } = await createDatabase(logger);
+        const copy = (title: string, locationKey?: string) => ({
+          entity: {
+            apiVersion: '1',
+            kind: 'Component',
+            metadata: { name: 'duplicate', title },
+          },
+          locationKey,
+        });
+        const emit = (items: DeferredEntity[]) =>
+          db.replaceUnprocessedEntities(knex, {
+            type: 'full',
+            sourceKey: 'owner',
+            items,
+          });
+        const first = copy('first', 'A');
+        const last = copy('last', 'A');
+        const conflict = copy('conflict', 'B');
+        const keyless = copy('keyless');
+
+        await emit([keyless, first, conflict, last, keyless]);
+        const before = await knex('refresh_state').first();
+        expect(before).toMatchObject({
+          location_key: 'A',
+          unprocessed_entity: JSON.stringify(last.entity),
+        });
+        const references = () => knex('refresh_state_references').select();
+        const edges = await references();
+        expect(edges).toMatchObject([
+          {
+            source_key: 'owner',
+            target_entity_ref: 'component:default/duplicate',
+          },
+        ]);
+        expect(logger.warn).toHaveBeenCalled();
+
+        await createLocations(knex, ['location:default/child']);
+        await insertRefRow(knex, {
+          source_entity_ref: before.entity_ref,
+          target_entity_ref: 'location:default/child',
+        });
+        const subtree = () => knex('refresh_state').orderBy('entity_ref');
+        const original = await subtree();
+        await emit([conflict, first, last]);
+        await expect(subtree()).resolves.toEqual(original);
+        await expect(references()).resolves.toEqual(
+          expect.arrayContaining(edges),
+        );
+        await expect(knex('stitch_queue').select()).resolves.toEqual([]);
+
+        await emit([keyless, copy('new keyless')]);
+        await expect(knex('refresh_state').select()).resolves.toMatchObject([
+          {
+            location_key: null,
+            unprocessed_entity: JSON.stringify(copy('new keyless').entity),
+          },
+        ]);
+      });
+
+      it('uses the matching copy from a full snapshot when another provider owns the entity', async () => {
+        const { knex, db } = await createDatabase();
+        const copy = (name: string, locationKey: string, title: string) => ({
+          entity: {
+            apiVersion: '1',
+            kind: 'Component',
+            metadata: { name, title },
+          },
+          locationKey,
+        });
+        const emit = (sourceKey: string, items: DeferredEntity[]) =>
+          db.replaceUnprocessedEntities(knex, {
+            type: 'full',
+            sourceKey,
+            items,
+          });
+        await emit(
+          'original',
+          ['a', 'b', 'c'].map(name => copy(name, 'A', 'original')),
+        );
+        const rows = () =>
+          knex('refresh_state')
+            .join('refresh_state_references', 'entity_ref', 'target_entity_ref')
+            .select(
+              'entity_id',
+              'source_key',
+              'location_key',
+              'unprocessed_entity',
+            )
+            .orderBy('entity_ref');
+        const before = await rows();
+
+        await emit('next', [
+          copy('a', 'B', 'conflict'),
+          copy('a', 'A', 'first'),
+          copy('a', 'A', 'last'),
+          copy('b', 'A', 'matching'),
+          copy('b', 'B', 'conflict'),
+          copy('c', 'B', 'conflict'),
+          copy('c', 'C', 'conflict'),
+        ]);
+        expect(await rows()).toEqual([
+          {
+            ...before[0],
+            source_key: 'next',
+            unprocessed_entity: JSON.stringify(copy('a', 'A', 'last').entity),
+          },
+          {
+            ...before[1],
+            source_key: 'next',
+            unprocessed_entity: JSON.stringify(
+              copy('b', 'A', 'matching').entity,
+            ),
+          },
+          before[2],
+        ]);
       });
 
       it('should gracefully handle accidental duplicate refresh state references when deletion happens during a full sync', async () => {

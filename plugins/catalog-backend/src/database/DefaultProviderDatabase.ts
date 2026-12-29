@@ -481,10 +481,6 @@ export class DefaultProviderDatabase implements ProviderDatabase {
 
     const items =
       options.preparedItems ?? (await prepareDeferredEntities(options.items));
-    const newRefsSet = new Set<string>();
-    for (const item of items) {
-      newRefsSet.add(item.entityRef);
-    }
 
     // Do the yielding preparation above before reading the existing state, so
     // that it does not widen the interval between the read and the writes.
@@ -511,13 +507,67 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       ]),
     );
 
+    // Reconcile each ref once. Otherwise a conflicting copy can prune the
+    // accepted copy's subtree or remove its newly inserted provider edge.
+    const selected = new Map<string, PreparedDeferredEntity>();
+    const conflicts = new Set<string>();
+    for (const item of items) {
+      const { entityRef, deferred } = item;
+      const previous = selected.get(entityRef);
+      if (previous && previous.deferred.locationKey !== deferred.locationKey) {
+        conflicts.add(entityRef);
+        // Default to the first non-empty key and the last copy with that key.
+        if (previous.deferred.locationKey) {
+          continue;
+        }
+      }
+      selected.set(entityRef, item);
+    }
+
+    if (conflicts.size) {
+      // Prefer a matching copy over replacing an existing entity. Our previous
+      // snapshot only includes our own refs, so check other sources in batches.
+      const preferred = new Map<string, string | undefined>();
+      const unknown: string[] = [];
+      for (const ref of conflicts) {
+        this.options.logger.warn(
+          `Source ${options.sourceKey} emitted ${ref} with conflicting location keys`,
+        );
+        const old = oldRefsSet.get(ref);
+        if (old) {
+          preferred.set(ref, old.locationKey ?? undefined);
+        } else {
+          unknown.push(ref);
+        }
+      }
+      // Keep another source from moving the key between selection and upsert.
+      for (const refs of lodash.chunk(unknown.sort(), 1_000)) {
+        const rows = await tx<DbRefreshStateRow>('refresh_state')
+          .select('entity_ref', 'location_key')
+          .where(whereInArray('entity_ref', refs))
+          .orderBy('entity_ref')
+          .forUpdate();
+        for (const row of rows) {
+          preferred.set(row.entity_ref, row.location_key ?? undefined);
+        }
+      }
+      for (const item of items) {
+        if (
+          preferred.has(item.entityRef) &&
+          preferred.get(item.entityRef) === item.deferred.locationKey
+        ) {
+          selected.set(item.entityRef, item);
+        }
+      }
+    }
+
     const toAdd = new Array<PreparedDeferredEntity>();
     const toUpsert = new Array<PreparedDeferredEntity>();
     const toRemove = oldRefs
       .map(row => row.target_entity_ref)
-      .filter(ref => !newRefsSet.has(ref));
+      .filter(ref => !selected.has(ref));
 
-    for (const item of items) {
+    for (const item of selected.values()) {
       const oldRef = oldRefsSet.get(item.entityRef);
       if (!oldRef) {
         // Add any entity that does not exist in the database
