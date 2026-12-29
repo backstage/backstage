@@ -4,7 +4,7 @@ title: Audit Events
 description: Tracking access to your Scaffolder.
 ---
 
-The Scaffolder backend emits audit events for various operations. Events are grouped logically by `eventId`, with `subEventId` providing further distinction when needed.
+The [Scaffolder](../../references/glossary.md#scaffolder) backend emits audit events for various operations. Events are grouped logically by `eventId`, with `subEventId` providing further distinction when needed.
 
 ## Template Events
 
