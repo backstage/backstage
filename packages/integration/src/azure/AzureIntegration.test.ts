@@ -114,7 +114,7 @@ describe('AzureIntegration', () => {
       // Special characters in the URL to resolve, encoded or not
       ['./my file.yaml', '/docs/catalog-info.yaml', '/docs/my file.yaml'],
       ['./my%20file.yaml', '/docs/catalog-info.yaml', '/docs/my file.yaml'],
-      ['/a%23b/caf%C3%A9.yaml', '/catalog-info.yaml', '/a#b/café.yaml'],
+      ['/a%23b/%C3%A9.yaml', '/catalog-info.yaml', '/a#b/é.yaml'],
       ['./100%.yaml', '/docs/catalog-info.yaml', '/docs/100%.yaml'],
     ])(
       'resolves %s against the path %s without double encoding',
