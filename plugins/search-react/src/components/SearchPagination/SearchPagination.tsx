@@ -210,9 +210,14 @@ export const SearchPagination = (props: SearchPaginationProps) => {
     [setPageLimit, setPageCursor],
   );
 
+  const contextTotal =
+    result.value?.numberOfResults && result.value.numberOfResults > 0
+      ? result.value.numberOfResults
+      : undefined;
+
   return (
     <SearchPaginationBase
-      total={result.value?.numberOfResults}
+      total={contextTotal}
       {...props}
       hasNextPage={!!fetchNextPage}
       limit={pageLimit}
