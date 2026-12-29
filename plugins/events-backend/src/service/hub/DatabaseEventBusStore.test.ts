@@ -303,13 +303,10 @@ describe.each(databases.eachSupportedId())(
         { count: COUNT },
       ]);
 
-      const start = Date.now();
-
+      // Not timed, since this mostly depends on how fast the disk commits the
+      // batches. The cleanup stops by itself if it takes too long, which would
+      // leave more events than expected.
       await store.clean();
-
-      // Local testing shows this takes about 80ms, but CI containers can
-      // be significantly slower under load.
-      expect(Date.now() - start).toBeLessThan(2000);
 
       await expect(db('event_bus_events').count()).resolves.toEqual([
         { count: '5' },
