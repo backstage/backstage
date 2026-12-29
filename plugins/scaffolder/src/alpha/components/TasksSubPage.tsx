@@ -17,7 +17,7 @@
 import { Routes, Route, useParams } from 'react-router-dom';
 import { Content } from '@backstage/core-components';
 import { BreadcrumbEntry } from '@backstage/frontend-plugin-api';
-import { OngoingTaskBody } from '../../components/OngoingTask';
+import { OngoingTaskBody } from '../../components/OngoingTask/OngoingTask';
 import { ListTaskPageContent } from '../../components/ListTasksPage';
 import { ScaffolderTemplateOutputsComponent } from '@backstage/plugin-scaffolder-react/alpha';
 import { useTaskEventStream } from '@backstage/plugin-scaffolder-react';
