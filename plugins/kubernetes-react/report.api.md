@@ -587,7 +587,7 @@ export const kubernetesReactTranslationRef: import('@backstage/frontend-plugin-a
     readonly 'podDrawer.memoryLimits': 'Memory limits';
     readonly 'podDrawer.memoryRequests': 'Memory requests';
     readonly 'podDrawer.resourceUtilization': 'Resource utilization';
-    readonly 'podErrorAlert.dismiss': 'Permanently dismiss this message';
+    readonly 'podErrorAlert.dismiss': 'Dismiss this message';
     readonly 'podExecTerminal.buttonAriaLabel': 'open terminal';
     readonly 'podExecTerminal.buttonText': 'Terminal';
     readonly 'podExecTerminal.titleTemplate': '{{podName}} - {{containerName}} terminal shell on cluster {{clusterName}}';

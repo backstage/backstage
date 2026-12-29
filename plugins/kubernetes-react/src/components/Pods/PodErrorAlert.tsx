@@ -14,43 +14,23 @@
  * limitations under the License.
  */
 
-import { useMemo } from 'react';
-import { storageApiRef, useApi } from '@backstage/core-plugin-api';
+import { useState } from 'react';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { Alert, ButtonIcon, Tooltip, TooltipTrigger } from '@backstage/ui';
 import { RiCloseLine } from '@remixicon/react';
-import useObservable from 'react-use/esm/useObservable';
+import useLocalStorage from 'react-use/esm/useLocalStorage';
 import { kubernetesReactTranslationRef } from '../../translation';
-
-function useBannerDismissal(id: string) {
-  const storage = useApi(storageApiRef);
-  // Keep the storage location used by DismissableBanner.
-  const store = useMemo(() => storage.forBucket('notifications'), [storage]);
-  const dismissed = useObservable(
-    useMemo(() => store.observe$<string[]>('dismissedBanners'), [store]),
-    store.snapshot<string[]>('dismissedBanners'),
-  );
-  const ids = dismissed.value ?? [];
-  return {
-    visible: dismissed.presence !== 'unknown' && !ids.includes(id),
-    dismiss: () => {
-      const snapshot = store.snapshot<string[]>('dismissedBanners');
-      const current =
-        snapshot.presence === 'unknown' ? ids : snapshot.value ?? [];
-      if (!current.includes(id)) {
-        void store.set('dismissedBanners', [...current, id]);
-      }
-    },
-  };
-}
 
 export function PodErrorAlert(props: {
   id: 'events' | 'pod-logs';
   message: string;
 }) {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
-  const { visible, dismiss } = useBannerDismissal(props.id);
-  if (!visible) {
+  const [dismissed, setDismissed] = useLocalStorage<boolean>(
+    `@backstage/kubernetes:pod-error-dismissed:${props.id}`,
+  );
+  const [dismissedId, setDismissedId] = useState<string>();
+  if (dismissed || dismissedId === props.id) {
     return null;
   }
 
@@ -69,7 +49,11 @@ export function PodErrorAlert(props: {
             variant="tertiary"
             size="small"
             icon={<RiCloseLine />}
-            onPress={dismiss}
+            onPress={() => {
+              // Still hide the alert when the browser blocks storage.
+              setDismissedId(props.id);
+              setDismissed(true);
+            }}
           />
           <Tooltip>{label}</Tooltip>
         </TooltipTrigger>

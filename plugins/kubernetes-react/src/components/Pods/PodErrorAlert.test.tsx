@@ -14,39 +14,38 @@
  * limitations under the License.
  */
 
-import { storageApiRef } from '@backstage/core-plugin-api';
-import {
-  mockApis,
-  renderInTestApp,
-  TestApiProvider,
-} from '@backstage/test-utils';
+import { renderInTestApp } from '@backstage/test-utils';
 import { fireEvent, screen } from '@testing-library/react';
 import { PodErrorAlert } from './PodErrorAlert';
 
-it('honors previously dismissed banners and persists new dismissals by ID', async () => {
-  const storage = mockApis.storage();
-  const notifications = storage.forBucket('notifications');
-  await notifications.set('dismissedBanners', ['other', 'events']);
+afterEach(() => {
+  jest.restoreAllMocks();
+  localStorage.clear();
+});
+
+it('remembers dismissed alerts independently across remounts', async () => {
+  const { unmount } = await renderInTestApp(
+    <PodErrorAlert id="events" message="Events failed" />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss this message' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  unmount();
+
   await renderInTestApp(
-    <TestApiProvider apis={[[storageApiRef, storage]]}>
+    <>
       <PodErrorAlert id="events" message="Events failed" />
       <PodErrorAlert id="pod-logs" message="Logs failed" />
-    </TestApiProvider>,
+    </>,
   );
   expect(screen.queryByText('Events failed')).not.toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Logs failed');
-  // UserSettingsStorage only provides loaded values through its observable.
-  jest.spyOn(notifications, 'snapshot').mockReturnValueOnce({
-    key: 'dismissedBanners',
-    presence: 'unknown',
+});
+
+it('dismisses the alert when the browser blocks storage writes', async () => {
+  await renderInTestApp(<PodErrorAlert id="events" message="Events failed" />);
+  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('Storage disabled');
   });
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Permanently dismiss this message' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss this message' }));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  expect(notifications.snapshot('dismissedBanners').value).toEqual([
-    'other',
-    'events',
-    'pod-logs',
-  ]);
 });

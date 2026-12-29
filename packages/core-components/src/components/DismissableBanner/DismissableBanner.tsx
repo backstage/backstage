@@ -102,9 +102,9 @@ export type Props = {
 /**
  * @public
  * @deprecated Use `Alert` from `@backstage/ui` with a dismiss button in
- * `customActions`. To preserve existing dismissals, use the Storage API
- * to read and update the `dismissedBanners` array in the `notifications`
- * bucket. Keep the same banner ID and render only after storage has loaded.
+ * `customActions`. To remember dismissals in this browser, store each
+ * banner ID under a plugin-specific key in `localStorage`. Previously
+ * dismissed banners may reappear when switching storage.
  * See https://ui.backstage.io/components/alert
  */
 export const DismissableBanner = (props: Props) => {

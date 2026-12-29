@@ -107,7 +107,7 @@ export const kubernetesReactTranslationRef = createTranslationRef({
       },
     },
     podErrorAlert: {
-      dismiss: 'Permanently dismiss this message',
+      dismiss: 'Dismiss this message',
     },
     podLogs: {
       title: 'No logs emitted',
