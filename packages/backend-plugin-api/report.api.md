@@ -413,7 +413,9 @@ export interface HttpAuthService {
 // @public
 export interface HttpRouterService {
   use(handler: import('express').Handler): void;
-  addWebSocketHandler(options: HttpRouterServiceWebSocketHandler): void;
+  addWebSocketHandler<Path extends string>(
+    options: HttpRouterServiceWebSocketHandler<Path>,
+  ): void;
   addAuthPolicy(policy: HttpRouterServiceAuthPolicy): void;
 }
 
@@ -424,18 +426,25 @@ export interface HttpRouterServiceAuthPolicy {
 }
 
 // @public
-export interface HttpRouterServiceWebSocketContext {
+export interface HttpRouterServiceWebSocketContext<
+  Path extends string = string,
+> {
   request: import('node:http').IncomingMessage;
   socket: import('node:stream').Duplex;
   head: Buffer;
+  params: WebSocketPathParams<Path>;
   credentials: BackstageCredentials;
   authProtocol?: string;
 }
 
 // @public
-export interface HttpRouterServiceWebSocketHandler {
-  path: string;
-  handler(context: HttpRouterServiceWebSocketContext): void | Promise<void>;
+export interface HttpRouterServiceWebSocketHandler<
+  Path extends string = string,
+> {
+  path: Path;
+  handler(
+    context: HttpRouterServiceWebSocketContext<Path>,
+  ): void | Promise<void>;
   authPolicy?: 'unauthenticated';
 }
 
@@ -625,16 +634,21 @@ export interface RootHealthService {
 // @public
 export interface RootHttpRouterService {
   use(path: string, handler: import('express').Handler): void;
-  addWebSocketHandler(options: RootHttpRouterServiceWebSocketHandler): void;
+  addWebSocketHandler<Path extends string>(
+    options: RootHttpRouterServiceWebSocketHandler<Path>,
+  ): void;
 }
 
 // @public
-export interface RootHttpRouterServiceWebSocketHandler {
-  path: string;
+export interface RootHttpRouterServiceWebSocketHandler<
+  Path extends string = string,
+> {
+  path: Path;
   handler(context: {
     request: import('node:http').IncomingMessage;
     socket: import('node:stream').Duplex;
     head: Buffer;
+    params: WebSocketPathParams<Path>;
   }): void | Promise<void>;
 }
 
@@ -892,6 +906,15 @@ export type UrlReaderServiceSearchResponseFile = {
 export interface UserInfoService {
   getUserInfo(credentials: BackstageCredentials): Promise<BackstageUserInfo>;
 }
+
+// @public
+export type WebSocketPathParams<Path extends string> = string extends Path
+  ? Record<string, string>
+  : Path extends `${infer Segment}/${infer Rest}`
+  ? WebSocketPathParams<Segment> & WebSocketPathParams<Rest>
+  : Path extends `:${infer Name}`
+  ? Record<Name, string>
+  : Record<never, string>;
 
 // Not exported
 type DepsToInstances<
