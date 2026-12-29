@@ -41,15 +41,43 @@ export function print(msg: string) {
   return process.stdout.write(`${msg}\n`);
 }
 
-// taskkill can enumerate a child that has already exited by the time it tries
-// to terminate it. Any other diagnostic still indicates a teardown failure.
-export function onlyExitedChildren(stderr: string) {
-  return stderr
-    .trim()
-    .split(/(?=ERROR: )/)
-    .every(report =>
-      /^ERROR: The process with PID \d+ \(child process of PID \d+\) could not be terminated\.\s+Reason: There is no running instance of the task\.$/.test(
-        report.trim(),
-      ),
-    );
+// taskkill reports children that exited before it could terminate them, and
+// denies access to those that are just exiting. Returns the PIDs of the latter,
+// or undefined if there is any other diagnostic, since that is a real failure.
+export function findExitingChildren(stderr: string): number[] | undefined {
+  const exiting = new Array<number>();
+  for (const report of stderr.trim().split(/(?=ERROR: )/)) {
+    const match = report
+      .trim()
+      .match(
+        /^ERROR: The process with PID (\d+) \(child process of PID \d+\) could not be terminated\.\s+Reason: (There is no running instance of the task|Access is denied)\.$/,
+      );
+    if (!match) {
+      return undefined;
+    }
+    if (match[2] === 'Access is denied') {
+      exiting.push(Number(match[1]));
+    }
+  }
+  return exiting;
+}
+
+export function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+// A new release can take a few minutes to show up in full in the npm registry.
+// Until then, Yarn finds no candidates for a package that is released together
+// with another one, or gets a 404 for the tarball of a version.
+export function isIncompleteRelease(output: string) {
+  return (
+    /YN0082.*No candidates found/.test(output) ||
+    (/YN0035.*Response Code.*404/.test(output) &&
+      /YN0035.*Request URL.*\.tgz/.test(output))
+  );
 }

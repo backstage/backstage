@@ -22,7 +22,13 @@ import killTree from 'tree-kill';
 import { resolve as resolvePath, join as joinPath } from 'node:path';
 import path from 'node:path';
 
-import { waitFor, print, onlyExitedChildren } from '../lib/helpers';
+import {
+  waitFor,
+  print,
+  findExitingChildren,
+  isIncompleteRelease,
+  isRunning,
+} from '../lib/helpers';
 
 import mysql from 'mysql2/promise';
 import pgtools from 'pgtools';
@@ -300,8 +306,9 @@ async function createApp(
 
     print('Test app created');
 
+    await installApp(appDir);
+
     for (const cmd of [
-      'install',
       'tsc:full',
       'build:all',
       'lint:all',
@@ -315,6 +322,35 @@ async function createApp(
     return appDir;
   } finally {
     child.kill();
+  }
+}
+
+/**
+ * Installs the dependencies of the app, which resolves to the latest releases
+ * of the packages that the seed file doesn't cover. Waits for releases that
+ * aren't fully available in the registry yet.
+ */
+async function installApp(appDir: string) {
+  const retryDelaysInMinutes = [1, 2, 4];
+  for (;;) {
+    print(`Running 'yarn install' in the app`);
+    try {
+      await runOutput(['yarn', 'install'], { cwd: appDir });
+      return;
+    } catch (error) {
+      const output = String((error as { stdout?: string }).stdout);
+      const delay = isIncompleteRelease(output)
+        ? retryDelaysInMinutes.shift()
+        : undefined;
+      if (!delay) {
+        throw error;
+      }
+      print(output);
+      print(
+        `A package version is missing from the registry, trying again in ${delay} min`,
+      );
+      await new Promise(resolve => setTimeout(resolve, delay * 60_000));
+    }
   }
 }
 
@@ -392,6 +428,9 @@ async function createPlugin(options: {
     print('Waiting for plugin create script to be done');
     await child.waitForExit();
 
+    // The create script only logs a warning if its own install fails
+    await installApp(appDir);
+
     const pluginDir = resolvePath(
       appDir,
       'plugins',
@@ -401,10 +440,24 @@ async function createPlugin(options: {
     print(`Running 'yarn tsc' in root for newly created plugin`);
     await runOutput(['yarn', 'tsc'], { cwd: appDir });
 
-    for (const cmd of [['lint'], ['test', '--no-watch']]) {
-      print(`Running 'yarn ${cmd.join(' ')}' in newly created plugin`);
-      await runOutput(['yarn', ...cmd], { cwd: pluginDir });
+    print(`Running 'yarn lint' in newly created plugin`);
+    await runOutput(['yarn', 'lint'], { cwd: pluginDir });
+
+    if (select === 'frontend-plugin') {
+      // The first render can take longer than the default timeouts on slow
+      // Windows runners
+      await fs.appendFile(
+        resolvePath(pluginDir, 'src/setupTests.ts'),
+        `
+import { configure } from '@testing-library/react';
+configure({ asyncUtilTimeout: 20_000 });
+jest.setTimeout(60_000);
+`,
+      );
     }
+
+    print(`Running 'yarn test --no-watch' in newly created plugin`);
+    await runOutput(['yarn', 'test', '--no-watch'], { cwd: pluginDir });
   } finally {
     child.kill();
   }
@@ -575,16 +628,19 @@ async function testBackendStart(appDir: string, ...args: string[]) {
           'taskkill',
           ['/pid', String(child.pid), '/T', '/F'],
           (err, _, diagnostics) => {
-            if (
-              err &&
-              !(
-                [128, 255].includes(Number(err.code)) &&
-                onlyExitedChildren(diagnostics)
-              )
-            ) {
-              rej(err);
-            } else {
+            if (!err) {
               res();
+              return;
+            }
+            const exiting = [128, 255].includes(Number(err.code))
+              ? findExitingChildren(diagnostics)
+              : undefined;
+            if (exiting) {
+              waitFor(() => !exiting.some(isRunning), 10).then(res, () =>
+                rej(err),
+              );
+            } else {
+              rej(err);
             }
           },
         );
