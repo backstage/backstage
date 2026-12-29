@@ -34,7 +34,7 @@ const WINDOW_MIN_AGE_DEFAULT = { minutes: 10 };
 const WINDOW_MAX_AGE_DEFAULT = { days: 1 };
 
 const MAX_BATCH_SIZE = 10;
-const CLEANUP_BATCH_SIZE = 1_000;
+const CLEANUP_BATCH_SIZE = 10_000;
 const CLEANUP_STATEMENT_TIMEOUT_MS = 20_000;
 const CLEANUP_RUN_DURATION_MS = 50_000;
 const LISTENER_CONNECTION_TIMEOUT_MS = 60_000;
@@ -311,6 +311,7 @@ export class DatabaseEventBusStore implements EventBusStore {
       options.window?.maxCount ?? WINDOW_MAX_COUNT_DEFAULT,
       durationToMilliseconds(options.window?.minAge ?? WINDOW_MIN_AGE_DEFAULT),
       durationToMilliseconds(options.window?.maxAge ?? WINDOW_MAX_AGE_DEFAULT),
+      CLEANUP_BATCH_SIZE,
     );
 
     await options.scheduler.scheduleTask({
@@ -335,11 +336,13 @@ export class DatabaseEventBusStore implements EventBusStore {
     logger,
     minAge = 0,
     maxAge = 10_000,
+    cleanupBatchSize = 1_000,
   }: {
     db: Knex;
     logger: LoggerService;
     minAge?: number;
     maxAge?: number;
+    cleanupBatchSize?: number;
   }) {
     await db.migrate.latest({ directory: migrationsDir });
 
@@ -350,6 +353,7 @@ export class DatabaseEventBusStore implements EventBusStore {
       5,
       minAge,
       maxAge,
+      cleanupBatchSize,
     );
 
     return Object.assign(store, {
@@ -363,6 +367,7 @@ export class DatabaseEventBusStore implements EventBusStore {
   readonly #windowMaxCount: number;
   readonly #windowMinAge: number;
   readonly #windowMaxAge: number;
+  readonly #cleanupBatchSize: number;
 
   private constructor(
     db: Knex,
@@ -371,6 +376,7 @@ export class DatabaseEventBusStore implements EventBusStore {
     windowMaxCount: number,
     windowMinAge: number,
     windowMaxAge: number,
+    cleanupBatchSize: number,
   ) {
     this.#db = db;
     this.#logger = logger;
@@ -378,6 +384,7 @@ export class DatabaseEventBusStore implements EventBusStore {
     this.#windowMaxCount = windowMaxCount;
     this.#windowMinAge = windowMinAge;
     this.#windowMaxAge = windowMaxAge;
+    this.#cleanupBatchSize = cleanupBatchSize;
   }
 
   async publish(options: {
@@ -607,7 +614,7 @@ export class DatabaseEventBusStore implements EventBusStore {
       if (maxId !== undefined) {
         bindings.push(maxId);
       }
-      bindings.push(CLEANUP_BATCH_SIZE);
+      bindings.push(this.#cleanupBatchSize);
 
       return this.#db.transaction(async trx => {
         if (!(await setStatementTimeout(trx))) {
@@ -654,7 +661,7 @@ export class DatabaseEventBusStore implements EventBusStore {
           )
           DELETE FROM event_bus_subscriptions
           WHERE id = ANY (ARRAY(SELECT id FROM candidates))`,
-          [binding, CLEANUP_BATCH_SIZE],
+          [binding, this.#cleanupBatchSize],
         );
         return result.rowCount;
       });
@@ -663,9 +670,14 @@ export class DatabaseEventBusStore implements EventBusStore {
     let eventCleanupPhase: 'maxAge' | 'maxCount' | 'complete' = 'maxAge';
     let countCutoff: string | undefined;
     let failed = false;
+    // Whether the last subscriber batch was full, so more stale subscribers may
+    // remain. Deleting events can make more subscribers stale, so they are
+    // checked again once the event cleanup is complete.
+    let moreSubscribers = true;
 
-    // Finish one bounded event batch and one bounded subscriber batch before
-    // checking cancellation or the run budget, so neither can starve the other.
+    // Finish one bounded event batch and, while there may be more stale
+    // subscribers, one bounded subscriber batch before checking cancellation or
+    // the run budget, so neither can starve the other.
     while (!failed && !signal?.aborted && Date.now() < stopAt) {
       let subscriberDeleted = 0;
 
@@ -675,7 +687,7 @@ export class DatabaseEventBusStore implements EventBusStore {
             new Date(Date.now() - this.#windowMaxAge),
           );
           eventCount += deleted;
-          if (deleted < CLEANUP_BATCH_SIZE) {
+          if (deleted < this.#cleanupBatchSize) {
             eventCleanupPhase = 'maxCount';
           }
         } else if (eventCleanupPhase === 'maxCount') {
@@ -701,7 +713,7 @@ export class DatabaseEventBusStore implements EventBusStore {
               countCutoff,
             );
             eventCount += deleted;
-            if (deleted < CLEANUP_BATCH_SIZE) {
+            if (deleted < this.#cleanupBatchSize) {
               eventCleanupPhase = 'complete';
             }
           }
@@ -711,18 +723,18 @@ export class DatabaseEventBusStore implements EventBusStore {
         failed = true;
       }
 
-      try {
-        subscriberDeleted = await deleteSubscriberBatch();
-        subscriberCount += subscriberDeleted;
-      } catch (error) {
-        this.#logger.error('Subscription cleanup failed', error);
-        failed = true;
+      if (moreSubscribers || eventCleanupPhase === 'complete') {
+        try {
+          subscriberDeleted = await deleteSubscriberBatch();
+          subscriberCount += subscriberDeleted;
+          moreSubscribers = subscriberDeleted >= this.#cleanupBatchSize;
+        } catch (error) {
+          this.#logger.error('Subscription cleanup failed', error);
+          failed = true;
+        }
       }
 
-      if (
-        eventCleanupPhase === 'complete' &&
-        subscriberDeleted < CLEANUP_BATCH_SIZE
-      ) {
+      if (eventCleanupPhase === 'complete' && !moreSubscribers) {
         break;
       }
     }

@@ -508,6 +508,49 @@ describe.each(databases.eachSupportedId())(
       ]);
     });
 
+    it('skips subscription batches during an event backlog once none are stale', async () => {
+      const db = await databases.init(databaseId);
+      const store = await DatabaseEventBusStore.forTest({ logger, db });
+      await db.raw(`
+        INSERT INTO event_bus_events (id, created_by, topic, data_json)
+        SELECT id, 'abc', 'test', '{}'
+        FROM generate_series(1, 2505) AS id
+      `);
+      // Not stale until the events before them are deleted
+      await db('event_bus_subscriptions').insert([
+        { id: 'behind', created_by: 'abc', read_until: 2000, topics: ['test'] },
+        {
+          id: 'current',
+          created_by: 'abc',
+          read_until: 2505,
+          topics: ['test'],
+        },
+      ]);
+
+      let subscriptionDeletes = 0;
+      const onQuery = (query: { sql: string }) => {
+        if (/delete from event_bus_subscriptions/i.test(query.sql)) {
+          subscriptionDeletes++;
+        }
+      };
+      db.on('query', onQuery);
+      try {
+        await store.clean();
+      } finally {
+        db.off('query', onQuery);
+      }
+
+      await expect(db('event_bus_events').count()).resolves.toEqual([
+        { count: '5' },
+      ]);
+      await expect(db('event_bus_subscriptions').pluck('id')).resolves.toEqual([
+        'current',
+      ]);
+      // One batch before the event cleanup and one after it, instead of one
+      // for each of the 3 event batches
+      expect(subscriptionDeletes).toBe(2);
+    });
+
     it('schedules cleanup globally and honors an aborted signal', async () => {
       const db = await databases.init(databaseId);
       const scheduler = mockServices.scheduler.mock();
