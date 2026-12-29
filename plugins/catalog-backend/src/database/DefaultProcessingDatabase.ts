@@ -17,6 +17,7 @@
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
+import lodash from 'lodash';
 import { ProcessingIntervalFunction } from '../processing/refresh';
 import { rethrowError, timestampToDateTime } from './conversion';
 import { initDatabaseMetrics } from './metrics';
@@ -105,7 +106,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     });
     const sourceEntityRef = stringifyEntityRef(processedEntity);
 
-    // Schedule all deferred entities for future processing.
+    // Reconcile child inputs and references.
     await this.addUnprocessedEntities(tx, {
       entities: deferredEntities,
       sourceEntityRef,
@@ -348,7 +349,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
   /**
    * Add a set of deferred entities for processing.
-   * The entities will be added at the front of the processing queue.
+   * Only new or changed children need to be queued immediately.
    */
   private async addUnprocessedEntities(
     txOpaque: Transaction,
@@ -361,13 +362,69 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
     const targetRefs: string[] = [];
 
-    // Keep ownership reads off the common path where keys already match.
-    const pending = new Map<string, PreparedDeferredEntity>();
+    const children = new Map<string, PreparedDeferredEntity>();
     for (const deferred of options.entities) {
-      const { entity, locationKey } = deferred;
-      const entityRef = stringifyEntityRef(entity);
-      const hash = generateStableHash(entity);
+      const entityRef = stringifyEntityRef(deferred.entity);
+      children.set(entityRef, {
+        deferred,
+        entityRef,
+        hash: generateStableHash(deferred.entity),
+      });
+    }
 
+    // Lock inputs before checking ownership, just as for location key moves.
+    // A matching input alone could be a reattachment or a change of parent.
+    const unchanged: string[] = [];
+    for (const refs of lodash.chunk([...children.keys()], 1_000)) {
+      const rows = await tx<DbRefreshStateRow>('refresh_state')
+        .select('entity_ref', 'location_key', 'unprocessed_hash')
+        .where(whereInArray('entity_ref', refs))
+        .orderBy('entity_id')
+        .forUpdate();
+      const matching = rows.filter(row => {
+        const item = children.get(row.entity_ref);
+        return (
+          item &&
+          item.hash === row.unprocessed_hash &&
+          (item.deferred.locationKey ?? null) === row.location_key
+        );
+      });
+      if (!matching.length) {
+        continue;
+      }
+      const edges = await tx<DbRefreshStateReferencesRow>(
+        'refresh_state_references',
+      )
+        .select('target_entity_ref', 'source_entity_ref')
+        .where(
+          whereInArray(
+            'target_entity_ref',
+            matching.map(row => row.entity_ref),
+          ),
+        )
+        .forUpdate();
+      const owners = lodash.groupBy(edges, 'target_entity_ref');
+      for (const { entity_ref: ref } of matching) {
+        const incoming = owners[ref];
+        if (
+          incoming?.length &&
+          incoming.every(
+            edge => edge.source_entity_ref === options.sourceEntityRef,
+          )
+        ) {
+          unchanged.push(ref);
+          children.delete(ref);
+        }
+      }
+    }
+
+    const pending = new Map<string, PreparedDeferredEntity>();
+    for (const item of children.values()) {
+      const {
+        deferred: { entity, locationKey },
+        entityRef,
+        hash,
+      } = item;
       const updated = await updateUnprocessedEntity({
         tx,
         entity,
@@ -378,7 +435,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       if (updated) {
         targetRefs.push(entityRef);
       } else {
-        pending.set(entityRef, { deferred, entityRef, hash });
+        pending.set(entityRef, item);
       }
     }
 
@@ -438,12 +495,11 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       }
     }
 
-    // Lastly, replace refresh state references for the originating entity and any successfully added entities
+    // Retain unchanged edges and remove children no longer emitted.
     await tx<DbRefreshStateReferencesRow>('refresh_state_references')
-      // Remove all existing references from the originating entity
       .where({ source_entity_ref: options.sourceEntityRef })
-      // And remove any existing references to entities that we're inserting new references for
-      .orWhereIn('target_entity_ref', targetRefs)
+      .whereNot(whereInArray('target_entity_ref', unchanged))
+      .orWhere(whereInArray('target_entity_ref', targetRefs))
       .delete();
     await tx.batchInsert(
       'refresh_state_references',
