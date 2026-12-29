@@ -545,7 +545,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         const rows = await tx<DbRefreshStateRow>('refresh_state')
           .select('entity_ref', 'location_key')
           .where(whereInArray('entity_ref', refs))
-          .orderBy('entity_ref')
+          .orderBy('entity_id')
           .forUpdate();
         for (const row of rows) {
           preferred.set(row.entity_ref, row.location_key ?? undefined);
