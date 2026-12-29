@@ -13,6 +13,7 @@ import {
 import { NavContentBlueprint, type NavContentComponentProps } from '@backstage/plugin-app-react';
 import { ButtonLink, Flex, Text } from '@backstage/ui';
 import type { ReactNode } from 'react';
+import { AppNavBar } from './AppNavBar';
 import { createMemoryAppHistory } from './createMemoryAppHistory';
 
 /**
@@ -36,6 +37,7 @@ function EmbeddedLayout({ nav, content }: { nav: ReactNode; content: ReactNode }
   return (
     // `flow-root` keeps the margin of the last element of a page inside of the app.
     <div style={{ minHeight: '20rem', display: 'flow-root' }}>
+      <AppNavBar />
       <Flex
         align="center"
         justify="between"

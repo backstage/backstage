@@ -7,6 +7,7 @@ import type { JsonObject, JsonValue } from '@backstage/types';
 import { useEffect, useState, type JSX } from 'react';
 import { SWRConfig } from 'swr';
 import { EMBEDDED_APP_ATTRIBUTE, installBackstageUiStyles } from './backstageUiStyles';
+import { docusaurusThemeModule } from './docusaurusThemeModule';
 import { embeddedAppModule } from './embeddedAppModule';
 
 export interface EmbeddedBackstageAppProps {
@@ -69,7 +70,7 @@ export default function EmbeddedBackstageApp({
   useEffect(() => {
     installBackstageUiStyles();
     const app = createApp({
-      features: [embeddedAppModule, ...features],
+      features: [embeddedAppModule, docusaurusThemeModule, ...features],
       advanced: {
         // There is no app-config.yaml and no backend, the app gets its config from here.
         configLoader: async () => ({
