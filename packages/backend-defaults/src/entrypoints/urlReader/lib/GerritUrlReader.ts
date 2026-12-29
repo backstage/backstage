@@ -44,6 +44,7 @@ import {
   toError,
 } from '@backstage/errors';
 import { ReadTreeResponseFactory, ReaderFactory } from './types';
+import { drainResponseBody } from './util';
 import { Minimatch } from 'minimatch';
 import { getGitilesAuthenticationUrl } from '@backstage/integration';
 
@@ -162,11 +163,7 @@ export class GerritUrlReader implements UrlReaderService {
       };
     }
 
-    // Drain the body that we are about to discard, since the underlying
-    // connection is otherwise never released if the body is large. The
-    // error listener keeps a connection that drops mid-drain from surfacing
-    // as an uncaught exception.
-    response.body.on('error', () => {}).resume();
+    drainResponseBody(response);
 
     if (response.status === 404) {
       throw new NotFoundError(`File ${url} not found.`);
@@ -250,11 +247,7 @@ export class GerritUrlReader implements UrlReaderService {
     });
 
     if (!archiveResponse.ok) {
-      // Drain the body that we are about to discard, since the underlying
-      // connection is otherwise never released if the body is large. The
-      // error listener keeps a connection that drops mid-drain from surfacing
-      // as an uncaught exception.
-      archiveResponse.body.on('error', () => {}).resume();
+      drainResponseBody(archiveResponse);
 
       if (archiveResponse.status === 404) {
         throw new NotFoundError(`Not found: ${archiveUrl}`);
