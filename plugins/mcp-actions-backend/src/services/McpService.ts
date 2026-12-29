@@ -238,8 +238,7 @@ export class McpService {
       }
     });
 
-    server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
-      const { params } = request;
+    server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
       const startTime = performance.now();
       let errorType: string | undefined;
       let isError = false;
@@ -295,7 +294,6 @@ export class McpService {
               const { output } = await this.actions.invoke({
                 id: action.id,
                 input: params.arguments as JsonObject,
-                signal: extra.signal,
                 credentials,
               });
 

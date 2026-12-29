@@ -320,7 +320,6 @@ describe('McpService', () => {
       expect.objectContaining({
         credentials: mockCredentials.user(),
         input: { input: 'test' },
-        signal: expect.any(AbortSignal),
         logger: expect.anything(),
       }),
     );
