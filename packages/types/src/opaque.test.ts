@@ -14,15 +14,58 @@
  * limitations under the License.
  */
 
-import { OpaqueType } from './OpaqueType';
+import { createOpaqueType } from './index';
 
-describe('OpaqueType', () => {
+describe('createOpaqueType', () => {
+  it('reads values created by an independent older definition', () => {
+    type Widget = { $$type: 'example/Widget' };
+    type V1 = { version: 'v1'; label: string };
+    type V2 = { version: 'v2'; title: string };
+    const writer = createOpaqueType<{ public: Widget; versions: V1 }>({
+      type: 'example/Widget',
+      versions: ['v1'],
+    });
+    const reader = createOpaqueType<{ public: Widget; versions: V1 | V2 }>({
+      type: 'example/Widget',
+      versions: ['v1', 'v2'],
+    });
+
+    const value = writer.create('v1', { label: 'Test' });
+    expect(reader.isType(value)).toBe(true);
+    expect(reader.toInternal(value)).toMatchObject({
+      version: 'v1',
+      label: 'Test',
+    });
+  });
+
+  it('preserves the generic public type across unversioned and versioned values', () => {
+    type Ref<T> = { readonly $$type: 'example/Ref'; readonly value: T };
+    const ref = createOpaqueType<{
+      public: Ref<unknown>;
+      versions: { version: undefined } | { version: 'v1'; label: string };
+    }>({ type: 'example/Ref', versions: [undefined, 'v1'] });
+
+    function createRef<T>(value: T): Ref<T> {
+      return ref.create('v1', { value, label: String(value) });
+    }
+
+    const legacy: Ref<number> = { $$type: 'example/Ref', value: 1 };
+    const current = createRef(2);
+    expect(ref.toInternal(legacy)).toBe(legacy);
+    expect(ref.toInternal(legacy).version).toBeUndefined();
+    expect(current.value.toFixed()).toBe('2');
+    expect(ref.toInternal(current)).toMatchObject({
+      version: 'v1',
+      label: '2',
+    });
+  });
+
   it('should create a basic opaque type with a single version', () => {
     type MyType = {
       $$type: 'my-type';
     };
 
-    const OpaqueMyType = OpaqueType.create<{
+    const OpaqueMyType = createOpaqueType<{
       public: MyType;
       versions: {
         version: 'v1';
@@ -34,19 +77,19 @@ describe('OpaqueType', () => {
     });
 
     // @ts-expect-error - unsupported version
-    OpaqueMyType.createInstance('v2', {
+    OpaqueMyType.create('v2', {
       foo: 'bar',
     });
 
     // @ts-expect-error - missing internal field
-    OpaqueMyType.createInstance('v1', {});
+    OpaqueMyType.create('v1', {});
 
-    OpaqueMyType.createInstance('v1', {
+    OpaqueMyType.create('v1', {
       // @ts-expect-error - invalid internal field
       foo: 3,
     });
 
-    const myInstance = OpaqueMyType.createInstance('v1', {
+    const myInstance = OpaqueMyType.create('v1', {
       foo: 'bar',
     });
 
@@ -128,7 +171,7 @@ describe('OpaqueType', () => {
       $$type: 'my-type';
     };
 
-    const OpaqueMyType = OpaqueType.create<{
+    const OpaqueMyType = createOpaqueType<{
       public: MyType;
       versions:
         | {
@@ -149,33 +192,33 @@ describe('OpaqueType', () => {
     });
 
     // @ts-expect-error - unsupported version
-    OpaqueMyType.createInstance('v0', {
+    OpaqueMyType.create('v0', {
       foo: 'bar',
     });
 
     // @ts-expect-error - missing internal field
-    OpaqueMyType.createInstance('v1', {});
+    OpaqueMyType.create('v1', {});
 
-    OpaqueMyType.createInstance('v1', {
+    OpaqueMyType.create('v1', {
       // @ts-expect-error - invalid internal field
       foo: 3,
     });
 
-    OpaqueMyType.createInstance('v2', {
+    OpaqueMyType.create('v2', {
       // @ts-expect-error - version mismatch
       foo: 'bar',
     });
 
-    OpaqueMyType.createInstance('v1', {
+    OpaqueMyType.create('v1', {
       // @ts-expect-error - version mismatch
       bar: 'foo',
     });
 
-    const myInstanceV1 = OpaqueMyType.createInstance('v1', {
+    const myInstanceV1 = OpaqueMyType.create('v1', {
       foo: 'bar',
     });
 
-    const myInstanceV2 = OpaqueMyType.createInstance('v2', {
+    const myInstanceV2 = OpaqueMyType.create('v2', {
       bar: 'foo',
     });
 
@@ -232,7 +275,7 @@ describe('OpaqueType', () => {
       $$type: 'my-type';
     };
 
-    const OpaqueMyType = OpaqueType.create<{
+    const OpaqueMyType = createOpaqueType<{
       public: MyType;
       versions: {
         version: undefined;
@@ -244,19 +287,19 @@ describe('OpaqueType', () => {
     });
 
     // @ts-expect-error - unsupported version
-    OpaqueMyType.createInstance('v1', {
+    OpaqueMyType.create('v1', {
       foo: 'bar',
     });
 
     // @ts-expect-error - missing internal field
-    OpaqueMyType.createInstance(undefined, {});
+    OpaqueMyType.create(undefined, {});
 
-    OpaqueMyType.createInstance(undefined, {
+    OpaqueMyType.create(undefined, {
       // @ts-expect-error - invalid internal field
       foo: 3,
     });
 
-    const myInstance = OpaqueMyType.createInstance(undefined, {
+    const myInstance = OpaqueMyType.create(undefined, {
       foo: 'bar',
     });
 
@@ -289,7 +332,7 @@ describe('OpaqueType', () => {
       $$type: 'my-type';
     };
 
-    const OpaqueMyType = OpaqueType.create<{
+    const OpaqueMyType = createOpaqueType<{
       public: MyType;
       versions:
         | {
@@ -306,33 +349,33 @@ describe('OpaqueType', () => {
     });
 
     // @ts-expect-error - unsupported version
-    OpaqueMyType.createInstance('v0', {
+    OpaqueMyType.create('v0', {
       foo: 'bar',
     });
 
     // @ts-expect-error - missing internal field
-    OpaqueMyType.createInstance('v1', {});
+    OpaqueMyType.create('v1', {});
 
-    OpaqueMyType.createInstance('v1', {
+    OpaqueMyType.create('v1', {
       // @ts-expect-error - invalid internal field
       foo: 3,
     });
 
-    OpaqueMyType.createInstance(undefined, {
+    OpaqueMyType.create(undefined, {
       // @ts-expect-error - version mismatch
       foo: 'bar',
     });
 
-    OpaqueMyType.createInstance('v1', {
+    OpaqueMyType.create('v1', {
       // @ts-expect-error - version mismatch
       bar: 'foo',
     });
 
-    const myInstanceV1 = OpaqueMyType.createInstance('v1', {
+    const myInstanceV1 = OpaqueMyType.create('v1', {
       foo: 'bar',
     });
 
-    const myInstanceV2 = OpaqueMyType.createInstance(undefined, {
+    const myInstanceV2 = OpaqueMyType.create(undefined, {
       bar: 'foo',
     });
 
@@ -385,7 +428,7 @@ describe('OpaqueType', () => {
       $$type: 'my-type';
     };
 
-    const OpaqueMyType = OpaqueType.create<{
+    const OpaqueMyType = createOpaqueType<{
       public: MyType;
       versions: {
         version: undefined;
@@ -396,11 +439,11 @@ describe('OpaqueType', () => {
     });
 
     // @ts-expect-error - unsupported version
-    OpaqueMyType.createInstance('v0', {
+    OpaqueMyType.create('v0', {
       foo: 'bar',
     });
 
-    const myInstance = OpaqueMyType.createInstance(undefined, {});
+    const myInstance = OpaqueMyType.create(undefined, {});
 
     expect(myInstance.$$type).toBe('my-type');
 
@@ -419,7 +462,7 @@ describe('OpaqueType', () => {
       $$type: 'my-type';
     };
 
-    const OpaqueMyType = OpaqueType.create<{
+    const OpaqueMyType = createOpaqueType<{
       public: MyType;
       versions: {
         version: 'v1';
@@ -436,7 +479,7 @@ describe('OpaqueType', () => {
       }
     }
 
-    const myInstance = OpaqueMyType.createInstance('v1', new MyTypeImpl());
+    const myInstance = OpaqueMyType.create('v1', new MyTypeImpl());
 
     expect(myInstance.$$type).toBe('my-type');
 

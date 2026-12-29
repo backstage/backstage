@@ -35,6 +35,7 @@
   "dependencies": {
     "@backstage/cli-node": "workspace:^",
     "@backstage/errors": "workspace:^",
+    "@backstage/types": "workspace:^",
     "cleye": "^2.6.0",
     "fs-extra": "^11.2.0",
     "glob": "^14.0.0",

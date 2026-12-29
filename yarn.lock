@@ -2167,6 +2167,7 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/errors": "workspace:^"
+    "@backstage/types": "workspace:^"
     "@napi-rs/keyring": "npm:^2.1.2"
     "@types/fs-extra": "npm:^11.0.0"
     "@types/proper-lockfile": "npm:^4"
@@ -2392,6 +2393,7 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
+    "@backstage/types": "workspace:^"
     "@types/fs-extra": "npm:^11.0.0"
     "@typescript-eslint/eslint-plugin": "npm:^8.17.0"
     "@typescript-eslint/parser": "npm:^8.16.0"
@@ -2441,6 +2443,7 @@ __metadata:
     "@backstage/core-plugin-api": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/test-utils": "workspace:^"
+    "@backstage/types": "workspace:^"
     "@types/fs-extra": "npm:^11.0.0"
     "@types/inquirer": "npm:^8.1.3"
     "@types/lodash": "npm:^4.14.151"
@@ -2704,6 +2707,7 @@ __metadata:
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^"
     "@backstage/test-utils": "workspace:^"
     "@backstage/theme": "workspace:^"
+    "@backstage/types": "workspace:^"
     "@jest/environment-jsdom-abstract": "npm:^30.5.0"
     "@manypkg/get-packages": "npm:^1.1.3"
     "@swc/core": "npm:^1.15.6"
@@ -6177,6 +6181,7 @@ __metadata:
     "@backstage/config": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/plugin-permission-common": "workspace:^"
+    "@backstage/types": "workspace:^"
     "@standard-schema/spec": "npm:^1.1.0"
     "@types/express": "npm:^4.17.6"
     "@types/supertest": "npm:^2.0.8"
@@ -10115,6 +10120,7 @@ __metadata:
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/cli": "workspace:^"
     "@backstage/errors": "workspace:^"
+    "@backstage/types": "workspace:^"
     zod: "npm:^3.25.76 || ^4.0.0"
   languageName: unknown
   linkType: soft
@@ -10125,6 +10131,7 @@ __metadata:
   dependencies:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-node": "workspace:^"
+    "@backstage/types": "workspace:^"
     "@napi-rs/keyring": "npm:^2.1.2"
   dependenciesMeta:
     "@napi-rs/keyring":
@@ -10171,17 +10178,6 @@ __metadata:
   peerDependenciesMeta:
     "@types/react":
       optional: true
-  languageName: unknown
-  linkType: soft
-
-"@internal/opaque@workspace:*, @internal/opaque@workspace:packages/opaque-internal":
-  version: 0.0.0-use.local
-  resolution: "@internal/opaque@workspace:packages/opaque-internal"
-  dependencies:
-    "@backstage/cli": "workspace:^"
-    "@testing-library/dom": "npm:^10.0.0"
-    "@testing-library/jest-dom": "npm:^6.0.0"
-    "@testing-library/react": "npm:^16.0.0"
   languageName: unknown
   linkType: soft
 
@@ -10258,6 +10254,7 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
     "@backstage/plugin-scaffolder-react": "workspace:^"
+    "@backstage/types": "workspace:^"
     zod: "npm:^3.25.76 || ^4.0.0"
   languageName: unknown
   linkType: soft
@@ -41305,7 +41302,6 @@ __metadata:
     "@internal/cli": "workspace:*"
     "@internal/embedded-postgres": "workspace:*"
     "@internal/frontend": "workspace:*"
-    "@internal/opaque": "workspace:*"
     "@internal/rjsf-validator": "workspace:*"
     "@internal/scaffolder": "workspace:*"
     "@internal/secrets-node": "workspace:*"

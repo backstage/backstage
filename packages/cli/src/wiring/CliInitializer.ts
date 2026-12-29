@@ -102,7 +102,7 @@ async function pruneRunTargets(modules: CliModule[]): Promise<CliModule[]> {
           );
         }
       }
-      return OpaqueCliModule.createInstance('v1', {
+      return OpaqueCliModule.create('v1', {
         packageName,
         commands,
         runTargets: Promise.resolve(keptTargets),
@@ -156,7 +156,7 @@ async function applyOverrides(
     if (!(await runTargets)?.length) {
       return undefined;
     }
-    return OpaqueCliModule.createInstance('v1', {
+    return OpaqueCliModule.create('v1', {
       packageName,
       commands: Promise.resolve([]),
       runTargets,
@@ -165,7 +165,7 @@ async function applyOverrides(
   if (kept.length === all.length) {
     return module;
   }
-  return OpaqueCliModule.createInstance('v1', {
+  return OpaqueCliModule.create('v1', {
     packageName,
     commands: Promise.resolve(kept),
     ...(runTargets ? { runTargets } : {}),
