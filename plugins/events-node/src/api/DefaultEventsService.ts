@@ -152,7 +152,7 @@ class PluginEventsService implements EventsService {
       if (!client) {
         return;
       }
-      const res = await this.#withLegacyTokenFallback(options =>
+      const res = await this.#requestOrDisableBus(options =>
         client.postEvent(
           {
             body: {
@@ -224,7 +224,7 @@ class PluginEventsService implements EventsService {
       }
       try {
         if (hasSubscription) {
-          const res = await this.#withLegacyTokenFallback(options =>
+          const res = await this.#requestOrDisableBus(options =>
             client.getSubscriptionEvents(
               {
                 path: { subscriptionId },
@@ -296,7 +296,7 @@ class PluginEventsService implements EventsService {
 
         // If we haven't yet created the subscription, or if it was removed, create a new one
         if (!hasSubscription) {
-          const res = await this.#withLegacyTokenFallback(options =>
+          const res = await this.#requestOrDisableBus(options =>
             client.putSubscription(
               {
                 path: { subscriptionId },
@@ -346,11 +346,13 @@ class PluginEventsService implements EventsService {
   }
 
   /**
-   * Makes a request to the events backend on behalf of this service. Returns
-   * `undefined` if no token could be issued because the events backend is not
-   * installed and legacy auth is disabled.
+   * Makes a request to the events backend on behalf of this service. If the
+   * request fails because no token can be issued, which means the events
+   * backend is not installed and legacy auth is disabled, the event bus client
+   * is dropped and `undefined` is returned so that only local events are used.
+   * All other errors are rethrown.
    */
-  async #withLegacyTokenFallback<T>(
+  async #requestOrDisableBus<T>(
     request: (options: { credentials: BackstageCredentials }) => Promise<T>,
   ): Promise<T | undefined> {
     if (!this.auth) {

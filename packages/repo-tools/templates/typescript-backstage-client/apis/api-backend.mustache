@@ -30,7 +30,7 @@ export class {{#lambda.pascalcase}}{{appName}}{{/lambda.pascalcase}}BackendClien
         this.auth = options.auth;
         this.client = new {{#lambda.pascalcase}}{{appName}}{{/lambda.pascalcase}}Client({
             discoveryApi: options.discovery,
-            fetchApi: options.fetchApi || { fetch },
+            fetchApi: options.fetchApi,
         });
     }
 

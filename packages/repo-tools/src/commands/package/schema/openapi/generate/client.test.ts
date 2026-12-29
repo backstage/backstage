@@ -78,7 +78,7 @@ describe('generate client command', () => {
     );
 
     await expect(
-      command('test-package', undefined, { isWatch: true }),
+      command('test-package', undefined, [], { isWatch: true }),
     ).rejects.toThrow(SignalError);
   });
 });
