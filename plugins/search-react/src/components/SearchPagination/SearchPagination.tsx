@@ -131,7 +131,9 @@ export const SearchPaginationBase = (props: SearchPaginationBaseProps) => {
     limitLabel: labelRowsPerPage = t('searchPagination.limitLabel'),
     limitText: labelDisplayedRows = ({ from, to }) =>
       count > 0
-        ? t('searchPagination.limitText', { num: `${count}` })
+        ? `${from}-${to} ${t('searchPagination.limitText', {
+            num: `${count}`,
+          })}`
         : `${from}-${to}`,
     limitOptions: rowsPerPageOptions,
     onLimitChange: onPageLimitChange,

@@ -129,14 +129,24 @@ describe('SearchPagination', () => {
       </TestApiProvider>,
     );
 
-    expect(screen.getByText('of 100')).toBeInTheDocument();
+    expect(screen.getByText('1-25 of 100')).toBeInTheDocument();
   });
 
   it('Uses numberOfResults from search context when total prop is omitted', async () => {
     const searchApiWithTotal = {
-      query: jest.fn().mockResolvedValue({
-        results: [],
-        numberOfResults: 42,
+      query: jest.fn(async ({ pageCursor }: { pageCursor?: string }) => {
+        if (pageCursor === 'MQ==') {
+          return {
+            results: [],
+            numberOfResults: 42,
+            previousPageCursor: 'MA==',
+          };
+        }
+        return {
+          results: [],
+          numberOfResults: 42,
+          nextPageCursor: 'MQ==',
+        };
       }),
     };
     await renderInTestApp(
@@ -154,7 +164,13 @@ describe('SearchPagination', () => {
       </TestApiProvider>,
     );
 
-    expect(await screen.findByText('of 42')).toBeInTheDocument();
+    expect(await screen.findByText('1-25 of 42')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText('Next page'));
+    expect(await screen.findByText('26-42 of 42')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText('Previous page'));
+    expect(await screen.findByText('1-25 of 42')).toBeInTheDocument();
   });
 
   it('Accept custom page limit text', async () => {
