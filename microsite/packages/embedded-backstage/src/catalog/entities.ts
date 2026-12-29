@@ -22,9 +22,10 @@ export const entities: Entity[] = [
       },
       links: [{ url: 'https://example.com/shop', title: 'Shop', icon: 'web' }],
     },
-    spec: { type: 'website', lifecycle: 'production', owner: 'user:development/guest' },
+    spec: { type: 'website', lifecycle: 'production', owner: 'user:development/guest', system: 'examples' },
     relations: [
       { type: 'ownedBy', targetRef: 'group:default/team-web' },
+      { type: 'partOf', targetRef: 'system:default/examples' },
       { type: 'dependsOn', targetRef: 'component:default/shop-api' },
     ],
   },
@@ -43,9 +44,10 @@ export const entities: Entity[] = [
       },
       links: [{ url: 'https://example.com/shop/api', title: 'API reference', icon: 'docs' }],
     },
-    spec: { type: 'service', lifecycle: 'production', owner: 'group:default/team-backend' },
+    spec: { type: 'service', lifecycle: 'production', owner: 'group:default/team-backend', system: 'examples' },
     relations: [
       { type: 'ownedBy', targetRef: 'group:default/team-backend' },
+      { type: 'partOf', targetRef: 'system:default/examples' },
       { type: 'dependsOn', targetRef: 'component:default/invoice-worker' },
       { type: 'dependencyOf', targetRef: 'component:default/shop-frontend' },
     ],
@@ -60,10 +62,29 @@ export const entities: Entity[] = [
       description: 'Writes an invoice for every order.',
       tags: ['go'],
     },
-    spec: { type: 'service', lifecycle: 'experimental', owner: 'group:default/team-backend' },
+    spec: { type: 'service', lifecycle: 'experimental', owner: 'group:default/team-backend', system: 'examples' },
     relations: [
       { type: 'ownedBy', targetRef: 'group:default/team-backend' },
+      { type: 'partOf', targetRef: 'system:default/examples' },
       { type: 'dependencyOf', targetRef: 'component:default/shop-api' },
+    ],
+  },
+  {
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'System',
+    metadata: {
+      namespace: 'default',
+      name: 'examples',
+      title: 'Examples',
+      description: 'The example shop: its website, its API and the services behind it.',
+      links: [{ url: 'https://example.com/shop/docs', title: 'Docs', icon: 'docs' }],
+    },
+    spec: { owner: 'group:default/team-backend' },
+    relations: [
+      { type: 'ownedBy', targetRef: 'group:default/team-backend' },
+      { type: 'hasPart', targetRef: 'component:default/shop-frontend' },
+      { type: 'hasPart', targetRef: 'component:default/shop-api' },
+      { type: 'hasPart', targetRef: 'component:default/invoice-worker' },
     ],
   },
   {
@@ -79,6 +100,7 @@ export const entities: Entity[] = [
     metadata: { namespace: 'default', name: 'team-backend', title: 'Team Backend' },
     spec: { type: 'team', children: [] },
     relations: [
+      { type: 'ownerOf', targetRef: 'system:default/examples' },
       { type: 'ownerOf', targetRef: 'component:default/shop-api' },
       { type: 'ownerOf', targetRef: 'component:default/invoice-worker' },
     ],
