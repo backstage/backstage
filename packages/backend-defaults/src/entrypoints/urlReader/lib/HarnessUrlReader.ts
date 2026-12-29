@@ -151,6 +151,17 @@ export class HarnessUrlReader implements UrlReaderService {
     const archiveUri = getHarnessArchiveUrl(this.integration.config, url);
 
     const response = await this.fetchUrl(archiveUri, options?.signal);
+    if (!response.ok) {
+      // Drain the body that we are about to discard, since the underlying
+      // connection is otherwise never released if the body is large.
+      response.body.on('error', () => {}).resume();
+
+      const message = `Failed to read tree from ${archiveUri}, ${response.status} ${response.statusText}`;
+      if (response.status === 404) {
+        throw new NotFoundError(message);
+      }
+      throw new Error(message);
+    }
 
     const parsedUri = parseHarnessUrl(this.integration.config, url);
 
@@ -233,7 +244,7 @@ export class HarnessUrlReader implements UrlReaderService {
         return response;
       }
 
-      response.body.resume();
+      response.body.on('error', () => {}).resume();
 
       let redirectUrl: URL;
       try {

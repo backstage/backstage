@@ -362,6 +362,10 @@ export class GerritUrlReader implements UrlReaderService {
           signal: options?.signal as any,
         });
 
+        if (!response.ok) {
+          throw await ResponseError.fromResponse(response);
+        }
+
         const responseBody = await response.text();
         return Buffer.from(responseBody, 'base64');
       },

@@ -589,6 +589,21 @@ describe('HarnessUrlReader', () => {
       expect(files.length).toBe(2);
     });
 
+    it('should throw an error when the archive fails to load', async () => {
+      worker.use(
+        http.get(
+          'https://app.harness.io/gateway/code/api/v1/repos/accountId/orgName2/projectName/repoName/:path+/archive/branchName.zip',
+          () => new HttpResponse('Internal error', { status: 500 }),
+        ),
+      );
+
+      await expect(
+        harnessProcessor.readTree(
+          'https://app.harness.io/ng/account/accountId/module/code/orgs/orgName2/projects/projectName/repos/repoName/files/branchName',
+        ),
+      ).rejects.toThrow(/Failed to read tree from .* 500/);
+    });
+
     it('should return not modified', async () => {
       await expect(
         harnessProcessor.readTree(
