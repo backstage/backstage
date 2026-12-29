@@ -146,7 +146,9 @@ describe('SearchPagination', () => {
           [configApiRef, configApiMock],
         ]}
       >
-        <SearchContextProvider>
+        <SearchContextProvider
+          initialState={{ term: 'a', types: [], filters: {} }}
+        >
           <SearchPagination />
         </SearchContextProvider>
       </TestApiProvider>,
