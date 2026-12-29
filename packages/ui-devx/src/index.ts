@@ -24,3 +24,5 @@ export { EmptyState } from './components/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState';
 export { Status } from './components/Status';
 export type { StatusProps } from './components/Status';
+export { StructuredMetadataTable } from './components/StructuredMetadataTable';
+export type { StructuredMetadataTableProps } from './components/StructuredMetadataTable';

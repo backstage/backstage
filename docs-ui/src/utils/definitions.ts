@@ -12,3 +12,4 @@
 export * from '../../../packages/ui/src/definitions';
 export { EmptyStateDefinition } from '../../../packages/ui-devx/src/components/EmptyState/definition';
 export { StatusDefinition } from '../../../packages/ui-devx/src/components/Status/definition';
+export { StructuredMetadataTableDefinition } from '../../../packages/ui-devx/src/components/StructuredMetadataTable/definition';
