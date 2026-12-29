@@ -10,6 +10,21 @@ export function createDeferred<
 >(): DeferredPromise<TResolved, TRejected>;
 
 // @public
+export function createOpaqueType<
+  T extends {
+    public: {
+      $$type: string;
+    };
+    versions: {
+      version: string | undefined;
+    };
+  },
+>(options: {
+  type: T['public']['$$type'];
+  versions: Array<T['versions']['version']>;
+}): OpaqueType<T>;
+
+// @public
 export type DeferredPromise<
   TResolved = void,
   TRejected = Error,
@@ -78,6 +93,38 @@ export type Observer<T> = {
   error?(error: Error): void;
   complete?(): void;
 };
+
+// @public
+export interface OpaqueType<
+  T extends {
+    public: {
+      $$type: string;
+    };
+    versions: {
+      version: string | undefined;
+    };
+  },
+> {
+  TPublic: T['public'];
+  TInternal: T['public'] & T['versions'];
+  isType(value: unknown): value is T['public'];
+  toInternal(value: unknown): T['public'] & T['versions'];
+  create<
+    TVersion extends T['versions']['version'],
+    TPublic extends T['public'],
+  >(
+    version: TVersion,
+    props: Omit<T['public'], '$$type'> &
+      (T['versions'] extends infer UVersion
+        ? UVersion extends {
+            version: TVersion;
+          }
+          ? Omit<UVersion, 'version'>
+          : never
+        : never) &
+      Object,
+  ): TPublic;
+}
 
 // @public
 export type Subscription = {

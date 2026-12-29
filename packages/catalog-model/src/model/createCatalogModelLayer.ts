@@ -49,7 +49,7 @@ export function createCatalogModelLayer(options: {
   // Layers are commonly created at module load time, so the builder only runs
   // once the layer is actually used, to avoid doing that work up front
   let ops: Array<CatalogModelOp> | undefined;
-  return OpaqueCatalogModelLayer.createInstance('v1', {
+  return OpaqueCatalogModelLayer.create('v1', {
     layerId: options.layerId,
     get ops() {
       if (!ops) {

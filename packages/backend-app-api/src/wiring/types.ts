@@ -43,7 +43,7 @@ export function createExtensionPointFactoryMiddleware<T>(options: {
   extensionPoint: ExtensionPoint<T>;
   middleware: (original: T) => Promise<T>;
 }): ExtensionPointFactoryMiddleware {
-  return OpaqueExtensionPointFactoryMiddleware.createInstance('v1', {
+  return OpaqueExtensionPointFactoryMiddleware.create('v1', {
     extensionPointId: options.extensionPoint.id,
     middleware: options.middleware as (original: unknown) => Promise<unknown>,
   });

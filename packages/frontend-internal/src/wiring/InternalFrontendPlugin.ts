@@ -21,10 +21,9 @@ import {
   OverridableFrontendPlugin,
 } from '@backstage/frontend-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
-import { JsonObject } from '@backstage/types';
-import { OpaqueType } from '@backstage/opaque';
+import { createOpaqueType, JsonObject } from '@backstage/types';
 
-export const OpaqueFrontendPlugin = OpaqueType.create<{
+export const OpaqueFrontendPlugin = createOpaqueType<{
   public: OverridableFrontendPlugin;
   versions: {
     readonly version: 'v1';

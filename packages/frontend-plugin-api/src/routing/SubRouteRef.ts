@@ -152,7 +152,7 @@ export function createSubRouteRef<
     }
   }
 
-  return OpaqueSubRouteRef.createInstance('v1', {
+  return OpaqueSubRouteRef.create('v1', {
     T: undefined as unknown as TrimEmptyParams<
       MergeParams<Params, ParentParams>
     >,

@@ -27,10 +27,10 @@ import {
 } from '@backstage/frontend-plugin-api';
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import { ResolvedExtensionInputs } from '../../../frontend-plugin-api/src/wiring/createExtension';
-import { OpaqueType } from '@backstage/opaque';
+import { createOpaqueType } from '@backstage/types';
 import { FilterPredicate } from '@backstage/filter-predicates';
 
-export const OpaqueExtensionDefinition = OpaqueType.create<{
+export const OpaqueExtensionDefinition = createOpaqueType<{
   public: OverridableExtensionDefinition<ExtensionDefinitionParameters>;
   versions:
     | {

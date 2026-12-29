@@ -26,7 +26,6 @@
     "@backstage/errors": "workspace:^",
     "@backstage/filter-predicates": "workspace:^",
     "@backstage/frontend-plugin-api": "workspace:^",
-    "@backstage/opaque": "workspace:^",
     "@backstage/types": "workspace:^",
     "@backstage/version-bridge": "workspace:^"
   },

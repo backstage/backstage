@@ -20,7 +20,7 @@ import {
   CliPackageContext,
   CliRepoRunOptions,
 } from '@backstage/cli-node';
-import { OpaqueType } from '@backstage/opaque';
+import { createOpaqueType } from '@backstage/types';
 
 /** @internal */
 export interface CliCommandEntry {
@@ -33,7 +33,7 @@ export interface CliPackageCommandEntry {
 }
 
 /** A command registered with `addCommand`. */
-export const OpaqueCliCommand = OpaqueType.create<{
+export const OpaqueCliCommand = createOpaqueType<{
   public: CliCommandEntry;
   versions: {
     readonly version: 'v1';
@@ -48,7 +48,7 @@ export const OpaqueCliCommand = OpaqueType.create<{
  * A command registered with `addPackageCommand`. The command path is already
  * prefixed with `package`.
  */
-export const OpaqueCliPackageCommand = OpaqueType.create<{
+export const OpaqueCliPackageCommand = createOpaqueType<{
   public: CliPackageCommandEntry;
   versions: {
     readonly version: 'v1';
@@ -97,7 +97,7 @@ export function unwrapCliCommand(entry: CliCommandRegistration): {
   return { command: entry };
 }
 
-export const OpaqueCliModule = OpaqueType.create<{
+export const OpaqueCliModule = createOpaqueType<{
   public: CliModule;
   versions: {
     readonly version: 'v1';

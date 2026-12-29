@@ -23,4 +23,4 @@
 '@backstage/plugin-scaffolder-react': patch
 ---
 
-Added a dependency on `@backstage/opaque` for shared versioned opaque types.
+Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.

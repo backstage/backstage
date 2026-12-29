@@ -89,7 +89,7 @@ export function createCliModule(options: {
 
   const commands: CliCommandRegistration[] = [];
   const addCommand = (command: CliCommand) => {
-    commands.push(OpaqueCliCommand.createInstance('v1', { command }));
+    commands.push(OpaqueCliCommand.create('v1', { command }));
   };
   const runTargets: Array<{
     name: string;
@@ -109,7 +109,7 @@ export function createCliModule(options: {
       );
     }
     commands.push(
-      OpaqueCliPackageCommand.createInstance('v1', {
+      OpaqueCliPackageCommand.create('v1', {
         command: { ...rest, path: ['package', ...path] },
         if: condition,
         repoRun,
@@ -150,7 +150,7 @@ export function createCliModule(options: {
   commandsPromise.catch(() => {});
   runTargetsPromise.catch(() => {});
 
-  return OpaqueCliModule.createInstance('v1', {
+  return OpaqueCliModule.create('v1', {
     packageName: options.packageJson.name,
     commands: commandsPromise,
     runTargets: runTargetsPromise,

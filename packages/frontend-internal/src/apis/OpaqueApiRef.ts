@@ -15,9 +15,9 @@
  */
 
 import type { ApiRef } from '@backstage/frontend-plugin-api';
-import { OpaqueType } from '@backstage/opaque';
+import { createOpaqueType } from '@backstage/types';
 
-export const OpaqueApiRef = OpaqueType.create<{
+export const OpaqueApiRef = createOpaqueType<{
   public: ApiRef<unknown> & {
     readonly $$type: '@backstage/ApiRef';
   };

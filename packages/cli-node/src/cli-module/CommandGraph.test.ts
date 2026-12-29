@@ -55,7 +55,7 @@ function packageTest(overrides: Partial<CliCommand> & { if?: Condition } = {}) {
   return {
     command,
     if: condition,
-    entry: OpaqueCliPackageCommand.createInstance('v1', {
+    entry: OpaqueCliPackageCommand.create('v1', {
       command,
       if: condition,
     }),

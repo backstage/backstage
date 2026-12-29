@@ -15,7 +15,7 @@
  */
 
 import { CliModule, CliCommand, CliPackageContext } from '@backstage/cli-node';
-import { OpaqueType } from '@backstage/opaque';
+import { createOpaqueType } from '@backstage/types';
 
 /** @internal */
 export interface CommandTreeNode {
@@ -29,7 +29,7 @@ export interface CommandLeafNode {
 
 export type CommandNode = CommandTreeNode | CommandLeafNode;
 
-export const OpaqueCommandTreeNode = OpaqueType.create<{
+export const OpaqueCommandTreeNode = createOpaqueType<{
   public: CommandTreeNode;
   versions: {
     readonly version: 'v1';
@@ -52,7 +52,7 @@ export interface CommandLeafVariant {
   readonly module?: CliModule;
 }
 
-export const OpaqueCommandLeafNode = OpaqueType.create<{
+export const OpaqueCommandLeafNode = createOpaqueType<{
   public: CommandLeafNode;
   versions: {
     readonly version: 'v1';

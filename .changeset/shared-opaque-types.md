@@ -1,5 +1,5 @@
 ---
-'@backstage/opaque': patch
+'@backstage/types': minor
 ---
 
-Added `@backstage/opaque` to create opaque values and read their versioned internal representations across package boundaries.
+Added `createOpaqueType` and the `OpaqueType` interface to create opaque values and read their versioned internal representations across package boundaries.

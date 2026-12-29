@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { OpaqueType } from '@backstage/opaque';
+import { createOpaqueType } from '@backstage/types';
 import { z } from 'zod/v3';
 
 import {
@@ -23,7 +23,7 @@ import {
 import { AnyApiRef } from '@backstage/frontend-plugin-api';
 
 /** @alpha */
-export const OpaqueFormDecorator = OpaqueType.create<{
+export const OpaqueFormDecorator = createOpaqueType<{
   public: ScaffolderFormDecorator;
   versions: {
     readonly version: 'v1';

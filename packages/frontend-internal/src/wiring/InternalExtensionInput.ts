@@ -15,7 +15,7 @@
  */
 
 import { ExtensionInput } from '@backstage/frontend-plugin-api';
-import { OpaqueType } from '@backstage/opaque';
+import { createOpaqueType } from '@backstage/types';
 
 export type ExtensionInputContext = {
   input: string;
@@ -23,7 +23,7 @@ export type ExtensionInputContext = {
   name?: string;
 };
 
-export const OpaqueExtensionInput = OpaqueType.create<{
+export const OpaqueExtensionInput = createOpaqueType<{
   public: ExtensionInput;
   versions: {
     readonly version: undefined;

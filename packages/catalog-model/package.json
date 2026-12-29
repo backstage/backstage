@@ -49,7 +49,6 @@
   },
   "dependencies": {
     "@backstage/errors": "workspace:^",
-    "@backstage/opaque": "workspace:^",
     "@backstage/types": "workspace:^",
     "@cfworker/json-schema": "^4.1.7",
     "lodash": "^4.17.21",

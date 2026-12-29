@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@backstage/cli-node": "workspace:^",
-    "@backstage/opaque": "workspace:^"
+    "@backstage/types": "workspace:^"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^"

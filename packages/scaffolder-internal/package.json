@@ -24,8 +24,8 @@
   },
   "dependencies": {
     "@backstage/frontend-plugin-api": "workspace:^",
-    "@backstage/opaque": "workspace:^",
     "@backstage/plugin-scaffolder-react": "workspace:^",
+    "@backstage/types": "workspace:^",
     "zod": "^3.25.76 || ^4.0.0"
   },
   "devDependencies": {
