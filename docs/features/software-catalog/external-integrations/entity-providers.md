@@ -21,8 +21,10 @@ Some defining traits of entity providers:
   the full set or issuing individual additions and removals.
 - Their output is a set of unprocessed entities, which then go through the
   processing loops before becoming final, stitched entities.
-- When they remove an entity, the entire subtree of processor-generated
-  entities under that root is removed as well.
+- When a provider removes an entity, the catalog also removes its
+  processor-generated descendants unless another provider or a remaining
+  root still supplies them. This also applies when ownership changes while
+  the removal is in progress.
 
 ## Creating an entity provider
 

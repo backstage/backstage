@@ -129,6 +129,23 @@ describe.each(databases.eachSupportedId())(
     });
 
     if (databaseId.startsWith('MYSQL_')) {
+      it('does not remove a provider differing only in case', async () => {
+        const knex = await createDatabase();
+        await insertEntity(knex, 'root');
+        await insertReference(knex, {
+          source_key: 'Owner',
+          target_entity_ref: 'root',
+        });
+        await deleteWithEagerPruningOfChildren({
+          knex,
+          sourceKey: 'owner',
+          entityRefs: ['root'],
+        });
+        await expect(
+          knex('refresh_state_references').pluck('source_key'),
+        ).resolves.toEqual(['Owner']);
+      });
+
       it('restitches a source committed after the transaction snapshot', async () => {
         const knex = await createDatabase();
         await insertEntity(knex, 'A', 'X');
@@ -151,6 +168,102 @@ describe.each(databases.eachSupportedId())(
         );
         await expect(entitiesMarkedForStitching(knex)).resolves.toContain('A');
       });
+    }
+
+    if (databaseId.startsWith('POSTGRES') || databaseId.startsWith('MYSQL')) {
+      it.each(['child', 'parent'])(
+        'preserves the subtree when another source acquires the %s during pruning',
+        async acquired => {
+          const knex = await createDatabase();
+          await insertEntity(knex, 'root', 'child', 'leaf', 'other');
+          await insertReference(
+            knex,
+            { source_key: 'P1', target_entity_ref: 'root' },
+            { source_entity_ref: 'root', target_entity_ref: 'child' },
+            { source_entity_ref: 'child', target_entity_ref: 'leaf' },
+            acquired === 'child'
+              ? { source_key: 'P2', target_entity_ref: 'other' }
+              : { source_entity_ref: 'other', target_entity_ref: 'child' },
+          );
+
+          const transfer = async (tx: Knex.Transaction) => {
+            await tx('refresh_state')
+              .where('entity_ref', acquired === 'child' ? 'child' : 'other')
+              .forUpdate()
+              .first();
+            if (acquired === 'parent') {
+              await insertReference(tx, {
+                source_key: 'P2',
+                target_entity_ref: 'other',
+              });
+              return;
+            }
+            await tx('refresh_state_references')
+              .where('target_entity_ref', 'child')
+              .delete();
+            await insertReference(tx, {
+              source_entity_ref: 'other',
+              target_entity_ref: 'child',
+            });
+          };
+          const prune = (tx: Knex.Transaction) =>
+            deleteWithEagerPruningOfChildren({
+              knex: tx,
+              sourceKey: 'P1',
+              entityRefs: ['root'],
+            });
+
+          const removed = await knex.transaction(async tx => {
+            if (databaseId.startsWith('MYSQL')) {
+              // Establish the repeatable-read snapshot before the transfer.
+              await tx('refresh_state_references').first();
+              await knex.transaction(transfer);
+              return prune(tx);
+            }
+
+            await tx.raw("SET LOCAL lock_timeout = '10s'");
+            const {
+              rows: [{ pid }],
+            } = await tx.raw('SELECT pg_backend_pid() AS pid');
+            const writer = await knex.transaction();
+            try {
+              await transfer(writer);
+              const commitWhenBlocked = async () => {
+                const deadline = Date.now() + 5_000;
+                while (Date.now() < deadline) {
+                  const { rows } = await writer.raw(
+                    'SELECT pg_backend_pid() = ANY(pg_blocking_pids(?)) AS blocked',
+                    [pid],
+                  );
+                  if (rows[0].blocked) {
+                    await writer.commit();
+                    return;
+                  }
+                }
+                throw new Error('Pruning did not wait for the transfer');
+              };
+              const [count] = await Promise.all([
+                prune(tx),
+                commitWhenBlocked(),
+              ]);
+              return count;
+            } finally {
+              if (!writer.isCompleted()) {
+                await writer.rollback();
+              }
+            }
+          });
+          expect(removed).toBe(1);
+          await expect(remainingEntities(knex)).resolves.toEqual([
+            'child',
+            'leaf',
+            'other',
+          ]);
+          await expect(entitiesMarkedForStitching(knex)).resolves.toEqual([
+            'root',
+          ]);
+        },
+      );
     }
 
     it('leaves queued deleted entities for the stitcher to settle', async () => {
@@ -334,6 +447,23 @@ describe.each(databases.eachSupportedId())(
       await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(
         withDeletions(['E2'], ['E1']),
       );
+    });
+
+    it('does not treat an unrooted parent as another provider', async () => {
+      const knex = await createDatabase();
+      await insertEntity(knex, 'root', 'orphan', 'child');
+      await insertReference(
+        knex,
+        { source_key: 'P1', target_entity_ref: 'root' },
+        { source_entity_ref: 'root', target_entity_ref: 'child' },
+        { source_entity_ref: 'orphan', target_entity_ref: 'child' },
+      );
+      await deleteWithEagerPruningOfChildren({
+        knex,
+        sourceKey: 'P1',
+        entityRefs: ['root'],
+      });
+      await expect(remainingEntities(knex)).resolves.toEqual(['orphan']);
     });
 
     it('leaves out things that have roots in other source keys', async () => {

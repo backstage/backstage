@@ -16,7 +16,7 @@
 
 import { Knex } from 'knex';
 import lodash from 'lodash';
-import { DbRefreshStateReferencesRow } from '../../tables';
+import { DbRefreshStateReferencesRow, DbRefreshStateRow } from '../../tables';
 import { retryOnDeadlock } from '../../util';
 import { markForStitching } from '../stitcher/markForStitching';
 
@@ -55,16 +55,27 @@ export async function deleteWithEagerPruningOfChildren(options: {
         sourceKey,
       });
 
-    // Chunk again - these can be many more than the outer chunk size
-    for (const refsToDelete of lodash.chunk(orphanEntityRefs, 1000)) {
-      // Processing updates the originator before replacing its relations.
-      // Lock it first, then read the committed relations in a fresh statement.
-      const ids = await knex('refresh_state')
-        .whereIn('entity_ref', refsToDelete)
-        // Match orphan cleanup's lock order within each batch.
+    // A source can acquire a candidate while we wait for its row lock.
+    // Recheck the whole subtree before deleting even the first batch.
+    const locked = new Map<string, string>();
+    for (const chunk of lodash.chunk(orphanEntityRefs, 1000)) {
+      const rows = await knex<DbRefreshStateRow>('refresh_state')
+        .select('entity_id', 'entity_ref')
+        .whereIn('entity_ref', chunk)
         .orderBy('entity_id')
-        .forUpdate()
-        .pluck('entity_id');
+        .forUpdate();
+      for (const row of rows) {
+        locked.set(row.entity_ref, row.entity_id);
+      }
+    }
+    const confirmed = await confirmOwnership(
+      knex,
+      locked,
+      new Set(refs),
+      sourceKey,
+    );
+    for (const refsToDelete of lodash.chunk(confirmed, 1000)) {
+      const ids = refsToDelete.map(ref => locked.get(ref)!);
       const sources = await knex('relations')
         .whereIn('originating_entity_id', ids)
         .whereNotIn('source_entity_ref', refsToDelete)
@@ -87,13 +98,85 @@ export async function deleteWithEagerPruningOfChildren(options: {
     // given root entity, if they emit with the same location key.
     await knex<DbRefreshStateReferencesRow>('refresh_state_references')
       .where('source_key', '=', sourceKey)
+      .modify(qb => {
+        if (knex.client.config.client.includes('mysql')) {
+          qb.whereRaw('CAST(source_key AS BINARY) = CAST(? AS BINARY)', [
+            sourceKey,
+          ]);
+        }
+      })
       .whereIn('target_entity_ref', refs)
       .delete();
 
-    removedCount += orphanEntityRefs.length;
+    removedCount += confirmed.length;
   }
 
   return removedCount;
+}
+
+async function confirmOwnership(
+  knex: Knex,
+  locked: Map<string, string>,
+  roots: Set<string>,
+  sourceKey: string,
+): Promise<string[]> {
+  const removed = new Set<string>();
+  const retained = new Set<string>();
+  const children = new Map<string, string[]>();
+  const seen = new Set(locked.keys());
+  const batches = lodash.chunk([...seen], 1000);
+  for (const refs of batches) {
+    // A locking read sees current references even under MySQL repeatable read.
+    const edges = await knex<DbRefreshStateReferencesRow>(
+      'refresh_state_references',
+    )
+      .select('source_key', 'source_entity_ref', 'target_entity_ref')
+      .whereIn('target_entity_ref', refs)
+      .forUpdate();
+    const parents: string[] = [];
+    for (const edge of edges) {
+      const target = edge.target_entity_ref;
+      const parent = edge.source_entity_ref;
+      if (parent) {
+        const list = children.get(parent) ?? [];
+        list.push(target);
+        children.set(parent, list);
+        // A parent outside the candidate set may itself be orphaned. Trace
+        // it back to a provider, but never add it to the deletion set.
+        if (!seen.has(parent)) {
+          seen.add(parent);
+          parents.push(parent);
+        }
+      } else if (edge.source_key === sourceKey && roots.has(target)) {
+        removed.add(target);
+      } else {
+        retained.add(target);
+      }
+    }
+    for (const batch of lodash.chunk(parents, 1000)) {
+      // Lock the FK target before reading its incoming edges. Locking just
+      // the edges cannot prevent a provider from claiming an orphan.
+      await knex('refresh_state')
+        .select('entity_id')
+        .whereIn('entity_ref', batch)
+        .orderBy('entity_id')
+        .forUpdate();
+      batches.push(batch);
+    }
+  }
+
+  // Set iteration visits newly added children once, even in cycles. A detached
+  // candidate must still be reachable from a removed root to be pruned.
+  for (const reachable of [removed, retained]) {
+    for (const ref of reachable) {
+      for (const child of children.get(ref) ?? []) {
+        reachable.add(child);
+      }
+    }
+  }
+  return [...locked.keys()].filter(
+    ref => removed.has(ref) && !retained.has(ref),
+  );
 }
 
 async function findDescendantsThatWouldHaveBeenOrphanedByDeletion(options: {
