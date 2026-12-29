@@ -48,7 +48,7 @@ describe('package lint command', () => {
         rmSync(packageConfig);
         expect(resolveOxlintConfig(sourceDir)).toBe(rootConfig);
       } finally {
-        rmSync(rootDir, { recursive: true, force: true });
+        rmSync(rootDir, { force: true, recursive: true });
       }
     });
 
@@ -64,7 +64,7 @@ describe('package lint command', () => {
         writeFileSync(join(tempDir, name), '{}');
         expect(resolveOxlintConfig(tempDir)).toBe(join(tempDir, name));
       } finally {
-        rmSync(tempDir, { recursive: true, force: true });
+        rmSync(tempDir, { force: true, recursive: true });
       }
     });
 
@@ -77,7 +77,7 @@ describe('package lint command', () => {
           /Multiple Oxlint config files found.*\.oxlintrc\.js.*oxlint\.config\.mts/,
         );
       } finally {
-        rmSync(tempDir, { recursive: true, force: true });
+        rmSync(tempDir, { force: true, recursive: true });
       }
     });
   });

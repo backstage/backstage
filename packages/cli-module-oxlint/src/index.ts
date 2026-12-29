@@ -18,7 +18,6 @@ import packageJson from '../package.json';
 import { resolveOxlintConfig } from './lib/oxlint';
 
 export default createCliModule({
-  packageJson,
   init: reg => {
     reg.addPackageCommand({
       path: ['lint'],
@@ -33,7 +32,8 @@ export default createCliModule({
           return true;
         }
       },
-      execute: { loader: () => import('./commands/package/lint') },
+      execute: { loader: async () => import('./commands/package/lint') },
     });
   },
+  packageJson,
 });

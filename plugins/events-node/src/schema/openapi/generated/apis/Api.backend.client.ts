@@ -44,7 +44,7 @@ export class EventsBackendClient {
         this.auth = options.auth;
         this.client = new EventsClient({
             discoveryApi: options.discovery,
-            fetchApi: options.fetchApi || { fetch },
+            fetchApi: options.fetchApi,
         });
     }
 

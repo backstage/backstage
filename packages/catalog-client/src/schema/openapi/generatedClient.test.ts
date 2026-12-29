@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { CatalogClient } from './generated';
+import { CatalogClient, CatalogFrontendClient } from './generated';
 
 describe('generated client', () => {
   it('forwards the abort signal to fetch', async () => {
@@ -31,5 +31,18 @@ describe('generated client', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls[0][1].signal).toBe(controller.signal);
     expect(fetch.mock.calls[1][1].signal).toBeUndefined();
+  });
+
+  it('sends frontend client requests to plugin:// urls and forwards options', async () => {
+    const fetch = jest.fn().mockResolvedValue(new Response('[]'));
+    const client = new CatalogFrontendClient({ fetchApi: { fetch } });
+    const controller = new AbortController();
+
+    await client.getLocations({}, { signal: controller.signal });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toBe('plugin://catalog/locations');
+    expect(fetch.mock.calls[0][1].signal).toBe(controller.signal);
+    expect(fetch.mock.calls[0][1].headers).not.toHaveProperty('Authorization');
   });
 });
