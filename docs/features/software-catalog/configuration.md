@@ -242,6 +242,10 @@ overloaded and cannot process all entities during the interval, the time taken
 between processing runs of any given entity may also be longer than specified
 here.
 
+If processing takes longer than the interval, periodic runs may overlap.
+Starting another periodic run does not invalidate an earlier run. Both can
+publish results if the input stays the same and no refresh is requested.
+
 Setting this value too low risks exhausting rate limits on external systems that
 are queried by processors, such as version control systems housing catalog-info
 files.

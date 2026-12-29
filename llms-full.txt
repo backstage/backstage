@@ -31323,6 +31323,10 @@ overloaded and cannot process all entities during the interval, the time taken
 between processing runs of any given entity may also be longer than specified
 here.
 
+If processing takes longer than the interval, periodic runs may overlap.
+Starting another periodic run does not invalidate an earlier run. Both can
+publish results if the input stays the same and no refresh is requested.
+
 Setting this value too low risks exhausting rate limits on external systems that
 are queried by processors, such as version control systems housing catalog-info
 files.
@@ -34788,7 +34792,9 @@ await connection.applyMutation({
 });
 ```
 
-_Delta mutation_ — upserts or deletes specific entities in the bucket.
+_Delta mutation_ — creates or updates the entities in `added` and deletes
+those in `removed`. If the same reference appears in both lists, the catalog
+applies the addition without first removing the entity.
 This is a better fit for event-based providers where you receive individual
 change notifications rather than full snapshots.
 
@@ -34818,8 +34824,22 @@ location where an entity could originate. Set it to a string that distinctly
 identifies the provider and its instance properties.
 
 A conflict happens when two entity definitions share the same entity
-reference (kind, namespace, and name). The location key resolves conflicts
-using these rules:
+reference (kind, namespace, and name). In a delta mutation, a provider can
+change or clear the location key of an entity it exclusively owns. Include the
+entity in `added` with the same reference and omit it from `removed`. The
+catalog keeps the existing entity available while it processes the update.
+
+A parent entity can also change or clear the location key of a child it
+exclusively owns. For example, if a registered location is the only source
+of a child and emits the same child reference after moving to a new target,
+the child keeps its `metadata.uid`.
+
+Exclusive ownership means that the catalog has at least one incoming reference
+and all such references come from that provider or parent. A different provider
+or parent may still emit the entity with the **same** location key. Becoming
+[orphaned](https://backstage.io/docs/features/software-catalog/life-of-an-entity.md#orphaning) does not clear the key.
+
+Otherwise, the following rules apply:
 
 - If the existing entity has no location key, the new entity wins.
 - If the existing entity has a location key, the new entity only wins when
@@ -36249,6 +36269,12 @@ the processing loop should next try to process it. When the entity first
 appears, this timestamp is set to "now" - asking for it to be picked up as soon
 as possible.
 
+If the catalog receives updated input or a refresh request while processing
+an entity, it discards any remaining output from the earlier run. Frequent
+refresh requests, for example from a burst of source control events, can
+delay updates until a run finishes without interruption. The last published
+version remains available in the meantime.
+
 Each catalog deployment has a number of _processors_ installed. They are
 responsible for receiving unprocessed entities that the catalog decided are due
 for processing, and then running that data through a number of processing
@@ -36289,6 +36315,18 @@ possible. If errors are emitted, then that signals that something is wrong with
 the entity and that it should not replace whatever previously error-free version
 we had among the final entities. If relations are emitted, then they are put in
 a dedicated relations table to be picked up by the stitching process below.
+
+Processors should emit each child [entity reference](https://backstage.io/docs/features/software-catalog/references.md) only
+once per parent processing run. If several steps emit the same child, including
+locations that become `Location` entities, the catalog uses the **first non-empty
+location key and the last definition with that key**. If no emission has a key,
+the last definition wins. The catalog never merges fields.
+
+For example, if a parent emits `component:default/payments` with keys `a`, `b`,
+then `a`, the catalog uses the third definition, even if the stored key is `b`.
+Only the selected definition goes through the ownership check. This rule does
+not apply to provider mutations. Location dry runs still report duplicate
+nested entities as errors.
 
 > Optional low level detail note: When entities are emitted, the catalog keeps
 > track of the edges between the emitting entity and the ones emitted. This
@@ -36400,6 +36438,12 @@ either, it becomes _orphaned_. The end result is as follows:
   parent or another parent starting to reference it.
 - The catalog page in Backstage for the child entity detects the new annotation
   and informs users about the orphan status.
+
+Orphaning does not clear an entity's location key. A new parent can reclaim
+an orphan with a location key only by emitting it with the same key. For
+example, if a registered location moves and a nested location now emits the
+child with a different key, `orphanStrategy: keep` preserves the original
+entity as an orphan rather than accepting the conflicting definition.
 
 Orphaning can occur in several different scenarios.
 
