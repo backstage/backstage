@@ -1,5 +1,15 @@
 # @backstage/plugin-kubernetes-backend
 
+## 0.22.1-next.0
+
+### Patch Changes
+
+- 2aa3cca: Updated dependency `@google-cloud/container` to `^7.0.0`.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+  - @backstage/plugin-kubernetes-node@0.4.12-next.0
+
 ## 0.22.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @backstage/plugin-app-module-user-settings
 
+## 0.1.6-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-user-settings@0.9.11-next.0
+
 ## 0.1.5
 
 ### Patch Changes

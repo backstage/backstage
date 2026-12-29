@@ -35,8 +35,6 @@ export { OwnedEntityPickerSchema } from './schema';
 /**
  * The underlying component that is rendered in the form for the `OwnedEntityPicker`
  * field extension.
- *
- * @public
  */
 export const OwnedEntityPicker = (props: OwnedEntityPickerProps) => {
   const { t } = useTranslationRef(scaffolderTranslationRef);

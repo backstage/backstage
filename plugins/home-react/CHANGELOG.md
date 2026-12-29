@@ -1,5 +1,13 @@
 # @backstage/plugin-home-react
 
+## 0.1.46-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/core-compat-api@0.6.2-next.0
+
 ## 0.1.45
 
 ### Patch Changes

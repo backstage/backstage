@@ -21,8 +21,6 @@ import type { NodeList } from 'kubernetes-models/v1';
 
 /**
  * Arguments for useApiResources
- *
- * @public
  */
 export interface useNodesOptions {
   clusterName: string;
@@ -30,8 +28,6 @@ export interface useNodesOptions {
 
 /**
  * Retrieves nodes for a cluster
- *
- * @public
  */
 export const useNodes = ({ clusterName }: useNodesOptions) => {
   const kubernetesApi = useApi(kubernetesApiRef);

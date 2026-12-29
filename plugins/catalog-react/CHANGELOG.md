@@ -1,5 +1,16 @@
 # @backstage/plugin-catalog-react
 
+## 4.1.1-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/frontend-test-utils@1.0.2-next.0
+  - @backstage/core-compat-api@0.6.2-next.0
+
 ## 4.1.0
 
 ### Minor Changes

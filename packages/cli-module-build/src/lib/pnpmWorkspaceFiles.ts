@@ -133,7 +133,11 @@ export async function copyPnpmWorkspaceFiles(options: {
 
   const files = new Array<string>();
   for (const [sourcePath, targetPath] of targetPaths) {
-    await fs.copy(sourcePath, joinPath(targetDir, targetPath));
+    // A link, for example to a pnpmfile that several projects share, would
+    // not resolve outside of this workspace, so its target is copied
+    await fs.copy(sourcePath, joinPath(targetDir, targetPath), {
+      dereference: true,
+    });
     files.push(targetPath);
   }
 

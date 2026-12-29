@@ -95,6 +95,7 @@ describe('rootHttpRouterServiceFactory', () => {
       request: req,
       socket,
       head: Buffer.alloc(0),
+      params: {},
     });
     expect(socket.destroyed).toBe(false);
     await lifecycle.startup();

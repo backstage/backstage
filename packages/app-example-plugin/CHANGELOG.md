@@ -1,5 +1,12 @@
 # app-example-plugin
 
+## 0.0.43-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+
 ## 0.0.42
 
 ### Patch Changes

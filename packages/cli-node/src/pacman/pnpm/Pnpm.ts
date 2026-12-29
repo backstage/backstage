@@ -15,10 +15,17 @@
  */
 
 import { ForwardedError, NotFoundError } from '@backstage/errors';
-import { run, runOutput, RunOptions, targetPaths } from '@backstage/cli-common';
+import {
+  run,
+  runOutput,
+  RunOptions,
+  SignalError,
+  targetPaths,
+} from '@backstage/cli-common';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
 import semver from 'semver';
+import { Document, isMap, isScalar, parseDocument, Scalar, visit } from 'yaml';
 import {
   PackageInfo,
   PackageManager,
@@ -37,6 +44,13 @@ const READ_ONLY_ENV = { pnpm_config_lockfile: 'false' };
 // links workspace packages into the root node_modules under the hoisted node
 // linker, and 11.28 has the same change.
 const SUPPORTED_PNPM_VERSIONS = '^11.28.0 || >=12.7.0';
+
+// Keeps the formatting that pnpm writes as far as possible
+const STRINGIFY_OPTIONS = {
+  lineWidth: 0,
+  flowCollectionPadding: false,
+  singleQuote: true,
+};
 
 /**
  * Options for {@link Pnpm.create}.
@@ -184,6 +198,8 @@ export class Pnpm implements PackageManager {
     } catch (error) {
       if (
         error instanceof Error &&
+        // Output from before a signal doesn't say why the command ended
+        !(error instanceof SignalError) &&
         'stdout' in error &&
         typeof error.stdout === 'string' &&
         /ERR_PNPM_FETCH_404|E404/.test(error.stdout)
@@ -267,6 +283,146 @@ export class Pnpm implements PackageManager {
     return false;
   }
 
+  /**
+   * Reads the catalogs from `pnpm-workspace.yaml` in the workspace root. The
+   * `catalog` field is the `default` catalog.
+   */
+  async readCatalogs(): Promise<Record<string, Record<string, string>>> {
+    const { doc } = (await this.readWorkspaceDocument()) ?? {};
+    const data = (doc?.toJS() ?? {}) as {
+      catalog?: Record<string, string> | { entries: Record<string, string> };
+      catalogs?: Record<string, Record<string, string>>;
+    };
+    // Newer pnpm versions also accept the entries in an `entries` field, next
+    // to the options for them
+    const entries = data.catalog?.entries;
+    const catalog = (
+      entries && typeof entries === 'object' ? entries : data.catalog
+    ) as Record<string, string> | undefined;
+    return {
+      ...(catalog ? { default: catalog } : {}),
+      ...data.catalogs,
+    };
+  }
+
+  /**
+   * Reads the `overrides` of `pnpm-workspace.yaml` in the workspace root,
+   * which is the only place that pnpm reads them from.
+   */
+  async readOverrides(): Promise<Record<string, string>> {
+    const { doc } = (await this.readWorkspaceDocument()) ?? {};
+    const data = (doc?.toJS() ?? {}) as { overrides?: Record<string, unknown> };
+    // Newer pnpm versions also accept the overrides in a `rules` field, next
+    // to the options for them
+    const rules = data.overrides?.rules;
+    const overrides =
+      rules && typeof rules === 'object' ? rules : data.overrides;
+    return Object.fromEntries(
+      Object.entries(overrides ?? {}).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      ),
+    );
+  }
+
+  /**
+   * Sets dependency versions in catalogs in `pnpm-workspace.yaml`, which is
+   * written once for all catalogs. Single-line versions are changed in place.
+   * Adding entries or updating block scalars preserves comments but may
+   * change the formatting of the file.
+   */
+  async updateCatalogs(
+    updates: Record<string, Record<string, string>>,
+  ): Promise<void> {
+    const { content, doc } = (await this.readWorkspaceDocument()) ?? {};
+
+    // Existing versions are replaced in the text, keeping their quotes, and
+    // from the end of the file so that the earlier offsets stay valid
+    const replacements = new Array<{
+      start: number;
+      end: number;
+      text: string;
+    }>();
+    const documentUpdates = new Array<{ path: string[]; version: string }>();
+    for (const [name, versions] of Object.entries(updates)) {
+      let path: string[] | undefined;
+      if (name === 'default' && doc?.has('catalog')) {
+        path = isMap(doc.getIn(['catalog', 'entries']))
+          ? ['catalog', 'entries']
+          : ['catalog'];
+      } else if (doc?.hasIn(['catalogs', name])) {
+        path = ['catalogs', name];
+      }
+      if (content === undefined || !doc || !path) {
+        throw new Error(
+          `The catalog '${name}' does not exist in pnpm-workspace.yaml`,
+        );
+      }
+
+      for (const [dependency, version] of Object.entries(versions)) {
+        const node = doc.getIn([...path, dependency], true);
+        if (
+          isScalar(node) &&
+          node.range &&
+          // An entry without a value has no text to replace
+          node.source &&
+          node.type !== Scalar.BLOCK_LITERAL &&
+          node.type !== Scalar.BLOCK_FOLDED
+        ) {
+          const scalar = new Scalar(version);
+          scalar.type = node.type;
+          replacements.push({
+            start: node.range[0],
+            end: node.range[1],
+            text: new Document(scalar).toString(STRINGIFY_OPTIONS).trimEnd(),
+          });
+        } else {
+          documentUpdates.push({ path: [...path, dependency], version });
+        }
+      }
+    }
+    if (
+      content === undefined ||
+      (!replacements.length && !documentUpdates.length)
+    ) {
+      return;
+    }
+
+    let updated = content;
+    for (const { start, end, text } of replacements.sort(
+      (a, b) => b.start - a.start,
+    )) {
+      updated = updated.slice(0, start) + text + updated.slice(end);
+    }
+
+    // Empty entries and block scalars need the surrounding indentation and line breaks.
+    if (documentUpdates.length > 0) {
+      const updatedDoc = parseDocument(updated);
+      for (const { path, version } of documentUpdates) {
+        updatedDoc.setIn(path, version);
+      }
+      // The existing entries keep their quotes, and the new ones get double
+      // quotes when the file has no single-quoted strings but double-quoted
+      // ones
+      let singleQuoted = 0;
+      let doubleQuoted = 0;
+      visit(updatedDoc, {
+        Scalar(_key, node) {
+          if (node.type === Scalar.QUOTE_SINGLE) {
+            singleQuoted += 1;
+          } else if (node.type === Scalar.QUOTE_DOUBLE) {
+            doubleQuoted += 1;
+          }
+        },
+      });
+      updated = updatedDoc.toString({
+        ...STRINGIFY_OPTIONS,
+        singleQuote: singleQuoted > 0 || doubleQuoted === 0,
+      });
+    }
+
+    await fs.writeFile(this.workspaceFilePath(), updated);
+  }
+
   /** {@inheritDoc PackageManager.getCommandHint} */
   getCommandHint(args: string[]): string {
     return ['pnpm', ...args].join(' ');
@@ -291,6 +447,29 @@ export class Pnpm implements PackageManager {
         `pnpm ${version} is not supported, use pnpm 11.28 or a later 11.x release, or pnpm 12.7 or later`,
       );
     }
+  }
+
+  private workspaceFilePath() {
+    return resolvePath(this.workspaceRootDir, 'pnpm-workspace.yaml');
+  }
+
+  private async readWorkspaceDocument() {
+    let content: string;
+    try {
+      content = await fs.readFile(this.workspaceFilePath(), 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return undefined;
+      }
+      throw error;
+    }
+    const doc = parseDocument(content);
+    if (doc.errors.length > 0) {
+      throw new Error(
+        `Failed to parse pnpm-workspace.yaml, ${doc.errors[0].message}`,
+      );
+    }
+    return { content, doc };
   }
 }
 

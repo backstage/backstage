@@ -48,8 +48,6 @@ export interface DynamicPluginsSchemasService {
 
 /**
  * A service that provides the config schemas of scanned dynamic plugins.
- *
- * @public
  */
 export const dynamicPluginsSchemasServiceRef =
   createServiceRef<DynamicPluginsSchemasService>({
@@ -73,6 +71,7 @@ export interface DynamicPluginsSchemasOptions {
   schemaLocator?: (pluginPackage: ScannedPluginPackage) => string;
 }
 
+/** @ignore */
 const dynamicPluginsSchemasServiceFactoryWithOptions = (
   options?: DynamicPluginsSchemasOptions,
 ) =>

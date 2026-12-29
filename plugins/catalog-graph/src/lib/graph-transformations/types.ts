@@ -41,7 +41,5 @@ export interface TransformationContext {
 /**
  * A function that transforms a graph. The function modifies `nodes` and `edges`
  * in place.
- *
- * @public
  */
 export type GraphTransformer = (context: TransformationContext) => void;

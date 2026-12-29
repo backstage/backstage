@@ -44,7 +44,7 @@ add the `repoVisibility` key within a software template:
   name: Publish
   action: publish:github
   input:
-    repoUrl: '{{ parameters.repoUrl }}'
+    repoUrl: ${{ parameters.repoUrl }}
     repoVisibility: public # or 'internal' or 'private'
 ```
 

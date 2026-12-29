@@ -83,6 +83,7 @@ export const StepReviewLocation = ({
             });
             return {
               target: result.location.target,
+              entityRef: result.location.entityRef,
               entities: result.entities,
             };
           }),

@@ -1,5 +1,12 @@
 # @backstage/plugin-notifications-node
 
+## 0.2.34-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 0.2.33
 
 ### Patch Changes

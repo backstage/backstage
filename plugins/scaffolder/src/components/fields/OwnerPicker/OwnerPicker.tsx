@@ -23,8 +23,6 @@ export { OwnerPickerSchema } from './schema';
 /**
  * The underlying component that is rendered in the form for the `OwnerPicker`
  * field extension.
- *
- * @public
  */
 export const OwnerPicker = (props: OwnerPickerProps) => {
   const { t } = useTranslationRef(scaffolderTranslationRef);
