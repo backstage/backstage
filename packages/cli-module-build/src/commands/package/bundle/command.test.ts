@@ -776,6 +776,20 @@ enableGlobalVirtualStore: true
 virtualStoreType: global
 storeDir: .pnpm-store
 cacheDir: ~/.pnpm-cache
+modulesDir: deps
+lockfileDir: ..
+pnprServer: https://user:secret@pnpr.example.com/
+scriptShell: ./tools/sh
+strictPeerDependencies: true
+httpsProxy: http://user:secret@proxy.example.com/
+https-proxy: http://user:secret@proxy.example.com/
+//registry.example.com/:_authToken: secret
+nodeDownloadMirrors:
+  release: https://user:secret@mirror.example.com/node/
+lockfile:
+  integrityTarget: tar
+include:
+  ./shared.yaml: '*'
 minimumReleaseAge: 4320
 pmOnFail: ignore
 overrides:
@@ -864,6 +878,10 @@ customSetting: true
           ),
         ).toEqual({
           nodeLinker: 'hoisted',
+          enableGlobalVirtualStore: true,
+          virtualStoreType: 'global',
+          nodeDownloadMirrors: { release: 'https://mirror.example.com/node/' },
+          lockfile: { integrityTarget: 'tar' },
           minimumReleaseAge: 4320,
           pmOnFail: 'ignore',
           // Credentials are left out like in the .npmrc, and so are the
@@ -884,6 +902,7 @@ customSetting: true
           catalog: { react: '^18.0.0' },
           // Recorded in the lockfile, which pnpm checks against the settings
           injectWorkspacePackages: true,
+          customSetting: true,
           patchedDependencies: {
             'patched-dep@2.0.0': 'patches/patched-dep.patch',
           },
@@ -942,14 +961,7 @@ customSetting: true
           }),
         );
         expect(console.warn).toHaveBeenCalledWith(
-          expect.stringContaining(
-            'These pnpm settings of the project are not carried into the bundle: customSetting',
-          ),
-        );
-        // The global virtual store settings don't change what the bundle
-        // installs, so they're not reported
-        expect(console.warn).not.toHaveBeenCalledWith(
-          expect.stringMatching(/enableGlobalVirtualStore|virtualStoreType/),
+          expect.stringMatching(/read from other files: \S*include/),
         );
       });
 
@@ -957,6 +969,7 @@ customSetting: true
         await fs.writeFile(
           mockDir.resolve('pnpm-workspace.yaml'),
           `cacheDir: .pnpm-cache
+lockfile: false
 dedupePeers: true
 overrides:
   rules:

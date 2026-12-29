@@ -16,13 +16,7 @@
 
 import chalk from 'chalk';
 import fs from 'fs-extra';
-
-const ansiPattern =
-  // eslint-disable-next-line no-control-regex
-  /[\x1b\x9b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><~]|\x1b]8;;[^\x07\x1b]*(?:\x07|\x1b\\)/g;
-function stripAnsi(str: string): string {
-  return str.replace(ansiPattern, '');
-}
+import { stripVTControlCharacters } from 'node:util';
 
 export function createStepLogger(
   logFilePath: string,
@@ -34,7 +28,9 @@ export function createStepLogger(
   const writeLine = (line: string, stream: 'out' | 'err') => {
     const prefixed = prefix ? `${prefix}${line}` : line;
     logStream.write(
-      `${stream === 'err' ? '[WARN] ' : ''}${stripAnsi(prefixed)}\n`,
+      `${stream === 'err' ? '[WARN] ' : ''}${stripVTControlCharacters(
+        prefixed,
+      )}\n`,
     );
     if (verbose) {
       const writer = stream === 'err' ? console.warn : console.log;
@@ -58,7 +54,7 @@ export function createStepLogger(
       }
     } else {
       logStream.write(
-        `${stream === 'err' ? '[WARN] ' : ''}${stripAnsi(
+        `${stream === 'err' ? '[WARN] ' : ''}${stripVTControlCharacters(
           data.toString('utf8'),
         )}`,
       );

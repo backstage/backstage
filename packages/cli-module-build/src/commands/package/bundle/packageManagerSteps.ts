@@ -237,105 +237,79 @@ const yarnSteps: BundlePackageManagerSteps = {
 
 // ── pnpm ─────────────────────────────────────────────────────────────────
 
-/**
- * Settings of the source `pnpm-workspace.yaml` that the bundle copies.
- *
- * The first group makes the offline steps work. The offline steps rely on the
- * metadata cache that the install in the source project filled, which is
- * kept per registry, and `minimumReleaseAge` and `resolutionMode` select
- * between separate metadata caches. `allowBuilds`, `permissions`,
- * `dangerouslyAllowAllBuilds`, and `strictDepBuilds` build the same native
- * dependencies as the source project. `pmOnFail` decides what pnpm does when it isn't the version that
- * the bundle `package.json` pins, which offline environments often set to
- * keep pnpm from downloading that version.
- *
- * The second group changes what the lockfile resolves to. pnpm records these
- * in the lockfile and re-resolves the seeded one when they do not match, which
- * it does without an error, so a bundle built without them is quietly wrong.
- */
-const PNPM_SETTINGS_TO_COPY = [
-  'registry',
-  'registries',
-  'namedRegistries',
-  'minimumReleaseAge',
-  'minimumReleaseAgeExclude',
-  'resolutionMode',
-  'allowBuilds',
-  'permissions',
-  'dangerouslyAllowAllBuilds',
-  'strictDepBuilds',
-  'pmOnFail',
-  'packageExtensions',
-  'peerDependencyRules',
-  'ignoredOptionalDependencies',
-  'supportedArchitectures',
-  'autoInstallPeers',
-  'excludeLinksFromLockfile',
-  'dedupePeerDependents',
-  'dedupePeers',
-  'peersSuffixMaxLength',
-  'injectWorkspacePackages',
-  'catalog',
-  'catalogs',
-];
-
-// Settings with registry URLs, which may hold credentials
+// Settings with URLs of registries and mirrors, which may hold credentials
 const PNPM_REGISTRY_SETTINGS = new Set([
   'registry',
   'registries',
   'namedRegistries',
-]);
-
-/** Settings that the bundle sets itself, or handles separately. */
-const PNPM_SETTINGS_SET_BY_BUNDLE = new Set([
-  // The bundle is a single package, not the workspace of the source project
-  'packages',
-  // The bundle always uses the flat layout that Yarn produces
-  'nodeLinker',
-  // Merged with the resolutions of the plugin and written from those
-  'overrides',
-  // Copied together with the files they point at
-  'patchedDependencies',
-  'pnpmfile',
-  // Set when there are patches, since a patch may be for another package
-  'allowUnusedPatches',
-  // Passed to the offline steps rather than written into the bundle, since
-  // they are paths on the machine that builds it
-  'storeDir',
-  'cacheDir',
+  'nodeDownloadMirrors',
 ]);
 
 /**
- * Settings that cannot change what the bundle installs. They describe the
- * workspace layout of the source project, which the bundle does not have, or
- * they only affect how the package manager is used during development. The
- * hoisting patterns are in this group because the bundle picks its own linker.
+ * Settings of the source `pnpm-workspace.yaml` that the bundle doesn't copy.
+ * All others are copied, since many of them change what the lockfile resolves
+ * to, which packages may run scripts, or which metadata cache pnpm reads.
  */
-const PNPM_SETTINGS_WITHOUT_EFFECT_ON_BUNDLE = new Set([
-  'hoist',
-  'hoistPattern',
-  'hoistWorkspacePackages',
-  'publicHoistPattern',
-  'shamefullyHoist',
+const PNPM_SETTINGS_NOT_COPIED = new Set([
+  // Set by the bundle itself
+  'packages',
+  'nodeLinker',
+  'overrides',
+  'patchedDependencies',
+  'allowUnusedPatches',
+  'pnpmfile',
+  // Move or leave out the files that the bundle consists of
+  'enableModulesDir',
+  'externalDependencies',
+  'gitBranchLockfile',
+  'hoistingLimits',
+  'lockfile',
+  'lockfileDir',
   'modulesDir',
   'virtualStoreDir',
-  'virtualStoreDirMaxLength',
-  // The global virtual store, under its pnpm 11 and 12 name and its name
-  // since pnpm 12.30. The bundle's hoisted linker doesn't use it.
-  'enableGlobalVirtualStore',
-  'virtualStoreType',
-  'sharedWorkspaceLockfile',
-  'linkWorkspacePackages',
-  'preferWorkspacePackages',
-  'saveWorkspaceProtocol',
-  'ignoreWorkspaceRootCheck',
-  'recursiveInstall',
+  'virtualStoreOnly',
+  // Paths on the machine that builds the bundle. The offline steps get the
+  // cache and the store from the environment instead.
+  'cacheDir',
+  'globalBinDir',
+  'globalDir',
+  'globalVirtualStoreDir',
+  'npmPath',
+  'npmrcAuthFile',
+  'scriptShell',
+  'stateDir',
+  'storeDir',
+  // Fails on peer dependencies that only the removed devDependencies provide
   'strictPeerDependencies',
-  'enablePrePostScripts',
-  'verifyDepsBeforeRun',
-  'managePackageManagerVersions',
-  'updateNotifier',
+  // Needs metadata that the offline steps may not find in the cache
+  'trustPolicy',
+  // Resolves over the network, also in the offline steps
+  'pnprServer',
+  // Not used offline, and may hold credentials or internal host names
+  'ca',
+  'cafile',
+  'cargo',
+  'cert',
+  'certfile',
+  'httpProxy',
+  'httpsProxy',
+  'key',
+  'keyfile',
+  'localAddress',
+  'noProxy',
+  'noproxy',
+  'proxy',
+  'python',
+  'remoteCache',
+  'sideEffectsCache',
+  'strictSsl',
+  'tools',
+  'update',
+  'userAgent',
 ]);
+
+// Settings that read other files, which are not copied into the bundle
+const PNPM_SETTINGS_WITH_FILES = ['globalPnpmfile', 'include'];
 
 // Lines of an .npmrc file that pick the registry of all or of scoped packages
 const NPMRC_REGISTRY_PATTERN = /^\s*(@[^\s:=]+:)?registry\s*=/;
@@ -914,9 +888,17 @@ const pnpmSteps: BundlePackageManagerSteps = {
     // Establish the bundle directory as its own pnpm workspace root, with the
     // same flat node_modules layout that Yarn produces.
     const config: Record<string, unknown> = { nodeLinker: 'hoisted' };
-    for (const key of PNPM_SETTINGS_TO_COPY) {
-      const value = rootConfig[key];
-      if (value === undefined) {
+    for (const [key, value] of Object.entries(rootConfig)) {
+      // An object as the lockfile setting holds options for its format
+      const isLockfileOptions =
+        key === 'lockfile' && value !== null && typeof value === 'object';
+      // pnpm ignores keys that aren't in camelCase, such as a misplaced
+      // `//host/:_authToken`, so they are not worth the risk
+      if (
+        (PNPM_SETTINGS_NOT_COPIED.has(key) && !isLockfileOptions) ||
+        PNPM_SETTINGS_WITH_FILES.includes(key) ||
+        !/^[a-z][a-zA-Z\d]*$/.test(key)
+      ) {
         continue;
       }
       if (PNPM_REGISTRY_SETTINGS.has(key)) {
@@ -929,6 +911,19 @@ const pnpmSteps: BundlePackageManagerSteps = {
       } else {
         config[key] = value;
       }
+    }
+
+    const settingsWithFiles = PNPM_SETTINGS_WITH_FILES.filter(
+      key => rootConfig[key] !== undefined,
+    );
+    if (settingsWithFiles.length > 0) {
+      console.warn(
+        chalk.yellow(
+          `The bundle doesn't include what these pnpm settings of the project read from other files: ${chalk.cyan(
+            settingsWithFiles.join(', '),
+          )}. If the bundle depends on it, set it in pnpm-workspace.yaml instead.`,
+        ),
+      );
     }
 
     // A patch is applied through a file, so the files come along with the
@@ -995,26 +990,6 @@ const pnpmSteps: BundlePackageManagerSteps = {
           rootConfig,
         );
       }
-    }
-
-    // A setting that is neither carried nor known to be irrelevant may change
-    // what the bundle installs, so say so rather than let the difference pass
-    // unnoticed.
-    const notCarried = Object.keys(rootConfig).filter(
-      key =>
-        !PNPM_SETTINGS_TO_COPY.includes(key) &&
-        !PNPM_SETTINGS_SET_BY_BUNDLE.has(key) &&
-        !PNPM_SETTINGS_WITHOUT_EFFECT_ON_BUNDLE.has(key),
-    );
-    if (notCarried.length > 0) {
-      console.warn(
-        chalk.yellow(
-          `These pnpm settings of the project are not carried into the bundle: ${chalk.cyan(
-            notCarried.join(', '),
-          )}. If the bundle resolves dependencies differently than the ` +
-            `project, this is the first place to look.`,
-        ),
-      );
     }
 
     await fs.writeFile(
