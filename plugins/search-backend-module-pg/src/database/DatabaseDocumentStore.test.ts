@@ -285,6 +285,16 @@ describe.each(supportedDatabases.eachSupportedId())(
         await store.completeInsert(tx, 'test');
       });
 
+      const allRows = await store.transaction(tx =>
+        store.query(tx, {
+          pgTerm: 'Hello & World',
+          offset: 0,
+          limit: 25,
+          normalization: 0,
+          options: highlightOptions,
+        }),
+      );
+
       const rows = await store.transaction(tx =>
         store.query(tx, {
           pgTerm: 'Hello & World',
@@ -295,18 +305,72 @@ describe.each(supportedDatabases.eachSupportedId())(
         }),
       );
 
-      expect(rows).toEqual([
-        {
-          total_count: '2',
-          document: {
+      expect(allRows).toHaveLength(2);
+      expect(rows).toEqual([allRows[1]]);
+    });
+
+    it('should return deterministic non-overlapping pages when ranks tie', async () => {
+      const { store } = await createStore();
+
+      await store.transaction(async tx => {
+        await store.prepareInsert(tx);
+        await store.insertDocuments(tx, 'test', [
+          {
+            title: 'Shared term doc 1',
+            text: 'Same ranking text',
             location: 'LOCATION-1',
-            text: 'Hello World',
-            title: 'Lorem Ipsum',
           },
-          rank: expect.any(Number),
-          type: 'test',
+          {
+            title: 'Shared term doc 2',
+            text: 'Same ranking text',
+            location: 'LOCATION-2',
+          },
+          {
+            title: 'Shared term doc 3',
+            text: 'Same ranking text',
+            location: 'LOCATION-3',
+          },
+        ]);
+        await store.completeInsert(tx, 'test');
+      });
+
+      const queryCases = [
+        { pgTerm: 'Same & ranking', options: highlightOptions },
+        {
+          pgTerm: 'Same & ranking',
+          options: { ...highlightOptions, useHighlight: true },
         },
-      ]);
+        { pgTerm: undefined, options: highlightOptions },
+      ];
+
+      for (const queryCase of queryCases) {
+        const allRows = await store.transaction(tx =>
+          store.query(tx, {
+            ...queryCase,
+            offset: 0,
+            limit: 10,
+            normalization: 0,
+          }),
+        );
+        expect(allRows).toHaveLength(3);
+
+        const pagedTitles: string[] = [];
+        for (let offset = 0; offset < 3; offset++) {
+          const page = await store.transaction(tx =>
+            store.query(tx, {
+              ...queryCase,
+              offset,
+              limit: 1,
+              normalization: 0,
+            }),
+          );
+          expect(page).toHaveLength(1);
+          pagedTitles.push(page[0].document.title);
+        }
+
+        expect(pagedTitles).toEqual(allRows.map(row => row.document.title));
+        expect(new Set(pagedTitles).size).toBe(3);
+      }
     });
 
     it('query by term', async () => {
@@ -339,28 +403,31 @@ describe.each(supportedDatabases.eachSupportedId())(
         }),
       );
 
-      expect(rows).toEqual([
-        {
-          total_count: '2',
-          document: {
-            location: 'LOCATION-1',
-            text: 'Around the world',
-            title: 'Hello World',
+      expect(rows).toHaveLength(2);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          {
+            total_count: '2',
+            document: {
+              location: 'LOCATION-1',
+              text: 'Around the world',
+              title: 'Hello World',
+            },
+            rank: expect.any(Number),
+            type: 'test',
           },
-          rank: expect.any(Number),
-          type: 'test',
-        },
-        {
-          total_count: '2',
-          document: {
-            location: 'LOCATION-1',
-            text: 'Hello World',
-            title: 'Lorem Ipsum',
+          {
+            total_count: '2',
+            document: {
+              location: 'LOCATION-1',
+              text: 'Hello World',
+              title: 'Lorem Ipsum',
+            },
+            rank: expect.any(Number),
+            type: 'test',
           },
-          rank: expect.any(Number),
-          type: 'test',
-        },
-      ]);
+        ]),
+      );
     });
 
     it('supports punctuation in highlight options', async () => {
@@ -552,52 +619,55 @@ describe.each(supportedDatabases.eachSupportedId())(
         }),
       );
 
-      expect(rows).toEqual([
-        {
-          total_count: '4',
-          document: {
-            location: 'LOCATION-1',
-            text: 'Hello World',
-            title: 'Lorem Ipsum',
-            myField: 'this',
+      expect(rows).toHaveLength(4);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          {
+            total_count: '4',
+            document: {
+              location: 'LOCATION-1',
+              text: 'Hello World',
+              title: 'Lorem Ipsum',
+              myField: 'this',
+            },
+            rank: expect.any(Number),
+            type: 'my-type',
           },
-          rank: expect.any(Number),
-          type: 'my-type',
-        },
-        {
-          total_count: '4',
-          document: {
-            location: 'LOCATION-1',
-            text: 'Hello World',
-            title: 'Dolor sit amet',
-            myField: 'that',
+          {
+            total_count: '4',
+            document: {
+              location: 'LOCATION-1',
+              text: 'Hello World',
+              title: 'Dolor sit amet',
+              myField: 'that',
+            },
+            rank: expect.any(Number),
+            type: 'my-type',
           },
-          rank: expect.any(Number),
-          type: 'my-type',
-        },
-        {
-          total_count: '4',
-          document: {
-            location: 'LOCATION-1',
-            text: 'Hello World',
-            title: 'Sed ut perspiciatis',
-            myField: ['that', 'not'],
+          {
+            total_count: '4',
+            document: {
+              location: 'LOCATION-1',
+              text: 'Hello World',
+              title: 'Sed ut perspiciatis',
+              myField: ['that', 'not'],
+            },
+            rank: expect.any(Number),
+            type: 'my-type',
           },
-          rank: expect.any(Number),
-          type: 'my-type',
-        },
-        {
-          total_count: '4',
-          document: {
-            location: 'LOCATION-1',
-            text: 'Hello World',
-            title: 'Consectetur adipiscing',
-            myField: ['that', 'not', 'where'],
+          {
+            total_count: '4',
+            document: {
+              location: 'LOCATION-1',
+              text: 'Hello World',
+              title: 'Consectetur adipiscing',
+              myField: ['that', 'not', 'where'],
+            },
+            rank: expect.any(Number),
+            type: 'my-type',
           },
-          rank: expect.any(Number),
-          type: 'my-type',
-        },
-      ]);
+        ]),
+      );
     });
 
     it('query by term and filter by fields', async () => {
@@ -683,30 +753,33 @@ describe.each(supportedDatabases.eachSupportedId())(
         }),
       );
 
-      expect(rows).toEqual([
-        {
-          total_count: '2',
-          document: {
-            title: 'Lorem Ipsum',
-            text: 'Hello World',
-            myField: 'this',
-            location: 'LOCATION-1',
-          } as unknown as IndexableDocument,
-          rank: expect.any(Number),
-          type: 'my-type',
-        },
-        {
-          total_count: '2',
-          document: {
-            title: 'Dolor sit amet',
-            text: 'Hello World',
-            myField: 'this',
-            location: 'LOCATION-1',
-          } as unknown as IndexableDocument,
-          rank: expect.any(Number),
-          type: 'my-type',
-        },
-      ]);
+      expect(rows).toHaveLength(2);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          {
+            total_count: '2',
+            document: {
+              title: 'Lorem Ipsum',
+              text: 'Hello World',
+              myField: 'this',
+              location: 'LOCATION-1',
+            } as unknown as IndexableDocument,
+            rank: expect.any(Number),
+            type: 'my-type',
+          },
+          {
+            total_count: '2',
+            document: {
+              title: 'Dolor sit amet',
+              text: 'Hello World',
+              myField: 'this',
+              location: 'LOCATION-1',
+            } as unknown as IndexableDocument,
+            rank: expect.any(Number),
+            type: 'my-type',
+          },
+        ]),
+      );
     });
 
     it('should remove deleted documents and add new ones', async () => {

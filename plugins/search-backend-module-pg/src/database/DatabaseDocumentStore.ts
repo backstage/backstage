@@ -188,7 +188,7 @@ export class DatabaseDocumentStore implements DatabaseStore {
     // ts_headline('english', document, query) AS highlight
     // FROM documents, to_tsquery('english', 'consent') query
     // WHERE query @@ body AND (document @> '{"kind": "API"}')
-    // ORDER BY rank DESC
+    // ORDER BY rank DESC, hash ASC
     // LIMIT 10;
     const query = tx<DocumentResultRow>('documents');
 
@@ -252,6 +252,6 @@ export class DatabaseDocumentStore implements DatabaseStore {
       query.select(tx.raw('1 as rank'));
     }
 
-    return await query.offset(offset).limit(limit);
+    return await query.orderBy('hash', 'asc').offset(offset).limit(limit);
   }
 }
