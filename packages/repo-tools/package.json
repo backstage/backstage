@@ -56,9 +56,7 @@
     "globby": "^11.0.0",
     "js-yaml": "^5.0.0",
     "knip": "^5.42.0",
-    "lodash": "^4.17.21",
     "minimatch": "^11.0.1",
-    "openapi-types": "^12.0.0",
     "p-limit": "^3.0.2",
     "semver": "^7.5.3",
     "ts-morph": "^24.0.0",
@@ -70,7 +68,6 @@
     "@backstage/cli": "workspace:^",
     "@backstage/types": "workspace:^",
     "@types/node": "^24.0.0",
-    "@types/prettier": "^2.0.0",
     "@types/semver": "^7",
     "typedoc": "^0.28.0"
   },

@@ -84,7 +84,7 @@ describe('legacyCommandsModule', () => {
       });
 
     try {
-      await expect(runLegacy(['generate-patch', '--help'])).rejects.toThrow(
+      await expect(runLegacy(['peer-deps', '--help'])).rejects.toThrow(
         'exit 0',
       );
     } finally {
@@ -92,9 +92,7 @@ describe('legacyCommandsModule', () => {
       exitSpy.mockRestore();
     }
 
-    expect(output).toContain(
-      'Usage: backstage-repo-tools generate-patch [options] <package>',
-    );
-    expect(output).toContain('--target <target-repo>');
+    expect(output).toContain('Usage: backstage-repo-tools peer-deps [options]');
+    expect(output).toContain('--fix');
   });
 });

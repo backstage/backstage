@@ -48,7 +48,6 @@
     "@stoplight/spectral-functions": "^1.7.2",
     "@stoplight/spectral-parsers": "^1.0.2",
     "@stoplight/spectral-rulesets": "^1.18.0",
-    "@stoplight/spectral-runtime": "^1.1.2",
     "@stoplight/types": "^14.0.0",
     "chalk": "^4.0.0",
     "chokidar": "^3.5.3",
