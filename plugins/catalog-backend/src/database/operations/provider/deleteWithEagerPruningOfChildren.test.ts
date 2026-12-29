@@ -475,19 +475,43 @@ describe.each(databases.eachSupportedId())(
 
     it('does not treat an unrooted parent as another provider', async () => {
       const knex = await createDatabase();
-      await insertEntity(knex, 'root', 'orphan', 'child');
+      const chain = Array.from({ length: 600 }, (_, i) => `parent-${i}`);
+      await insertEntity(knex, 'root', 'child');
+      await knex.batchInsert(
+        'refresh_state',
+        chain.map(entity_ref => ({
+          entity_id: uuid(),
+          entity_ref,
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: knex.fn.now(),
+          last_discovery_at: knex.fn.now(),
+        })),
+        100,
+      );
+      await knex.batchInsert(
+        'refresh_state_references',
+        chain.map((parent, i) => ({
+          source_entity_ref: parent,
+          target_entity_ref: chain[i - 1] ?? 'child',
+        })),
+        100,
+      );
       await insertReference(
         knex,
         { source_key: 'P1', target_entity_ref: 'root' },
         { source_entity_ref: 'root', target_entity_ref: 'child' },
-        { source_entity_ref: 'orphan', target_entity_ref: 'child' },
       );
+      const queries = jest.fn();
+      knex.on('query', queries);
       await deleteWithEagerPruningOfChildren({
         knex,
         sourceKey: 'P1',
         entityRefs: ['root'],
       });
-      await expect(remainingEntities(knex)).resolves.toEqual(['orphan']);
+      knex.off('query', queries);
+      expect(queries.mock.calls.length).toBeLessThan(25);
+      expect((await remainingEntities(knex)).sort()).toEqual(chain.sort());
     });
 
     it('leaves out things that have roots in other source keys', async () => {

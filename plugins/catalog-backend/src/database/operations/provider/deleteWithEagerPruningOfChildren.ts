@@ -156,6 +156,38 @@ async function confirmOwnership(
         retained.add(target);
       }
     }
+    // Discover the whole upstream chain without a round trip per level.
+    // This is only a hint: the locking reads above still check every edge
+    // and follow parents that appeared after discovery.
+    for (const seeds of lodash.chunk(parents, 1000)) {
+      const ancestors = await knex
+        .withRecursive('upstream', ['entity_ref'], initial =>
+          initial
+            .select('source_entity_ref')
+            .from('refresh_state_references')
+            .whereIn('target_entity_ref', seeds)
+            .whereNotNull('source_entity_ref')
+            .union(recursive =>
+              recursive
+                .select('r.source_entity_ref')
+                .from('upstream')
+                .join(
+                  'refresh_state_references as r',
+                  'r.target_entity_ref',
+                  'upstream.entity_ref',
+                )
+                .whereNotNull('r.source_entity_ref'),
+            ),
+        )
+        .select('entity_ref')
+        .from('upstream');
+      for (const { entity_ref: ref } of ancestors) {
+        if (!seen.has(ref)) {
+          seen.add(ref);
+          parents.push(ref);
+        }
+      }
+    }
     for (const batch of lodash.chunk(parents, 1000)) {
       // Lock the FK target before reading its incoming edges. Locking just
       // the edges cannot prevent a provider from claiming an orphan.
