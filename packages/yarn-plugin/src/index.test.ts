@@ -53,12 +53,29 @@ const executeCommand = (
     proc.on('error', reject);
     proc.on('exit', exitCode => {
       resolve({
-        exitCode: exitCode ?? 0,
+        exitCode: exitCode ?? 1,
         stdout: Buffer.concat(stdout).toString('utf8'),
         stderr: Buffer.concat(stderr).toString('utf8'),
       });
     });
   });
+};
+
+// For setup steps, which must not fail silently
+const runSetupCommand = async (
+  command: string,
+  args: string[],
+  options?: SpawnOptionsWithoutStdio,
+) => {
+  const result = await executeCommand(command, args, options);
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `Command '${command} ${args.join(' ')}' failed with exit code ${
+        result.exitCode
+      }\n${result.stdout}\n${result.stderr}`,
+    );
+  }
+  return result;
 };
 
 const runYarnInstall = () =>
@@ -77,17 +94,23 @@ const nonWorkspaceEntries = (lockFileString: string = '') => {
   return result;
 };
 
+// The Yarn version that this repository uses
+const repoYarnVersion = fs
+  .readJsonSync(joinPath(targetPaths.workspaceRootDir, 'package.json'))
+  .packageManager.replace('yarn@', '');
+
 describe('Backstage yarn plugin', () => {
+  // 4.1.1 is the oldest version that the plugin supports
   describe.each`
     yarnVersion
     ${'4.1.1'}
-    ${'stable'}
+    ${repoYarnVersion}
   `('yarn $yarnVersion', ({ yarnVersion }) => {
     let initialLockFileContent: string | undefined;
 
     beforeAll(async () => {
       const targetRoot = targetPaths.workspaceRootDir;
-      await executeCommand('yarn', ['build'], {
+      await runSetupCommand('yarn', ['build'], {
         cwd: joinPath(targetRoot, 'packages/yarn-plugin'),
       });
 
@@ -120,24 +143,44 @@ describe('Backstage yarn plugin', () => {
         },
       });
 
-      await executeCommand('yarn', ['set', 'version', yarnVersion], {
+      // Use the Yarn release of this repository to download the version to test.
+      // The global Yarn may be version 1, which fails if .npmrc refers to an
+      // environment variable that isn't set, as it does in CI.
+      const { yarnPath } = yaml.parse(
+        await fs.readFile(joinPath(targetRoot, '.yarnrc.yml'), 'utf-8'),
+      );
+      await runSetupCommand(
+        'node',
+        [joinPath(targetRoot, yarnPath), 'set', 'version', yarnVersion],
+        { cwd: mockDir.path },
+      );
+
+      const { stdout } = await runSetupCommand('yarn', ['--version'], {
         cwd: mockDir.path,
       });
+      const actualVersion = stdout.trim();
+      if (actualVersion !== yarnVersion) {
+        throw new Error(
+          `Expected to test Yarn ${yarnVersion}, but got ${actualVersion}`,
+        );
+      }
 
-      await executeCommand(
+      await runSetupCommand(
         'yarn',
         ['config', 'set', 'enableGlobalCache', 'true'],
         { cwd: mockDir.path },
       );
 
-      await runYarnInstall();
+      await runSetupCommand('yarn', ['--mode=update-lockfile'], {
+        cwd: mockDir.path,
+      });
 
       initialLockFileContent = await fs.readFile(
         joinPath(mockDir.path, 'yarn.lock'),
         'utf-8',
       );
 
-      await executeCommand(
+      await runSetupCommand(
         'yarn',
         [
           'plugin',
