@@ -61,6 +61,7 @@ export default {
         'getting-started/config/authentication',
         'getting-started/configure-app-with-plugins',
         'getting-started/homepage',
+        'getting-started/config/user-settings',
       ]),
       'getting-started/ci',
       sidebarElementWithIndex({ label: 'Deploying Backstage' }, [
@@ -252,13 +253,6 @@ export default {
             'notifications/processors',
             'notifications/usage',
           ],
-        ),
-        sidebarElementWithIndex(
-          {
-            label: 'User Settings',
-            description: 'Per-user settings stored in Backstage.',
-          },
-          ['features/user-settings/frontend'],
         ),
         sidebarElementWithIndex(
           {
