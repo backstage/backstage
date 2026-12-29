@@ -15,9 +15,11 @@
  */
 
 import { mockApis, registerMswTestHooks } from '@backstage/test-utils';
-import { dynamicFrontendFeaturesLoader } from './loader';
-// eslint-disable-next-line @backstage/no-relative-monorepo-imports
-import { resolveAsyncFeatures } from '../../frontend-defaults/src/resolution';
+import {
+  dynamicFrontendFeaturesLoader,
+  type DynamicFrontendFeaturesLoaderOptions,
+} from './loader';
+import { resolveAsyncFeatures } from '@backstage/frontend-defaults';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { ModuleFederationRuntimePlugin } from '@module-federation/enhanced/runtime';
@@ -27,8 +29,6 @@ import {
   createFrontendFeatureLoader,
   createFrontendPlugin,
 } from '@backstage/frontend-plugin-api';
-// eslint-disable-next-line @backstage/no-relative-monorepo-imports
-import { InternalFrontendFeatureLoader } from '../../frontend-plugin-api/src/wiring/createFrontendFeatureLoader';
 import { resetFederationGlobalInfo } from '@module-federation/runtime-core';
 import { Config } from '@backstage/config';
 
@@ -190,6 +190,20 @@ describe('dynamicFrontendFeaturesLoader', () => {
     });
   });
 
+  async function loadFeatures({
+    config = mockDefaultConfig(),
+    moduleFederation = { plugins: testModuleFederationPlugins },
+  }: {
+    config?: Config;
+    moduleFederation?: DynamicFrontendFeaturesLoaderOptions['moduleFederation'];
+  } = {}) {
+    const { features } = await resolveAsyncFeatures({
+      config,
+      features: [dynamicFrontendFeaturesLoader({ moduleFederation })],
+    });
+    return features;
+  }
+
   it('should return immediately if dynamic plugins are not enabled in config', async () => {
     let manifestsEndpointCalled = false;
     server.use(
@@ -199,13 +213,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     );
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
+    const features = await loadFeatures({
       config: mockApis.config({
         data: {
           app: {
@@ -270,15 +278,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     expect(errorCalls).toEqual([]);
@@ -350,16 +350,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
     });
 
     const config = mockDefaultConfig();
-    const { features } = await resolveAsyncFeatures({
-      config,
-      features: [
-        dynamicFrontendFeaturesLoader({
-          moduleFederation: {
-            plugins: testModuleFederationPlugins,
-          },
-        }),
-      ],
-    });
+    const features = await loadFeatures({ config });
 
     expect(loader).toHaveBeenCalledWith({ config });
     expect(features).toMatchObject([
@@ -440,15 +431,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     expect(errorCalls).toEqual([]);
@@ -539,15 +522,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     expect(errorCalls).toEqual([]);
@@ -616,15 +591,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     expect(errorCalls).toEqual([]);
@@ -668,15 +635,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     expect(errorCalls).toEqual([
@@ -705,15 +664,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     expect(errorCalls).toEqual([
@@ -791,15 +742,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     expect(errorCalls).toEqual([]);
@@ -901,15 +844,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     expect(errorCalls).toEqual([]);
@@ -996,15 +931,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     const warnCalls = mocks.console.warn.mock.calls.flatMap(e => e[0]);
@@ -1097,15 +1024,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: testModuleFederationPlugins,
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
-    });
+    const features = await loadFeatures();
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
     const warnCalls = mocks.console.warn.mock.calls.flatMap(e => e[0]);
@@ -1153,23 +1072,19 @@ describe('dynamicFrontendFeaturesLoader', () => {
     );
 
     const spyInit = jest.fn();
-    await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: [
-            {
-              name: 'spy-init',
-              init: args => {
-                spyInit(args);
-                return args;
-              },
+    await loadFeatures({
+      moduleFederation: {
+        plugins: [
+          {
+            name: 'spy-init',
+            init: args => {
+              spyInit(args);
+              return args;
             },
-            ...testModuleFederationPlugins,
-          ],
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
+          },
+          ...testModuleFederationPlugins,
+        ],
+      },
     });
 
     expect(spyInit).toHaveBeenCalledTimes(1);
@@ -1201,24 +1116,20 @@ describe('dynamicFrontendFeaturesLoader', () => {
     );
 
     const spyInit = jest.fn();
-    await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          shareStrategy: 'loaded-first',
-          plugins: [
-            {
-              name: 'spy-init',
-              init: args => {
-                spyInit(args);
-                return args;
-              },
+    await loadFeatures({
+      moduleFederation: {
+        shareStrategy: 'loaded-first',
+        plugins: [
+          {
+            name: 'spy-init',
+            init: args => {
+              spyInit(args);
+              return args;
             },
-            ...testModuleFederationPlugins,
-          ],
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
+          },
+          ...testModuleFederationPlugins,
+        ],
+      },
     });
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
@@ -1286,22 +1197,18 @@ describe('dynamicFrontendFeaturesLoader', () => {
       }),
     });
 
-    const features = await (
-      dynamicFrontendFeaturesLoader({
-        moduleFederation: {
-          plugins: [
-            ...testModuleFederationPlugins,
-            {
-              name: 'fail-init',
-              init: () => {
-                throw new Error('An initialization error');
-              },
+    const features = await loadFeatures({
+      moduleFederation: {
+        plugins: [
+          ...testModuleFederationPlugins,
+          {
+            name: 'fail-init',
+            init: () => {
+              throw new Error('An initialization error');
             },
-          ],
-        },
-      }) as InternalFrontendFeatureLoader
-    ).loader({
-      config: mockDefaultConfig(),
+          },
+        ],
+      },
     });
 
     const errorCalls = mocks.console.error.mock.calls.flatMap(e => e[0]);
