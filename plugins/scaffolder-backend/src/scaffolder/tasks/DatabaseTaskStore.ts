@@ -52,6 +52,7 @@ import {
   isOrCriteria,
 } from '@backstage/plugin-permission-node';
 import { TaskFilters } from '@backstage/plugin-scaffolder-node';
+import { TaskSuspensionStore } from './TaskSuspensionStore';
 import { compact } from 'lodash';
 
 const migrationsDir = resolvePackagePath(import.meta.url, 'migrations');
@@ -59,6 +60,7 @@ const migrationsDir = resolvePackagePath(import.meta.url, 'migrations');
 export type RawDbTaskRow = {
   id: string;
   spec: string;
+  attempt?: number;
   status: TaskStatus;
   state?: string;
   last_heartbeat_at?: string;
@@ -118,6 +120,7 @@ const parseSqlDateToIsoString = <T>(input: T): T | string => {
  * DatabaseTaskStore
  */
 export class DatabaseTaskStore implements TaskStore {
+  readonly suspensions: TaskSuspensionStore;
   private readonly db: Knex;
   private readonly events?: EventsService;
   private readonly recoverTasksEnabled: boolean;
@@ -196,6 +199,7 @@ export class DatabaseTaskStore implements TaskStore {
     recoverTasksEnabled: boolean,
   ) {
     this.db = client;
+    this.suspensions = new TaskSuspensionStore(client);
     this.events = events;
     this.recoverTasksEnabled = recoverTasksEnabled;
   }
@@ -422,7 +426,9 @@ export class DatabaseTaskStore implements TaskStore {
     return { taskId };
   }
 
-  async claimTask(): Promise<SerializedTask | undefined> {
+  async claimTask(): Promise<
+    (SerializedTask & { attempt: number }) | undefined
+  > {
     return this.db.transaction(async tx => {
       const [task] = await tx<RawDbTaskRow>('tasks')
         .where({
@@ -432,6 +438,7 @@ export class DatabaseTaskStore implements TaskStore {
         .select([
           'id',
           'spec',
+          'attempt',
           'status',
           'state',
           'last_heartbeat_at',
@@ -481,7 +488,7 @@ export class DatabaseTaskStore implements TaskStore {
       });
 
       const secrets = this.parseTaskSecrets(task);
-      return { ...ret, secrets };
+      return { ...ret, secrets, attempt: task.attempt ?? 1 };
     });
   }
 
@@ -560,6 +567,7 @@ export class DatabaseTaskStore implements TaskStore {
           );
         }
 
+        await this.finishSuspensions(tx, taskId, status);
         this.events?.publish({
           topic: 'scaffolder.task',
           eventPayload: {
@@ -725,6 +733,21 @@ export class DatabaseTaskStore implements TaskStore {
     });
   }
 
+  private async finishSuspensions(
+    tx: Knex.Transaction,
+    taskId: string,
+    status: TaskStatus,
+  ) {
+    const waits = tx('task_suspensions').where({ task_id: taskId });
+    if (status === 'cancelled') {
+      await waits
+        .clone()
+        .whereNull('consumed_at')
+        .update({ consumed_at: tx.fn.now(), outcome: 'cancelled' });
+    }
+    await waits.whereNotNull('payload').update({ payload: null });
+  }
+
   async cancelTask(
     options: TaskStoreEmitOptions<{ message: string } & JsonObject>,
   ): Promise<void> {
@@ -734,6 +757,18 @@ export class DatabaseTaskStore implements TaskStore {
       await tx<RawDbTaskRow>('tasks')
         .where({ id: taskId })
         .update({ secrets: null });
+
+      const parked = await tx('tasks')
+        .where({ id: taskId, status: 'waiting' })
+        .update({ status: 'cancelled' });
+      if (parked) {
+        await this.finishSuspensions(tx, taskId, 'cancelled');
+        await tx('task_events').insert({
+          task_id: taskId,
+          event_type: 'completion',
+          body: serializedBody,
+        });
+      }
 
       const [event] = await tx<RawDbTaskEventRow>('task_events')
         .insert({
@@ -768,6 +803,7 @@ export class DatabaseTaskStore implements TaskStore {
         .where('id', taskId)
         .whereIn('status', ['cancelled', 'completed', 'failed', 'skipped'])
         .update({
+          attempt: tx.raw('?? + 1', ['attempt']),
           ...(secrets && { secrets: JSON.stringify(secrets) }),
           status: 'open',
           last_heartbeat_at: this.db.fn.now(),
