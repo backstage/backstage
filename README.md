@@ -52,6 +52,35 @@ The documentation of Backstage includes:
 - [Designing for Backstage](https://backstage.io/docs/dls/design)
 - [Storybook - UI components](https://backstage.io/storybook)
 
+## Formal verification
+
+Selected TypeScript code is verified with
+[LemmaScript](https://github.com/midspiral/LemmaScript), which generates Lean 4
+proof obligations from annotated source. The `LemmaScript-files.txt` manifest
+lists the verified entry points, and the shared Lake and CI configuration picks
+up new entries automatically.
+
+Proofs live next to their source files. The generated `.types.lean` and
+`.def.lean` files are committed, while `.proof.lean` files contain the proofs.
+
+To regenerate and check all proofs locally:
+
+1. Install [elan](https://github.com/leanprover/elan) and make sure `lake` is on
+   your `PATH`.
+2. Clone [LemmaScript](https://github.com/midspiral/LemmaScript) and
+   [Velvet](https://github.com/namin/velvet/tree/lemma2) at the pinned revisions
+   into sibling directories of the Backstage repository:
+
+   ```sh
+   git clone --branch v0.6.24 \
+     https://github.com/midspiral/LemmaScript.git ../LemmaScript
+   git clone --branch lemma2 \
+     https://github.com/namin/velvet.git ../velvet
+   git -C ../velvet checkout 449872393731a9877eafbcfaa92bf5d4dd9f3371
+   ```
+
+3. Run `yarn verify:lemmascript` from the repository root.
+
 ## Community
 
 To engage with our community, you can use the following resources:
