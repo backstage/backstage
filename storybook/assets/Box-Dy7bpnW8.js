@@ -1,0 +1,1 @@
+import{_ as o,f as r,ar as n}from"./iframe-DFggDLQ0.js";import{s as i,a as d,c as p,b as l,d as f,f as m,g as u,p as c,e as x,h as y,i as g,t as h}from"./styled-DnyVBEdI.js";var v=function(a){var s=i(a);return function(e,t){return s(e,o({defaultTheme:r},t))}},b=d(p(l,f,m,u,c,x,y,g,n,h)),T=v("div")(b,{name:"MuiBox"});export{T as B,b as a,v as s};
