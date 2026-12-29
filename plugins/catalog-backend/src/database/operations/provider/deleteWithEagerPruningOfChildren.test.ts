@@ -129,6 +129,30 @@ describe.each(databases.eachSupportedId())(
     });
 
     if (databaseId.startsWith('MYSQL_')) {
+      it('prunes a cycle when the removal reference differs only in case', async () => {
+        const knex = await createDatabase();
+        const root = 'component:default/root';
+        const child = 'component:default/child';
+        await insertEntity(knex, root, child);
+        await insertReference(
+          knex,
+          { source_key: 'Owner', target_entity_ref: root },
+          { source_entity_ref: root, target_entity_ref: child },
+          { source_entity_ref: child, target_entity_ref: root },
+        );
+
+        await deleteWithEagerPruningOfChildren({
+          knex,
+          sourceKey: 'Owner',
+          entityRefs: ['Component:default/root'],
+        });
+        await expect(remainingEntities(knex)).resolves.toEqual([]);
+        await expect(entitiesMarkedForStitching(knex)).resolves.toEqual([
+          child,
+          root,
+        ]);
+      });
+
       it('does not remove a provider differing only in case', async () => {
         const knex = await createDatabase();
         await insertEntity(knex, 'root');

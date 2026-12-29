@@ -71,7 +71,7 @@ export async function deleteWithEagerPruningOfChildren(options: {
     const confirmed = await confirmOwnership(
       knex,
       locked,
-      new Set(refs),
+      new Set(refs.map(ref => ref.toLowerCase())),
       sourceKey,
     );
     for (const refsToDelete of lodash.chunk(confirmed, 1000)) {
@@ -147,7 +147,10 @@ async function confirmOwnership(
           seen.add(parent);
           parents.push(parent);
         }
-      } else if (edge.source_key === sourceKey && roots.has(target)) {
+      } else if (
+        edge.source_key === sourceKey &&
+        roots.has(target.toLowerCase())
+      ) {
         removed.add(target);
       } else {
         retained.add(target);
