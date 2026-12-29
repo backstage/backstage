@@ -2378,6 +2378,7 @@ export interface TranslationRefOptions<
 export interface TranslationRefTuple<TOptions = unknown> {
   readonly ref: TranslationRef;
   readonly key: string;
+  readonly defaultMessage?: string;
   readonly T: TOptions;
 }
 
@@ -2472,6 +2473,16 @@ export const useTranslationRef: <TMessages extends { [key in string]: string }>(
 ) => {
   t: TranslationFunction<TMessages>;
 };
+
+// @public
+export function useTranslationRefTuple(
+  tuple: TranslationRefTuple<undefined>,
+): string;
+
+// @public
+export function useTranslationRefTuples(
+  tuples: readonly (TranslationRefTuple<undefined> | undefined)[],
+): readonly (string | undefined)[] | undefined;
 
 // @public
 export const vmwareCloudAuthApiRef: ApiRef<

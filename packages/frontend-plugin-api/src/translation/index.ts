@@ -31,3 +31,7 @@ export {
   createTranslationRef,
 } from './TranslationRef';
 export { useTranslationRef } from './useTranslationRef';
+export {
+  useTranslationRefTuple,
+  useTranslationRefTuples,
+} from './useTranslationRefTuple';

@@ -69,6 +69,9 @@ describe('PageBlueprint', () => {
       config: { title: 'Configured' },
     });
     expect(configured.get(coreExtensionData.title)).toBe('Configured');
+    expect(
+      configured.get(coreExtensionData.titleTranslation)?.defaultMessage,
+    ).toBe('Configured');
     expect(api.getTranslation).toHaveBeenCalledTimes(1);
     expect(() =>
       createExtensionTester(extension).get(coreExtensionData.title),
