@@ -156,9 +156,9 @@ rendered instead, but it will now throw an error.
 When migrating over to React Router v6 stable, you might also see browser console warnings for the `Navigate` component. This will need to be wrapped up in a `Route` component with the `Navigate` component in the `element` prop.
 
 ```tsx
-{/* prettier-ignore */ /* highlight-remove-next-line */}
+// highlight-remove-next-line
 <Navigate key="/" to="catalog" />;
-{/* prettier-ignore */ /* highlight-add-next-line */}
+// highlight-add-next-line
 <Route path="/" element={<Navigate to="catalog" />} />;
 ```
 

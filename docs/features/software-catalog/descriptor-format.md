@@ -670,10 +670,10 @@ This field is optional.
 
 The following describes the following entity kind:
 
-| Field        | Value                  |
-| ------------ | ---------------------- |
-| `apiVersion` | `backstage.io/v1beta2` |
-| `kind`       | `Template`             |
+| Field        | Value                             |
+| ------------ | --------------------------------- |
+| `apiVersion` | `scaffolder.backstage.io/v1beta3` |
+| `kind`       | `Template`                        |
 
 A template definition describes both the parameters that are rendered in the
 frontend part of the scaffolding wizard, and the steps that are executed when
@@ -682,13 +682,13 @@ scaffolding that component.
 Descriptor files for this kind may look as follows.
 
 ```yaml
-apiVersion: backstage.io/v1beta2
+apiVersion: scaffolder.backstage.io/v1beta3
 kind: Template
 # some metadata about the template itself
 metadata:
-  name: v1beta2-demo
+  name: v1beta3-demo
   title: Test Action template
-  description: scaffolder v1beta2 template demo
+  description: scaffolder v1beta3 template demo
   annotations:
     backstage.io/time-saved: PT4H
 spec:
@@ -728,7 +728,7 @@ spec:
       input:
         url: ./template
         values:
-          name: '{{ parameters.name }}'
+          name: ${{ parameters.name }}
 
     - id: fetch-docs
       name: Fetch Docs
@@ -741,14 +741,14 @@ spec:
       name: Publish
       action: publish:github
       input:
-        description: 'This is {{ parameters.name }}'
-        repoUrl: '{{ parameters.repoUrl }}'
+        description: This is ${{ parameters.name }}
+        repoUrl: ${{ parameters.repoUrl }}
 
     - id: register
       name: Register
       action: catalog:register
       input:
-        repoContentsUrl: {{ steps['publish'].output.repoContentsUrl }}
+        repoContentsUrl: ${{ steps['publish'].output.repoContentsUrl }}
         catalogInfoPath: '/catalog-info.yaml'
 ```
 
@@ -757,7 +757,7 @@ shape, this kind has the following structure.
 
 ### `apiVersion` and `kind` [required]
 
-Exactly equal to `backstage.io/v1beta2` and `Template`, respectively.
+Exactly equal to `scaffolder.backstage.io/v1beta3` and `Template`, respectively.
 
 ### `metadata.tags` [optional]
 
