@@ -28,9 +28,6 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: top-level install
-        run: yarn install --immutable
-
       - name: yarn install
         run: yarn install --immutable
         working-directory: microsite

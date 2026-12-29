@@ -237,14 +237,9 @@ workflows:
     '.github/workflows/verify_microsite-noop.yml':
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_microsite.yml':
-        - 'actions/cache@v6'
         - 'actions/checkout@v7'
-        - 'actions/download-artifact@v8'
-        - 'actions/github-script@v9'
         - 'actions/setup-node@v7'
         - 'actions/setup-python@v7'
-        - 'actions/upload-artifact@v7'
-        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_microsite_accessibility-noop.yml':
         - 'step-security/harden-runner@v2'
