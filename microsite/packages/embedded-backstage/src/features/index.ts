@@ -15,45 +15,44 @@
  */
 
 import type { FrontendFeature } from '@backstage/frontend-plugin-api';
+import type { FeatureHandle } from '../handles';
 
 /**
- * The features that an embedded app can be made of, by name. Every feature is a chunk of its
+ * The features that an embedded app can be made of, by handle (see `../handles.ts`). Every feature is a chunk of its
  * own that is only loaded when an embed asks for it, and then shared by all embeds.
  */
 const loaders = {
-  /** The catalog plugin, with its index and entity pages. */
   catalog: () => import('./catalog'),
-  /** A catalog API with a few example entities, for the catalog plugin. */
   'demo-catalog': () => import('./demo-catalog'),
 };
 
-export type FeatureName = keyof typeof loaders;
+export type FeatureId = keyof typeof loaders;
 
 const loaded = new Map<string, Promise<FrontendFeature[]>>();
 
 /**
  * Loads a feature, once: embeds that ask for it at the same time share the same request.
  */
-function loadFeature(name: string): Promise<FrontendFeature[]> {
-  const existing = loaded.get(name);
+function loadFeature({ id }: FeatureHandle): Promise<FrontendFeature[]> {
+  const existing = loaded.get(id);
   if (existing) {
     return existing;
   }
-  const loader = loaders[name as FeatureName];
+  const loader = loaders[id as FeatureId];
   if (!loader) {
     throw new Error(
-      `Unknown feature '${name}' for an embedded Backstage app, use one of: ${Object.keys(
+      `Unknown feature '${id}' for an embedded Backstage app, use one of: ${Object.keys(
         loaders,
       ).join(', ')}`,
     );
   }
   const promise = loader().then(module => module.default);
-  loaded.set(name, promise);
+  loaded.set(id, promise);
   return promise;
 }
 
 export async function loadFeatures(
-  names: string[],
+  handles: FeatureHandle[],
 ): Promise<FrontendFeature[]> {
-  return (await Promise.all(names.map(loadFeature))).flat();
+  return (await Promise.all(handles.map(loadFeature))).flat();
 }

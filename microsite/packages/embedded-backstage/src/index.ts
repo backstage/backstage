@@ -17,13 +17,14 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import EmbeddedBackstageApp from './embedded/EmbeddedBackstageApp';
-import { loadFeatures, type FeatureName } from './features';
+import { loadFeatures } from './features';
+import type { FeatureHandle } from './handles';
 
-export type { FeatureName };
+export type { FeatureHandle };
 
 export interface MountOptions {
-  /** The features of the app, by name. They are loaded when needed. */
-  features: FeatureName[];
+  /** The features of the app, by handle. They are loaded when needed. */
+  features: FeatureHandle[];
   /** The page the app opens on, inside of the app. */
   initialPath?: string;
   /** The title of the app, shown in its header. */
@@ -38,9 +39,9 @@ export interface MountOptions {
  */
 export async function mount(
   element: HTMLElement,
-  { features: names, initialPath, title = 'Backstage' }: MountOptions,
+  { features: handles, initialPath, title = 'Backstage' }: MountOptions,
 ): Promise<() => void> {
-  const features = await loadFeatures(names);
+  const features = await loadFeatures(handles);
   const root = createRoot(element);
   root.render(
     createElement(EmbeddedBackstageApp, { title, features, initialPath }),

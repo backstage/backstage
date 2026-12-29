@@ -1,12 +1,13 @@
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import React, { useEffect, useRef, useState } from 'react';
+import type { FeatureHandle } from '@backstage-microsite/embedded-backstage/features';
 import styles from './styles.module.scss';
 
 type EmbeddedBackstageModule = {
   mount: (
     element: HTMLElement,
-    options: { features: string[]; initialPath?: string; title?: string },
+    options: { features: FeatureHandle[]; initialPath?: string; title?: string },
   ) => Promise<() => void>;
 };
 
@@ -30,7 +31,7 @@ function EmbeddedApp({
   initialPath,
   bundleUrl,
 }: {
-  features: string[];
+  features: FeatureHandle[];
   initialPath?: string;
   bundleUrl: string;
 }) {
@@ -38,7 +39,7 @@ function EmbeddedApp({
   const [error, setError] = useState<string>();
   const [loaded, setLoaded] = useState(false);
   // Props that are arrays change on every render of the page, compare their content.
-  const featuresKey = features.join(',');
+  const featuresKey = features.map(feature => feature.id).join(',');
 
   useEffect(() => {
     let unmount: (() => void) | undefined;
@@ -86,9 +87,10 @@ export default function EmbeddedBackstageApp({
 }: {
   /**
    * The parts that the app is made of, loaded when needed, for example
-   * `['catalog', 'demo-catalog']`. See `microsite/packages/embedded-backstage`.
+   * `[catalog, demoCatalog]`, imported from
+   * `@backstage-microsite/embedded-backstage/features`. See `microsite/packages/embedded-backstage`.
    */
-  features: string[];
+  features: FeatureHandle[];
   /** The page of the app to open, for example `/catalog/default/component/shop-api`. */
   initialPath?: string;
 }) {

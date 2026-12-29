@@ -33,6 +33,7 @@
     "node-polyfill-webpack-plugin": "^4.1.0"
   },
   "dependencies": {
+    "@backstage-microsite/embedded-backstage": "workspace:^",
     "@docusaurus/core": "^3.10.0",
     "@docusaurus/faster": "^3.10.0",
     "@docusaurus/plugin-client-redirects": "^3.10.0",

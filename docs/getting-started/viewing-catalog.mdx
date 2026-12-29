@@ -8,6 +8,7 @@ description: Viewing the Catalog
 Audience: All
 
 import EmbeddedBackstageApp from '@site/src/components/EmbeddedBackstageApp';
+import { catalog, demoCatalog } from '@backstage-microsite/embedded-backstage/features';
 
 ## Overview
 
@@ -37,7 +38,7 @@ You can change the initial setting for the [Owner](../features/software-catalog/
 
 The catalog below is a live demo with a few example entities. Try browsing and filtering it.
 
-<EmbeddedBackstageApp features={['catalog', 'demo-catalog']} initialPath="/catalog" />
+<EmbeddedBackstageApp features={[catalog, demoCatalog]} initialPath="/catalog" />
 
 ## Informational columns for each entity
 
@@ -90,5 +91,5 @@ Selecting a System, such as `examples`, displays `About`, `Relations`, and `Link
 
 Try it with the `examples` system below. Select the links to explore its components, and use the back button to return.
 
-<EmbeddedBackstageApp features={['catalog', 'demo-catalog']} initialPath="/catalog/default/system/examples" />
+<EmbeddedBackstageApp features={[catalog, demoCatalog]} initialPath="/catalog/default/system/examples" />
 

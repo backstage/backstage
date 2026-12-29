@@ -1961,7 +1961,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage-microsite/embedded-backstage@workspace:packages/embedded-backstage":
+"@backstage-microsite/embedded-backstage@workspace:^, @backstage-microsite/embedded-backstage@workspace:packages/embedded-backstage":
   version: 0.0.0-use.local
   resolution: "@backstage-microsite/embedded-backstage@workspace:packages/embedded-backstage"
   dependencies:
@@ -1970,6 +1970,7 @@ __metadata:
     "@backstage/config": "npm:^1.3.11"
     "@backstage/frontend-defaults": "npm:^0.5.8"
     "@backstage/frontend-plugin-api": "npm:^1.0.0"
+    "@backstage/frontend-test-utils": "npm:^1.0.1"
     "@backstage/plugin-app-react": "npm:^0.3.0"
     "@backstage/plugin-catalog": "npm:^2.1.0"
     "@backstage/plugin-catalog-react": "npm:^4.0.0"
@@ -2294,6 +2295,45 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10/f47342afd2b9f6f99959148bb9e97c25ea3557b4d640642a8bd2b0ab4e3a1e63c51f5ad9248a9962cd47c8b1d040ec10e3383b9a274695d77354adc10f41b8e5
+  languageName: node
+  linkType: hard
+
+"@backstage/frontend-test-utils@npm:^1.0.1":
+  version: 1.0.1
+  resolution: "@backstage/frontend-test-utils@npm:1.0.1"
+  dependencies:
+    "@backstage/config": "npm:^1.3.12"
+    "@backstage/core-app-api": "npm:^1.20.9"
+    "@backstage/core-plugin-api": "npm:^1.13.1"
+    "@backstage/errors": "npm:^1.4.1"
+    "@backstage/filter-predicates": "npm:^0.2.2"
+    "@backstage/frontend-app-api": "npm:^1.0.2"
+    "@backstage/frontend-plugin-api": "npm:^1.1.0"
+    "@backstage/plugin-app": "npm:^0.6.2"
+    "@backstage/plugin-app-react": "npm:^0.3.1"
+    "@backstage/plugin-permission-common": "npm:^0.9.14"
+    "@backstage/plugin-permission-react": "npm:^0.5.8"
+    "@backstage/test-utils": "npm:^1.8.1"
+    "@backstage/types": "npm:^1.2.3"
+    "@backstage/version-bridge": "npm:^1.1.0"
+    i18next: "npm:^26.0.0"
+    prop-types: "npm:^15.7.2"
+    zen-observable: "npm:^0.10.0"
+    zod: "npm:^3.25.76 || ^4.0.0"
+  peerDependencies:
+    "@testing-library/dom": ^10.0.0
+    "@testing-library/react": ^16.0.0
+    "@types/jest": "*"
+    "@types/react": ^18.0.0
+    react: ^18.0.0
+    react-dom: ^18.0.0
+    react-router-dom: ^6.30.2
+  peerDependenciesMeta:
+    "@types/jest":
+      optional: true
+    "@types/react":
+      optional: true
+  checksum: 10/ec655e9fcdb9c002d86fc747c9b9decab0f3814b7eb5df4ad43e2b00de0245f8eb839ab8303ff36d94945aedee419d6fba75ad151e8635f986196ade08ac33c8
   languageName: node
   linkType: hard
 
@@ -2638,6 +2678,39 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10/f8c523510a271d035c4745493de1718cc27b836cc05cc7f53b7c56f12b976d0fc7fd50313dfd48670658e94eba18897195358bdbf169953387873839db80dc8b
+  languageName: node
+  linkType: hard
+
+"@backstage/test-utils@npm:^1.8.1":
+  version: 1.8.1
+  resolution: "@backstage/test-utils@npm:1.8.1"
+  dependencies:
+    "@backstage/config": "npm:^1.3.12"
+    "@backstage/core-app-api": "npm:^1.20.9"
+    "@backstage/core-plugin-api": "npm:^1.13.1"
+    "@backstage/plugin-permission-common": "npm:^0.9.14"
+    "@backstage/plugin-permission-react": "npm:^0.5.8"
+    "@backstage/theme": "npm:^0.7.5"
+    "@backstage/types": "npm:^1.2.3"
+    "@material-ui/core": "npm:^4.12.2"
+    "@material-ui/icons": "npm:^4.9.1"
+    cross-fetch: "npm:^4.0.0"
+    i18next: "npm:^26.0.0"
+    zen-observable: "npm:^0.10.0"
+  peerDependencies:
+    "@testing-library/dom": ^10.0.0
+    "@testing-library/react": ^16.0.0
+    "@types/jest": "*"
+    "@types/react": ^18.0.0
+    react: ^18.0.0
+    react-dom: ^18.0.0
+    react-router-dom: ^6.30.2
+  peerDependenciesMeta:
+    "@types/jest":
+      optional: true
+    "@types/react":
+      optional: true
+  checksum: 10/0abb9f3bef13b9c8cdf56993c24704af89083d59a17bf803d8cfb386faf549706b4bf45db8398aae769943a6f42ff3e64d4fea358d7653b19ea8cd9f738f4a45
   languageName: node
   linkType: hard
 
@@ -8585,6 +8658,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "backstage-microsite@workspace:."
   dependencies:
+    "@backstage-microsite/embedded-backstage": "workspace:^"
     "@docusaurus/core": "npm:^3.10.0"
     "@docusaurus/faster": "npm:^3.10.0"
     "@docusaurus/module-type-aliases": "npm:^3.10.0"

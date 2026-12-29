@@ -14,10 +14,22 @@
  * limitations under the License.
  */
 
-import { inMemoryCatalogModule } from '../catalog/inMemoryCatalogModule';
+import { ApiBlueprint, createFrontendModule } from '@backstage/frontend-plugin-api';
+import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
+import { entities } from '../catalog/entities';
 
 /**
- * Demo data for the catalog plugin: replaces its catalog API with one that answers from a
- * short list of example entities in the browser.
+ * Replaces the catalog API of the catalog plugin with the mock catalog API of Backstage, which
+ * answers from a short list of example entities in the browser.
  */
-export default [inMemoryCatalogModule];
+export default [
+  createFrontendModule({
+    pluginId: 'catalog',
+    extensions: [
+      ApiBlueprint.make({
+        params: defineParams =>
+          defineParams(catalogApiMock.factory({ entities })),
+      }),
+    ],
+  }),
+];

@@ -14,8 +14,9 @@ The microsite `start` and `build` scripts run this first. In a page, use the
 
 ```mdx
 import EmbeddedBackstageApp from '@site/src/components/EmbeddedBackstageApp';
+import { catalog, demoCatalog } from '@backstage-microsite/embedded-backstage/features';
 
-<EmbeddedBackstageApp features={["catalog", "demo-catalog"]} />
+<EmbeddedBackstageApp features={[catalog, demoCatalog]} />
 ```
 
 ## Attribution
