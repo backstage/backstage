@@ -2475,11 +2475,6 @@ export const useTranslationRef: <TMessages extends { [key in string]: string }>(
 };
 
 // @public
-export function useTranslationRefTuple(
-  tuple: TranslationRefTuple<undefined>,
-): string;
-
-// @public
 export function useTranslationRefTuples(
   tuples: readonly (TranslationRefTuple<undefined> | undefined)[],
 ): readonly (string | undefined)[] | undefined;

@@ -398,35 +398,10 @@ of the referenced messages require values.
 
 ### Resolving translation tuples
 
-Use `useTranslationRefTuple` to render a message selected by another extension,
-such as a title from `coreExtensionData.titleTranslation`. The hook suspends
-until the initial translation is ready. Both tuple hooks accept only messages
+Use `useTranslationRefTuples` to resolve a group of messages, such as titles
+from `coreExtensionData.titleTranslation`. The hook accepts only messages
 that need no formatting values.
 
-```tsx
-import {
-  type TranslationRefTuple,
-  useTranslationRefTuple,
-} from '@backstage/frontend-plugin-api';
-
-function TranslatedTitle({ title }: { title: TranslationRefTuple<undefined> }) {
-  const text = useTranslationRefTuple(title);
-  return <>{text}</>;
-}
-```
-
-To override a message for one use, set `defaultMessage` on the tuple.
-The override applies only when English (`en`) is selected. Other languages
-still fall back to the original message.
-
-```ts
-const label = {
-  ...myPluginTranslationRef('indexPage.title'),
-  defaultMessage: 'My services',
-};
-```
-
-For a list of labels, call `useTranslationRefTuples` once with the whole list.
 It returns `undefined` during initial loading and preserves the positions of
 missing tuples so you can use static labels for those items. During language
 changes, the previous labels stay visible until the group is ready.
@@ -442,6 +417,17 @@ if (!labels) {
 return items.map((item, index) => (
   <li key={item.id}>{labels[index] ?? item.title}</li>
 ));
+```
+
+To override a message for one use, set `defaultMessage` on the tuple.
+The override applies only when English (`en`) is selected. Other languages
+still fall back to the original message.
+
+```ts
+const label = {
+  ...myPluginTranslationRef('indexPage.title'),
+  defaultMessage: 'My services',
+};
 ```
 
 ### Using the CLI for full translation workflows

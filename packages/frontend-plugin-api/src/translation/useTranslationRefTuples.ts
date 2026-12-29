@@ -20,31 +20,6 @@ import { TranslationRefTuple } from './TranslationRef';
 import { createTranslatedMessagesSource } from './createTranslatedMessagesSource';
 
 /**
- * Resolves a message that needs no formatting values. Suspends until the
- * initial translation is ready and retains the previous message while
- * switching languages.
- *
- * @public
- */
-export function useTranslationRefTuple(
-  tuple: TranslationRefTuple<undefined>,
-): string {
-  const { source, values } = useTranslationSource([tuple]);
-  if (!values) {
-    // Suspended renders don't commit, so subscribe until React can retry.
-    throw new Promise<void>(resolve => {
-      const unsubscribe = source.subscribe(() => {
-        if (source.getSnapshot()) {
-          unsubscribe();
-          resolve();
-        }
-      });
-    });
-  }
-  return values[0]!;
-}
-
-/**
  * Resolves messages that need no formatting values as a group. Returns
  * undefined until the initial group is ready, then retains the previous
  * messages while switching languages. Undefined entries keep their positions.
@@ -54,17 +29,11 @@ export function useTranslationRefTuple(
 export function useTranslationRefTuples(
   tuples: readonly (TranslationRefTuple<undefined> | undefined)[],
 ): readonly (string | undefined)[] | undefined {
-  return useTranslationSource(tuples).values;
-}
-
-function useTranslationSource(
-  selections: readonly (TranslationRefTuple<undefined> | undefined)[],
-) {
   const options = {
     translationApi: useApi(coreApis.translation),
     languageApi: useApi(coreApis.appLanguage),
     errorApi: useApi(coreApis.error),
-    selections,
+    selections: tuples,
   };
   const [previousSource, setSource] = useState(() =>
     createTranslatedMessagesSource(options),
@@ -78,6 +47,5 @@ function useTranslationSource(
   if (source !== previousSource) {
     setSource(source);
   }
-  const values = useSyncExternalStore(source.subscribe, source.getSnapshot);
-  return { source, values };
+  return useSyncExternalStore(source.subscribe, source.getSnapshot);
 }

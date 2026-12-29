@@ -14,22 +14,13 @@
  * limitations under the License.
  */
 
-import { Suspense, type ReactNode } from 'react';
+import { ReactNode } from 'react';
 import { TestApiProvider } from '@backstage/test-utils';
-import {
-  act,
-  render,
-  screen,
-  renderHook,
-  waitFor,
-} from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { mockApis } from '@backstage/frontend-test-utils';
 import { createTranslatedMessagesSource } from './createTranslatedMessagesSource';
 import { createTranslationRef, createTranslationResource } from './index';
-import {
-  useTranslationRefTuple,
-  useTranslationRefTuples,
-} from './useTranslationRefTuple';
+import { useTranslationRefTuples } from './useTranslationRefTuples';
 import {
   coreApis,
   type AppLanguageApi,
@@ -59,55 +50,6 @@ function makeWrapper(
   );
 }
 
-it('suspends for the initial message and applies overrides only in English', async () => {
-  const ref = createTranslationRef({
-    id: 'singular',
-    messages: { greeting: 'Hello', other: 'Other' },
-  });
-  const languageApi = AppLanguageSelector.create({
-    availableLanguages: ['en', 'sv', 'de'],
-    defaultLanguage: 'sv',
-  });
-  let resolve!: (value: {
-    default: { greeting: string; other: string };
-  }) => void;
-  const pending = new Promise<{ default: { greeting: string; other: string } }>(
-    r => {
-      resolve = r;
-    },
-  );
-  const api = I18nextTranslationApi.create({
-    languageApi,
-    resources: [
-      createTranslationResource({ ref, translations: { sv: () => pending } }),
-    ],
-  });
-  function Greeting() {
-    const message = useTranslationRefTuple({
-      ...ref('greeting'),
-      defaultMessage: 'Welcome',
-    });
-    return <span>{message}</span>;
-  }
-  render(
-    <Suspense fallback="Loading">
-      <Greeting />
-    </Suspense>,
-    {
-      wrapper: makeWrapper(api, languageApi, mockApis.error.mock()),
-    },
-  );
-  expect(screen.getByText('Loading')).toBeInTheDocument();
-  await act(async () =>
-    resolve({ default: { greeting: 'Hej', other: 'Annat' } }),
-  );
-  expect(await screen.findByText('Hej')).toBeInTheDocument();
-  await act(async () => languageApi.setLanguage('en'));
-  expect(await screen.findByText('Welcome')).toBeInTheDocument();
-  await act(async () => languageApi.setLanguage('de'));
-  expect(await screen.findByText('Hello')).toBeInTheDocument();
-});
-
 it('publishes complete title groups, batches notifications, and preserves titles while loading', async () => {
   const ref = createTranslationRef({
     id: 'titles',
@@ -124,7 +66,7 @@ it('publishes complete title groups, batches notifications, and preserves titles
     secondaryRef('title'),
   ];
   const languageApi = AppLanguageSelector.create({
-    availableLanguages: ['en', 'sv'],
+    availableLanguages: ['en', 'sv', 'de'],
   });
   let resolve!: (value: { default: { main: string; other: string } }) => void;
   const pending = new Promise<{ default: { main: string; other: string } }>(
@@ -204,6 +146,8 @@ it('publishes complete title groups, batches notifications, and preserves titles
   expect(result.current).toEqual(['', 'Legacy', 'Main']);
   await act(async () => languageApi.setLanguage('sv'));
   expect(result.current).toEqual(['', '', '']);
+  await act(async () => languageApi.setLanguage('de'));
+  expect(result.current).toEqual(['Main', 'Main', 'Main']);
   rerender({ titles: [] });
   expect(result.current).toEqual([]);
   unmount();
