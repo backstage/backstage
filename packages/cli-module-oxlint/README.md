@@ -44,6 +44,10 @@ module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
 });
 ```
 
+The package's `/factory` export resolves to the compiled CommonJS JavaScript
+file `dist/factory.cjs.js` in an installed package. Use the exported subpath
+shown above to load the factory.
+
 The factory deliberately does not enable a test-framework plugin. Jest,
 or any other runner such as Vitest, is the consumer's choice; add it with an
 override:

@@ -212,6 +212,9 @@ module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
 });
 ```
 
+The `/factory` export loads the compiled CommonJS JavaScript factory
+(`dist/factory.cjs.js`) from the installed package.
+
 The `/factory` entry point reads `backstage.role` from the package
 manifest and returns native Oxlint configuration. It exports the same callable as
 `createPackageConfig`, plus named `createConfig` and `createConfigForRole`

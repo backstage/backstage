@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-/// <reference types="node" />
+// @ts-check
 
 // The base rule set mirrors `@backstage/cli/config/eslint-factory.js`, the
 // ESLint factory this module replaces: its extensions
@@ -30,56 +30,17 @@
 
 const { builtinModules } = require('node:module');
 
-/**
- * Shared vocabulary for the rule tables and the factory.
- * @public
- */
-export type OxlintSeverity = 'error' | 'warn' | 'off';
-/**
- * JSON-shaped values that Oxlint rule options are made of.
- * @public
- */
-export type OxlintRuleValue =
-  | string
-  | number
-  | boolean
-  | null
-  | OxlintRuleValue[]
-  | { [key: string]: OxlintRuleValue };
-/**
- * The setting for one rule: a severity, or a severity with options.
- * @public
- */
-export type OxlintRuleSetting =
-  | OxlintSeverity
-  | [OxlintSeverity, ...OxlintRuleValue[]];
-/**
- * A JavaScript plugin loaded by Oxlint from a resolvable module path.
- * @public
- */
-export interface OxlintPluginReference {
-  name: string;
-  specifier: string;
-}
-/**
- * A configuration override scoped to a set of files.
- * @public
- */
-export interface OxlintOverride {
-  files?: string[];
-  plugins?: (string | OxlintPluginReference)[];
-  rules?: Record<string, OxlintRuleSetting>;
-  [key: string]: unknown;
-}
+/** @typedef {import('./oxlint-types').OxlintOverride} OxlintOverride */
+/** @typedef {import('./oxlint-types').OxlintRuleSetting} OxlintRuleSetting */
 
-const FRONTEND_ROLES = new Set<string>([
+const FRONTEND_ROLES = new Set([
   'web-library',
   'frontend',
   'frontend-plugin',
   'frontend-plugin-module',
   'frontend-dynamic-container',
 ]);
-const BACKEND_ROLES = new Set<string>([
+const BACKEND_ROLES = new Set([
   'cli',
   'cli-module',
   'node-library',
@@ -96,8 +57,9 @@ const BACKEND_ROLES = new Set<string>([
  * `no-negated-in-lhs` is the deprecated spelling of `no-unsafe-negation`.
  * Rules with no Oxlint counterpart are omitted and listed in the package
  * README under "differences from the ESLint factory".
+ * @type {Record<string, OxlintRuleSetting>}
  */
-const BASE_RULES: Record<string, OxlintRuleSetting> = {
+const BASE_RULES = {
   'block-scoped-var': 'error',
   'default-case': 'error',
   eqeqeq: 'error',
@@ -170,8 +132,9 @@ const BASE_RULES: Record<string, OxlintRuleSetting> = {
  * and the ESLint factory's top-level rules. Oxlint does not ship separate
  * variants of these classic rules for TypeScript input, so the ESLint plugin
  * variants map onto the native ones.
+ * @type {Record<string, OxlintRuleSetting>}
  */
-const TYPESCRIPT_RULES: Record<string, OxlintRuleSetting> = {
+const TYPESCRIPT_RULES = {
   'no-array-constructor': 'error',
   'no-redeclare': 'error',
   'no-shadow': 'error',
@@ -188,8 +151,9 @@ const TYPESCRIPT_RULES: Record<string, OxlintRuleSetting> = {
  * TypeScript files in the ESLint factory. Here it is therefore applied
  * through an override that only matches plain JavaScript, with the same
  * options as the ESLint factory.
+ * @type {OxlintOverride}
  */
-const JS_UNUSED_VARS_OVERRIDE: OxlintOverride = {
+const JS_UNUSED_VARS_OVERRIDE = {
   files: ['**/*.js', '**/*.cjs', '**/*.mjs'],
   rules: {
     'no-unused-vars': [
@@ -209,8 +173,9 @@ const JS_UNUSED_VARS_OVERRIDE: OxlintOverride = {
  * Oxlint counterparts. `react/jsx-uses-react` and `react/jsx-uses-vars` are
  * no-ops under the Oxlint parser; `react/sort-comp` and
  * `react/jsx-wrap-multilines` have no counterpart (see the README).
+ * @type {Record<string, OxlintRuleSetting>}
  */
-const FRONTEND_RULES: Record<string, OxlintRuleSetting> = {
+const FRONTEND_RULES = {
   'react/exhaustive-deps': 'error',
   'react/jsx-boolean-value': 'error',
   'react/jsx-curly-brace-presence': 'error',
@@ -224,8 +189,9 @@ const FRONTEND_RULES: Record<string, OxlintRuleSetting> = {
 /**
  * The `jsx-a11y/recommended` preset of `eslint-plugin-jsx-a11y`, as subset
  * implemented by Oxlint's `jsx-a11y` plugin.
+ * @type {Record<string, OxlintRuleSetting>}
  */
-const A11Y_RULES: Record<string, OxlintRuleSetting> = {
+const A11Y_RULES = {
   'jsx-a11y/alt-text': 'error',
   'jsx-a11y/anchor-has-content': 'error',
   'jsx-a11y/anchor-is-valid': 'error',
@@ -263,8 +229,9 @@ const A11Y_RULES: Record<string, OxlintRuleSetting> = {
  * Backend role rules from the ESLint factory: console programs may log, and
  * new-cap does not assume capitalized calls are constructors because the
  * backend ecosystem constructs things like `express.Router()`.
+ * @type {Record<string, OxlintRuleSetting>}
  */
-const BACKEND_ROLE_RULES: Record<string, OxlintRuleSetting> = {
+const BACKEND_ROLE_RULES = {
   'new-cap': ['error', { capIsNew: false }],
   'no-console': 'off',
 };
@@ -272,8 +239,9 @@ const BACKEND_ROLE_RULES: Record<string, OxlintRuleSetting> = {
 /**
  * The `@backstage/recommended` shareable config of the ESLint plugin,
  * applied to every role.
+ * @type {Record<string, OxlintRuleSetting>}
  */
-const BACKSTAGE_RECOMMENDED_RULES: Record<string, OxlintRuleSetting> = {
+const BACKSTAGE_RECOMMENDED_RULES = {
   'backstage/no-deprecated-bui-tokens': 'warn',
   'backstage/no-forbidden-package-imports': 'error',
   'backstage/no-mixed-plugin-imports': ['warn'],
@@ -297,9 +265,10 @@ const RESTRICTED_IMPORT_PATTERNS = [
  * import ban is a `no-restricted-syntax` warning there and the winston
  * default-import ban a `no-restricted-syntax` error; Oxlint has no selector
  * rules, so both are folded into this native rule at its shared severity.
- *
+ * @param {string} role - Backstage package role.
+ * @returns {OxlintRuleSetting} The restricted imports rule for the role.
  */
-function createRestrictedImports(role: string): OxlintRuleSetting {
+function createRestrictedImports(role) {
   if (FRONTEND_ROLES.has(role)) {
     return [
       'error',
@@ -358,9 +327,10 @@ function createRestrictedImports(role: string): OxlintRuleSetting {
 /**
  * Assembles the base rule set for a role. Mirrors how the ESLint factory
  * layers its common, TypeScript, React, accessibility, and backend rules.
- *
+ * @param {string} role - Backstage package role.
+ * @returns {Record<string, OxlintRuleSetting>} The base rules for the role.
  */
-function createRulesForRole(role: string): Record<string, OxlintRuleSetting> {
+function createRulesForRole(role) {
   return {
     ...BASE_RULES,
     ...TYPESCRIPT_RULES,
