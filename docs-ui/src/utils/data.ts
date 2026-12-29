@@ -106,6 +106,12 @@ export const components: Page[] = [
     slug: 'menu',
   },
   {
+    title: 'MetadataTable',
+    slug: 'metadata-table',
+    packageName: '@backstage/ui-devx',
+    status: 'new',
+  },
+  {
     title: 'NumberField',
     slug: 'number-field',
   },
@@ -149,12 +155,6 @@ export const components: Page[] = [
   {
     title: 'Status',
     slug: 'status',
-    packageName: '@backstage/ui-devx',
-    status: 'new',
-  },
-  {
-    title: 'StructuredMetadataTable',
-    slug: 'structured-metadata-table',
     packageName: '@backstage/ui-devx',
     status: 'new',
   },

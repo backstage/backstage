@@ -17,13 +17,13 @@
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import preview from '../../../../../.storybook/preview';
 import { BUIProvider, Link } from '@backstage/ui';
-import { StructuredMetadataTable } from '.';
+import { MetadataTable } from '.';
 
 const meta = preview.meta({
-  title: 'Backstage UI DevX/StructuredMetadataTable',
-  component: StructuredMetadataTable,
+  title: 'Backstage UI DevX/MetadataTable',
+  component: MetadataTable,
   args: {
-    metadata: {
+    data: {
       serviceName: 'Orders',
       owner: <Link href="/catalog/default/group/payments">Payments</Link>,
       environments: [
@@ -44,28 +44,26 @@ const meta = preview.meta({
 export const Default = meta.story({});
 export const Review = meta.story({
   args: {
-    dense: false,
-    metadata: {
+    data: {
       'API name': 'orders',
       'API token': '******',
       Regions: ['us-east', 'eu-west'],
     },
-    options: { titleFormat: key => key },
   },
 });
 export const Kubernetes = meta.story({
   args: {
-    metadata: {
+    data: {
       name: 'orders',
       spec: { replicas: 3, selector: { matchLabels: { app: 'orders' } } },
     },
-    options: { nestedValuesAsYaml: true },
+    nestedFormat: 'yaml',
   },
 });
 
 export const Deployment = meta.story({
   args: {
-    metadata: {
+    data: {
       'API name': 'Orders',
       'Deployment environments': [
         { Name: 'Production', Ready: true },
@@ -79,6 +77,5 @@ export const Deployment = meta.story({
       'Automatic retries enabled': true,
       'Public access': false,
     },
-    options: { titleFormat: key => key },
   },
 });

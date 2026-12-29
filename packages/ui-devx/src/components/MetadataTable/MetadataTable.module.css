@@ -17,102 +17,93 @@
 @layer tokens, base, components, theme, utilities;
 
 @layer components {
-  .bui-StructuredMetadataTable {
+  .bui-MetadataTable {
     display: block;
     container-type: inline-size;
     width: 100%;
     overflow-wrap: anywhere;
-    --metadata-row-padding: var(--bui-space-4);
   }
 
-  .bui-StructuredMetadataTable[data-dense='true'] {
-    --metadata-row-padding: var(--bui-space-1_5);
-  }
-
-  .bui-StructuredMetadataTable > tbody {
+  .bui-MetadataTable > tbody {
     display: grid;
     grid-template-columns: fit-content(min(224px, 38cqi)) minmax(0, 1fr);
     column-gap: var(--bui-space-4);
   }
 
-  .bui-StructuredMetadataTable > tbody > tr {
+  .bui-MetadataTable > tbody > tr {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
     align-items: start;
     row-gap: var(--bui-space-1);
-    padding-block: var(--metadata-row-padding);
+    padding-block: var(--bui-space-1_5);
   }
 
-  .bui-StructuredMetadataTableTitle,
-  .bui-StructuredMetadataTableValue {
+  .bui-MetadataTableTitle,
+  .bui-MetadataTableValue {
     text-align: start;
     padding: 0;
     line-height: 1.4;
   }
 
-  .bui-StructuredMetadataTableTitle {
+  .bui-MetadataTableTitle {
     min-width: 112px;
   }
 
-  .bui-StructuredMetadataTableValue {
+  .bui-MetadataTableValue {
     container-type: inline-size;
   }
 
-  .bui-StructuredMetadataTableValue:only-child {
+  .bui-MetadataTableValue:only-child {
     grid-column: 1 / -1;
   }
 
   @container (max-width: 515px) {
-    .bui-StructuredMetadataTable > tbody {
+    .bui-MetadataTable > tbody {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .bui-StructuredMetadataTableTitle {
+    .bui-MetadataTableTitle {
       min-width: 0;
     }
   }
 
-  .bui-StructuredMetadataTableList,
-  .bui-StructuredMetadataTableRecord,
-  .bui-StructuredMetadataTableChips {
+  .bui-MetadataTableList,
+  .bui-MetadataTableRecord,
+  .bui-MetadataTableChips {
     list-style: none;
     padding: 0;
     margin: 0;
   }
 
-  .bui-StructuredMetadataTableList {
+  .bui-MetadataTableList {
     display: grid;
     gap: var(--bui-space-2);
   }
 
-  .bui-StructuredMetadataTableField {
+  .bui-MetadataTableField {
     display: flex;
     flex-wrap: wrap;
     align-items: start;
     gap: var(--bui-space-1) var(--bui-space-3);
   }
 
-  .bui-StructuredMetadataTableList
-    > .bui-StructuredMetadataTableField
-    > :first-child {
+  .bui-MetadataTableList > .bui-MetadataTableField > :first-child {
     min-width: min(64px, 100%);
   }
 
-  .bui-StructuredMetadataTableBranch > .bui-StructuredMetadataTableList {
+  .bui-MetadataTableBranch > .bui-MetadataTableList {
     margin-block-start: var(--bui-space-2);
     margin-inline-start: var(--bui-space-1);
   }
 
   /* Connect children below a group, leaving the first level flush. */
-  .bui-StructuredMetadataTableBranch > .bui-StructuredMetadataTableList > li {
+  .bui-MetadataTableBranch > .bui-MetadataTableList > li {
     position: relative;
     padding-inline-start: var(--bui-space-4);
   }
 
-  .bui-StructuredMetadataTableBranch
-    > .bui-StructuredMetadataTableList
-    > li::before {
+  .bui-MetadataTableBranch > .bui-MetadataTableList > li::before {
     content: '';
     position: absolute;
     inset-inline-start: 0;
@@ -121,8 +112,8 @@
     border-top: 1px solid var(--bui-border-1);
   }
 
-  .bui-StructuredMetadataTableBranch
-    > .bui-StructuredMetadataTableList
+  .bui-MetadataTableBranch
+    > .bui-MetadataTableList
     > li:not(:last-child)::after {
     content: '';
     position: absolute;
@@ -132,7 +123,7 @@
     border-inline-start: 1px solid var(--bui-border-1);
   }
 
-  .bui-StructuredMetadataTableRecord {
+  .bui-MetadataTableRecord {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: var(--bui-space-1) var(--bui-space-4);
@@ -140,41 +131,41 @@
     background-color: var(--bui-bg-neutral-2);
   }
 
-  .bui-StructuredMetadataTableRecord > .bui-StructuredMetadataTableBranch,
-  .bui-StructuredMetadataTableRecord > :only-child {
+  .bui-MetadataTableRecord > .bui-MetadataTableBranch,
+  .bui-MetadataTableRecord > :only-child {
     grid-column: 1 / -1;
   }
 
   @container (max-width: 290px) {
-    .bui-StructuredMetadataTableRecord {
+    .bui-MetadataTableRecord {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  .bui-StructuredMetadataTableChips {
+  .bui-MetadataTableChips {
     display: flex;
     flex-wrap: wrap;
     gap: var(--bui-space-2);
   }
 
-  .bui-StructuredMetadataTableChips > li {
+  .bui-MetadataTableChips > li {
     background-color: var(--bui-bg-neutral-1-hover);
     border-radius: var(--bui-radius-2);
     padding-inline: var(--bui-space-1_5);
   }
 
-  .bui-StructuredMetadataTableChips > li > code {
+  .bui-MetadataTableChips > li > code {
     font-family: var(--bui-font-monospace);
     font-size: var(--bui-font-size-2);
   }
 
-  .bui-StructuredMetadataTableBoolean {
+  .bui-MetadataTableBoolean {
     display: flex;
     align-items: center;
     height: 1.4em;
   }
 
-  .bui-StructuredMetadataTableYaml {
+  .bui-MetadataTableYaml {
     margin: 0;
     white-space: pre-wrap;
     color: var(--bui-fg-primary);

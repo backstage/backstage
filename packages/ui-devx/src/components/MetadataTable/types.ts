@@ -14,19 +14,21 @@
  * limitations under the License.
  */
 
-/** Properties for {@link StructuredMetadataTable}.
+import type { MarginProps } from '@backstage/ui';
+
+/** Properties for {@link MetadataTable}.
  * @public
  */
-export interface StructuredMetadataTableProps
-  extends React.TableHTMLAttributes<HTMLTableElement> {
+export interface MetadataTableProps
+  extends MarginProps,
+    Omit<
+      React.ComponentPropsWithoutRef<'table'>,
+      'children' | 'dangerouslySetInnerHTML'
+    > {
   /** One row per key. Values may include nested objects, arrays and React elements. */
-  metadata: Record<string, unknown>;
-  /** Use compact row spacing. Defaults to true. */
-  dense?: boolean;
-  options?: {
-    /** Format keys at every level. Defaults to Lodash startCase. */
-    titleFormat?: (key: string) => string;
-    /** Show nested objects and arrays as YAML using their original keys. */
-    nestedValuesAsYaml?: boolean;
-  };
+  data: Record<string, unknown>;
+  /** Format keys at every level of the tree. Defaults to preserving each key. */
+  formatKey?: (key: string) => string;
+  /** Render nested objects and arrays as a tree (default) or YAML with original keys. */
+  nestedFormat?: 'tree' | 'yaml';
 }

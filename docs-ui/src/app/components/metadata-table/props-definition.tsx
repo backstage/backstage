@@ -14,39 +14,35 @@
  * limitations under the License.
  */
 
-import { classNamePropDefs, type PropDef } from '@/utils/propDefs';
+import {
+  classNamePropDefs,
+  marginPropDefs,
+  spacingValues,
+  stylePropDefs,
+  type PropDef,
+} from '@/utils/propDefs';
 
 export const metadataPropDefs: Record<string, PropDef> = {
-  metadata: {
+  data: {
     type: 'string',
     values: 'Record<string, unknown>',
     required: true,
     description:
       'One row per key. Values can include React elements, arrays and nested objects.',
   },
-  dense: {
-    type: 'boolean',
-    default: 'true',
-    description: 'Use compact row spacing.',
+  formatKey: {
+    type: 'string',
+    values: '(key: string) => string',
+    description:
+      'Format keys throughout the tree. By default, labels preserve the original keys.',
   },
-  options: {
-    type: 'complex',
-    complexType: {
-      name: 'Options',
-      properties: {
-        titleFormat: {
-          type: '(key: string) => string',
-          description:
-            'Format keys at every level. Defaults to Lodash startCase.',
-        },
-        nestedValuesAsYaml: {
-          type: 'boolean',
-          description:
-            'Display nested objects and arrays as YAML. Defaults to false.',
-        },
-      },
-    },
-    description: 'Customize labels and nested values.',
+  nestedFormat: {
+    type: 'enum',
+    values: ['tree', 'yaml'],
+    default: 'tree',
+    description: 'How to display nested objects and arrays.',
   },
+  ...marginPropDefs(spacingValues),
   ...classNamePropDefs,
+  ...stylePropDefs,
 };

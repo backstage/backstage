@@ -6,10 +6,10 @@ import { metadataPropDefs } from './props-definition';
 import { usage, preview, yaml } from './snippets';
 import { PageTitle } from '@/components/PageTitle';
 import { Theming } from '@/components/Theming';
-import { StructuredMetadataTableDefinition } from '../../../utils/definitions';
+import { MetadataTableDefinition } from '../../../utils/definitions';
 
 <PageTitle
-  title="StructuredMetadataTable"
+  title="MetadataTable"
   description="Display resource details or review form values as labelled rows."
 />
 
@@ -17,14 +17,14 @@ import { StructuredMetadataTableDefinition } from '../../../utils/definitions';
 
 ## Usage
 
-By default, the table turns keys like `serviceName` into “Service Name”.
-Pass an identity function to keep labels from a form schema or translation.
+The table preserves keys as written. Use `formatKey` to change labels at every level of the tree.
+Empty arrays and objects appear as `[]` and `{}`. A null value appears as `null`, an undefined value as an em dash, and an empty string stays blank.
 
 <CodeBlock code={usage} />
 
 ## API reference
 
-### StructuredMetadataTable
+### MetadataTable
 
 <PropsTable data={metadataPropDefs} />
 
@@ -39,9 +39,11 @@ original spelling. Rows containing React elements or values that cannot be seria
 
 ## Migrating from core components
 
-Change the import from `@backstage/core-components` to `@backstage/ui-devx`.
-Keep your `metadata`, `dense` and `options` props. YAML is displayed as wrapping
-plain code without syntax highlighting. Replace Material UI theme overrides
-with the classes below.
+Replace `StructuredMetadataTable` from `@backstage/core-components` with `MetadataTable` from `@backstage/ui-devx`.
 
-<Theming definition={StructuredMetadataTableDefinition} />
+- Rename `metadata` to `data` and remove `dense`. Rows always use compact spacing.
+- Move `options.titleFormat` to `formatKey`. Omit identity formatters. To retain the old default labels, pass Lodash's `startCase` to `formatKey`.
+- Replace `options.nestedValuesAsYaml: true` with `nestedFormat="yaml"`. YAML wraps without syntax highlighting.
+- Replace Material UI theme overrides with the classes below.
+
+<Theming definition={MetadataTableDefinition} />

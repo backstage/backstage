@@ -15,14 +15,14 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { StructuredMetadataTable } from '.';
+import { MetadataTable } from '.';
 
-describe('StructuredMetadataTable', () => {
-  it('renders nested values and elements with compact rows by default', () => {
+describe('MetadataTable', () => {
+  it('renders nested values and elements with original keys by default', () => {
     render(
-      <StructuredMetadataTable
+      <MetadataTable
         aria-label="Deployment"
-        metadata={{
+        data={{
           appName: <a href="/orders">Orders</a>,
           environments: [
             { isReady: true, replicas: 0 },
@@ -30,14 +30,17 @@ describe('StructuredMetadataTable', () => {
           ],
           resources: { limits: { cpu: 1, memory: '1Gi' }, ports: [80, 443] },
           empty: null,
+          missing: undefined,
+          object: {},
+          list: [],
+          blank: '',
         }}
       />,
     );
-    expect(screen.getByRole('table', { name: 'Deployment' })).toHaveAttribute(
-      'data-dense',
-      'true',
-    );
-    expect(screen.getByRole('rowheader', { name: 'App Name' })).toHaveAttribute(
+    expect(
+      screen.getByRole('table', { name: 'Deployment' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'appName' })).toHaveAttribute(
       'scope',
       'row',
     );
@@ -45,29 +48,32 @@ describe('StructuredMetadataTable', () => {
       'href',
       '/orders',
     );
-    expect(screen.getAllByText('Is Ready')).toHaveLength(2);
+    expect(screen.getAllByText('isReady')).toHaveLength(2);
     expect(screen.getByRole('img', { name: 'true' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'false' })).toBeInTheDocument();
-    expect(screen.getByText('Limits')).toBeInTheDocument();
+    expect(screen.getByText('limits')).toBeInTheDocument();
     expect(screen.getByText('1Gi')).toBeInTheDocument();
     expect(screen.getByText('80').closest('ul')).toContainElement(
       screen.getByText('443'),
     );
     expect(screen.getByText('0')).toBeInTheDocument();
     expect(screen.getByText('Payments')).toBeInTheDocument();
-    expect(screen.getByRole('row', { name: 'Empty' })).toBeInTheDocument();
+    for (const label of [
+      'empty null',
+      'missing —',
+      'object {}',
+      'list []',
+      'blank',
+    ]) {
+      expect(screen.getByRole('row', { name: label })).toBeInTheDocument();
+    }
   });
 
   it('falls back to the tree for unsupported YAML and handles circular references', () => {
     const shared = { count: BigInt(123) };
     const metadata = { first: shared, second: shared };
     Object.assign(shared, { parent: metadata });
-    render(
-      <StructuredMetadataTable
-        metadata={metadata}
-        options={{ nestedValuesAsYaml: true }}
-      />,
-    );
+    render(<MetadataTable data={metadata} nestedFormat="yaml" />);
     expect(screen.getAllByText('123')).toHaveLength(2);
     expect(screen.getAllByText('[Circular]')).toHaveLength(4);
   });
@@ -78,24 +84,20 @@ describe('StructuredMetadataTable', () => {
       envVars: [{ appName: 'orders' }],
       '': 'Unlabelled',
     };
-    const titleFormat = (key: string) => key.toUpperCase();
+    const formatKey = (key: string) => key.toUpperCase();
     const { rerender } = render(
-      <StructuredMetadataTable
-        metadata={metadata}
-        dense={false}
-        options={{ titleFormat }}
-      />,
+      <MetadataTable data={metadata} formatKey={formatKey} />,
     );
-    expect(screen.getByRole('table')).toHaveAttribute('data-dense', 'false');
     expect(screen.getByText('APPNAME')).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Unlabelled' })).toHaveAttribute(
       'colspan',
       '2',
     );
     rerender(
-      <StructuredMetadataTable
-        metadata={metadata}
-        options={{ titleFormat, nestedValuesAsYaml: true }}
+      <MetadataTable
+        data={metadata}
+        formatKey={formatKey}
+        nestedFormat="yaml"
       />,
     );
     expect(

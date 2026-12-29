@@ -33,7 +33,7 @@ import {
   withStyles,
 } from '@material-ui/core/styles';
 
-/** @deprecated Use the CSS classes of `StructuredMetadataTable` from `@backstage/ui-devx`. */
+/** @deprecated Use the CSS classes of `MetadataTable` from `@backstage/ui-devx`. */
 export type StructuredMetadataTableListClassKey = 'root';
 
 const listStyle = createStyles({
@@ -43,7 +43,7 @@ const listStyle = createStyles({
   },
 });
 
-/** @deprecated Use the CSS classes of `StructuredMetadataTable` from `@backstage/ui-devx`. */
+/** @deprecated Use the CSS classes of `MetadataTable` from `@backstage/ui-devx`. */
 export type StructuredMetadataTableNestedListClassKey = 'root';
 const nestedListStyle = (theme: Theme) =>
   createStyles({
@@ -174,8 +174,8 @@ function mapToItems(info: { [key: string]: string }, options: Options) {
 
 /**
  * @public
- * @deprecated Import `StructuredMetadataTable` and its props from `@backstage/ui-devx`.
- * The same metadata, density and formatting options are supported.
+ * @deprecated Use `MetadataTable` from `@backstage/ui-devx`. See the
+ * {@link https://ui.backstage.io/components/metadata-table | migration guide}.
  */
 export interface StructuredMetadataTableProps {
   metadata: { [key: string]: any };
@@ -196,8 +196,8 @@ type Options = Required<NonNullable<StructuredMetadataTableProps['options']>>;
 
 /**
  * @public
- * @deprecated Import `StructuredMetadataTable` and its props from `@backstage/ui-devx`.
- * The same metadata, density and formatting options are supported.
+ * @deprecated Use `MetadataTable` from `@backstage/ui-devx`. See the
+ * {@link https://ui.backstage.io/components/metadata-table | migration guide}.
  */
 export function StructuredMetadataTable(props: StructuredMetadataTableProps) {
   const { metadata, dense = true, options } = props;

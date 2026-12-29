@@ -14,5 +14,5 @@
  * limitations under the License.
  */
 
-export { StructuredMetadataTable } from './StructuredMetadataTable';
-export type { StructuredMetadataTableProps } from './types';
+export { MetadataTable } from './MetadataTable';
+export type { MetadataTableProps } from './types';

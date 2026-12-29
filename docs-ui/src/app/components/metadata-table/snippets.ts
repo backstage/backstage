@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-export const preview = `<StructuredMetadataTable
-  metadata={{
+export const preview = `<MetadataTable
+  data={{
     serviceName: 'Orders',
     environments: [
       { name: 'Production', ready: true },
@@ -25,17 +25,17 @@ export const preview = `<StructuredMetadataTable
   }}
 />`;
 
-export const usage = `import { StructuredMetadataTable } from '@backstage/ui-devx';
+export const usage = `import { MetadataTable } from '@backstage/ui-devx';
 
-<StructuredMetadataTable
-  metadata={{ 'API name': 'Orders', 'API version': 'v2' }}
-  options={{ titleFormat: key => key }}
+<MetadataTable
+  data={{ api_name: 'Orders', api_version: 'v2' }}
+  formatKey={key => key.replaceAll('_', ' ')}
 />`;
 
-export const yaml = `<StructuredMetadataTable
-  metadata={{
+export const yaml = `<MetadataTable
+  data={{
     name: 'orders',
     spec: { replicas: 3, selector: { matchLabels: { app: 'orders' } } },
   }}
-  options={{ nestedValuesAsYaml: true }}
+  nestedFormat="yaml"
 />`;

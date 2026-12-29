@@ -16,11 +16,11 @@
 
 'use client';
 
-import { StructuredMetadataTable } from '../../../../../packages/ui-devx/src/components/StructuredMetadataTable';
+import { MetadataTable } from '../../../../../packages/ui-devx/src/components/MetadataTable';
 
 export const Default = () => (
-  <StructuredMetadataTable
-    metadata={{
+  <MetadataTable
+    data={{
       serviceName: 'Orders',
       environments: [
         { name: 'Production', ready: true },
@@ -32,11 +32,11 @@ export const Default = () => (
 );
 
 export const Yaml = () => (
-  <StructuredMetadataTable
-    metadata={{
+  <MetadataTable
+    data={{
       name: 'orders',
       spec: { replicas: 3, selector: { matchLabels: { app: 'orders' } } },
     }}
-    options={{ nestedValuesAsYaml: true }}
+    nestedFormat="yaml"
   />
 );

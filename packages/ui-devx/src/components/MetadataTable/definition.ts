@@ -14,18 +14,17 @@
  * limitations under the License.
  */
 
-export const StructuredMetadataTableDefinition = {
+export const MetadataTableDefinition = {
   classNames: {
-    root: 'bui-StructuredMetadataTable',
-    title: 'bui-StructuredMetadataTableTitle',
-    value: 'bui-StructuredMetadataTableValue',
-    list: 'bui-StructuredMetadataTableList',
-    field: 'bui-StructuredMetadataTableField',
-    branch: 'bui-StructuredMetadataTableBranch',
-    record: 'bui-StructuredMetadataTableRecord',
-    chips: 'bui-StructuredMetadataTableChips',
-    boolean: 'bui-StructuredMetadataTableBoolean',
-    yaml: 'bui-StructuredMetadataTableYaml',
+    root: 'bui-MetadataTable',
+    title: 'bui-MetadataTableTitle',
+    value: 'bui-MetadataTableValue',
+    list: 'bui-MetadataTableList',
+    field: 'bui-MetadataTableField',
+    branch: 'bui-MetadataTableBranch',
+    record: 'bui-MetadataTableRecord',
+    chips: 'bui-MetadataTableChips',
+    boolean: 'bui-MetadataTableBoolean',
+    yaml: 'bui-MetadataTableYaml',
   },
-  dataAttributes: { dense: ['true', 'false'] },
 };
