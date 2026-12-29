@@ -16,7 +16,7 @@
 
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { apps, type EmbeddedAppName } from './apps';
+import { apps, type AppProps, type EmbeddedAppName } from './apps';
 
 export type { EmbeddedAppName };
 
@@ -24,12 +24,16 @@ export type { EmbeddedAppName };
  * Renders one of the embedded Backstage apps into `element` and returns a function that
  * removes it again. Called by the microsite, which has no dependency on React 18 itself.
  */
-export function mount(element: HTMLElement, name: EmbeddedAppName): () => void {
+export function mount(
+  element: HTMLElement,
+  name: EmbeddedAppName,
+  props: AppProps = {},
+): () => void {
   const App = apps[name];
   if (!App) {
     throw new Error(`Unknown embedded Backstage app '${name}'`);
   }
   const root = createRoot(element);
-  root.render(createElement(App));
+  root.render(createElement(App, props));
   return () => root.unmount();
 }

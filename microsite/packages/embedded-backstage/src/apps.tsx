@@ -19,14 +19,20 @@ import type { ComponentType } from 'react';
 import { inMemoryCatalogModule } from './catalog/inMemoryCatalogModule';
 import EmbeddedBackstageApp from './embedded/EmbeddedBackstageApp';
 
+/** Props that every embedded app takes. */
+export interface AppProps {
+  /** The page the app opens on, inside of the app. */
+  initialPath?: string;
+}
+
 const catalogFeatures = [catalogPlugin, inMemoryCatalogModule];
 
-function CatalogApp() {
+function CatalogApp({ initialPath = '/catalog' }: AppProps) {
   return (
     <EmbeddedBackstageApp
       title="Backstage"
       features={catalogFeatures}
-      initialPath="/catalog"
+      initialPath={initialPath}
     />
   );
 }
@@ -34,6 +40,6 @@ function CatalogApp() {
 /** The apps that documentation pages can embed, by name. */
 export const apps = {
   catalog: CatalogApp,
-} satisfies Record<string, ComponentType>;
+} satisfies Record<string, ComponentType<AppProps>>;
 
 export type EmbeddedAppName = keyof typeof apps;

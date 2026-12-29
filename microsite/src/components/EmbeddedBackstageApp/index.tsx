@@ -4,10 +4,22 @@ import React, { useEffect, useRef, useState } from 'react';
 import styles from './styles.module.scss';
 
 type EmbeddedBackstageModule = {
-  mount: (element: HTMLElement, app: string) => () => void;
+  mount: (
+    element: HTMLElement,
+    app: string,
+    props?: { initialPath?: string },
+  ) => () => void;
 };
 
-function EmbeddedApp({ app, bundleUrl }: { app: string; bundleUrl: string }) {
+function EmbeddedApp({
+  app,
+  initialPath,
+  bundleUrl,
+}: {
+  app: string;
+  initialPath?: string;
+  bundleUrl: string;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();
   const [loaded, setLoaded] = useState(false);
@@ -19,7 +31,7 @@ function EmbeddedApp({ app, bundleUrl }: { app: string; bundleUrl: string }) {
     import(/* webpackIgnore: true */ bundleUrl)
       .then((module: EmbeddedBackstageModule) => {
         if (!cancelled && container.current) {
-          unmount = module.mount(container.current, app);
+          unmount = module.mount(container.current, app, { initialPath });
           setLoaded(true);
         }
       })
@@ -28,7 +40,7 @@ function EmbeddedApp({ app, bundleUrl }: { app: string; bundleUrl: string }) {
       cancelled = true;
       unmount?.();
     };
-  }, [app, bundleUrl]);
+  }, [app, initialPath, bundleUrl]);
 
   return (
     <div className={styles.frame}>
@@ -43,13 +55,21 @@ function EmbeddedApp({ app, bundleUrl }: { app: string; bundleUrl: string }) {
  * Renders one of the Backstage apps from `microsite/packages/embedded-backstage`
  * in the page. The apps use demo data and no backend.
  */
-export default function EmbeddedBackstageApp({ app }: { app: string }) {
+export default function EmbeddedBackstageApp({
+  app,
+  initialPath,
+}: {
+  app: string;
+  /** The page of the app to open, for example `/catalog/default/component/shop-api`. */
+  initialPath?: string;
+}) {
   const bundleUrl = useBaseUrl('/embedded-backstage/embedded-backstage.js');
   return (
     <BrowserOnly fallback={<div className={styles.frame} />}>
       {() => (
         <EmbeddedApp
           app={app}
+          initialPath={initialPath}
           bundleUrl={new URL(bundleUrl, window.location.origin).href}
         />
       )}
