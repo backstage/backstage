@@ -105,6 +105,41 @@ describe('AzureIntegration', () => {
       ).toBe('https://absolute.com/path');
     });
 
+    it.each([
+      // Spaces and other special characters in the base path
+      ['./a.yaml', '/my docs/catalog-info.yaml', '/my docs/a.yaml'],
+      ['../a.yaml', '/café/50%25 #1?/catalog-info.yaml', '/café/a.yaml'],
+      ['./a.yaml', '/50%25 #1?/catalog-info.yaml', '/50%25 #1?/a.yaml'],
+      ['/a.yaml', '/my docs/catalog-info.yaml', '/a.yaml'],
+      // Special characters in the URL to resolve, encoded or not
+      ['./my file.yaml', '/docs/catalog-info.yaml', '/docs/my file.yaml'],
+      ['./my%20file.yaml', '/docs/catalog-info.yaml', '/docs/my file.yaml'],
+      ['/a%23b/caf%C3%A9.yaml', '/catalog-info.yaml', '/a#b/café.yaml'],
+      ['./100%.yaml', '/docs/catalog-info.yaml', '/docs/100%.yaml'],
+    ])(
+      'resolves %s against the path %s without double encoding',
+      (url, basePath, expectedPath) => {
+        const integration = new AzureIntegration({
+          host: 'dev.azure.com',
+        } as any);
+        const repoUrl =
+          'https://dev.azure.com/organization/project/_git/repository';
+
+        const resolved = new URL(
+          integration.resolveUrl({
+            url,
+            base: `${repoUrl}?path=${encodeURIComponent(
+              basePath,
+            )}&version=GBmain`,
+          }),
+        );
+
+        expect(resolved.origin + resolved.pathname).toBe(repoUrl);
+        expect(resolved.searchParams.get('path')).toBe(expectedPath);
+        expect(resolved.searchParams.get('version')).toBe('GBmain');
+      },
+    );
+
     it('falls back to regular URL resolution if not in a repo', () => {
       const integration = new AzureIntegration({
         host: 'dev.azure.com',

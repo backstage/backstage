@@ -293,7 +293,8 @@ export class AzureUrlReader implements UrlReaderService {
       etag: tree.etag,
       files: files.map(file => ({
         url: this.integration.resolveUrl({
-          url: `/${file.path}`,
+          // The file path is a plain path, while resolveUrl expects a URL
+          url: `/${file.path.split('/').map(encodeURIComponent).join('/')}`,
           base: url,
         }),
         content: file.content,

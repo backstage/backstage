@@ -72,10 +72,18 @@ export class AzureIntegration implements ScmIntegration {
       const azureUrl = AzureUrl.fromRepoUrl(base);
       const newUrl = new URL(base);
 
-      // We lean on the URL path resolution logic to resolve the path param
-      const mockBaseUrl = new URL(`https://a.com${azureUrl.getPath() ?? ''}`);
-      const updatedPath = new URL(url, mockBaseUrl).pathname;
-      newUrl.searchParams.set('path', updatedPath);
+      // We lean on the URL path resolution logic to resolve the path param. The
+      // param holds a plain path, so it has to be encoded before it can be used
+      // as a URL path, and the resolved path has to be decoded again
+      const basePath = (azureUrl.getPath() ?? '')
+        .split('/')
+        .map(encodeURIComponent)
+        .join('/');
+      const mockBaseUrl = new URL(`https://a.com${basePath}`);
+      // Leave percent signs that aren't part of an escape sequence as they are
+      const escapedUrl = url.replace(/%(?![0-9a-f]{2})/gi, '%25');
+      const updatedPath = new URL(escapedUrl, mockBaseUrl).pathname;
+      newUrl.searchParams.set('path', decodeURIComponent(updatedPath));
 
       if (options.lineNumber) {
         newUrl.searchParams.set('line', String(options.lineNumber));
