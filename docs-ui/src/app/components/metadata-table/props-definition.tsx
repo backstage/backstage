@@ -42,6 +42,14 @@ export const metadataPropDefs: Record<string, PropDef> = {
     default: 'tree',
     description: 'How to display nested objects and arrays.',
   },
+  'aria-label': {
+    type: 'string',
+    description: 'Accessible name when the table has no visible heading.',
+  },
+  'aria-labelledby': {
+    type: 'string',
+    description: 'Space-separated IDs of elements that label the table.',
+  },
   ...marginPropDefs(spacingValues),
   ...classNamePropDefs,
   ...stylePropDefs,

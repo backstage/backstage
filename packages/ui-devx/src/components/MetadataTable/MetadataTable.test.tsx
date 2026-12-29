@@ -86,8 +86,20 @@ describe('MetadataTable', () => {
     };
     const formatKey = (key: string) => key.toUpperCase();
     const { rerender } = render(
-      <MetadataTable data={metadata} formatKey={formatKey} />,
+      <>
+        <h2 id="config">Configuration</h2>
+        <MetadataTable
+          data={metadata}
+          formatKey={formatKey}
+          aria-labelledby="config"
+          className="settings"
+          style={{ maxWidth: 640 }}
+        />
+      </>,
     );
+    const table = screen.getByRole('table', { name: 'Configuration' });
+    expect(table).toHaveClass('settings');
+    expect(table).toHaveStyle({ maxWidth: '640px' });
     expect(screen.getByText('APPNAME')).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Unlabelled' })).toHaveAttribute(
       'colspan',

@@ -14,21 +14,25 @@
  * limitations under the License.
  */
 
+import type { CSSProperties } from 'react';
 import type { MarginProps } from '@backstage/ui';
 
 /** Properties for {@link MetadataTable}.
  * @public
  */
-export interface MetadataTableProps
-  extends MarginProps,
-    Omit<
-      React.ComponentPropsWithoutRef<'table'>,
-      'children' | 'dangerouslySetInnerHTML'
-    > {
+export interface MetadataTableProps extends MarginProps {
   /** One row per key. Values may include nested objects, arrays and React elements. */
   data: Record<string, unknown>;
   /** Format keys at every level of the tree. Defaults to preserving each key. */
   formatKey?: (key: string) => string;
   /** Render nested objects and arrays as a tree (default) or YAML with original keys. */
   nestedFormat?: 'tree' | 'yaml';
+  /** Additional CSS class for the table. */
+  className?: string;
+  /** Inline styles for the table. */
+  style?: CSSProperties;
+  /** Accessible name when the table has no visible heading. */
+  'aria-label'?: string;
+  /** IDs of elements that label the table. */
+  'aria-labelledby'?: string;
 }

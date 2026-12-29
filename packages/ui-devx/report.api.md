@@ -19,20 +19,20 @@ export interface EmptyStateProps
 }
 
 // @public
-export const MetadataTable: import('react').ForwardRefExoticComponent<
-  MetadataTableProps & import('react').RefAttributes<HTMLTableElement>
->;
+export function MetadataTable(
+  props: MetadataTableProps,
+): import('react/jsx-runtime').JSX.Element;
 
 // @public
 export interface MetadataTableProps
-  extends import('@backstage/ui').MarginProps,
-    Omit<
-      React.ComponentPropsWithoutRef<'table'>,
-      'children' | 'dangerouslySetInnerHTML'
-    > {
+  extends import('@backstage/ui').MarginProps {
   data: Record<string, unknown>;
   formatKey?: (key: string) => string;
   nestedFormat?: 'tree' | 'yaml';
+  className?: string;
+  style?: import('react').CSSProperties;
+  'aria-label'?: string;
+  'aria-labelledby'?: string;
 }
 
 // @public

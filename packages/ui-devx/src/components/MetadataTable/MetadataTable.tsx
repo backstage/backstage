@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { forwardRef, isValidElement, type ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 import { Box, Text } from '@backstage/ui';
 import { RiCheckboxCircleLine, RiCloseCircleLine } from '@remixicon/react';
 import { dump } from 'js-yaml';
@@ -79,138 +79,136 @@ function renderLabel(title: string, bold: boolean) {
  *
  * @public
  */
-export const MetadataTable = forwardRef<HTMLTableElement, MetadataTableProps>(
-  (props, ref) => {
-    const {
-      data,
-      formatKey = key => key,
-      nestedFormat = 'tree',
-      className,
-      m,
-      mb,
-      ml,
-      mr,
-      mt,
-      mx,
-      my,
-      ...restProps
-    } = props;
+export function MetadataTable(props: MetadataTableProps) {
+  const {
+    data,
+    formatKey = key => key,
+    nestedFormat = 'tree',
+    className,
+    m,
+    mb,
+    ml,
+    mr,
+    mt,
+    mx,
+    my,
+  } = props;
 
-    function renderValue(value: unknown, ancestors: object[] = []): ReactNode {
-      if (value === null || value === undefined) {
+  function renderValue(value: unknown, ancestors: object[] = []): ReactNode {
+    if (value === null || value === undefined) {
+      return (
+        <Text as="span" color="secondary">
+          {value === null ? 'null' : '—'}
+        </Text>
+      );
+    }
+    if (isValidElement(value)) {
+      return value;
+    }
+    const inArray = Array.isArray(ancestors[ancestors.length - 1]);
+    if (typeof value === 'object') {
+      if (ancestors.includes(value)) {
+        return <Text as="span">[Circular]</Text>;
+      }
+      if (ancestors.length === 0 && nestedFormat === 'yaml') {
+        const yaml = formatYaml(value);
+        if (yaml !== undefined) {
+          return (
+            <pre className={getClassName('yaml')}>
+              <code>{yaml}</code>
+            </pre>
+          );
+        }
+      }
+      if (Object.keys(value).length === 0) {
         return (
           <Text as="span" color="secondary">
-            {value === null ? 'null' : '—'}
+            {Array.isArray(value) ? '[]' : '{}'}
           </Text>
         );
       }
-      if (isValidElement(value)) {
-        return value;
-      }
-      const inArray = Array.isArray(ancestors[ancestors.length - 1]);
-      if (typeof value === 'object') {
-        if (ancestors.includes(value)) {
-          return <Text as="span">[Circular]</Text>;
-        }
-        if (ancestors.length === 0 && nestedFormat === 'yaml') {
-          const yaml = formatYaml(value);
-          if (yaml !== undefined) {
-            return (
-              <pre className={getClassName('yaml')}>
-                <code>{yaml}</code>
-              </pre>
-            );
-          }
-        }
-        if (Object.keys(value).length === 0) {
-          return (
-            <Text as="span" color="secondary">
-              {Array.isArray(value) ? '[]' : '{}'}
-            </Text>
-          );
-        }
-        const parents = [...ancestors, value];
-        if (Array.isArray(value)) {
-          const chips = value.every(isScalar);
-          return (
-            <ul className={getClassName(chips ? 'chips' : 'list')}>
-              {value.map((item, index) => (
-                <li key={index}>{renderValue(item, parents)}</li>
-              ))}
-            </ul>
-          );
-        }
-
+      const parents = [...ancestors, value];
+      if (Array.isArray(value)) {
+        const chips = value.every(isScalar);
         return (
-          <ul className={getClassName(inArray ? 'record' : 'list')}>
-            {Object.entries(value).map(([key, item]) => {
-              const group = isGroup(item);
-              return (
-                <li
-                  key={key}
-                  className={getClassName(group ? 'branch' : 'field')}
-                >
-                  <span>{renderLabel(formatKey(key), group)}</span>
-                  {renderValue(item, parents)}
-                </li>
-              );
-            })}
+          <ul className={getClassName(chips ? 'chips' : 'list')}>
+            {value.map((item, index) => (
+              <li key={index}>{renderValue(item, parents)}</li>
+            ))}
           </ul>
         );
       }
-      if (typeof value === 'boolean') {
-        const Icon = value ? RiCheckboxCircleLine : RiCloseCircleLine;
-        return (
-          <span
-            className={getClassName('boolean')}
-            role="img"
-            aria-label={String(value)}
-          >
-            <Icon
-              aria-hidden
-              size={18}
-              color={
-                value
-                  ? 'var(--bui-positive-fg-subdued)'
-                  : 'var(--bui-negative-fg-subdued)'
-              }
-            />
-          </span>
-        );
-      }
-      return inArray ? (
-        <code>{String(value)}</code>
-      ) : (
-        <Text as="span">{String(value)}</Text>
+
+      return (
+        <ul className={getClassName(inArray ? 'record' : 'list')}>
+          {Object.entries(value).map(([key, item]) => {
+            const group = isGroup(item);
+            return (
+              <li
+                key={key}
+                className={getClassName(group ? 'branch' : 'field')}
+              >
+                <span>{renderLabel(formatKey(key), group)}</span>
+                {renderValue(item, parents)}
+              </li>
+            );
+          })}
+        </ul>
       );
     }
-
-    return (
-      <Box m={m} mb={mb} ml={ml} mr={mr} mt={mt} mx={mx} my={my}>
-        <table
-          ref={ref}
-          className={getClassName('root', className)}
-          {...restProps}
+    if (typeof value === 'boolean') {
+      const Icon = value ? RiCheckboxCircleLine : RiCloseCircleLine;
+      return (
+        <span
+          className={getClassName('boolean')}
+          role="img"
+          aria-label={String(value)}
         >
-          <tbody>
-            {Object.entries(data).map(([key, value]) => {
-              const title = formatKey(key);
-              return (
-                <tr key={key}>
-                  {title && (
-                    <th className={getClassName('title')} scope="row">
-                      {renderLabel(title, true)}
-                    </th>
-                  )}
-                  <td className={getClassName('value')} colSpan={title ? 1 : 2}>
-                    {renderValue(value)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Box>
+          <Icon
+            aria-hidden
+            size={18}
+            color={
+              value
+                ? 'var(--bui-positive-fg-subdued)'
+                : 'var(--bui-negative-fg-subdued)'
+            }
+          />
+        </span>
+      );
+    }
+    return inArray ? (
+      <code>{String(value)}</code>
+    ) : (
+      <Text as="span">{String(value)}</Text>
     );
-  },
-);
+  }
+
+  return (
+    <Box m={m} mb={mb} ml={ml} mr={mr} mt={mt} mx={mx} my={my}>
+      <table
+        className={getClassName('root', className)}
+        style={props.style}
+        aria-label={props['aria-label']}
+        aria-labelledby={props['aria-labelledby']}
+      >
+        <tbody>
+          {Object.entries(data).map(([key, value]) => {
+            const title = formatKey(key);
+            return (
+              <tr key={key}>
+                {title && (
+                  <th className={getClassName('title')} scope="row">
+                    {renderLabel(title, true)}
+                  </th>
+                )}
+                <td className={getClassName('value')} colSpan={title ? 1 : 2}>
+                  {renderValue(value)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </Box>
+  );
+}
