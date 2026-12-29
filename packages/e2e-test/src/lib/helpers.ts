@@ -25,6 +25,7 @@ export function waitFor(fn: () => boolean, maxSeconds: number = 120) {
   return new Promise<void>((resolve, reject) => {
     const handle = setInterval(() => {
       if (count++ > maxSeconds * 10) {
+        clearInterval(handle);
         reject(new Error('Timed out while waiting for condition'));
         return;
       }

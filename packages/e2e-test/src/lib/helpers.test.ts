@@ -28,12 +28,15 @@ describe('waitFor', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  it('should time out', async () => {
+  it('should time out and stop checking', async () => {
+    const clearInterval = jest.spyOn(global, 'clearInterval');
     const fn = jest.fn().mockReturnValue(false);
     await expect(waitFor(fn, 1)).rejects.toThrow(
       'Timed out while waiting for condition',
     );
     expect(fn).toHaveBeenCalled();
+    expect(clearInterval).toHaveBeenCalledTimes(1);
+    clearInterval.mockRestore();
   });
 });
 
