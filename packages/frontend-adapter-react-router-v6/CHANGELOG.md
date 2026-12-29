@@ -1,5 +1,16 @@
 # @backstage/frontend-adapter-react-router-v6
 
+## 0.2.2-next.0
+
+### Patch Changes
+
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+
 ## 0.2.1
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @backstage/plugin-permission-node
 
+## 0.11.8-next.1
+
+### Patch Changes
+
+- eb8e7d9: Kept the check for asynchronous permission rule validators local to the permission package. Rules still require synchronous validation.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+
 ## 0.11.8-next.0
 
 ### Patch Changes

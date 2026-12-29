@@ -1,5 +1,22 @@
 # @backstage/plugin-kubernetes-backend
 
+## 0.22.1-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/catalog-client@1.16.6-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/plugin-kubernetes-common@0.10.1-next.0
+  - @backstage/plugin-kubernetes-node@0.4.12-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/integration-aws-node@0.2.6-next.0
+
 ## 0.22.1-next.0
 
 ### Patch Changes

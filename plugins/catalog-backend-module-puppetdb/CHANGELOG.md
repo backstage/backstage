@@ -1,5 +1,17 @@
 # @backstage/plugin-catalog-backend-module-puppetdb
 
+## 0.2.30-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+
 ## 0.2.30-next.0
 
 ### Patch Changes

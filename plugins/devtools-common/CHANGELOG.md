@@ -1,5 +1,14 @@
 # @backstage/plugin-devtools-common
 
+## 0.1.30-next.0
+
+### Patch Changes
+
+- 5f995eb: The `TaskApiTasksResponse` type is now a type alias rather than an interface, so it can be used where a JSON object is expected.
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+
 ## 0.1.29
 
 ### Patch Changes

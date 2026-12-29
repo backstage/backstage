@@ -1,5 +1,26 @@
 # @backstage/plugin-catalog-react
 
+## 4.1.1-next.1
+
+### Patch Changes
+
+- 6fcf5b3: Fixed the "Owned" and "Starred" filter labels in the catalog's personal filter being cut off when the filter column is narrow, for example in a 1280px wide window.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/core-compat-api@0.6.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/catalog-client@1.16.6-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/integration-react@1.3.2-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+
 ## 4.1.1-next.0
 
 ### Patch Changes

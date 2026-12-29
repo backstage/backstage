@@ -1,5 +1,14 @@
 # @backstage/cli-module-eslint
 
+## 0.1.2-next.1
+
+### Patch Changes
+
+- 7b95998: Common libraries now get a lint error for `lodash/*` imports without a file extension, since they break ESM consumers.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.1.2-next.0
 
 ### Patch Changes

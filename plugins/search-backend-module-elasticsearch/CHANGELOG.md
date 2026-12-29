@@ -1,5 +1,17 @@
 # @backstage/plugin-search-backend-module-elasticsearch
 
+## 2.0.4-next.1
+
+### Patch Changes
+
+- 6ec2797: Fixed Elasticsearch translator to set `minimum_should_match: 1` on the generated bool query, so that search filters narrow down term results instead of making the term optional and returning every document matching the filter.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/plugin-search-common@1.2.29-next.0
+  - @backstage/integration-aws-node@0.2.6-next.0
+  - @backstage/plugin-search-backend-node@1.4.12-next.1
+
 ## 2.0.4-next.0
 
 ### Patch Changes

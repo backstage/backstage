@@ -1,5 +1,16 @@
 # @backstage/plugin-signals-backend
 
+## 0.3.23-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/plugin-events-node@0.5.2-next.1
+  - @backstage/plugin-signals-node@0.2.9-next.1
+
 ## 0.3.23-next.0
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @backstage/plugin-auth-backend
 
+## 0.32.1-next.1
+
+### Patch Changes
+
+- 6c71b4f: Replaced the `connect-session-knex` dependency with a session store of its own, which uses the same `sessions` table, so existing sessions keep working. `connect-session-knex` is no longer maintained and imports `express-session` without declaring it, which fails when dependencies are not hoisted, for example under the global virtual store of pnpm. The periodic removal of expired sessions now also stops when the backend shuts down.
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-auth-node@0.8.1-next.1
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+
 ## 0.32.1-next.0
 
 ### Patch Changes

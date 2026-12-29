@@ -1,5 +1,21 @@
 # @backstage/plugin-kubernetes-cluster
 
+## 0.0.45-next.1
+
+### Patch Changes
+
+- 1c664fe: The Kubernetes cluster page now uses Backstage UI components for its layout, headings and loading state. The package no longer depends on Material UI.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/plugin-kubernetes-common@0.10.1-next.0
+  - @backstage/plugin-kubernetes-react@0.7.1-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+
 ## 0.0.45-next.0
 
 ### Patch Changes

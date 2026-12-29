@@ -1,5 +1,12 @@
 # @backstage/backend-openapi-test-utils
 
+## 0.0.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+
 ## 0.0.1
 
 ### Patch Changes

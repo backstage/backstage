@@ -1,5 +1,17 @@
 # @backstage/test-utils
 
+## 1.8.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/core-app-api@1.20.10-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/config@1.3.13-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+
 ## 1.8.2-next.0
 
 ### Patch Changes

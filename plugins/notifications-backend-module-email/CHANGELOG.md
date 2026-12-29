@@ -1,5 +1,20 @@
 # @backstage/plugin-notifications-backend-module-email
 
+## 0.3.29-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/catalog-client@1.16.6-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/plugin-notifications-common@0.2.8-next.0
+  - @backstage/integration-aws-node@0.2.6-next.0
+  - @backstage/plugin-notifications-node@0.2.34-next.1
+
 ## 0.3.29-next.0
 
 ### Patch Changes

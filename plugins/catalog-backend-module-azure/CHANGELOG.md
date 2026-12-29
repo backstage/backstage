@@ -1,5 +1,19 @@
 # @backstage/plugin-catalog-backend-module-azure
 
+## 0.3.27-next.1
+
+### Patch Changes
+
+- a640c1b: The scheduled refreshes of the Azure DevOps and Azure Blob Storage entity providers now stop when the scheduler aborts the task, for example when it times out or the backend shuts down. An aborted refresh no longer applies a partial result to the catalog.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-catalog-common@1.2.4-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-events-node@0.5.2-next.1
+  - @backstage/integration@2.4.1-next.0
+
 ## 0.3.27-next.0
 
 ### Patch Changes

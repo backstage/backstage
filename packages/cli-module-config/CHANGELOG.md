@@ -1,5 +1,16 @@
 # @backstage/cli-module-config
 
+## 0.1.11-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/config@1.3.13-next.0
+  - @backstage/config-loader@1.11.7-next.1
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.1.11-next.0
 
 ### Patch Changes

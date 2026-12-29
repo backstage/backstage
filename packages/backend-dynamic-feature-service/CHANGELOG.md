@@ -1,5 +1,29 @@
 # @backstage/backend-dynamic-feature-service
 
+## 0.9.1-next.1
+
+### Patch Changes
+
+- db7306f: Dynamic backend plugins now also resolve the modules they share with the host backend from the hidden `node_modules/.pnpm/node_modules` directory of pnpm, after the other places. Under the global virtual store of pnpm, a backend started with plain `node` could not load dynamic plugins that use packages the backend only depends on indirectly, such as `@backstage/backend-plugin-api`.
+- Updated dependencies
+  - @backstage/plugin-catalog-backend@4.1.1-next.1
+  - @backstage/plugin-events-backend@0.6.10-next.1
+  - @backstage/plugin-permission-node@0.11.8-next.1
+  - @backstage/backend-defaults@0.20.1-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-auth-node@0.8.1-next.1
+  - @backstage/plugin-scaffolder-node@3.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/config-loader@1.11.7-next.1
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-events-node@0.5.2-next.1
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/plugin-search-common@1.2.29-next.0
+  - @backstage/plugin-search-backend-node@1.4.12-next.1
+  - @backstage/backend-openapi-utils@0.8.1-next.1
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.9.1-next.0
 
 ### Patch Changes

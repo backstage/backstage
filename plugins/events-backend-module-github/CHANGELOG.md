@@ -1,5 +1,16 @@
 # @backstage/plugin-events-backend-module-github
 
+## 0.5.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/plugin-events-node@0.5.2-next.1
+  - @backstage/integration@2.4.1-next.0
+
 ## 0.5.2-next.0
 
 ### Patch Changes
