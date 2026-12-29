@@ -82,3 +82,70 @@ Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/L
 Please report sensitive security issues using Spotify's [bug-bounty program](https://hackerone.com/spotify) rather than GitHub.
 
 For further details, see our complete [security release process](SECURITY.md).
+
+
+### Without Backstage : 
+In typical admin dashboard
+- Click Add database
+- Enter database name
+- hostname and Port
+- Environment
+- Enter owner
+- Click "save"
+
+### With Backstage 
+standard backstage:
+- Create YAML file
+- Define a Catalog entity
+- Upload it to Github
+- Register the YAML location.
+- BAckstage process the entity.
+- The database/application appears in the catalog.
+
+
+### What are the limitatins?
+| Requirement | Standard Backstage |
+|---|---|
+| Add database through a form | Not natively available |
+| Add server through a form | Not natively available |
+| Add application through a form | Supported through templates, with setup |
+| Add GitHub repository | Supported |
+| View Kubernetes resources | Supported through plugin |
+| Add custom fields | Requires catalog configuration |
+| Manage database credentials | Requires external secrets management |
+
+## What I would suggest instead
+
+If your primary requirement is to maintain a centralized inventory of infrastructure, databases, servers and applications, you have two approaches.
+
+### Option 1: Customize Backstage
+
+Build a simple admin interface:
+```
+       Developer Portal
+              |
+      +-------+-------+
+      |               |
+  Applications     Infrastructure
+      |               |
+  Add Application  Add Server
+                   Add Database
+                   Add Kubernetes
+                   Add Storage
+```
+Every entry can be added using a web form, without manually creating **YAML** files.
+
+### Option 2: Use a simpler inventory platform
+
+Consider these alternatives:
+- **NetBox** — Infrastructure, servers, IP addresses, networks and devices.
+- **Ralph** — Hardware and infrastructure inventory.
+- **GLPI** — IT assets, software, devices and inventory.
+
+## My honest recommendation
+
+Before investing time in Backstage customization, identify your primary objective:
+- Developer Portal: **Backstage**.
+- Centralized infrastructure inventory: **NetBox**.
+- IT asset management: **GLPI**.
+- Unified developer portal with infrastructure inventory and integrations: Backstage with custom plugins.
