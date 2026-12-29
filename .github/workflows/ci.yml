@@ -62,7 +62,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ${{ matrix.node-version-file }}
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
@@ -100,7 +99,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ${{ matrix.node-version-file }}
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
@@ -294,7 +292,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ${{ matrix.node-version-file }}
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1

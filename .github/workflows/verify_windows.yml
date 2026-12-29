@@ -49,7 +49,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ${{ matrix.node-version-file }}
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       # Windows file operation slowness means there's no point caching this
       - name: yarn install
