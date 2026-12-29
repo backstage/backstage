@@ -1,5 +1,6 @@
 ---
 '@backstage/plugin-user-settings': patch
+'@backstage/plugin-user-settings-backend': patch
 ---
 
-Fixed the custom authentication providers example in the README to use `UserSettingsPage`, and added a link to the new User Settings guide on backstage.io.
+The package README now links to the new User Settings guide on backstage.io, which covers customizing the settings page and how user settings are stored.

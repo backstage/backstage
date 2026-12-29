@@ -20,7 +20,7 @@ This guide is written for the new frontend system. If your app uses the old fron
 
 ## Where settings are stored
 
-Settings are stored per user in the Backstage backend rather than in the browser, so they follow users across browsers and devices. When the [signals plugin](../../notifications/index.md#optional-add-signals) is installed, as it is in new apps, a change made in one session shows up in the user's other open sessions right away.
+By default, settings are stored per user in the Backstage backend rather than in the browser, so they follow users across browsers and devices. The `@backstage/plugin-app-module-user-settings` module sets this up, and the `@backstage/plugin-user-settings-backend` plugin stores the settings. When the [signals plugin](../../notifications/index.md#optional-add-signals) is installed, as it is in new apps, a change made in one session shows up in the user's other open sessions right away.
 
 ## Adding a settings tab
 
