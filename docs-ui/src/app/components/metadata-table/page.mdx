@@ -28,9 +28,11 @@ Empty arrays and objects appear as `[]` and `{}`. A null value appears as `null`
 
 ## Migrating from core components
 
+If your app does not load Backstage UI styles yet, follow the [installation guide](/get-started/installation).
+
 Replace `StructuredMetadataTable` from `@backstage/core-components` with `MetadataTable` from `@backstage/ui-devx`.
 
 - Rename `metadata` to `data` and remove `dense`. Rows always use compact spacing.
 - Move `options.titleFormat` to `formatKey`. Omit identity formatters. To retain the old default labels, pass Lodash's `startCase` to `formatKey`.
 - Remove `options.nestedValuesAsYaml`. Nested objects and arrays display as a tree. To show YAML for a particular field, pass a React element such as `<pre>{yamlText}</pre>` as its value.
-- Use `className` or `style` on the table. Internal elements have no supported styling hooks.
+- Use `className` or `style` on the outer container. Internal elements have no supported styling hooks.

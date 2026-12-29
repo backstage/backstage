@@ -24,15 +24,15 @@ import {
 
 export const metadataPropDefs: Record<string, PropDef> = {
   data: {
-    type: 'string',
-    values: 'Record<string, unknown>',
+    type: 'enum',
+    values: ['object'],
     required: true,
     description:
       'One row per key. Values can include React elements, arrays and nested objects.',
   },
   formatKey: {
-    type: 'string',
-    values: '(key: string) => string',
+    type: 'enum',
+    values: ['(key: string) => string'],
     description:
       'Format keys throughout the tree. By default, labels preserve the original keys.',
   },

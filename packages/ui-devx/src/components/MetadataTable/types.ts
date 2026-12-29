@@ -21,13 +21,13 @@ import type { MarginProps } from '@backstage/ui';
  * @public
  */
 export interface MetadataTableProps extends MarginProps {
-  /** One row per key. Values may include nested objects, arrays and React elements. */
-  data: Record<string, unknown>;
+  /** One row per own enumerable string key. Values may include nested objects, arrays and React elements. */
+  data: object;
   /** Format keys at every level of the tree. Defaults to preserving each key. */
   formatKey?: (key: string) => string;
-  /** Additional CSS class for the table. */
+  /** Additional CSS class for the outer container. */
   className?: string;
-  /** Inline styles for the table. */
+  /** Inline styles for the outer container. */
   style?: CSSProperties;
   /** Accessible name when the table has no visible heading. */
   'aria-label'?: string;

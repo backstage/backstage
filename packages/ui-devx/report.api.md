@@ -26,7 +26,7 @@ export function MetadataTable(
 // @public
 export interface MetadataTableProps
   extends import('@backstage/ui').MarginProps {
-  data: Record<string, unknown>;
+  data: object;
   formatKey?: (key: string) => string;
   className?: string;
   style?: import('react').CSSProperties;

@@ -60,7 +60,10 @@ export function MetadataTable(props: MetadataTableProps) {
     my,
   } = props;
 
-  function renderValue(value: unknown, ancestors: object[] = []): ReactNode {
+  function renderValue(
+    value: unknown,
+    ancestors: object[] = [data],
+  ): ReactNode {
     if (value === null || value === undefined) {
       return (
         <Text as="span" color="secondary">
@@ -87,26 +90,39 @@ export function MetadataTable(props: MetadataTableProps) {
       if (Array.isArray(value)) {
         const chips = value.every(isScalar);
         return (
-          <ul className={chips ? styles.chips : styles.list}>
+          <div role="list" className={chips ? styles.chips : styles.list}>
             {value.map((item, index) => (
-              <li key={index}>{renderValue(item, parents)}</li>
+              <div
+                role="listitem"
+                key={
+                  isValidElement(item) && item.key !== null
+                    ? `element-${item.key}`
+                    : index
+                }
+              >
+                {renderValue(item, parents)}
+              </div>
             ))}
-          </ul>
+          </div>
         );
       }
 
       return (
-        <ul className={inArray ? styles.record : styles.list}>
+        <div role="list" className={inArray ? styles.record : styles.list}>
           {Object.entries(value).map(([key, item]) => {
             const group = isGroup(item);
             return (
-              <li key={key} className={group ? styles.branch : styles.field}>
+              <div
+                role="listitem"
+                key={key}
+                className={group ? styles.branch : styles.field}
+              >
                 <span>{renderLabel(formatKey(key), group)}</span>
                 {renderValue(item, parents)}
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       );
     }
     if (typeof value === 'boolean') {
@@ -133,31 +149,33 @@ export function MetadataTable(props: MetadataTableProps) {
   }
 
   return (
-    <Box m={m} mb={mb} ml={ml} mr={mr} mt={mt} mx={mx} my={my}>
-      <table
-        className={clsx(styles.root, className)}
-        style={props.style}
+    <Box
+      m={m}
+      mb={mb}
+      ml={ml}
+      mr={mr}
+      mt={mt}
+      mx={mx}
+      my={my}
+      className={clsx(styles.root, className)}
+      style={props.style}
+    >
+      <dl
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}
       >
-        <tbody>
-          {Object.entries(data).map(([key, value]) => {
-            const title = formatKey(key);
-            return (
-              <tr key={key}>
-                {title && (
-                  <th className={styles.title} scope="row">
-                    {renderLabel(title, true)}
-                  </th>
-                )}
-                <td className={styles.value} colSpan={title ? 1 : 2}>
-                  {renderValue(value)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+        {Object.entries(data).map(([key, value]) => {
+          const title = formatKey(key);
+          return (
+            <div key={key}>
+              <dt className={styles.title} hidden={!title}>
+                {title && renderLabel(title, true)}
+              </dt>
+              <dd className={styles.value}>{renderValue(value)}</dd>
+            </div>
+          );
+        })}
+      </dl>
     </Box>
   );
 }
