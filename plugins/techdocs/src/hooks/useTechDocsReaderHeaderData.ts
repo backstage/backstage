@@ -25,6 +25,20 @@ import {
 import { entityPresentationApiRef } from '@backstage/plugin-catalog-react';
 import capitalize from 'lodash/capitalize';
 
+const removeTrailingSlash = (str: string) => str.replace(/\/$/, '');
+const normalizeAndSpace = (str: string) =>
+  str.replace(/[-_]/g, ' ').split(' ').map(capitalize).join(' ');
+
+/**
+ * Returns readable titles for the documentation path that is shown, one for
+ * each path segment, outermost first.
+ */
+export function getDocPathTitles(path: string): string[] {
+  return path === ''
+    ? []
+    : removeTrailingSlash(path).split('/').map(normalizeAndSpace);
+}
+
 /**
  * Shared hook for TechDocs reader header data.
  * Encapsulates title/subtitle sync, tab title computation,
@@ -69,28 +83,15 @@ export function useTechDocsReaderHeaderData() {
   const noTdMetadata = !metadataLoading && metadata === undefined;
   const hidden = noEntMetadata || noTdMetadata;
 
-  const removeTrailingSlash = (str: string) => str.replace(/\/$/, '');
-  const normalizeAndSpace = (str: string) =>
-    str.replace(/[-_]/g, ' ').split(' ').map(capitalize).join(' ');
-
   let tabTitle = appTitle;
   if (!hidden) {
     const stringEntityRef = stringifyEntityRef(entityRef);
     const entityDisplayName =
       entityPresentationApi.forEntity(stringEntityRef).snapshot.primaryTitle;
 
-    let techdocsTabTitleItems: string[] = [];
-    if (path !== '')
-      techdocsTabTitleItems = removeTrailingSlash(path)
-        .split('/')
-        .map(normalizeAndSpace);
-
-    const tabTitleItems = [
-      entityDisplayName,
-      ...techdocsTabTitleItems,
-      appTitle,
-    ];
-    tabTitle = tabTitleItems.join(' | ');
+    tabTitle = [entityDisplayName, ...getDocPathTitles(path), appTitle].join(
+      ' | ',
+    );
   }
 
   return {

@@ -38,6 +38,7 @@ import {
 import { resolveEntityFilterData } from './resolveEntityFilterData';
 import { Entity } from '@backstage/catalog-model';
 import { ReactElement } from 'react';
+import { EntityContentTitle } from './EntityContentTitle';
 import { z } from 'zod/v4';
 
 /**
@@ -124,9 +125,28 @@ export const EntityContentBlueprint = createExtensionBlueprint({
     const icon = config.icon ?? params.icon;
     const group = config.group ?? params.group ?? params.defaultGroup;
 
-    yield coreExtensionData.reactElement(
-      ExtensionBoundary.lazy(node, params.loader),
-    );
+    // Content at the entity's index route, such as the overview, is what the
+    // entity page shows by default, so the entity name already describes it
+    // and it adds no segment of its own to the document title
+    const isIndex = path.replace(/^\/+|\/+$/g, '') === '';
+    let element = ExtensionBoundary.lazy(node, params.loader);
+    if (!isIndex) {
+      // The title is registered outside the lazy content, so that it is shown
+      // while the content loads, and also if it fails to load. Like the tab,
+      // it follows the translation when there is one, with the resolved title
+      // as the fallback.
+      element = (
+        <>
+          <EntityContentTitle
+            node={node}
+            title={title}
+            translation={translation}
+          />
+          {element}
+        </>
+      );
+    }
+    yield coreExtensionData.reactElement(element);
 
     yield coreExtensionData.routePath(path);
 

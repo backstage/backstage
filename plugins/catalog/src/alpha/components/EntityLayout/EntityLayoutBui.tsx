@@ -15,23 +15,17 @@
  */
 
 import { ComponentProps, ComponentType, ReactNode, useCallback } from 'react';
-import { Helmet } from 'react-helmet';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Container } from '@backstage/ui';
-import {
-  configApiRef,
-  useApi,
-  useRouteRef,
-  useRouteRefParams,
-} from '@backstage/core-plugin-api';
+import { useRouteRef, useRouteRefParams } from '@backstage/core-plugin-api';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { Link, Progress } from '@backstage/core-components';
 import { NotFoundErrorPage } from '@backstage/frontend-plugin-api';
+import { EntityDocumentTitle } from './EntityDocumentTitle';
 import {
   entityRouteRef,
   InspectEntityDialog,
   useAsyncEntity,
-  useEntityPresentation,
 } from '@backstage/plugin-catalog-react';
 import {
   type EntityContentGroupDefinitions,
@@ -44,23 +38,6 @@ import {
   EntityLayoutRoute,
   filterEntityLayoutRoutes,
 } from './entityLayoutRoutes';
-
-function EntityDocumentTitle(props: { activeContentTitle?: string }) {
-  const configApi = useApi(configApiRef);
-  const routeParams = useRouteRefParams(entityRouteRef);
-  const { entity } = useAsyncEntity();
-  const presentation = useEntityPresentation(entity ?? routeParams);
-  const appTitle = configApi.getOptionalString('app.title') || 'Backstage';
-  return (
-    <>
-      <Helmet
-        titleTemplate={`${presentation.primaryTitle} | %s | ${appTitle}`}
-        defaultTitle={`${presentation.primaryTitle} | ${appTitle}`}
-      />
-      {props.activeContentTitle && <Helmet title={props.activeContentTitle} />}
-    </>
-  );
-}
 
 function InspectEntityDialogHost() {
   const { entity } = useAsyncEntity();
@@ -175,7 +152,7 @@ export function EntityLayoutBui(props: {
 
   return (
     <main>
-      <EntityDocumentTitle activeContentTitle={tabs.title} />
+      <EntityDocumentTitle />
       {HeaderComponent ? (
         <HeaderComponent tabs={tabs.tabs} activeTabId={tabs.activeTabId} />
       ) : (

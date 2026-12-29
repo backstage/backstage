@@ -35,6 +35,7 @@ import {
 import { catalogTranslationRef } from '../../translation';
 import { EntityHeader } from '../EntityHeader';
 import { EntityTabs } from '../EntityTabs';
+import { EntityDocumentTitle } from './EntityDocumentTitle';
 import { EntityContentGroupDefinitions } from '@backstage/plugin-catalog-react/alpha';
 import {
   EntityLayoutRoute,
@@ -86,6 +87,7 @@ export function EntityLayout(props: EntityLayoutProps) {
 
   return (
     <Page themeId={entity?.spec?.type?.toString() ?? 'home'}>
+      <EntityDocumentTitle />
       {header ?? (
         <EntityHeader
           parentEntityRelations={parentEntityRelations}

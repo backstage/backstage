@@ -20,4 +20,5 @@
  * @packageDocumentation
  */
 
+export * from './apis';
 export * from './blueprints';
