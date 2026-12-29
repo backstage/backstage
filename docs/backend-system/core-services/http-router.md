@@ -71,9 +71,22 @@ access the incoming credentials.
 
 Register an upgrade handler with an options object during plugin initialization.
 The path is relative to `/api/<plugin-id>`. Use `/` to register at the plugin base
-URL itself. Other paths match exactly and are case-sensitive. Query strings are
-ignored when matching; trailing slashes are significant. Path patterns are not
-supported. The first request can be a WebSocket upgrade.
+URL itself. Matching is case-sensitive and ignores the query string.
+Trailing slashes are significant. The first request can be a WebSocket upgrade.
+
+Use `:name` to capture a non-empty path segment. Parameter names must start
+with an ASCII letter or underscore and contain only ASCII letters, digits, or
+underscores. The router rejects invalid or repeated parameter names. To match
+a literal leading colon, register it as `%3A`.
+
+TypeScript infers the keys of `params` from the path. For example, a handler at
+`/rooms/:roomId/events` receives `params.roomId` set to `'team one'` for
+`/rooms/team%20one/events`. The router decodes each value once and leaves
+`request.url` unchanged.
+
+Literal paths take precedence and receive an empty `params` object. For example,
+both `/admin` and `/%61dmin` match a literal `/admin` route before `/:roomId`.
+Parameterized paths match in registration order.
 
 The handler receives one object containing Node's upgrade `request`, a raw
 `Duplex` `socket`, buffered `head`, and authentication metadata. Use a WebSocket
