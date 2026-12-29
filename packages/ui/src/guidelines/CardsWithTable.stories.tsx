@@ -241,11 +241,11 @@ const CardsWithTableLayout = () => {
       />
       <Container>
         <Flex direction="column" gap="6">
-          <Grid.Root columns="3" gap="4">
+          <Grid columns="3" gap="4">
             {metrics.map(metric => (
               <StatCard key={metric.label} {...metric} />
             ))}
-          </Grid.Root>
+          </Grid>
           <Table columnConfig={columns} {...tableProps} />
         </Flex>
       </Container>

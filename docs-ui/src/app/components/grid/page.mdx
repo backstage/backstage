@@ -26,15 +26,17 @@ import { ChangelogComponent } from '@/components/ChangelogComponent';
 
 <CodeBlock code={gridUsageSnippet} />
 
+`Grid.Root` and `Grid.Item` are deprecated. Replace them with `Grid` and `GridItem` from `@backstage/ui`. The props are unchanged.
+
 ## API reference
 
-### Grid.Root
+### Grid
 
 The grid container. Defines column count and gap between items.
 
 <PropsTable data={gridPropDefs} />
 
-### Grid.Item
+### GridItem
 
 A grid child with column and row spanning control.
 
@@ -55,7 +57,7 @@ Column count can change at different breakpoints.
 
 ### Column spanning
 
-Use Grid.Item to span multiple columns.
+Use `GridItem` to span multiple columns.
 
 <Snippet py={4} preview={<GridItemExample />} code={gridItemSnippet} open />
 

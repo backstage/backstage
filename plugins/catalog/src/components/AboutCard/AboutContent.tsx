@@ -27,7 +27,7 @@ import {
 import { JsonArray } from '@backstage/types';
 import Chip from '@material-ui/core/Chip';
 import { makeStyles } from '@material-ui/core/styles';
-import { Grid } from '@backstage/ui';
+import { Grid, GridItem } from '@backstage/ui';
 import { MarkdownContent } from '@backstage/core-components';
 import { AboutField } from './AboutField';
 import { LinksGridList } from '../EntityLinksCard/LinksGridList';
@@ -117,8 +117,8 @@ export function AboutContent(props: AboutContentProps) {
   const columns = { initial: '1', sm: '2', lg: '3' } as const;
 
   return (
-    <Grid.Root columns={columns} gap="3">
-      <Grid.Item colSpan={columns}>
+    <Grid columns={columns} gap="3">
+      <GridItem colSpan={columns}>
         <AboutField label={t('aboutCard.descriptionField.label')}>
           <MarkdownContent
             className={classes.description}
@@ -128,7 +128,7 @@ export function AboutContent(props: AboutContentProps) {
             }
           />
         </AboutField>
-      </Grid.Item>
+      </GridItem>
       <AboutField
         label={t('aboutCard.ownerField.label')}
         value={t('aboutCard.ownerField.value')}
@@ -208,7 +208,7 @@ export function AboutContent(props: AboutContentProps) {
         />
       )}
       {isLocation && (entity?.spec?.targets || entity?.spec?.target) && (
-        <Grid.Item colSpan={columns}>
+        <GridItem colSpan={columns}>
           <AboutField label={t('aboutCard.targetsField.label')}>
             <LinksGridList
               cols={1}
@@ -226,8 +226,8 @@ export function AboutContent(props: AboutContentProps) {
                 }))}
             />
           </AboutField>
-        </Grid.Item>
+        </GridItem>
       )}
-    </Grid.Root>
+    </Grid>
   );
 }
