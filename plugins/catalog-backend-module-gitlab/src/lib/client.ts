@@ -26,12 +26,15 @@ import {
   GitLabGroup,
   GitLabGroupMembersResponse,
   GitLabProject,
+  GitLabRepositoryTreeItem,
   GitLabUser,
   PagedResponse,
 } from './types';
 
 export type CommonListOptions = {
-  [key: string]: string | number | boolean | undefined;
+  [key: string]: string | number | boolean | AbortSignal | undefined;
+  /** Aborts the request when signalled. Not sent as a query parameter. */
+  signal?: AbortSignal;
   per_page?: number | undefined;
   page?: number | undefined;
   active?: boolean;
@@ -48,6 +51,12 @@ interface ListProjectOptions extends CommonListOptions {
 interface ListFilesOptions extends CommonListOptions {
   group?: string;
   search?: string;
+}
+
+interface ListProjectTreeOptions extends CommonListOptions {
+  ref?: string;
+  recursive?: boolean;
+  path?: string;
 }
 
 interface UserListOptions extends CommonListOptions {
@@ -240,6 +249,21 @@ export class GitLabClient {
     return {
       items: [],
     };
+  }
+
+  async listProjectTree(
+    projectIdentifier: string | number,
+    options?: ListProjectTreeOptions,
+  ): Promise<PagedResponse<GitLabRepositoryTreeItem>> {
+    const encodedProjectId =
+      typeof projectIdentifier === 'string'
+        ? encodeURIComponent(projectIdentifier)
+        : projectIdentifier;
+
+    return this.pagedRequest(
+      `/projects/${encodedProjectId}/repository/tree`,
+      options,
+    );
   }
 
   // https://docs.gitlab.com/ee/api/groups.html#list-group-details
@@ -470,17 +494,17 @@ export class GitLabClient {
     for (const key in options) {
       if (options.hasOwnProperty(key)) {
         const value = options[key];
-        if (value !== undefined && value !== '') {
+        if (key !== 'signal' && value !== undefined && value !== '') {
           request.searchParams.append(key, value.toString());
         }
       }
     }
 
     this.logger.debug(`Fetching: ${request.toString()}`);
-    const response = await this.integration.fetch(
-      request.toString(),
-      getGitLabRequestOptions(this.config),
-    );
+    const response = await this.integration.fetch(request.toString(), {
+      ...getGitLabRequestOptions(this.config),
+      signal: options?.signal,
+    });
 
     if (!response.ok) {
       throw new Error(
@@ -509,16 +533,16 @@ export class GitLabClient {
     for (const key in options) {
       if (options.hasOwnProperty(key)) {
         const value = options[key];
-        if (value !== undefined && value !== '') {
+        if (key !== 'signal' && value !== undefined && value !== '') {
           request.searchParams.append(key, value.toString());
         }
       }
     }
 
-    const response = await this.integration.fetch(
-      request.toString(),
-      getGitLabRequestOptions(this.config),
-    );
+    const response = await this.integration.fetch(request.toString(), {
+      ...getGitLabRequestOptions(this.config),
+      signal: options?.signal,
+    });
 
     if (!response.ok) {
       throw new Error(

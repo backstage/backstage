@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { waitFor } from './helpers';
+import { onlyExitedChildren, waitFor } from './helpers';
 
 describe('waitFor', () => {
   it('should wait for true', async () => {
@@ -29,5 +29,27 @@ describe('waitFor', () => {
       'Timed out while waiting for condition',
     );
     expect(fn).toHaveBeenCalled();
+  });
+});
+
+describe('onlyExitedChildren', () => {
+  it('accepts only reports of children that exited during taskkill', () => {
+    const report =
+      'ERROR: The process with PID 1124 (child process of PID 5764) could not be terminated.\r\n' +
+      'Reason: There is no running instance of the task.\r\n';
+    expect(onlyExitedChildren(report + report.replace('1124', '3024'))).toBe(
+      true,
+    );
+    expect(
+      onlyExitedChildren(
+        report +
+          report.replace(
+            'There is no running instance of the task.',
+            'Access is denied.',
+          ),
+      ),
+    ).toBe(false);
+    expect(onlyExitedChildren(`${report}Unexpected diagnostic`)).toBe(false);
+    expect(onlyExitedChildren('')).toBe(false);
   });
 });

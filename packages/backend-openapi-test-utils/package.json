@@ -1,0 +1,61 @@
+{
+  "name": "@backstage/backend-openapi-test-utils",
+  "version": "0.0.1",
+  "description": "Test utilities for validating Backstage backend routers against their OpenAPI specs.",
+  "backstage": {
+    "role": "node-library"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://backstage.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "packages/backend-openapi-test-utils"
+  },
+  "license": "Apache-2.0",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "package.json": [
+        "package.json"
+      ]
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "backstage-cli package build",
+    "clean": "backstage-cli package clean",
+    "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
+    "start": "backstage-cli package start",
+    "test": "backstage-cli package test"
+  },
+  "dependencies": {
+    "@apidevtools/swagger-parser": "^10.1.0",
+    "@backstage/types": "workspace:^",
+    "@types/express": "^4.17.6",
+    "ajv": "^8.16.0",
+    "express": "^4.22.0",
+    "get-port": "^5.1.1",
+    "lodash": "^4.17.21",
+    "mockttp": "^4.7.0",
+    "openapi3-ts": "^3.1.2"
+  },
+  "devDependencies": {
+    "@backstage/backend-openapi-utils": "workspace:^",
+    "@backstage/cli": "workspace:^",
+    "@backstage/test-utils": "workspace:^",
+    "msw": "^3.0.4",
+    "supertest": "^7.0.0"
+  }
+}

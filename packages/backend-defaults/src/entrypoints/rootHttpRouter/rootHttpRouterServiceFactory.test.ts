@@ -19,9 +19,9 @@ import {
   mockServices,
 } from '@backstage/backend-test-utils';
 import { Express } from 'express';
-import { IncomingMessage, Server } from 'node:http';
-import { Socket } from 'node:net';
-import { PassThrough } from 'node:stream';
+import { request as httpRequest, IncomingMessage, Server } from 'node:http';
+import { AddressInfo, Socket } from 'node:net';
+import { Duplex, PassThrough } from 'node:stream';
 import request from 'supertest';
 import { rootHttpRouterServiceFactory } from './rootHttpRouterServiceFactory';
 import {
@@ -104,6 +104,55 @@ describe('rootHttpRouterServiceFactory', () => {
     expect(destroy.mock.invocationCallOrder[0]).toBeLessThan(
       close.mock.invocationCallOrder[0],
     );
+  });
+
+  it('lets upgrades without a WebSocket route reach the regular routes', async () => {
+    let server: Server;
+    const lifecycle = new BackendLifecycleImpl(mockServices.rootLogger());
+    const tester = ServiceFactoryTester.from(
+      rootHttpRouterServiceFactory({
+        configure(options) {
+          options.applyDefaults();
+          server = options.server;
+        },
+      }),
+      {
+        dependencies: [
+          mockServices.rootConfig.factory({
+            data: { backend: { listen: { host: '127.0.0.1', port: 0 } } },
+          }),
+          createServiceFactory({
+            service: coreServices.rootLifecycle,
+            deps: {},
+            factory: () => lifecycle,
+          }),
+        ],
+      },
+    );
+    const router = await tester.getSubject();
+    const accept = (socket: Duplex) => {
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+      );
+    };
+    router.use('/api/proxy', req => accept(req.socket));
+    router.addWebSocketHandler({
+      path: '/api/events',
+      handler: ({ socket }) => accept(socket),
+    });
+    try {
+      for (const path of ['/api/proxy/exec', '/api/events']) {
+        const { response, socket } = await upgrade(server!, path);
+        socket?.destroy();
+        expect(response.statusCode).toBe(101);
+      }
+      const { response } = await upgrade(server!, '/api/missing');
+      expect(response.statusCode).toBe(404);
+      // Set by the default middleware, so the request went through Express
+      expect(response.headers['x-content-type-options']).toBe('nosniff');
+    } finally {
+      await lifecycle.shutdown();
+    }
   });
 
   it('should make the health endpoints available', async () => {
@@ -437,3 +486,25 @@ describe('rootHttpRouterServiceFactory', () => {
       .expect(200, { status: 'ok' });
   });
 });
+
+function upgrade(
+  server: Server,
+  path: string,
+): Promise<{ response: IncomingMessage; socket?: Duplex }> {
+  const { port } = server.address() as AddressInfo;
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({
+      host: '127.0.0.1',
+      port,
+      path,
+      headers: { connection: 'Upgrade', upgrade: 'websocket' },
+    });
+    req.once('error', reject);
+    req.once('upgrade', (response, socket) => resolve({ response, socket }));
+    req.once('response', response => {
+      response.resume();
+      resolve({ response });
+    });
+    req.end();
+  });
+}

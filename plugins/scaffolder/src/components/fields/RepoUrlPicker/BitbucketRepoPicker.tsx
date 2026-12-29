@@ -35,10 +35,8 @@ import type { Key } from 'react-aria-components';
  * The underlying component that is rendered in the form for the `BitbucketRepoPicker`
  * field extension.
  *
- * @public
  * @param allowedOwners - Allowed workspaces for the Bitbucket cloud repository
  * @param allowedProjects - Allowed projects for the Bitbucket cloud repository
- *
  */
 export const BitbucketRepoPicker = (
   props: BaseRepoUrlPickerProps<{

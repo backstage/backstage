@@ -1,5 +1,30 @@
 # @backstage/plugin-signals-react
 
+## 0.0.29
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- 75d2ebd: Removed the unused dependency on `@material-ui/core`.
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/types@1.2.3
+  - @backstage/core-plugin-api@1.13.1
+
+## 0.0.29-next.1
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- 75d2ebd: Removed the unused dependency on `@material-ui/core`.
+
+## 0.0.29-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-plugin-api@1.13.1-next.0
+
 ## 0.0.28
 
 ### Patch Changes

@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-import { formatErrorMessage } from './packager';
+import { createMockDirectory } from '@backstage/backend-test-utils';
+import { buildPackage, formatErrorMessage } from './packager';
+import { Output } from './types';
 
 describe('formatErrorMessage with esbuild plugin error', () => {
   it('given error with missing errors array then error message should be shown', () => {
@@ -34,5 +36,26 @@ describe('formatErrorMessage with esbuild plugin error', () => {
       errors: [{ text: 'Sample', location: { line: 1, column: 1 } }],
     });
     expect(msg).toContain('test\n\n');
+  });
+});
+
+describe('package entry points', () => {
+  const mockDir = createMockDirectory();
+
+  it('reports an extensionless input before passing it to Rollup', async () => {
+    await expect(
+      buildPackage({
+        targetDir: mockDir.path,
+        outputs: new Set([Output.cjs]),
+        packageJson: {
+          name: 'test-package',
+          version: '1.0.0',
+          main: 'src/index',
+        },
+        workspacePackages: [],
+      }),
+    ).rejects.toThrow(
+      "Invalid main entry 'src/index' in test-package. Specify a source file with an explicit extension",
+    );
   });
 });

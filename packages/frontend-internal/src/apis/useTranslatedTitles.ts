@@ -15,7 +15,21 @@
  */
 
 import { useState, useSyncExternalStore } from 'react';
-import { createTranslatedMessagesSource } from './createTranslatedMessagesSource';
+import {
+  createTranslatedMessagesSource,
+  type TitleSelection,
+} from './createTranslatedMessagesSource';
+
+/** @internal */
+export function getTitleTranslation(
+  title: string | TitleSelection | undefined,
+  configuredTitle: string | undefined,
+): TitleSelection | undefined {
+  if (typeof title !== 'object') {
+    return undefined;
+  }
+  return configuredTitle === undefined ? title : { ...title, configuredTitle };
+}
 
 /**
  * Waits for an initial title group, retaining resolved titles during language changes.

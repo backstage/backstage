@@ -14,14 +14,16 @@
  * limitations under the License.
  */
 
-import { AnyJWK, TokenIssuer } from './types';
+import { AnyJWK, IdTokenParams, TokenIssuer } from './types';
 import { JWK } from 'jose';
-import { LoggerService } from '@backstage/backend-plugin-api';
+import { DiscoveryService, LoggerService } from '@backstage/backend-plugin-api';
 import { StaticKeyStore } from './StaticKeyStore';
 import {
   BackstageSignInResult,
   TokenParams,
 } from '@backstage/plugin-auth-node';
+import { UserTokenClaimsProvider } from '@backstage/plugin-auth-node/alpha';
+import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
 
 export type Config = {
@@ -33,14 +35,22 @@ export type Config = {
 
 export type Options = {
   logger: LoggerService;
-  /** Value of the issuer claim in issued tokens */
-  issuer: string;
+  /** Used to look up the issuer claim of each issued token */
+  discovery: DiscoveryService;
   /** Expiration time of the JWT in seconds */
   sessionExpirationSeconds: number;
   /**
    * A list of claims to omit from issued tokens and only store in the user info database
    */
   omitClaimsFromToken?: string[];
+  /**
+   * Whether to include the issuer in the signed user identity proof, see `auth.experimentalUserIdentityProofIssuer`
+   */
+  includeIssuerInProof?: boolean;
+  /**
+   * Providers of additional claims to include in issued user tokens
+   */
+  claimsProviders?: UserTokenClaimsProvider[];
 };
 
 /**
@@ -48,18 +58,22 @@ export type Options = {
  * public/private key pair stored in the static key store.
  */
 export class StaticTokenIssuer implements TokenIssuer {
-  private readonly issuer: string;
+  private readonly discovery: DiscoveryService;
   private readonly logger: LoggerService;
   private readonly keyStore: StaticKeyStore;
   private readonly sessionExpirationSeconds: number;
   private readonly omitClaimsFromToken?: string[];
+  private readonly includeIssuerInProof?: boolean;
+  private readonly claimsProviders?: UserTokenClaimsProvider[];
 
   public constructor(options: Options, keyStore: StaticKeyStore) {
-    this.issuer = options.issuer;
+    this.discovery = options.discovery;
     this.logger = options.logger;
     this.sessionExpirationSeconds = options.sessionExpirationSeconds;
     this.keyStore = keyStore;
     this.omitClaimsFromToken = options.omitClaimsFromToken;
+    this.includeIssuerInProof = options.includeIssuerInProof;
+    this.claimsProviders = options.claimsProviders;
   }
 
   public async issueToken(
@@ -68,13 +82,24 @@ export class StaticTokenIssuer implements TokenIssuer {
     const key = await this.getSigningKey();
 
     return issueUserToken({
-      issuer: this.issuer,
+      issuer: await this.discovery.getExternalBaseUrl('auth'),
       key,
       keyDurationSeconds: this.sessionExpirationSeconds,
       logger: this.logger,
       omitClaimsFromToken: this.omitClaimsFromToken,
       params,
+      includeIssuerInProof: this.includeIssuerInProof,
+      claimsProviders: this.claimsProviders,
     });
+  }
+
+  async issueIdToken(params: IdTokenParams): Promise<string> {
+    return issueIdToken(
+      params,
+      await this.getSigningKey(),
+      await this.discovery.getExternalBaseUrl('auth'),
+      this.sessionExpirationSeconds,
+    );
   }
 
   private async getSigningKey(): Promise<JWK> {

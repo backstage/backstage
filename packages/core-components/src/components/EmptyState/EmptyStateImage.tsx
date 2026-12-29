@@ -41,7 +41,6 @@ const useStyles = makeStyles(
   { name: 'BackstageEmptyStateImage' },
 );
 
-/** @public */
 export const EmptyStateImage = ({ missing }: Props) => {
   const classes = useStyles();
   switch (missing) {

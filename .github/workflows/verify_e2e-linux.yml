@@ -18,11 +18,22 @@ concurrency:
 permissions: {}
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   build:
     permissions:
       contents: read
 
     runs-on: ubuntu-latest
+
+    needs: config
 
     services:
       postgres:
@@ -38,14 +49,13 @@ jobs:
 
     strategy:
       fail-fast: false
-      matrix:
-        node-version: [24.x, 26.x]
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
 
     env:
       CI: true
       NODE_OPTIONS: --max-old-space-size=8192 --no-node-snapshot --experimental-vm-modules
 
-    name: E2E Linux ${{ matrix.node-version }}
+    name: E2E Linux ${{ matrix.label }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2
@@ -56,13 +66,13 @@ jobs:
       - name: Save PR context
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        if: matrix.node-version == '24.x' && github.event_name == 'pull_request'
+        if: matrix.primary && github.event_name == 'pull_request'
         run: |
           mkdir -p ./context
           echo "$PR_NUMBER" > ./context/pr-number
 
       - uses: actions/upload-artifact@v7
-        if: matrix.node-version == '24.x' && github.event_name == 'pull_request'
+        if: matrix.primary && github.event_name == 'pull_request'
         with:
           name: pr-context
           path: context/
@@ -76,18 +86,58 @@ jobs:
           git config --global user.email noreply@backstage.io
           git config --global user.name 'GitHub e2e user'
 
-      - name: use node.js ${{ matrix.node-version }}
+      - name: use node.js ${{ matrix.label }}
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version == '26.x' && '26.13.0' || '24.22.1' }}
+          node-version-file: ${{ matrix.node-version-file }}
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
+
+      - name: restore TypeScript build output
+        # Restores the whole `dist-types` tree rather than just the build
+        # info file. Plain `tsc --incremental` trusts the build info and
+        # skips emitting declarations for unchanged files even when the
+        # output files are missing, so a build-info-only cache would leave
+        # the later `repo build` step without declaration files.
+        # Remove these cache steps once the repo moves to TypeScript 7,
+        # where a cold check is expected to be as fast as this warm path.
+        uses: actions/cache/restore@v6
+        with:
+          path: dist-types
+          key: ${{ runner.os }}-dist-types-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ runner.os }}-dist-types-
+
+      - name: prune declarations for removed sources
+        # tsc never removes outputs for deleted or renamed sources, so a
+        # restored tree can contain stale declarations after a file move;
+        # drop any whose source no longer exists before building.
+        shell: bash
+        run: |
+          [ -d dist-types ] || exit 0
+          find dist-types -type f -name '*.d.ts' -print0 | while IFS= read -r -d '' f; do
+            base="${f#dist-types/}"; base="${base%.d.ts}"
+            if [[ ! -e "$base" && ! -e "$base.ts" && ! -e "$base.tsx" ]]; then
+              rm "$f"
+            fi
+          done
 
       - run: yarn tsc
+
+      - name: save TypeScript build output
+        # Only master writes the cache; pull requests restore the latest
+        # master state and `yarn tsc` brings it up to date for their changes.
+        # Only the primary Node version saves: tsc's output does not depend
+        # on the Node version, so the other matrix entries share one cache.
+        uses: actions/cache/save@v6
+        if: matrix.primary && github.ref == 'refs/heads/master'
+        with:
+          path: dist-types
+          key: ${{ runner.os }}-dist-types-${{ github.run_id }}-${{ github.run_attempt }}
 
       - run: yarn backstage-cli repo build
 

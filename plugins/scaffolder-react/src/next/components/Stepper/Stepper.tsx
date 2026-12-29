@@ -33,8 +33,7 @@ import MuiStepLabel from '@material-ui/core/StepLabel';
 import MuiStepper from '@material-ui/core/Stepper';
 import { makeStyles } from '@material-ui/core/styles';
 import { ErrorSchema } from '@rjsf/utils';
-import { customizeValidator } from '@rjsf/validator-ajv8';
-import ajvErrors from 'ajv-errors';
+import { customizeValidator } from '@internal/rjsf-validator';
 import { merge } from 'lodash';
 import {
   ComponentType,
@@ -54,8 +53,7 @@ import { ErrorListTemplate } from './ErrorListTemplate';
 import * as FieldOverrides from './FieldOverrides';
 import { useStepperWizard } from './useStepperWizard';
 
-const validator = customizeValidator();
-ajvErrors(validator.ajv);
+const validator = customizeValidator({ errorMessage: true });
 
 /** @alpha */
 export type BackstageTemplateStepperClassKey =
@@ -155,6 +153,8 @@ export const Stepper = (stepperProps: StepperProps) => {
     createLabel,
     analytics,
     uiSchema: props.formProps?.uiSchema,
+    omitExtraData: props.formProps?.omitExtraData,
+    liveOmit: props.formProps?.liveOmit,
     transformErrors: props.formProps?.transformErrors,
   });
   const {
@@ -190,8 +190,6 @@ export const Stepper = (stepperProps: StepperProps) => {
   const {
     formContext: propFormContext,
     uiSchema: propUiSchema,
-    liveOmit: _shouldLiveOmit,
-    omitExtraData: _shouldOmitExtraData,
     ...restFormProps
   } = props.formProps ?? {};
 
@@ -249,7 +247,11 @@ export const Stepper = (stepperProps: StepperProps) => {
                         index: index + 1,
                       })
                 }
-                disabled={checkingBeforeReview || !isStepLabelAllowed(index)}
+                disabled={
+                  isValidating ||
+                  checkingBeforeReview ||
+                  !isStepLabelAllowed(index)
+                }
                 onClick={() => {
                   if (isStepLabelAllowed(index)) {
                     wizard.goToStep(index);
@@ -280,12 +282,13 @@ export const Stepper = (stepperProps: StepperProps) => {
             fields={fields}
             showErrorList="top"
             templates={{ ErrorListTemplate }}
-            onChange={wizard.handleChange}
+            onChange={isValidating ? undefined : wizard.handleChange}
             widgets={{ password: PasswordWidget }}
             experimental_defaultFormStateBehavior={{
               allOf: 'populateDefaults',
             }}
             {...restFormProps}
+            disabled={isValidating}
           >
             <div className={styles.footer}>
               <Button

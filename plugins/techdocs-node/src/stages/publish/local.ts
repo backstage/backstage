@@ -16,7 +16,6 @@
 
 import {
   DiscoveryService,
-  isChildPath,
   LoggerService,
   resolvePackagePath,
   resolveSafeChildPath,
@@ -43,28 +42,9 @@ import {
   getFileTreeRecursively,
   getHeadersForFileExtension,
   lowerCaseEntityTripletInStoragePath,
+  validateNoExternalSymlinks,
 } from './helpers';
-import { ForwardedError, NotAllowedError } from '@backstage/errors';
-
-async function validateNoExternalSymlinks(
-  dir: string,
-  root: string,
-): Promise<void> {
-  const entries = await fs.readdir(dir, { withFileTypes: true });
-  for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isSymbolicLink()) {
-      if (!isChildPath(root, fullPath)) {
-        throw new NotAllowedError(
-          `Symlink at ${fullPath} points outside the output directory`,
-        );
-      }
-    }
-    if (entry.isDirectory()) {
-      await validateNoExternalSymlinks(fullPath, root);
-    }
-  }
-}
+import { ForwardedError } from '@backstage/errors';
 
 /**
  * Local publisher which uses the local filesystem to store the generated static files. It uses by default a

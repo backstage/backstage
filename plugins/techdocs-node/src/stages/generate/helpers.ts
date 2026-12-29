@@ -337,6 +337,7 @@ export const ALLOWED_MKDOCS_KEYS = new Set([
   // Documentation layout
   'nav',
   'exclude_docs',
+  'draft_docs',
   'not_in_nav',
   // Build settings
   'theme',

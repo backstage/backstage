@@ -15,9 +15,16 @@
  */
 
 import express from 'express';
-import { createServer, IncomingMessage } from 'node:http';
-import { Socket } from 'node:net';
-import { PassThrough } from 'node:stream';
+import { once } from 'node:events';
+import {
+  createServer,
+  request as httpRequest,
+  IncomingMessage,
+  Server,
+  ServerOptions,
+} from 'node:http';
+import { AddressInfo, Socket } from 'node:net';
+import { Duplex, PassThrough } from 'node:stream';
 import { mockServices } from '@backstage/backend-test-utils';
 import request from 'supertest';
 import { DefaultRootHttpRouter } from './DefaultRootHttpRouter';
@@ -164,6 +171,60 @@ describe('DefaultRootHttpRouter', () => {
     expect(sockets.every(socket => socket.destroyed)).toBe(true);
   });
 
+  it('lets upgrades without a registered route reach the request handler', async () => {
+    const { server, stop } = await startServer();
+    const routed = await upgrade(server, '/api/events?filter=all');
+    const proxied = await upgrade(server, '/api/proxy/exec');
+    try {
+      expect(routed).toMatchObject({ status: 101, handledBy: 'route' });
+      expect(proxied).toMatchObject({ status: 101, handledBy: 'express' });
+      await expect(echo(routed.socket!, 'routed')).resolves.toBe('routed');
+      await expect(echo(proxied.socket!, 'proxied')).resolves.toBe('proxied');
+      await expect(upgrade(server, '/api/missing')).resolves.toMatchObject({
+        status: 404,
+        body: expect.stringContaining('Cannot GET /api/missing'),
+      });
+    } finally {
+      routed.socket?.destroy();
+      proxied.socket?.destroy();
+      await stop();
+    }
+  });
+
+  it('leaves unmatched upgrades to other upgrade listeners', async () => {
+    const servers = await Promise.all([
+      startServer(),
+      startServer({ shouldUpgradeCallback: req => req.url === '/legacy' }),
+    ]);
+    const sockets = new Array<Duplex | undefined>();
+    try {
+      for (const { server } of servers) {
+        server.on('upgrade', (req, socket) => {
+          if (req.url === '/legacy') {
+            acceptUpgrade(socket, 'listener');
+          }
+        });
+        for (const [path, handledBy] of [
+          ['/legacy', 'listener'],
+          ['/api/events', 'route'],
+        ]) {
+          const result = await upgrade(server, path);
+          sockets.push(result.socket);
+          expect(result).toMatchObject({ status: 101, handledBy });
+        }
+      }
+      // An upgrade callback that was set before still decides for other paths
+      const proxied = await upgrade(servers[1].server, '/api/proxy/exec');
+      sockets.push(proxied.socket);
+      expect(proxied).toMatchObject({ status: 101, handledBy: 'express' });
+    } finally {
+      for (const socket of sockets) {
+        socket?.destroy();
+      }
+      await Promise.all(servers.map(({ stop }) => stop()));
+    }
+  });
+
   it.each([
     [['/b'], '/a'],
     [['/a'], '/aa/b'],
@@ -268,3 +329,83 @@ describe('DefaultRootHttpRouter', () => {
     expect('test').toBe('test');
   });
 });
+
+async function startServer(options: ServerOptions = {}) {
+  const app = express();
+  const server = createServer(options, app);
+  const lifecycle = new BackendLifecycleImpl(mockServices.rootLogger());
+  const router = DefaultRootHttpRouter.create({
+    server,
+    lifecycle,
+    logger: mockServices.logger.mock(),
+  });
+  app.use(router.handler());
+  router.use('/api/proxy', req => acceptUpgrade(req.socket, 'express'));
+  router.addWebSocketHandler({
+    path: '/api/events',
+    handler: ({ socket }) => acceptUpgrade(socket, 'route'),
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return {
+    server,
+    async stop() {
+      await lifecycle.shutdown();
+      server.closeAllConnections();
+      server.close();
+      await once(server, 'close');
+    },
+  };
+}
+
+function acceptUpgrade(socket: Duplex, handledBy: string) {
+  socket.write(
+    `HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nX-Handled-By: ${handledBy}\r\n\r\n`,
+  );
+  socket.pipe(socket);
+}
+
+function upgrade(
+  server: Server,
+  path: string,
+): Promise<{
+  status?: number;
+  handledBy?: string | string[];
+  body?: string;
+  socket?: Duplex;
+}> {
+  const { port } = server.address() as AddressInfo;
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({
+      host: '127.0.0.1',
+      port,
+      path,
+      headers: { connection: 'Upgrade', upgrade: 'websocket' },
+    });
+    req.once('error', reject);
+    req.once('upgrade', (response, socket) => {
+      resolve({
+        status: response.statusCode,
+        handledBy: response.headers['x-handled-by'],
+        socket,
+      });
+    });
+    req.once('response', response => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => {
+        body += chunk;
+      });
+      response.once('end', () =>
+        resolve({ status: response.statusCode, body }),
+      );
+    });
+    req.end();
+  });
+}
+
+async function echo(socket: Duplex, message: string) {
+  const data = once(socket, 'data');
+  socket.write(message);
+  return (await data)[0].toString();
+}

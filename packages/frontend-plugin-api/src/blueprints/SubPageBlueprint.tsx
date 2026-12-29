@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { getTitleTranslation } from '@internal/frontend';
 import { TranslationRefTuple } from '../translation/TranslationRef';
 import { translationApiRef } from '../apis';
 import { IconElement } from '../icons/types';
@@ -107,8 +108,7 @@ export const SubPageBlueprint = createExtensionBlueprint({
     { config, node, apis },
   ) {
     yield coreExtensionData.routePath(config.path ?? params.path);
-    const translation =
-      typeof params.title === 'object' ? params.title : undefined;
+    const translation = getTitleTranslation(params.title, config.title);
     const translationApi =
       translation && config.title === undefined
         ? apis.get(translationApiRef)

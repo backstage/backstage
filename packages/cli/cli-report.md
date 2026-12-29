@@ -746,6 +746,7 @@ Options:
   -h, --help
 
 Commands:
+  analyze-eager-size
   build
   clean
   fix
@@ -754,6 +755,19 @@ Commands:
   list-deprecations
   start
   test
+```
+
+### `backstage-cli repo analyze-eager-size`
+
+```
+Usage: backstage-cli repo analyze-eager-size [flags...]
+
+Options:
+  --check <size>
+  --concurrency <number>
+  --output <string>
+  --override <package>=<size>
+  -h, --help
 ```
 
 ### `backstage-cli repo build`

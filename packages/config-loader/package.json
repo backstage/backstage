@@ -1,6 +1,6 @@
 {
   "name": "@backstage/config-loader",
-  "version": "1.11.5",
+  "version": "1.11.7-next.0",
   "description": "Config loading functionality used by Backstage backend, and CLI",
   "backstage": {
     "role": "node-library"
@@ -49,7 +49,6 @@
     "lodash": "^4.17.21",
     "minimist": "^1.2.5",
     "ts-json-schema-generator": "^2.9.0",
-    "typescript": "^5.9.3",
     "yaml": "^2.0.0"
   },
   "devDependencies": {

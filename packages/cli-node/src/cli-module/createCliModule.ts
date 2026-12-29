@@ -20,7 +20,15 @@ import {
   OpaqueCliPackageCommand,
 } from '@internal/cli';
 import type { CliCommandRegistration } from '@internal/cli';
-import { CliCommand, CliModule, CliPackageCommand } from './types';
+import {
+  CliCommand,
+  CliModule,
+  CliPackageCommand,
+  CliRunTargetRegistration,
+} from './types';
+import type { RunTargetOptions } from './repoCommand/types';
+import { InputError } from '@backstage/errors';
+import { validateTargetFlags } from './repoCommand/parseRepoArgs';
 
 /**
  * Creates a new CLI plugin that provides commands to the Backstage CLI.
@@ -36,7 +44,7 @@ import { CliCommand, CliModule, CliPackageCommand } from './types';
  *
  * export default createCliModule({
  *   packageJson,
- *   init: async reg => {
+ *   init: reg => {
  *     reg.addCommand({
  *       path: ['repo', 'test'],
  *       description: 'Run tests across the repository',
@@ -53,20 +61,28 @@ export function createCliModule(options: {
   packageJson: { name: string };
   /**
    * An initialization callback that registers commands with the CLI.
-   * Called immediately when the plugin is created.
+   * Called immediately when the plugin is created. It may return a promise
+   * when registration involves async work, but a plain return is enough
+   * for synchronous registration.
    */
   init: (registry: {
     /** Registers a new command with the CLI. */
     addCommand: (command: CliCommand) => void;
     /**
      * Registers a command under `package`, with an optional `if` condition
-     * that enables it only for matching packages.
+     * that enables it only for matching packages, and an optional `repoRun`
+     * setting that also makes it available as a `repo run` target. Use
+     * {@link CliRunTargetRegistration} through `addRunTarget` instead when
+     * the target is shared between several implementations of the same
+     * command, so it is defined in one place only.
      */
     addPackageCommand: (command: CliPackageCommand) => void;
-  }) => Promise<void>;
+    /** Registers a new target for `backstage-cli repo run`. */
+    addRunTarget: (target: CliRunTargetRegistration) => void;
+  }) => void | Promise<void>;
 }): CliModule {
   if (!options.packageJson.name) {
-    throw new Error(
+    throw new InputError(
       'The packageJson provided to createCliModule must have a name',
     );
   }
@@ -75,24 +91,68 @@ export function createCliModule(options: {
   const addCommand = (command: CliCommand) => {
     commands.push(OpaqueCliCommand.createInstance('v1', { command }));
   };
+  const runTargets: Array<{
+    name: string;
+    options: RunTargetOptions;
+  }> = [];
   const addPackageCommand = ({
     path,
     if: condition,
+    repoRun,
     ...rest
   }: CliPackageCommand) => {
+    if (repoRun) {
+      validateTargetFlags(
+        repoRun.flags,
+        path[path.length - 1],
+        options.packageJson.name,
+      );
+    }
     commands.push(
       OpaqueCliPackageCommand.createInstance('v1', {
         command: { ...rest, path: ['package', ...path] },
         if: condition,
+        repoRun,
       }),
     );
   };
-  const commandsPromise = Promise.resolve()
-    .then(() => options.init({ addCommand, addPackageCommand }))
-    .then(() => commands);
+  const addRunTarget = ({
+    name,
+    description,
+    packageCommand,
+    flags,
+    ...rest
+  }: CliRunTargetRegistration) => {
+    if (packageCommand[packageCommand.length - 1] !== name) {
+      throw new InputError(
+        `The name of a run target must match the last segment of its package command, ` +
+          `but "${name}" does not match "${packageCommand.join(' ')}"`,
+      );
+    }
+    validateTargetFlags(flags, name, options.packageJson.name);
+    runTargets.push({
+      name,
+      options: {
+        ...rest,
+        description,
+        flags,
+        packageCommand,
+      },
+    });
+  };
+  const initPromise = Promise.resolve().then(() =>
+    options.init({ addCommand, addPackageCommand, addRunTarget }),
+  );
+  const commandsPromise = initPromise.then(() => commands);
+  const runTargetsPromise = initPromise.then(() => runTargets);
+  // Failures are reported to whoever awaits each promise, this only prevents
+  // an unhandled rejection when just one of them is awaited.
+  commandsPromise.catch(() => {});
+  runTargetsPromise.catch(() => {});
 
   return OpaqueCliModule.createInstance('v1', {
     packageName: options.packageJson.name,
     commands: commandsPromise,
+    runTargets: runTargetsPromise,
   });
 }

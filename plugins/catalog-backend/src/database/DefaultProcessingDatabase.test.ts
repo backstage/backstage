@@ -534,11 +534,17 @@ describe.each(databases.eachSupportedId())(
           const queued = await knex<DbStitchQueueRow>('stitch_queue').orderBy(
             'entity_ref',
           );
+          // The removed entity is queued too, so that the stitcher can turn
+          // its final row into a tombstone.
           expect(queued.map(row => row.entity_ref)).toEqual([
+            'component:default/a',
             'component:default/b',
             'component:default/c',
           ]);
-          expect(queued[0].stitch_ticket).not.toBe('old-ticket');
+          expect(
+            queued.find(row => row.entity_ref === 'component:default/b')!
+              .stitch_ticket,
+          ).not.toBe('old-ticket');
         });
       }
 
@@ -1207,6 +1213,27 @@ describe.each(databases.eachSupportedId())(
           db.listParents(tx, { entityRefs: ['location:default/root-2'] }),
         );
         expect(result3.entityRefs).toEqual([]);
+        expect(result3.unreferencedRefs.size).toBe(0);
+      });
+
+      it('distinguishes retained orphans from missing entities', async () => {
+        const { knex, db } = await createDatabase();
+        const orphan = 'component:default/orphan';
+        const missing = 'component:default/missing';
+        await insertRefreshStateRow(knex, makeEntity(orphan));
+
+        const { unreferencedRefs } = await db.transaction(tx =>
+          db.listParents(tx, { entityRefs: [orphan, missing, orphan] }),
+        );
+        expect(unreferencedRefs).toEqual(new Set([orphan, missing]));
+        await expect(db.hasMissingEntities(unreferencedRefs)).resolves.toBe(
+          true,
+        );
+
+        await insertRefreshStateRow(knex, makeEntity(missing));
+        await expect(db.hasMissingEntities(unreferencedRefs)).resolves.toBe(
+          false,
+        );
       });
     });
   },

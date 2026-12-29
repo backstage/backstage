@@ -1,5 +1,10 @@
 {
   "entries": {
+    "backstage/actions/yarn-install@v0.8.1": {
+      "repo": "backstage/actions/yarn-install",
+      "version": "v0.8.1",
+      "sha": "3346ed9ed3ea88b500a7b59066a245b8dcc74cdc"
+    },
     "github/gh-aw-actions/setup@v1.2.2": {
       "repo": "github/gh-aw-actions/setup",
       "version": "v1.2.2",

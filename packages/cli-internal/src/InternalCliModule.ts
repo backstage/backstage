@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { CliCommand, CliModule, CliPackageContext } from '@backstage/cli-node';
+import {
+  CliCommand,
+  CliModule,
+  CliPackageContext,
+  CliRepoRunOptions,
+} from '@backstage/cli-node';
 import { OpaqueType } from '@internal/opaque';
 
 /** @internal */
@@ -49,6 +54,8 @@ export const OpaqueCliPackageCommand = OpaqueType.create<{
     readonly version: 'v1';
     readonly command: CliCommand;
     readonly if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+    /** The `repoRun` settings of the command, kept on the registration rather than merged into the run targets */
+    readonly repoRun?: CliRepoRunOptions;
   };
 }>({
   type: '@backstage/CliPackageCommand',
@@ -74,11 +81,15 @@ export type CliCommandRegistration =
 export function unwrapCliCommand(entry: CliCommandRegistration): {
   command: CliCommand;
   if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+  repoRun?: CliRepoRunOptions;
 } {
   if (OpaqueCliPackageCommand.isType(entry)) {
-    const { command, if: condition } =
-      OpaqueCliPackageCommand.toInternal(entry);
-    return { command, if: condition };
+    const {
+      command,
+      if: condition,
+      repoRun,
+    } = OpaqueCliPackageCommand.toInternal(entry);
+    return { command, if: condition, repoRun };
   }
   if (OpaqueCliCommand.isType(entry)) {
     return { command: OpaqueCliCommand.toInternal(entry).command };
@@ -92,6 +103,17 @@ export const OpaqueCliModule = OpaqueType.create<{
     readonly version: 'v1';
     readonly packageName: string;
     readonly commands: Promise<ReadonlyArray<CliCommandRegistration>>;
+    /** Missing in modules created before run targets were introduced */
+    readonly runTargets?: Promise<
+      ReadonlyArray<{
+        name: string;
+        options: CliRepoRunOptions & {
+          description: string;
+          packageCommand: string[];
+        };
+        if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+      }>
+    >;
   };
 }>({
   type: '@backstage/CliModule',

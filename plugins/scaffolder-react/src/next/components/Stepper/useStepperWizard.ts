@@ -37,7 +37,7 @@ import {
   createAsyncValidators,
   type FormValidation,
 } from './createAsyncValidators';
-import { hasErrors } from './utils';
+import { hasErrors, mergeOmittedStepFormData } from './utils';
 
 /** The custom field validators registered for the template's extensions. */
 export type StepperWizardValidators = Record<
@@ -69,6 +69,8 @@ export type StepperWizardOptions = {
   validator: ValidatorType<any, any, any>;
   apiHolder: ApiHolder;
   initialState: Record<string, JsonValue>;
+  omitExtraData?: boolean;
+  liveOmit?: boolean;
   onCreate: (values: Record<string, JsonValue>) => Promise<void>;
   createLabel: ReactNode;
   analytics: AnalyticsTracker;
@@ -115,6 +117,8 @@ export const useStepperWizard = (
     validator,
     apiHolder,
     initialState,
+    omitExtraData,
+    liveOmit,
     onCreate,
     createLabel,
     analytics,
@@ -311,30 +315,57 @@ export const useStepperWizard = (
     }
   }, [validationState]);
   const handleBack = useCallback(() => {
+    if (validationInFlight.current) return;
     returnToPending.current = false;
     setValidationInterrupted(false);
     setActiveStep(activeStep - 1);
   }, [activeStep, setActiveStep]);
 
-  const handleChange = useCallback((e: IChangeEvent) => {
-    const updated = { ...latestFormData.current, ...e.formData };
-    // RJSF and field effects can emit onChange without changing any value.
-    if (isEqual(updated, latestFormData.current)) return;
-    latestFormData.current = updated;
-    latestValidationState.current = undefined;
-    // The rendered flag can be stale when this runs in the same event that
-    // started a validation. The in-flight ref is updated synchronously by
-    // the transitions, so it reliably tells whether progress controls need
-    // releasing, in both directions.
-    const wasValidating = validationInFlight.current !== undefined;
-    validationAttempt.current += 1;
-    validationInFlight.current = undefined;
-    if (wasValidating) {
-      setIsValidating(false);
-      setValidationInterrupted(true);
-    }
-    setStepsState(updated);
-  }, []);
+  const mergeStepFormData = useCallback(
+    (
+      current: Record<string, JsonValue>,
+      next: Record<string, JsonValue>,
+      omit: boolean,
+    ) =>
+      omit
+        ? mergeOmittedStepFormData(
+            current,
+            next,
+            visibleSteps[activeStep]?.schema,
+            visibleSteps
+              .filter((_, index) => index !== activeStep)
+              .map(step => step.schema),
+          )
+        : { ...current, ...next },
+    [visibleSteps, activeStep],
+  );
+
+  const handleChange = useCallback(
+    (e: IChangeEvent) => {
+      const updated = mergeStepFormData(
+        latestFormData.current,
+        e.formData ?? {},
+        Boolean(omitExtraData && liveOmit),
+      );
+      // RJSF and field effects can emit onChange without changing any value.
+      if (isEqual(updated, latestFormData.current)) return;
+      latestFormData.current = updated;
+      latestValidationState.current = undefined;
+      // The rendered flag can be stale when this runs in the same event that
+      // started a validation. The in-flight ref is updated synchronously by
+      // the transitions, so it reliably tells whether progress controls need
+      // releasing, in both directions.
+      const wasValidating = validationInFlight.current !== undefined;
+      validationAttempt.current += 1;
+      validationInFlight.current = undefined;
+      if (wasValidating) {
+        setIsValidating(false);
+        setValidationInterrupted(true);
+      }
+      setStepsState(updated);
+    },
+    [mergeStepFormData, omitExtraData, liveOmit],
+  );
 
   const continueToReview = useCallback(
     async (
@@ -401,6 +432,7 @@ export const useStepperWizard = (
 
   const handleNext = useCallback(
     async ({ formData = {} }: { formData?: Record<string, JsonValue> }) => {
+      if (validationInFlight.current) return;
       const attempt = ++validationAttempt.current;
       validationInFlight.current = validationState;
       const isCurrent = () =>
@@ -410,7 +442,12 @@ export const useStepperWizard = (
       setValidationInterrupted(false);
       setIsValidating(true);
       try {
-        const returnedValidation = await validation(formData);
+        const updated = mergeStepFormData(
+          stepsState,
+          formData,
+          Boolean(omitExtraData),
+        );
+        const returnedValidation = await validation(updated);
         if (!isCurrent()) {
           if (validationAttempt.current === attempt) {
             setValidationInterrupted(true);
@@ -427,7 +464,6 @@ export const useStepperWizard = (
           });
           return;
         }
-        const updated = { ...stepsState, ...formData };
         const data = isEqual(updated, stepsState) ? stepsState : updated;
         const completed = new Map(applicableValidations).set(
           displayedStepIndex,
@@ -477,6 +513,8 @@ export const useStepperWizard = (
     },
     [
       validation,
+      mergeStepFormData,
+      omitExtraData,
       validationState,
       analytics,
       activeStep,
@@ -587,6 +625,7 @@ export const useStepperWizard = (
 
   const goToStep = useCallback(
     (step: number) => {
+      if (validationInFlight.current) return;
       validationAttempt.current += 1;
       validationInFlight.current = undefined;
       setIsValidating(false);

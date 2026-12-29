@@ -16,7 +16,7 @@
 
 import { resolve as resolvePath } from 'node:path';
 import { BundlingOptions, ModuleFederationRemoteOptions } from './types';
-import { rspack, Configuration } from '@rspack/core';
+import { rspack, Configuration, PathData } from '@rspack/core';
 
 import { BundlingPaths } from './paths';
 import { Config } from '@backstage/config';
@@ -24,7 +24,6 @@ import browserslist from 'browserslist';
 import ESLintRspackPlugin from 'eslint-rspack-plugin';
 import { TsCheckerRspackPlugin } from 'ts-checker-rspack-plugin';
 import HtmlWebpackPlugin from 'html-webpack-plugin';
-import ModuleScopePlugin from 'react-dev-utils/ModuleScopePlugin';
 import { ModuleFederationPlugin } from '@module-federation/enhanced/rspack';
 
 import fs from 'fs-extra';
@@ -135,25 +134,13 @@ export async function createConfig(
   }
 
   if (isDev) {
-    const { host, port } = resolveEndpoint(
-      options.frontendConfig,
-      options.moduleFederationRemote,
-    );
-
     if (webpack) {
+      // The error overlay connects through the dev server's own client, which
+      // the dev server points to its host and port.
       const ReactRefreshPlugin = require('@pmmmwh/react-refresh-webpack-plugin');
-      plugins.push(
-        new ReactRefreshPlugin({
-          overlay: {
-            sockProtocol: 'ws',
-            sockHost: host,
-            sockPort: port,
-          },
-        }),
-      );
+      plugins.push(new ReactRefreshPlugin());
     } else {
-      // The plugin is a named export, and unlike the WebPack one above it
-      // takes no overlay options.
+      // The plugin is a named export
       const {
         ReactRefreshRspackPlugin,
       } = require('@rspack/plugin-react-refresh');
@@ -300,21 +287,6 @@ export async function createConfig(
     );
   }
 
-  // These files are required by the transpiled code when using React Refresh.
-  // They need to be excluded to the module scope plugin which ensures that files
-  // that exist in the package are required.
-  const reactRefreshFiles = webpack
-    ? [
-        require.resolve(
-          '@pmmmwh/react-refresh-webpack-plugin/lib/runtime/RefreshUtils.js',
-        ),
-        require.resolve(
-          '@pmmmwh/react-refresh-webpack-plugin/overlay/index.js',
-        ),
-        require.resolve('react-refresh'),
-      ]
-    : [];
-
   const mode = isDev ? 'development' : 'production';
   const optimization = optimizationConfig(options);
 
@@ -327,6 +299,27 @@ export async function createConfig(
     : // Rspack's client sends its requests to the page's origin, which for a
       // module federation remote is the host app, so remotes don't use it.
       { lazyCompilation: lazyCompilation && !moduleFederationRemote };
+
+  // WebPack generates each runtime module once for hashing, before any chunk
+  // has a content hash. In that pass the module federation runtime resolves
+  // the filename of its own chunk, which fails the build since WebPack 5.111
+  // when the name contains the hash. It only uses the name to find the output
+  // root, so leave the hash out until it exists. Emitted filenames don't
+  // change. TODO: Remove once the module federation plugin stops doing this,
+  // see https://github.com/module-federation/core/issues/5077
+  const staticFilename = `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].js`;
+  const outputFilename =
+    webpack && moduleFederationRemote
+      ? ({ chunk, contentHash, contentHashType }: PathData) => {
+          const chunkContentHash = chunk?.contentHash;
+          const hasContentHash =
+            contentHash ||
+            (contentHashType &&
+              typeof chunkContentHash === 'object' &&
+              chunkContentHash[contentHashType]);
+          return hasContentHash ? staticFilename : 'static/[name].js';
+        }
+      : staticFilename;
 
   // Rspack targets the app's browserslist config when there is one, and picks
   // its environment by NODE_ENV, which can change during the process, for
@@ -389,15 +382,6 @@ export async function createConfig(
         http: false,
         util: require.resolve('util/'),
       },
-      // FIXME: see also https://github.com/web-infra-dev/rspack/issues/3408
-      ...(webpack && {
-        plugins: [
-          new ModuleScopePlugin(
-            [paths.targetSrc, paths.targetDev],
-            [paths.targetPackageJson, ...reactRefreshFiles],
-          ),
-        ],
-      }),
     },
     module: {
       rules: loaders,
@@ -417,9 +401,7 @@ export async function createConfig(
       uniqueName: options.moduleFederationRemote?.name,
       path: paths.targetDist,
       publicPath: options.moduleFederationRemote ? 'auto' : `${publicPath}/`,
-      filename: isDev
-        ? '[name].js'
-        : `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].js`,
+      filename: isDev ? '[name].js' : outputFilename,
       chunkFilename: isDev
         ? '[name].chunk.js'
         : `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].chunk.js`,

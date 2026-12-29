@@ -514,7 +514,7 @@ Changing a condition does not move the user away from the current step while it 
 
 Before review, the wizard automatically re-checks visible steps whose validation may be out of date, including steps whose validators read values entered on other pages. These checks also run if the final step hides itself. Successful checks continue to the next pending step or review without another visit; a failed check opens the page that needs correction, and review and creation stay blocked until the necessary checks pass. Users can also reach previously visited visible steps to correct values on another page. If parameters re-checked from review all pass, a message confirms that validation passed, and the review stays open so the user can confirm the parameters before selecting **Create** again.
 
-If values, definitions, or visibility change while a check is running, its result is discarded. The latest input is preserved and the wizard asks the user to check the changes and continue again. Field synchronization that does not change any values does not interrupt a running check.
+The form disables editing and navigation during validation. If a pending field update, a new step definition, or a visibility change makes a check obsolete, the wizard discards its result. The latest input is preserved and the wizard asks the user to check the changes and continue again. Field synchronization that does not change any values does not interrupt a running check.
 
 Custom templating filters and globals are not available in parameter step conditions. Invalid conditions keep the step visible and its parameter validation enabled.
 
@@ -775,8 +775,24 @@ catalogFilter:
 
 ### Custom validation messages
 
-You may specify custom JSON Schema validation messages as supported by the
-[ajv-errors](https://github.com/ajv-validator/ajv-errors) plugin library to [ajv](https://github.com/ajv-validator/ajv).
+You can set custom validation messages with the `errorMessage` keyword, using the same format as the
+[ajv-errors](https://github.com/ajv-validator/ajv-errors) library. All of its message forms are supported. Messages can insert the value of a field with a JSON pointer from the root of the form data, such as `${/name}`, while relative pointers such as `${0}` are not supported.
+
+```yaml
+parameters:
+  - title: Fill in some steps
+    required:
+      - name
+    properties:
+      name:
+        type: string
+        pattern: '^[a-z0-9-]+$'
+    errorMessage:
+      required:
+        name: 'Please enter a name'
+      properties:
+        name: 'Use only lowercase letters, digits and dashes'
+```
 
 ## `spec.steps` - `Action[]`
 

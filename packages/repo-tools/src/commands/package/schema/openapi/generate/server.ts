@@ -20,15 +20,15 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import { loadYaml } from '../../../../../lib/yaml';
 import { dirname, join, resolve } from 'node:path';
-import { exec } from '../../../../../lib/exec';
 import {
   OLD_SCHEMA_PATH,
   OPENAPI_IGNORE_FILES,
   OUTPUT_PATH,
   TS_SCHEMA_PATH,
 } from '../../../../../lib/openapi/constants';
-import { deduplicateImports } from '../../../../../lib/openapi/dedupe-imports';
-import { targetPaths } from '@backstage/cli-common';
+import { createImportOrganizer } from '../../../../../lib/openapi/organize-imports';
+import { SignalError, targetPaths } from '@backstage/cli-common';
+import { runOutputWithStderr } from '../../../../../lib/runOutputWithStderr';
 import {
   getOpenApiGeneratorKey,
   getPathToCurrentOpenApiSpec,
@@ -75,7 +75,15 @@ export const createOpenApiRouter = async (
   const indexFile = join(schemaDir, '..', 'index.ts');
   await fs.writeFile(indexFile, `//\nexport * from './generated';\n`);
 
-  await exec(`yarn backstage-cli package lint`, ['--fix', tsPath, indexFile]);
+  await runOutputWithStderr([
+    'yarn',
+    'backstage-cli',
+    'package',
+    'lint',
+    '--fix',
+    tsPath,
+    indexFile,
+  ]);
 }
 
 async function generate(
@@ -85,6 +93,7 @@ async function generate(
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
   const resolvedOutputDirectory = await getRelativePathToFile(OUTPUT_PATH);
 
+  const organizeImportsInDirectory = createImportOrganizer();
   await fs.emptyDir(resolvedOutputDirectory);
 
   await fs.writeFile(
@@ -97,10 +106,10 @@ async function generate(
   });
   const generatorKey = await getOpenApiGeneratorKey(resolvedOpenapiPath);
 
-  await exec(
-    'node',
+  await runOutputWithStderr(
     [
-      resolvePackagePath('@openapitools/openapi-generator-cli', 'main.js'),
+      'node',
+      require.resolve('@openapitools/openapi-generator-cli/main.js'),
       'generate',
       '-i',
       resolvedOpenapiPath,
@@ -110,39 +119,34 @@ async function generate(
       'typescript',
       '-c',
       resolvePackagePath(
-        '@backstage/repo-tools',
+        import.meta.url,
         'templates/typescript-backstage-server.yaml',
       ),
       '--generator-key',
       generatorKey,
-      additionalProperties
-        ? `--additional-properties=${additionalProperties}`
-        : '',
+      ...(additionalProperties
+        ? [`--additional-properties=${additionalProperties}`]
+        : []),
     ],
     {
-      maxBuffer: Number.MAX_VALUE,
-      cwd: resolvePackagePath('@backstage/repo-tools'),
-      env: {
-        ...process.env,
-      },
+      cwd: resolvePackagePath(import.meta.url),
       signal: abortSignal?.signal,
     },
   );
 
-  // Deduplicate imports in generated files
-  const generatedFiles = await fs.readdir(resolvedOutputDirectory);
-  for (const file of generatedFiles) {
-    if (file.endsWith('.ts')) {
-      deduplicateImports(resolve(resolvedOutputDirectory, file));
-    }
-  }
+  // Merge duplicate imports and remove unused ones in generated files
+  organizeImportsInDirectory(resolvedOutputDirectory);
 
-  await exec(
-    `yarn backstage-cli package lint --fix ${resolvedOutputDirectory}`,
-    [],
-    {
-      signal: abortSignal?.signal,
-    },
+  await runOutputWithStderr(
+    [
+      'yarn',
+      'backstage-cli',
+      'package',
+      'lint',
+      '--fix',
+      resolvedOutputDirectory,
+    ],
+    { signal: abortSignal?.signal },
   );
 
   fs.removeSync(resolve(resolvedOutputDirectory, '.openapi-generator-ignore'));
@@ -184,6 +188,10 @@ export async function command(
     if (err.name === 'AbortError') {
       console.debug('Server generation aborted.');
       return;
+    }
+    // An interrupted run must stop the command, even in watch mode.
+    if (err instanceof SignalError) {
+      throw err;
     }
     if (isWatch) {
       console.log(chalk.red(`Server generation failed:`));

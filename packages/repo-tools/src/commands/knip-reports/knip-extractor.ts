@@ -20,6 +20,7 @@ import { relative as relativePath, resolve as resolvePath } from 'node:path';
 import fs from 'fs-extra';
 import type { KnipConfig } from 'knip';
 import { createBinRunner } from '../util';
+import { resolveNodeModulesPath } from '../../lib/paths';
 import { logReportDiff } from '../api-reports/common';
 
 interface KnipExtractionOptions {
@@ -83,6 +84,16 @@ async function generateKnipConfig({ knipConfigPath }: KnipConfigOptions) {
       '@internal/.*', // internal packages are not published and inlined
       '@backstage/cli', // everything depends on this for its package.json commands
       '@backstage/theme', // this uses `declare module` in .d.ts so is implicitly used whenever extensions are needed
+      // the ESLint config of @backstage/cli loads these plugins by name from a
+      // config file that it extends by path, which knip doesn't follow
+      '@backstage/eslint-plugin',
+      '@typescript-eslint/eslint-plugin',
+      'eslint-plugin-import',
+      'eslint-plugin-jest',
+      'eslint-plugin-jsx-a11y',
+      'eslint-plugin-react',
+      'eslint-plugin-react-hooks',
+      'eslint-plugin-unused-imports',
     ],
   };
   await fs.writeFile(knipConfigPath, JSON.stringify(knipConfig, null, 2));
@@ -101,9 +112,9 @@ async function handlePackage({
 }: KnipPackageOptions) {
   console.log(`## Processing ${packageDir}`);
 
-  const fullDir = targetPaths.resolveRoot(packageDir);
+  const fullDir = targetPaths.resolveInstallationRoot(packageDir);
   const reportPath = resolvePath(fullDir, 'knip-report.md');
-  const run = createBinRunner(targetPaths.rootDir, '');
+  const run = createBinRunner(targetPaths.installationRootDir, '');
 
   let report = await run(
     `${knipDir}/knip.js`,
@@ -147,7 +158,7 @@ async function handlePackage({
       logKnipReportInstructions();
 
       logReportDiff(
-        relativePath(targetPaths.rootDir, reportPath),
+        relativePath(targetPaths.installationRootDir, reportPath),
         existingReport,
         report,
       );
@@ -162,8 +173,8 @@ export async function runKnipReports({
   packageDirs,
   isLocalBuild,
 }: KnipExtractionOptions) {
-  const knipDir = targetPaths.resolveRoot('./node_modules/knip/bin/');
-  const knipConfigPath = targetPaths.resolveRoot('./knip.json');
+  const knipDir = resolveNodeModulesPath('knip/bin');
+  const knipConfigPath = targetPaths.resolveInstallationRoot('./knip.json');
   const limiter = pLimit(os.cpus().length);
 
   await generateKnipConfig({ knipConfigPath });

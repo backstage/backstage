@@ -53,10 +53,17 @@ export interface Config {
            */
           catalogFile?: string;
           /**
-           * (Optional) The name used for the catalog file.
-           * If not set, 'catalog-info.yaml' will be used.
+           * (Optional) The filename, repository-relative path, or glob pattern used to discover catalog files.
+           * Glob patterns, such as `catalog-info.y?(a)ml`, cannot be used with `useSearch: true`.
+           * Defaults to `catalog-info.yaml`.
            */
           entityFilename?: string;
+          /**
+           * (Optional) Whether to use the GitLab group search API to discover catalog files.
+           * Requires a GitLab Premium or Ultimate license and cannot be used with a glob pattern in `entityFilename`.
+           * Defaults to `false`.
+           */
+          useSearch?: boolean;
           /**
            * (Optional) TaskScheduleDefinition for the refresh.
            */
@@ -101,6 +108,13 @@ export interface Config {
            * (Optional) Include archived repository
            */
           includeArchivedRepos?: boolean;
+          /**
+           * (Optional) Skip repositories that GitLab has marked for deletion
+           * (i.e. that report a non-empty `marked_for_deletion_on` value).
+           * Defaults to `false`. When enabled, the GitLab API call cannot use
+           * the `simple=true` payload optimization.
+           */
+          skipReposMarkedForDeletion?: boolean;
           /**
            * (Optional) A list of strings containing the paths of the repositories to skip
            * Should be in the format group/subgroup/repo, with no leading or trailing slashes.

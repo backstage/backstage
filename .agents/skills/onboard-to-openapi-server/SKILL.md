@@ -189,21 +189,22 @@ Only do this if the user explicitly asked for it. The server-side runtime valida
 
 For each router test file (`router.test.ts`, `createRouter.test.ts`):
 
-1. Add the import:
+1. Add the dev dependency: `yarn --cwd <plugin-dir> add --dev @backstage/backend-openapi-test-utils`
+2. Add the import:
    ```ts
-   import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
+   import { wrapServer } from '@backstage/backend-openapi-test-utils';
    ```
-2. Wrap every place a `supertest` `app` is constructed:
+3. Wrap every place a `supertest` `app` is constructed:
    ```ts
    const app = await wrapServer(express().use(router));
    ```
    `wrapServer` is async, so the surrounding `beforeEach`/`beforeAll` must `await`.
-3. If the test uses `mockErrorHandler()`, mount it on the inner express app _before_ wrapping:
+4. If the test uses `mockErrorHandler()`, mount it on the inner express app _before_ wrapping:
    ```ts
    const app = await wrapServer(express().use(router).use(mockErrorHandler()));
    ```
-4. Do not change assertions. The wrapper validates every request and response against the spec at test time — assertion failures that surface as `Response did not match schema` mean the spec or the handler disagree; fix whichever is wrong.
-5. Re-run `CI=1 yarn test <plugin-dir>/src/service`.
+5. Do not change assertions. The wrapper validates every request and response against the spec at test time — assertion failures that surface as `Response did not match schema` mean the spec or the handler disagree; fix whichever is wrong.
+6. Re-run `CI=1 yarn test <plugin-dir>/src/service`.
 
 [`plugins/scaffolder-backend/src/service/router.test.ts`](https://github.com/backstage/backstage/blob/master/plugins/scaffolder-backend/src/service/router.test.ts) and [`plugins/catalog-backend/src/service/createRouter.test.ts`](https://github.com/backstage/backstage/blob/master/plugins/catalog-backend/src/service/createRouter.test.ts) are reference migrations.
 
@@ -229,7 +230,7 @@ These all live in [`backstage/backstage`](https://github.com/backstage/backstage
 | Test using `wrapServer`            | [`plugins/scaffolder-backend/src/service/router.test.ts`](https://github.com/backstage/backstage/blob/master/plugins/scaffolder-backend/src/service/router.test.ts)                        |
 | Generate command source            | [`packages/repo-tools/src/commands/package/schema/openapi/generate/`](https://github.com/backstage/backstage/tree/master/packages/repo-tools/src/commands/package/schema/openapi/generate) |
 | Spec lint command source           | [`packages/repo-tools/src/commands/repo/schema/openapi/lint.ts`](https://github.com/backstage/backstage/blob/master/packages/repo-tools/src/commands/repo/schema/openapi/lint.ts)          |
-| `wrapServer` implementation        | [`packages/backend-openapi-utils/src/testUtils.ts`](https://github.com/backstage/backstage/blob/master/packages/backend-openapi-utils/src/testUtils.ts)                                    |
+| `wrapServer` implementation        | [`packages/backend-openapi-test-utils/src/index.ts`](https://github.com/backstage/backstage/blob/master/packages/backend-openapi-test-utils/src/index.ts)                                  |
 | Client output reference            | [`plugins/events-node/src/generated/`](https://github.com/backstage/backstage/tree/master/plugins/events-node/src/generated)                                                               |
 
 ## Things to refuse / hand back to the user

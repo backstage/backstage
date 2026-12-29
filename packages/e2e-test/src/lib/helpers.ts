@@ -40,3 +40,16 @@ export function waitFor(fn: () => boolean, maxSeconds: number = 120) {
 export function print(msg: string) {
   return process.stdout.write(`${msg}\n`);
 }
+
+// taskkill can enumerate a child that has already exited by the time it tries
+// to terminate it. Any other diagnostic still indicates a teardown failure.
+export function onlyExitedChildren(stderr: string) {
+  return stderr
+    .trim()
+    .split(/(?=ERROR: )/)
+    .every(report =>
+      /^ERROR: The process with PID \d+ \(child process of PID \d+\) could not be terminated\.\s+Reason: There is no running instance of the task\.$/.test(
+        report.trim(),
+      ),
+    );
+}

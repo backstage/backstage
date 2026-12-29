@@ -64,7 +64,7 @@ Before creating a pull request, check whether there is already an open PR for th
 
 When creating pull requests, use the template at `/.github/PULL_REQUEST_TEMPLATE.md`. Do NOT erase or replace the template — fill it in and only check items on the checklist that have actually been completed. PR descriptions should be short and concise. If there are extensive details to share (design rationale, migration context, investigation notes), suggest opening a GitHub issue and linking to it from the PR instead. If the PR is related to an existing issue, link to it in the PR description.
 
-Never update ESLint, Prettier, or TypeScript configuration files unless specifically requested.
+Do not change linting, formatting, or type-checking rules to work around errors. Fix the underlying code instead. When creating a new package, include the standard configuration files and conventions used by comparable packages in the repository.
 
 Never make changes to the release notes in `/docs/releases` unless explicitly asked. These document past releases and should not be updated based on newer changes.
 

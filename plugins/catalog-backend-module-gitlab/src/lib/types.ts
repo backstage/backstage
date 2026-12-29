@@ -43,6 +43,7 @@ export type GitLabProject = {
   web_url: string;
   path_with_namespace?: string;
   forked_from_project?: GitlabProjectForkedFrom;
+  marked_for_deletion_on?: string | null;
 };
 
 export type GitLabCommit = {
@@ -101,13 +102,19 @@ export type GitLabGroup = {
 
 /**
  * Representation of a GitLab file inside a project
- *
- * @public
  */
 export type GitLabFile = {
   path: string;
   ref: string;
   project_id: number;
+};
+
+export type GitLabRepositoryTreeItem = {
+  id: string;
+  name: string;
+  type: 'blob' | 'tree';
+  path: string;
+  mode?: string;
 };
 
 export type GitLabGroupMembersResponse = {
@@ -270,6 +277,15 @@ export type GitlabProviderConfig = {
    */
   includeArchivedRepos?: boolean;
   /**
+   * If true, projects that GitLab has marked for deletion (reported as a
+   * non-empty `marked_for_deletion_on` timestamp) are skipped during discovery.
+   * Defaults to `false`.
+   *
+   * Setting this to `true` causes the GitLab API call to omit `simple=true`,
+   * since the deletion marker is not returned in the simple project response.
+   */
+  skipReposMarkedForDeletion?: boolean;
+  /**
    * List of repositories to exclude from discovery, should be the full path to the repository, e.g. `group/project`
    * Paths should not start or end with a slash.
    */
@@ -353,8 +369,6 @@ export interface GroupTransformerOptions {
 /**
  * Represents the schema for system hook events related to groups.
  * https://docs.gitlab.com/ee/administration/system_hooks.html
- *
- * @public
  */
 export type SystemHookBaseGroupEventsSchema = {
   created_at: string;
@@ -368,8 +382,6 @@ export type SystemHookBaseGroupEventsSchema = {
 /**
  * Represents the schema for system hook events related to users.
  * https://docs.gitlab.com/ee/administration/system_hooks.html
- *
- * @public
  */
 export type SystemHookBaseUserEventsSchema = {
   created_at: string;
@@ -383,8 +395,6 @@ export type SystemHookBaseUserEventsSchema = {
 /**
  * Represents the schema for system hook events related to user memberships.
  * https://docs.gitlab.com/ee/administration/system_hooks.html
- *
- * @public
  */
 export type SystemHookBaseMembershipEventsSchema = {
   created_at: string;
@@ -402,8 +412,6 @@ export type SystemHookBaseMembershipEventsSchema = {
 /**
  * Represents the schema for system hook events related to projects.
  * https://docs.gitlab.com/ee/administration/system_hooks.html
- *
- * @public
  */
 export type SystemHookBaseProjectEventsSchema = {
   created_at: string;

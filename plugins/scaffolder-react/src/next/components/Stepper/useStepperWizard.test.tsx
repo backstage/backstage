@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { customizeValidator } from '@rjsf/validator-ajv8';
-import ajvErrors from 'ajv-errors';
+import { customizeValidator } from '@internal/rjsf-validator';
 import type { AnalyticsTracker } from '@backstage/core-plugin-api';
 import { CustomFieldValidator } from '@backstage/plugin-scaffolder-react';
 import { JsonObject } from '@backstage/types';
@@ -26,8 +25,7 @@ import {
   type StepperWizardOptions,
 } from './useStepperWizard';
 
-const validator = customizeValidator();
-ajvErrors(validator.ajv);
+const validator = customizeValidator({ errorMessage: true });
 
 const makeStep = (
   title: string,
@@ -280,4 +278,191 @@ describe('useStepperWizard', () => {
     await waitFor(() => expect(result.current.isValidating).toBe(false));
     expect(result.current.activeStep).toBe(1);
   });
+  // The disabled form does not forward new edits. Exercise callbacks already
+  // queued before the lock directly at the wizard boundary.
+  it.each(['unchanged', 'restored', 'edited', 'nested'])(
+    'handles a queued field update during validation (%s)',
+    async kind => {
+      let finish!: () => void;
+      let retry!: () => void;
+      const first = new Promise<void>(resolve => {
+        finish = resolve;
+      });
+      const second = new Promise<void>(resolve => {
+        retry = resolve;
+      });
+      const validate = jest
+        .fn()
+        .mockImplementationOnce(async (_value, errors) => {
+          await first;
+          if (kind !== 'unchanged') errors.addError('Stale failure');
+        })
+        .mockImplementationOnce(() => second);
+      const onCreate = jest.fn().mockResolvedValue(undefined);
+      const nested = kind === 'nested';
+      const steps = [
+        makeStep('Value', undefined, {
+          properties: {
+            value: { type: nested ? 'object' : 'string', 'ui:field': 'Sync' },
+          },
+        }),
+      ];
+      const options = makeOptions(steps, {
+        validators: { Sync: validate },
+        onCreate,
+        initialState: { value: nested ? { name: 'original' } : 'original' },
+      });
+      const { result } = renderHook(() => useStepperWizard(options));
+      const { handleChange } = result.current;
+      const submit = () =>
+        result.current.handleNext({ formData: result.current.stepsState });
+      let attempt!: Promise<void>;
+      act(() => {
+        attempt = submit();
+      });
+      const value = { name: 'original' };
+      const text = kind === 'edited' ? 'edited' : 'original';
+      act(() => {
+        if (kind === 'restored')
+          handleChange({ formData: { value: 'temporary' } } as any);
+        if (nested) value.name = 'edited';
+        handleChange({
+          formData: {
+            value: nested ? value : text,
+          },
+        } as any);
+      });
+      expect(result.current.validationInterrupted).toBe(kind !== 'unchanged');
+      expect(result.current.isValidating).toBe(kind === 'unchanged');
+      let next!: Promise<void>;
+      if (kind !== 'unchanged') {
+        act(() => {
+          next = submit();
+        });
+      }
+      await act(async () => {
+        finish();
+        await attempt;
+      });
+      expect(result.current.errors).toBeUndefined();
+      expect(result.current.isValidating).toBe(kind !== 'unchanged');
+      expect(result.current.activeStep).toBe(kind === 'unchanged' ? 1 : 0);
+      if (kind !== 'unchanged') {
+        await act(async () => {
+          retry();
+          await next;
+        });
+      }
+      expect(result.current.activeStep).toBe(1);
+      expect(validate).toHaveBeenCalledTimes(kind === 'unchanged' ? 1 : 2);
+      await act(async () => {
+        await result.current.handleCreate();
+      });
+      expect(onCreate).toHaveBeenCalledWith({
+        value: nested ? { name: 'edited' } : text,
+      });
+    },
+  );
+
+  it.each([false, true])(
+    'discards a pending check after visibility changes (stale error: %s)',
+    async staleError => {
+      let finish!: () => void;
+      const pending = new Promise<void>(resolve => {
+        finish = resolve;
+      });
+      const validate = jest
+        .fn()
+        .mockImplementationOnce(async (_value, errors) => {
+          await pending;
+          if (staleError) errors.addError('Outdated validation error');
+        });
+      const earlier: CustomFieldValidator<unknown, unknown> = async (
+        value,
+        errors,
+      ) => {
+        if (value !== 'approved') errors.addError('Enter approved value');
+      };
+      const steps = [
+        makeStep('Earlier', '${{ parameters.enabled }}', {
+          required: ['earlier'],
+          properties: { earlier: { type: 'string', 'ui:field': 'Earlier' } },
+        }),
+        makeStep('Current', undefined, {
+          properties: {
+            enabled: { type: 'boolean', 'ui:field': 'Toggle' },
+            note: { type: 'string' },
+          },
+        }),
+      ];
+      const initialState = {
+        enabled: true,
+        earlier: 'approved',
+        note: 'original',
+      };
+      const options = makeOptions(steps, {
+        initialState,
+        validators: { Earlier: earlier, Toggle: validate },
+      });
+      const { result } = renderHook(() => useStepperWizard(options));
+      const submit = () =>
+        result.current.handleNext({ formData: result.current.stepsState });
+      await act(async () => {
+        await submit();
+      });
+      expect(result.current.activeStep).toBe(1);
+      const { handleChange } = result.current;
+      let attempt!: Promise<void>;
+      act(() => {
+        attempt = submit();
+      });
+      expect(validate).toHaveBeenCalledTimes(1);
+      act(() => handleChange({ formData: { enabled: false } } as any));
+      expect(result.current.visibleSteps).toHaveLength(1);
+      act(() =>
+        result.current.handleChange({
+          formData: { enabled: true, note: 'edited' },
+        } as any),
+      );
+      await act(async () => {
+        finish();
+        await attempt;
+      });
+      expect(result.current.errors).toBeUndefined();
+      expect(result.current.validationInterrupted).toBe(true);
+      expect(result.current.activeStep).toBe(1);
+      await act(async () => {
+        await submit();
+      });
+      expect(result.current.activeStep).toBe(0);
+      act(() =>
+        result.current.handleChange({
+          formData: { earlier: 'invalid' },
+        } as any),
+      );
+      await act(async () => {
+        await submit();
+      });
+      expect(result.current.errors?.earlier.__errors).toContain(
+        'Enter approved value',
+      );
+      expect(options.onCreate).not.toHaveBeenCalled();
+      act(() =>
+        result.current.handleChange({
+          formData: { earlier: 'approved' },
+        } as any),
+      );
+      await act(async () => {
+        await submit();
+      });
+      expect(result.current.activeStep).toBe(2);
+      await act(async () => {
+        await result.current.handleCreate();
+      });
+      expect(options.onCreate).toHaveBeenCalledWith({
+        ...initialState,
+        note: 'edited',
+      });
+    },
+  );
 });

@@ -24,8 +24,7 @@ import http from 'isomorphic-git/http/node';
 import fs from 'fs-extra';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { isError } from '@backstage/errors';
-// @ts-ignore
-import { pgp } from '@isomorphic-git/pgp-plugin';
+import { signPayload } from './pgp';
 
 function isAuthCallbackOptions(
   options: StaticAuthOptions | AuthCallbackOptions,
@@ -35,8 +34,6 @@ function isAuthCallbackOptions(
 
 /**
  * Configure static credential for authentication
- *
- * @public
  */
 export type StaticAuthOptions = {
   username?: string;
@@ -47,8 +44,6 @@ export type StaticAuthOptions = {
 
 /**
  * Configure an authentication callback that can provide credentials on demand
- *
- * @public
  */
 export type AuthCallbackOptions = {
   onAuth: AuthCallback;
@@ -71,8 +66,6 @@ instead of Basic Auth (e.g., Bitbucket Server).
 
 /**
  * A convenience wrapper around the `isomorphic-git` library.
- *
- * @public
  */
 
 export class Git {
@@ -158,7 +151,7 @@ export class Git {
       author,
       committer,
       signingKey,
-      onSign: signingKey ? pgp.sign : undefined,
+      onSign: signingKey ? signPayload : undefined,
     });
   }
 
@@ -274,7 +267,7 @@ export class Git {
       author,
       committer,
       signingKey,
-      onSign: signingKey ? pgp.sign : undefined,
+      onSign: signingKey ? signPayload : undefined,
     });
   }
 

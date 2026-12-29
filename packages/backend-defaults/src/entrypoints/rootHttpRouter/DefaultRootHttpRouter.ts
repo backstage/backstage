@@ -20,7 +20,7 @@ import {
   RootHttpRouterService,
   RootLifecycleService,
 } from '@backstage/backend-plugin-api';
-import type { Server } from 'node:http';
+import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Handler, Router } from 'express';
 import trimEnd from 'lodash/trimEnd';
@@ -28,6 +28,12 @@ import trimEnd from 'lodash/trimEnd';
 function normalizePath(path: string): string {
   return `${trimEnd(path, '/')}/`.toLowerCase();
 }
+
+// The Server type in @types/node lacks this property, which Node reads for
+// each upgrade request to decide between the 'upgrade' and 'request' events.
+type UpgradeCallbackServer = Server & {
+  shouldUpgradeCallback(request: IncomingMessage): boolean;
+};
 
 /**
  * Options for the {@link DefaultRootHttpRouter} class.
@@ -136,11 +142,11 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
   }
 
   /**
-   * Registers an exact-path upgrade handler. Unmatched upgrades receive 404
-   * only when this router is the server's sole upgrade listener; otherwise,
-   * other listeners retain ownership. Multiple listeners produce a warning.
-   * Express-only upgrade handlers must migrate to registered routes because
-   * server-level upgrades bypass Express routing.
+   * Registers an exact-path upgrade handler. Upgrades that match no registered
+   * path are left to other upgrade listeners when there are any. Otherwise,
+   * they are handled as regular requests, for example by Express routes.
+   * Multiple listeners produce a warning. Prefer registered routes over
+   * Express routes for new upgrade handlers.
    */
   addWebSocketHandler(input: RootHttpRouterServiceWebSocketHandler): void {
     const { path, handler } = input;
@@ -178,16 +184,26 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
       if (server.listenerCount('upgrade') > 0) {
         warnAboutOtherListeners();
       }
+      // Only claim upgrades that this router can route, or that other upgrade
+      // listeners may want. Node emits the rest as regular requests, so
+      // upgrade handlers routed through Express keep working.
+      const upgradeServer = server as UpgradeCallbackServer;
+      const previousShouldUpgrade = upgradeServer.shouldUpgradeCallback;
+      upgradeServer.shouldUpgradeCallback = request => {
+        if (this.#findWebSocketHandler(request)) {
+          return true;
+        }
+        if (server.listenerCount('upgrade') > 1) {
+          return previousShouldUpgrade.call(server, request);
+        }
+        return false;
+      };
       server.on('upgrade', (request, socket, head) => {
         const hasOtherListeners = server.listenerCount('upgrade') > 1;
         if (hasOtherListeners) {
           warnAboutOtherListeners();
         }
-        const pathName = request.url?.split('?')[0];
-        const matchedHandler =
-          request.headers.upgrade?.toLowerCase() === 'websocket' &&
-          pathName &&
-          this.#webSocketHandlers.get(pathName);
+        const matchedHandler = this.#findWebSocketHandler(request);
         if (!matchedHandler && hasOtherListeners) {
           return;
         }
@@ -229,6 +245,14 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
 
   handler(): Handler {
     return this.#router;
+  }
+
+  #findWebSocketHandler(request: IncomingMessage) {
+    if (request.headers.upgrade?.toLowerCase() !== 'websocket') {
+      return undefined;
+    }
+    const pathName = request.url?.split('?')[0];
+    return pathName ? this.#webSocketHandlers.get(pathName) : undefined;
   }
 
   #findConflictingPath(newPath: string): string | undefined {

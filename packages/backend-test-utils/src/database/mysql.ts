@@ -77,7 +77,15 @@ export async function startMysqlContainer(image: string): Promise<{
 
   const host = container.getHost();
   const port = container.getMappedPort(3306);
-  const connection = { host, port, user, password };
+  // Test databases run without TLS, so the client needs to be allowed to fetch
+  // the server public key for caching_sha2_password authentication
+  const connection = {
+    host,
+    port,
+    user,
+    password,
+    allowPublicKeyRetrieval: true,
+  };
   const stopContainer = async () => {
     await container.stop({ timeout: 10_000 });
   };
@@ -109,12 +117,17 @@ export function parseMysqlConnectionString(
       throw new Error(`Expected single path segment`);
     }
 
-    const result: Knex.MySqlConnectionConfig = {
+    // allowPublicKeyRetrieval is a mysql2 option that the knex types don't know about
+    const result: Knex.MySqlConnectionConfig & {
+      allowPublicKeyRetrieval?: boolean;
+    } = {
       user: username,
       password,
       host: hostname,
       port: Number(port || 3306),
       database: decodeURIComponent(pathname.substring(1)),
+      // See the comment in startMysqlContainer
+      allowPublicKeyRetrieval: true,
     };
 
     const ssl = searchParams.get('ssl');

@@ -33,7 +33,5 @@ export const ENDPOINT_NODES = 'pdb/query/v4/nodes';
 
 /**
  * Default owner for entities created by the PuppetDB provider.
- *
- * @public
  */
 export const DEFAULT_ENTITY_OWNER = 'unknown';

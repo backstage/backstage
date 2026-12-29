@@ -33,3 +33,9 @@ export { Focusable } from 'react-aria-components';
 export { PreviewTrigger } from 'react-aria-components';
 /** @public */
 export type { PreviewTriggerProps } from 'react-aria-components';
+
+/**
+ * Wraps a {@link TableRoot} to enable column resizing.
+ * @public
+ */
+export { ResizableTableContainer } from 'react-aria-components';

@@ -37,8 +37,14 @@ async function validateManifest(directoryPath: string) {
   if (!result) {
     return;
   }
+  // The runner passes absolute paths, and the warnings name the package by
+  // its path in the installation
+  const relativeDir = relativePath(
+    targetPaths.installationRootDir,
+    directoryPath,
+  );
   for (const warning of result.warnings) {
-    console.warn(chalk.yellow(`${directoryPath}: ${warning}`));
+    console.warn(chalk.yellow(`${relativeDir}: ${warning}`));
   }
   if (result.errors.length > 0) {
     throw new Error(result.errors.join('\n'));
@@ -78,7 +84,7 @@ async function validate(directoryPath: string) {
     throw new Error(`\`${TS_SCHEMA_PATH}\` needs to have a 'spec' export.`);
   }
   if (!isEqual(schema.spec, yaml)) {
-    const path = relativePath(targetPaths.rootDir, directoryPath);
+    const path = relativePath(targetPaths.installationRootDir, directoryPath);
     throw new Error(
       `\`${YAML_SCHEMA_PATH}\` and \`${TS_SCHEMA_PATH}\` do not match. Please run \`yarn backstage-repo-tools package schema openapi generate\` from '${path}' to regenerate \`${TS_SCHEMA_PATH}\`.`,
     );

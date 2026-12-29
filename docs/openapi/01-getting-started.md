@@ -117,10 +117,16 @@ For more information, see [the docs](./generate-client.md).
 
 ## Validating your spec with test traffic
 
-Add the following lines to your `createRouter.test.ts` or `router.test.ts` file,
+Add the test utilities package as a development dependency of your plugin:
+
+```bash
+yarn --cwd plugins/<your-plugin>-backend add --dev @backstage/backend-openapi-test-utils
+```
+
+Then add the following lines to your `createRouter.test.ts` or `router.test.ts` file,
 
 ```diff
-+ import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
++ import { wrapServer } from '@backstage/backend-openapi-test-utils';
 + import type { Server } from 'node:http';
 
 ...

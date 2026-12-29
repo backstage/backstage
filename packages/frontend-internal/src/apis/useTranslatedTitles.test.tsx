@@ -21,7 +21,10 @@ import {
   createTranslationRef,
   createTranslationResource,
 } from '@backstage/frontend-plugin-api';
-import { useTranslatedTitles } from './useTranslatedTitles';
+import {
+  getTitleTranslation,
+  useTranslatedTitles,
+} from './useTranslatedTitles';
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import { AppLanguageSelector } from '../../../core-app-api/src/apis/implementations/AppLanguageApi';
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
@@ -115,6 +118,12 @@ it('publishes complete title groups, batches notifications, and preserves titles
   expect(result.current).toEqual(['Other', undefined, 'Main', 'Secondary']);
   rerender({ titles: [secondaryRef('title'), ref('other')] });
   expect(result.current).toEqual(['Secondary', 'Other']);
+  const first = getTitleTranslation(ref('main'), 'First');
+  const second = getTitleTranslation(ref('main'), 'Second');
+  rerender({ titles: [first, second, ref('main')] });
+  expect(result.current).toEqual(['First', 'Second', 'Main']);
+  rerender({ titles: [second, first, ref('main')] });
+  expect(result.current).toEqual(['Second', 'First', 'Main']);
   rerender({ titles: [] });
   expect(result.current).toEqual([]);
   unmount();

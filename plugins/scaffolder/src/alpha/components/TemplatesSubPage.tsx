@@ -195,9 +195,15 @@ function TemplateWizardWithBreadcrumb(props: {
   layouts: LayoutOptions[];
   formProps?: FormProps;
 }) {
+  const { t } = useTranslationRef(scaffolderTranslationRef);
   const { templateName } = useParams<{ templateName: string }>();
   return (
-    <BreadcrumbEntry entry={{ label: templateName ?? 'Template', href: '.' }}>
+    <BreadcrumbEntry
+      entry={{
+        label: templateName ?? t('templateWizardPage.breadcrumbFallbackTitle'),
+        href: '.',
+      }}
+    >
       <SecretsContextProvider>
         <TemplateWizardPageContent
           customFieldExtensions={props.customFieldExtensions}

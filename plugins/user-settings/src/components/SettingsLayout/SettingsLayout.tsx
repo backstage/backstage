@@ -56,30 +56,33 @@ export type SettingsLayoutProps = {
 /**
  * @public
  */
-export const SettingsLayout = (props: SettingsLayoutProps) => {
-  const { title, children } = props;
-  const { isMobile } = useSidebarPinState();
-  const { t } = useTranslationRef(userSettingsTranslationRef);
+export const SettingsLayout = Object.assign(
+  (props: SettingsLayoutProps) => {
+    const { title, children } = props;
+    const { isMobile } = useSidebarPinState();
+    const { t } = useTranslationRef(userSettingsTranslationRef);
 
-  const routes = useElementFilter(children, elements =>
-    elements
-      .selectByComponentData({
-        key: LAYOUT_ROUTE_DATA_KEY,
-        withStrictError:
-          'Child of SettingsLayout must be an SettingsLayout.Route',
-      })
-      .getElements<SettingsLayoutRouteProps>()
-      .map(child => child.props),
-  );
+    const routes = useElementFilter(children, elements =>
+      elements
+        .selectByComponentData({
+          key: LAYOUT_ROUTE_DATA_KEY,
+          withStrictError:
+            'Child of SettingsLayout must be an SettingsLayout.Route',
+        })
+        .getElements<SettingsLayoutRouteProps>()
+        .map(child => child.props),
+    );
 
-  return (
-    <Page themeId="home">
-      {!isMobile && <Header title={title ?? t('settingsLayout.title')} />}
-      <RoutedTabs routes={routes} />
-    </Page>
-  );
-};
+    return (
+      <Page themeId="home">
+        {!isMobile && <Header title={title ?? t('settingsLayout.title')} />}
+        <RoutedTabs routes={routes} />
+      </Page>
+    );
+  },
+  {
+    Route: Route,
+  },
+);
 
 attachComponentData(SettingsLayout, LAYOUT_DATA_KEY, true);
-
-SettingsLayout.Route = Route;

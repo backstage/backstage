@@ -42,6 +42,7 @@ export type DynamicPluginsFeatureLoaderOptions = DynamicPluginsFactoryOptions &
     logger?: (config?: Config) => DynamicPluginsRootLoggerFactoryOptions;
   };
 
+/** @ignore */
 const dynamicPluginsFeatureLoaderWithOptions = (
   options?: DynamicPluginsFeatureLoaderOptions,
 ) =>

@@ -16,9 +16,11 @@
 
 import { DialogApi, DialogApiDialog } from '@backstage/frontend-plugin-api';
 
-export type OnOpenDialog = (options: {
-  component: (props: { dialog: DialogApiDialog<any> }) => JSX.Element;
-}) => DialogApiDialog<unknown>;
+export type OnOpenDialog = (
+  elementOrComponent:
+    | JSX.Element
+    | ((props: { dialog: DialogApiDialog<any> }) => JSX.Element),
+) => DialogApiDialog<unknown>;
 
 /**
  * Default implementation for the {@link DialogApi}.
@@ -35,12 +37,7 @@ export class DefaultDialogApi implements DialogApi {
     if (!this.#onOpen) {
       throw new Error('Dialog API has not been connected');
     }
-    return this.#onOpen({
-      component:
-        typeof elementOrComponent === 'function'
-          ? elementOrComponent
-          : () => elementOrComponent,
-    }) as DialogApiDialog<TResult>;
+    return this.#onOpen(elementOrComponent) as DialogApiDialog<TResult>;
   }
 
   connect(onOpen: OnOpenDialog): void {
