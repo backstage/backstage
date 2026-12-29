@@ -108,7 +108,7 @@ jobs:
           cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
 
       - name: verify Yarn patches
-        run: yarn backstage-cli pm verify-patches
+        run: node --run backstage-cli -- pm verify-patches
 
       - name: verify yarn dependency duplicates
         run: node scripts/verify-lockfile-duplicates.js
@@ -120,31 +120,31 @@ jobs:
         run: node scripts/verify-local-dependencies.js
 
       - name: verify peer dependency ranges
-        run: yarn lint:peer-deps
+        run: node --run lint:peer-deps
 
       - name: verify no circular dependencies
-        run: yarn lint:circular-deps
+        run: node --run lint:circular-deps
 
       - name: check for missing repo fixes
-        run: yarn fix --check
+        run: node --run fix -- --check
 
       - name: validate config
-        run: yarn backstage-cli config:check --lax
+        run: node --run backstage-cli -- config:check --lax
 
       - name: type checking and declarations
-        run: yarn tsc:full
+        run: node --run tsc:full
 
       - name: check API reports
-        run: yarn build:api-reports:only --ci
+        run: node --run build:api-reports -- --ci
 
       - name: verify catalog-info.yaml consistency
-        run: yarn backstage-repo-tools generate-catalog-info --ci
+        run: node --run backstage-repo-tools -- generate-catalog-info --ci
 
       - name: lint openapi yaml files
-        run: yarn backstage-repo-tools repo schema openapi lint
+        run: node --run backstage-repo-tools -- repo schema openapi lint
 
       - name: validate openapi yaml file matches generated ts file
-        run: yarn backstage-repo-tools repo schema openapi validate
+        run: node --run backstage-repo-tools -- repo schema openapi validate
 
       - name: verify plugin directory
         run: node scripts/verify-plugin-directory.js
@@ -153,10 +153,10 @@ jobs:
         run: node scripts/verify-skills.js
 
       - name: test release scripts
-        run: yarn node --test scripts/*.test.js
+        run: node --test scripts/*.test.js
 
       - name: build all packages
-        run: yarn backstage-cli repo build --all
+        run: node --run build:all
 
         # Build docs-ui to ensure documentation site builds successfully
       - name: install docs-ui dependencies
@@ -165,10 +165,10 @@ jobs:
 
       - name: build docs-ui
         working-directory: docs-ui
-        run: yarn build
+        run: node --run build
 
       - name: verify type dependencies
-        run: yarn lint:type-deps
+        run: node --run lint:type-deps
 
       - name: fetch release docs from master
         if: startsWith(github.base_ref, 'patch/')
@@ -315,14 +315,14 @@ jobs:
             ${{ runner.os }}-v${{ matrix.label }}-backstage-cli-
 
       - name: prettier
-        run: yarn prettier:check --cache --cache-location .cache/backstage-cli/.prettier-cache
+        run: node --run prettier:check -- --cache --cache-location .cache/backstage-cli/.prettier-cache
 
       - name: lint changed packages
-        run: yarn backstage-cli repo run lint --since origin/master --success-cache --success-cache-dir .cache/backstage-cli
+        run: node --run lint -- --success-cache --success-cache-dir .cache/backstage-cli
 
       - name: test changed packages
         id: test
-        run: yarn backstage-cli repo test --maxWorkers=3 --workerIdleMemoryLimit=1300M --since origin/master --success-cache --success-cache-dir .cache/backstage-cli
+        run: node --run backstage-cli -- repo test --maxWorkers=3 --workerIdleMemoryLimit=1300M --since origin/master --success-cache --success-cache-dir .cache/backstage-cli
         env:
           BACKSTAGE_TEST_DISABLE_DOCKER: 1
           BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING: postgresql://postgres:postgres@localhost:${{ job.services.postgres18.ports[5432] }}

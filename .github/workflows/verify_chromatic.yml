@@ -61,7 +61,7 @@ jobs:
           cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       - name: Build Storybook
-        run: yarn build-storybook:chromatic
+        run: node --run build-storybook:chromatic
 
       - name: Run Chromatic
         id: chromatic

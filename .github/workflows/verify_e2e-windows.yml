@@ -132,11 +132,11 @@ jobs:
             fi
           done
 
-      - run: yarn tsc
+      - run: node --run tsc
 
       - name: save TypeScript build output
         # Only master writes the cache; pull requests restore the latest
-        # master state and `yarn tsc` brings it up to date for their changes.
+        # master state and `node --run tsc` brings it up to date for their changes.
         # Only the primary Node version saves: tsc's output does not depend
         # on the Node version, so the other matrix entries share one cache.
         uses: actions/cache/save@v6
@@ -145,7 +145,7 @@ jobs:
           path: dist-types
           key: ${{ runner.os }}-dist-types-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - run: yarn backstage-cli repo build
+      - run: node --run backstage-cli -- repo build
       # PostgreSQL refuses to start under the hosted runner's administrator account.
       - name: Run E2E tests as a standard user
         shell: pwsh
@@ -174,7 +174,7 @@ jobs:
           set "DEBUG=zombie"
           set "CYPRESS_VERIFY_TIMEOUT=600000"
           git config --global --add safe.directory "%CD%"
-          call yarn.cmd e2e-test run > e2e-test.log 2>&1
+          node --run e2e-test -- run > e2e-test.log 2>&1
           "@ | Set-Content $script
 
           try {
