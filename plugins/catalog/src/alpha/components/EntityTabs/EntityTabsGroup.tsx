@@ -28,7 +28,12 @@ import Typography from '@material-ui/core/Typography';
 import Popover from '@material-ui/core/Popover';
 import { TabProps, TabClassKey } from '@material-ui/core/Tab';
 import { capitalize } from '@material-ui/core/utils';
-import { createStyles, Theme, withStyles } from '@material-ui/core/styles';
+import {
+  createStyles,
+  StyleRules,
+  Theme,
+  withStyles,
+} from '@material-ui/core/styles';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import Button from '@material-ui/core/Button';
 import ListItem from '@material-ui/core/ListItem';
@@ -38,7 +43,11 @@ import List from '@material-ui/core/List';
 import { useApi } from '@backstage/core-plugin-api';
 import { IconsApi, iconsApiRef } from '@backstage/frontend-plugin-api';
 
-const styles = (theme: Theme) =>
+const styles = (
+  theme: Theme,
+): StyleRules<
+  TabClassKey | 'defaultTab' | 'selectedButton' | 'unselectedButton'
+> =>
   createStyles({
     /* Styles applied to the root element. */
     root: {
