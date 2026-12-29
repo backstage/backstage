@@ -2511,7 +2511,6 @@ __metadata:
     minimatch: "npm:^11.0.1"
     p-limit: "npm:^3.0.2"
     semver: "npm:^7.5.3"
-    typedoc: "npm:^0.28.0"
     zod: "npm:^3.25.76 || ^4.0.0"
   bin:
     cli-module-package-docs: bin/backstage-cli-module-package-docs

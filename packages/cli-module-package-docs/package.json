@@ -48,7 +48,6 @@
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
     "@types/node": "^24.0.0",
-    "@types/semver": "^7",
-    "typedoc": "^0.28.0"
+    "@types/semver": "^7"
   }
 }
