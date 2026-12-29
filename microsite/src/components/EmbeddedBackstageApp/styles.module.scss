@@ -1,0 +1,18 @@
+.frame {
+  // Keeps the fixed and absolute positioned parts of the app inside of the frame, and the
+  // z-indexes of the app away from the page.
+  position: relative;
+  isolation: isolate;
+  contain: layout;
+  overflow: hidden;
+  min-height: 20rem;
+  margin: 1.5rem 0;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 8px;
+}
+
+.status {
+  padding: 1rem;
+  margin: 0;
+  color: var(--ifm-color-emphasis-700);
+}

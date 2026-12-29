@@ -3,8 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "docusaurus build && node scripts/post-build-llms.mts",
+    "build": "yarn build:embeds && docusaurus build && node scripts/post-build-llms.mts",
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "docusaurus": "docusaurus",
@@ -14,13 +17,14 @@
     "publish-gh-pages": "docusaurus-publish",
     "rename-version": "docusaurus-rename-version",
     "serve": "docusaurus serve",
-    "start": "docusaurus start",
+    "start": "yarn build:embeds && docusaurus start",
     "swizzle": "docusaurus swizzle",
     "typecheck": "tsc",
     "verify:sidebars": "node ./scripts/verify-sidebars",
     "version": "docusaurus-version",
     "write-heading-ids": "docusaurus write-heading-ids",
-    "write-translations": "docusaurus write-translations"
+    "write-translations": "docusaurus write-translations",
+    "build:embeds": "yarn workspace @backstage-microsite/embedded-backstage build"
   },
   "prettier": "@backstage/cli/config/prettier",
   "resolutions": {
