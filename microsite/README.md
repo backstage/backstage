@@ -156,10 +156,10 @@ For more information about adding new docs, click [here](https://docusaurus.io/d
 
    ```markdown
    ---
-   author: Frank Li
-   authorURL: https://twitter.com/foobarbaz
-   authorFBID: 503283835
    title: New Blog Post
+   authors:
+     - name: Frank Li
+       url: https://twitter.com/foobarbaz
    ---
 
    Lorem Ipsum...

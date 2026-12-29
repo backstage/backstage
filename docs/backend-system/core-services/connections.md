@@ -11,7 +11,7 @@ material it can use. Connections give plugins one shared, validated source for
 endpoint and credential configuration instead of requiring each plugin to
 define and read its own configuration.
 
-:::caution[Experimental]
+:::warning[Experimental]
 The connections framework is experimental. Its configuration and APIs can
 change during experimental development. The service reference is available
 from `@backstage/backend-plugin-api/alpha`.

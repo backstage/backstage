@@ -4,7 +4,7 @@ title: Testing with Jest
 description: Documentation on How to do unit testing with Jest
 ---
 
-:::caution[Legacy Documentation]
+:::warning[Legacy Documentation]
 
 This section is part of the legacy plugins documentation. The general testing principles described here still apply, but for system-specific testing guides, see [Testing Frontend Plugins](../frontend-system/building-plugins/02-testing.md) and [Testing Backend Plugins and Modules](../backend-system/building-plugins-and-modules/02-testing.md).
 

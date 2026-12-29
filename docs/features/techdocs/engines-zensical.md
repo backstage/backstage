@@ -4,7 +4,7 @@ title: Zensical Engine
 description: Build TechDocs sites with Zensical using the techdocs-backend-module-zensical module
 ---
 
-:::note Experimental
+:::note[Experimental]
 
 The Zensical engine is new and may change in minor releases. MkDocs remains
 the default engine.
@@ -100,7 +100,7 @@ These generator settings also apply to Zensical builds:
 These only affect MkDocs, and Zensical builds ignore them:
 `omitTechdocsCorePlugin`, `defaultPlugins` and `disableExternalFonts`.
 
-:::caution Shared allowlist
+:::warning[Shared allowlist]
 
 Zensical builds sanitize `mkdocs.yml` with the same allowlist as MkDocs. The
 `dangerouslyAllowAdditionalKeys`,

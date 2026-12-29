@@ -11,7 +11,7 @@ read the [old frontend system version of this guide](./writing-custom-step-layou
 instead.
 ::::
 
-:::caution
+:::warning
 Custom step layouts are not yet supported in the new frontend system. The
 [scaffolder](../../references/glossary.md#scaffolder) plugin does not provide an extension blueprint or input for
 registering custom layouts in the new system.

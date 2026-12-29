@@ -173,7 +173,7 @@ This is the most common method to implement. You can use the `location`
 parameter to derive annotations from the entity's source URL, or use
 information already present on the entity to fill in missing fields.
 
-:::caution
+:::warning
 Processors run on every entity during every processing cycle. Avoid making
 external API calls in a processor — a slow response delays the entire
 processing loop. If you need to fetch data from an external system, use an

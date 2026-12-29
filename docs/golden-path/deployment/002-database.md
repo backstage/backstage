@@ -47,7 +47,7 @@ backend:
 The `${...}` syntax references environment variables, which keeps secrets out
 of your configuration files. Set these variables in your deployment environment.
 
-:::caution
+:::warning
 
 Avoid hardcoding database credentials in configuration files. Use environment
 variables or a secrets manager provided by your deployment platform.

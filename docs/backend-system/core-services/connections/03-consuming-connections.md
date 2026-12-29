@@ -11,7 +11,7 @@ calling `ConnectionsService.find` with a
 [lookup query](./01-concepts.md#lookup-queries) and the
 [authentication methods](./01-concepts.md#authentication-method) it understands.
 
-:::caution[Experimental service]
+:::warning[Experimental service]
 The public `@backstage/connections` package contains the shared service
 contract, connection types, and type helpers. Import the experimental service
 reference and `declareConnection` helper from
@@ -130,7 +130,7 @@ example, the result is a GitHub connection and `connection.auth` can contain
 either app or token authentication. Narrow it using `connection.auth.method`
 before accessing method-specific fields.
 
-:::caution[Authentication values can expire]
+:::warning[Authentication values can expire]
 `ConnectionsService.find` returns static configuration or bootstrap material.
 It does not check whether a returned token remains valid, track expiration, or
 refresh it. Use a separate credential provider when the authentication method

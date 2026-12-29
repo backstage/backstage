@@ -20,7 +20,7 @@ evaluating, developing on, or demonstrating Backstage.
 By the end of this guide, you will have a standalone Backstage installation
 running locally with a temporary PostgreSQL database and demo catalog content.
 
-:::caution[Organization customization]
+:::warning[Organization customization]
 
 To be clear, this is not a production-ready installation, and it does not
 contain information specific to your organization. Later Golden Paths cover
