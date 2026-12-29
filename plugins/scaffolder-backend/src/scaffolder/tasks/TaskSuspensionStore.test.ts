@@ -16,7 +16,7 @@
 
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
 import { TestDatabases } from '@backstage/backend-test-utils';
-import { ConflictError, NotFoundError } from '@backstage/errors';
+import { ConflictError, InputError, NotFoundError } from '@backstage/errors';
 import { DatabaseTaskStore } from './DatabaseTaskStore';
 
 const databases = TestDatabases.create({ ids: ['SQLITE_3', 'POSTGRES_18'] });
@@ -24,11 +24,11 @@ const databases = TestDatabases.create({ ids: ['SQLITE_3', 'POSTGRES_18'] });
 describe.each(databases.eachSupportedId())(
   'Task suspensions on %s',
   databaseId => {
-    async function setup() {
+    async function setup(recoverTasksEnabled = true) {
       const db = await databases.init(databaseId);
       const store = await DatabaseTaskStore.create({
         database: db,
-        recoverTasksEnabled: true,
+        recoverTasksEnabled,
       });
       const { taskId } = await store.createTask({
         spec: {
@@ -65,6 +65,17 @@ describe.each(databases.eachSupportedId())(
       };
       return { db, store, taskId, wait, response };
     }
+
+    it('refuses to park when the initial claim has cleared secrets', async () => {
+      const { db, store, taskId, wait } = await setup(false);
+      await expect(store.suspensions.park(wait)).rejects.toThrow(InputError);
+      expect((await store.getTask(taskId)).status).toBe('processing');
+      expect(await store.suspensions.get(wait)).toBeUndefined();
+      expect(
+        (await db('tasks').where({ id: taskId }).first()).secrets,
+      ).toBeNull();
+      await db.destroy();
+    });
 
     it('blocks rollback while a task is waiting and preserves existing tasks on upgrade', async () => {
       const { db, store, taskId, wait } = await setup();
@@ -107,7 +118,11 @@ describe.each(databases.eachSupportedId())(
         payload: response.payload,
         resumedBy: response.resumedBy,
       });
-      expect(await store.claimTask()).toMatchObject({ id: taskId, attempt: 1 });
+      expect(await store.claimTask()).toMatchObject({
+        id: taskId,
+        attempt: 1,
+        secrets: { token: 'test' },
+      });
       await store.completeTask({ taskId, status: 'completed', eventBody: {} });
       expect((await store.suspensions.get(wait))?.payload).toBeUndefined();
       await db.destroy();
@@ -138,6 +153,11 @@ describe.each(databases.eachSupportedId())(
       await store.suspensions.park(wait);
       await store.cancelTask({ taskId, body: { message: 'Cancelled' } });
       expect((await store.getTask(taskId)).status).toBe('cancelled');
+      const { events } = await store.listEvents({ taskId });
+      expect(events.map(event => event.type)).toEqual([
+        'cancelled',
+        'completion',
+      ]);
       await store.retryTask({ taskId });
       expect((await store.claimTask())?.attempt).toBe(2);
       await store.suspensions.park({ ...wait, attempt: 2 });

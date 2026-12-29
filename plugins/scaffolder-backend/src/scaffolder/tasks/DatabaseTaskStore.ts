@@ -60,7 +60,7 @@ const migrationsDir = resolvePackagePath(import.meta.url, 'migrations');
 export type RawDbTaskRow = {
   id: string;
   spec: string;
-  attempt?: number;
+  attempt: number;
   status: TaskStatus;
   state?: string;
   last_heartbeat_at?: string;
@@ -199,7 +199,7 @@ export class DatabaseTaskStore implements TaskStore {
     recoverTasksEnabled: boolean,
   ) {
     this.db = client;
-    this.suspensions = new TaskSuspensionStore(client);
+    this.suspensions = new TaskSuspensionStore(client, recoverTasksEnabled);
     this.events = events;
     this.recoverTasksEnabled = recoverTasksEnabled;
   }
@@ -367,6 +367,7 @@ export class DatabaseTaskStore implements TaskStore {
       .select([
         'id',
         'spec',
+        'attempt',
         'status',
         'state',
         'last_heartbeat_at',
@@ -454,7 +455,7 @@ export class DatabaseTaskStore implements TaskStore {
       const spec = this.parseSpec(task);
 
       const updateCount = await tx<RawDbTaskRow>('tasks')
-        .where({ id: task.id, status: 'open' })
+        .where({ id: task.id, status: 'open', attempt: task.attempt })
         .update({
           status: 'processing',
           last_heartbeat_at: this.db.fn.now(),
@@ -488,7 +489,7 @@ export class DatabaseTaskStore implements TaskStore {
       });
 
       const secrets = this.parseTaskSecrets(task);
-      return { ...ret, secrets, attempt: task.attempt ?? 1 };
+      return { ...ret, secrets, attempt: task.attempt };
     });
   }
 
@@ -761,6 +762,14 @@ export class DatabaseTaskStore implements TaskStore {
       const parked = await tx('tasks')
         .where({ id: taskId, status: 'waiting' })
         .update({ status: 'cancelled' });
+      const [event] = await tx<RawDbTaskEventRow>('task_events')
+        .insert({
+          task_id: taskId,
+          event_type: 'cancelled',
+          body: serializedBody,
+        })
+        .returning('id');
+
       if (parked) {
         await this.finishSuspensions(tx, taskId, 'cancelled');
         await tx('task_events').insert({
@@ -769,14 +778,6 @@ export class DatabaseTaskStore implements TaskStore {
           body: serializedBody,
         });
       }
-
-      const [event] = await tx<RawDbTaskEventRow>('task_events')
-        .insert({
-          task_id: taskId,
-          event_type: 'cancelled',
-          body: serializedBody,
-        })
-        .returning('id');
 
       return event;
     });

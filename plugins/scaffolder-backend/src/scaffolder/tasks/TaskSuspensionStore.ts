@@ -49,7 +49,10 @@ type ResumeOptions = SuspensionKey & {
 };
 
 export class TaskSuspensionStore {
-  constructor(private readonly db: Knex) {}
+  constructor(
+    private readonly db: Knex,
+    private readonly recoveryEnabled: boolean,
+  ) {}
 
   async get({ taskId, attempt, key }: SuspensionKey) {
     const row = await this.db('task_suspensions')
@@ -69,6 +72,11 @@ export class TaskSuspensionStore {
   }
 
   async park(options: ParkOptions) {
+    if (!this.recoveryEnabled) {
+      throw new InputError(
+        'Set scaffolder.taskRecovery.enabled to true to suspend tasks',
+      );
+    }
     const { taskId, attempt, key, stepId, resumeOn } = options;
     if (
       !resumeOn.length ||
@@ -133,6 +141,7 @@ export class TaskSuspensionStore {
     });
   }
 
+  // The caller must authorize the trigger and derive resumedBy from authenticated credentials.
   async resume(options: ResumeOptions) {
     await this.consume(options);
   }
@@ -175,7 +184,9 @@ export class TaskSuspensionStore {
 
   async expire() {
     const expired = await this.db('task_suspensions as s')
-      .join('tasks as t', 't.id', 's.task_id')
+      .join('tasks as t', function joinTask() {
+        this.on('t.id', 's.task_id').andOn('t.attempt', 's.attempt');
+      })
       .where('t.status', 'waiting')
       .whereNull('s.consumed_at')
       .where('s.expires_at', '<=', Date.now())
@@ -186,8 +197,12 @@ export class TaskSuspensionStore {
       try {
         await this.consume(wait);
       } catch (error) {
-        // Another worker may have consumed this wait since the scan.
-        if (!(error instanceof ConflictError)) throw error;
+        // The wait may have been consumed or deleted since the scan.
+        if (
+          !(error instanceof ConflictError || error instanceof NotFoundError)
+        ) {
+          throw error;
+        }
       }
     }
   }
