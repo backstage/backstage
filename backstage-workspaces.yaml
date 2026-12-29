@@ -88,6 +88,7 @@ groups:
       - packages/cli-module-migrate
       - packages/cli-module-new
       - packages/cli-module-oxlint
+      - packages/cli-module-package-manager-patch
       - packages/cli-module-package-manager-yarn
       - packages/cli-module-plugin-analyzer
       - packages/cli-module-report-api
