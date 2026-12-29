@@ -252,6 +252,123 @@ describe('readFrontendManifestFromTypes', () => {
     );
   });
 
+  it('should read extensions made with makeWithOverrides and entity cards', () => {
+    const overrides = (
+      configKeys: string,
+      { output = 'false', originalParams = 'true' } = {},
+    ) =>
+      `{ configKeys: ${configKeys}; output: ${output}; originalParams: ${originalParams}; }`;
+    const card = (literals: { [key: string]: string } = {}) =>
+      extension('entity-card', '"relations"', {
+        paramKeys: '"loader"',
+        ...literals,
+      });
+    const manifestOf = (extensions: { [id: string]: string }) => {
+      const result = read(plugin(extensions));
+      if (!('manifest' in result)) {
+        throw new Error(result.skipped);
+      }
+      return result.manifest;
+    };
+
+    const manifest = manifestOf({
+      'page:demo': page({
+        params: '{ path: "/demo"; routeRef: { id: "page:demo" } }',
+        paramKeys: '"path" | "routeRef" | "loader"',
+        overrides: overrides('"selectedKinds" | "maxDepth"'),
+      }),
+      'entity-card:demo/relations': card({
+        overrides: overrides('"height" | "title"'),
+      }),
+      'entity-card:demo/typed': extension('entity-card', '"typed"', {
+        params: '{ filter: "kind:component"; type: "info" }',
+        paramKeys: '"loader" | "filter" | "type"',
+      }),
+    });
+    expect(manifest.deferrable).toBe(true);
+    expect(manifest.extensions).toEqual([
+      {
+        id: 'page:demo',
+        kind: 'page',
+        attachTo: { id: 'app/routes', input: 'routes' },
+        disabled: false,
+        page: { path: '/demo' },
+      },
+      {
+        id: 'entity-card:demo/relations',
+        kind: 'entity-card',
+        attachTo: { id: 'entity-content:catalog/overview', input: 'cards' },
+        disabled: false,
+        element: {
+          data: {},
+          configOutputs: {
+            filter: {
+              dataRefId: 'catalog.entity-filter-expression',
+              type: 'string',
+            },
+            type: { dataRefId: 'catalog.entity-card-type', type: 'string' },
+          },
+          // The config that the overrides add is applied by the loaded plugin
+          loadedConfig: ['height', 'title'],
+        },
+      },
+      {
+        id: 'entity-card:demo/typed',
+        kind: 'entity-card',
+        attachTo: { id: 'entity-content:catalog/overview', input: 'cards' },
+        disabled: false,
+        element: {
+          data: {
+            'catalog.entity-filter-expression': 'kind:component',
+            'catalog.entity-card-type': 'info',
+          },
+          configOutputs: {
+            filter: {
+              dataRefId: 'catalog.entity-filter-expression',
+              type: 'string',
+            },
+            type: { dataRefId: 'catalog.entity-card-type', type: 'string' },
+          },
+        },
+      },
+    ]);
+
+    // Overrides that make the outputs unknown
+    const one = (ext: string) => plugin({ 'entity-card:demo/relations': ext });
+    expect(
+      reason(one(card({ overrides: overrides('never', { output: 'true' }) }))),
+    ).toBe(
+      'the extension is made with makeWithOverrides and replaces the outputs of its blueprint',
+    );
+    expect(
+      reason(
+        one(
+          card({
+            params: 'undefined',
+            paramKeys: 'undefined',
+            overrides: overrides('never', { originalParams: 'false' }),
+          }),
+        ),
+      ),
+    ).toBe(
+      "the extension is made with makeWithOverrides, but its factory doesn't return the result of the original factory, called without a context",
+    );
+    // Filters that the blueprint turns into a function can't be deferred
+    expect(
+      reason(
+        one(
+          card({
+            params: '{}',
+            paramKeys: '"loader" | "filter"',
+          }),
+        ),
+      ),
+    ).toBe("the 'filter' param is not a string literal");
+    expect(reason(one(card({ paramKeys: 'never' })))).toBe(
+      "the extension has no 'loader' param",
+    );
+  });
+
   it('should record why a plugin can not be deferred', () => {
     const one = (ext: string) => plugin({ 'page:demo': ext });
 
@@ -289,7 +406,7 @@ describe('readFrontendManifestFromTypes', () => {
         ),
       ),
     ).toBe(
-      "the extension 'page:demo' has no recorded literals, so it is not made with the make method of a blueprint",
+      "the extension 'page:demo' has no recorded literals, so it is not made with the make or makeWithOverrides method of a blueprint",
     );
 
     // Options
@@ -327,7 +444,7 @@ describe('readFrontendManifestFromTypes', () => {
         }),
       ),
     ).toBe(
-      "the API ref 'plugin.demo' must be declared as a promise, as in createApiRef<Promise<MyApi>>(), since a deferred plugin provides its APIs as promises until it is loaded",
+      "the API ref 'plugin.demo' must be declared as a promise, as in createApiRef<Promise<MyApi>>() or createApiRef<MyApi | Promise<MyApi>>(), since a deferred plugin provides its APIs as promises until it is loaded",
     );
 
     // Plugin literals

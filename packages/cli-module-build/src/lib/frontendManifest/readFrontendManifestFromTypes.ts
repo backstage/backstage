@@ -478,7 +478,7 @@ function readExtension(
   }
   if (!members.literals) {
     throw new TypeReadError(
-      `the extension '${id}' has no recorded literals, so it is not made with the make method of a blueprint`,
+      `the extension '${id}' has no recorded literals, so it is not made with the make or makeWithOverrides method of a blueprint`,
     );
   }
   const literals = readMembers(
@@ -489,6 +489,7 @@ function readExtension(
   if (extensionId(blueprint.kind, pluginId, name) !== id) {
     throw new TypeReadError(`the ID of the extension '${id}' doesn't match`);
   }
+  const loadedConfig = readOverrides(literals.overrides, id);
   if (readOptionalLiteral(literals.if, `the 'if' predicate`) !== undefined) {
     throw new TypeReadError(`the extension uses an 'if' predicate`);
   }
@@ -520,7 +521,7 @@ function readExtension(
     // A deferred plugin provides its APIs as promises until it is loaded
     if (callback.apiIsPromise !== true) {
       throw new TypeReadError(
-        `the API ref '${callback.apiRefId}' must be declared as a promise, as in createApiRef<Promise<MyApi>>(), since a deferred plugin provides its APIs as promises until it is loaded`,
+        `the API ref '${callback.apiRefId}' must be declared as a promise, as in createApiRef<Promise<MyApi>>() or createApiRef<MyApi | Promise<MyApi>>(), since a deferred plugin provides its APIs as promises until it is loaded`,
       );
     }
     const deps: { [name: string]: string } = {};
@@ -563,7 +564,7 @@ function readExtension(
   const literalParams = readLiteral(literals.params) as {
     [key: string]: unknown;
   };
-  const params: ReadBlueprintParams = {};
+  const params: ReadBlueprintParams = { strings: {} };
   for (const key of paramKeys) {
     const spec = Object.hasOwn(blueprint.params, key)
       ? blueprint.params[key]
@@ -578,7 +579,7 @@ function readExtension(
       if (typeof value !== 'string') {
         throw new TypeReadError(`the '${key}' param is not a string literal`);
       }
-      params[key as 'path' | 'title'] = value;
+      params.strings[key] = value;
     }
     if (spec.type === 'routeRef') {
       const routeRef = literalParams[key] as { id?: unknown } | undefined;
@@ -595,13 +596,61 @@ function readExtension(
     }
   }
 
+  const manifest = blueprint.createManifest(params);
+  if (manifest.element && loadedConfig.length > 0) {
+    // The config that the overrides add only reaches the element, which the
+    // loaded plugin creates
+    manifest.element = { ...manifest.element, loadedConfig };
+  }
   return {
     id,
     kind: blueprint.kind,
     attachTo,
     disabled,
-    ...blueprint.createManifest(params),
+    ...manifest,
   };
+}
+
+/**
+ * Reads the overrides of an extension that is made with `makeWithOverrides`,
+ * and returns the config keys that they add. An extension made with `make`
+ * has no overrides.
+ *
+ * The outputs of an extension made with `makeWithOverrides` are only known if
+ * the overrides keep the outputs of the blueprint, and the factory returns the
+ * result of the original factory, called without a context. The params that
+ * the original factory is called with are then recorded like those of `make`,
+ * and the config that the overrides add can only affect the params that are
+ * not literals, which are only used to create the element.
+ */
+function readOverrides(node: ts.TypeNode | undefined, id: string): string[] {
+  if (!node) {
+    return [];
+  }
+  const overrides = readMembers(
+    asTypeLiteral(node, `the overrides of '${id}'`),
+    t => t,
+  );
+  if (readOptionalLiteral(overrides.output, 'the output override') !== false) {
+    throw new TypeReadError(
+      `the extension is made with makeWithOverrides and replaces the outputs of its blueprint`,
+    );
+  }
+  if (
+    readOptionalLiteral(overrides.originalParams, 'the original params') !==
+    true
+  ) {
+    throw new TypeReadError(
+      `the extension is made with makeWithOverrides, but its factory doesn't return the result of the original factory, called without a context`,
+    );
+  }
+  if (!overrides.configKeys) {
+    throw new TypeReadError('the config keys of the overrides are not known');
+  }
+  return readStringUnion(
+    overrides.configKeys,
+    'the config keys of the overrides',
+  );
 }
 
 /** Checks the rules for deferring a plugin, given its extensions. */
