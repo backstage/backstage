@@ -1131,6 +1131,58 @@ describe.each(databases.eachSupportedId())(
         ]);
       });
 
+      it('adds an unchanged child as a root when removing its parent in the same delta', async () => {
+        const { knex, db } = await createDatabase();
+        const item = (name: string) => ({
+          entity: { apiVersion: 'v1', kind: 'Location', metadata: { name } },
+          locationKey: 'key',
+        });
+        const parent = item('parent');
+        const child = item('child');
+        const other = item('other');
+        const parentRef = stringifyEntityRef(parent.entity);
+        const childRef = stringifyEntityRef(child.entity);
+        const otherRef = stringifyEntityRef(other.entity);
+        const emit = (
+          added: DeferredEntity[],
+          removed: { entityRef: string }[],
+        ) =>
+          db.transaction(tx =>
+            db.replaceUnprocessedEntities(tx, {
+              type: 'delta',
+              sourceKey: 'owner',
+              added,
+              removed,
+            }),
+          );
+
+        await emit([parent, child, other], []);
+        await knex('refresh_state_references')
+          .where('target_entity_ref', childRef)
+          .update({ source_key: null, source_entity_ref: parentRef });
+        const otherRow = () =>
+          knex('refresh_state').where('entity_ref', otherRef).first();
+        const before = await otherRow();
+
+        await emit([child, other], [{ entityRef: parentRef }]);
+
+        expect(
+          await knex('refresh_state_references')
+            .select('source_key', 'target_entity_ref')
+            .orderBy('target_entity_ref'),
+        ).toEqual([
+          { source_key: 'owner', target_entity_ref: childRef },
+          { source_key: 'owner', target_entity_ref: otherRef },
+        ]);
+        await expect(
+          knex('refresh_state').where('entity_ref', childRef).first(),
+        ).resolves.toMatchObject({
+          location_key: 'key',
+          unprocessed_entity: JSON.stringify(child.entity),
+        });
+        await expect(otherRow()).resolves.toEqual(before);
+      });
+
       async function setupKeyedEntity() {
         const { knex, db } = await createDatabase();
         const entity = {
@@ -1544,6 +1596,33 @@ describe.each(databases.eachSupportedId())(
           expect(row.location_key).toBe(i % 2 ? `new-${i}` : null);
           expect(row.unprocessed_hash).toBe(generateStableHash(entity));
         }
+      });
+
+      it('keeps the first key when a duplicate lands after a failed insert batch', async () => {
+        const { knex, db } = await createDatabase();
+        const item = (name: string) => ({
+          entity: { apiVersion: '1', kind: 'Component', metadata: { name } },
+          locationKey: 'first',
+        });
+        const child = item('child');
+        await db.replaceUnprocessedEntities(knex, {
+          type: 'delta',
+          sourceKey: 'owner',
+          removed: [],
+          added: [
+            child,
+            // Two copies force the first batch onto the fallback path.
+            item('duplicate'),
+            item('duplicate'),
+            ...Array.from({ length: 47 }, (_, i) => item(`other-${i}`)),
+            { ...child, locationKey: 'second' },
+          ],
+        });
+        await expect(
+          knex('refresh_state')
+            .where('entity_ref', stringifyEntityRef(child.entity))
+            .first(),
+        ).resolves.toMatchObject({ location_key: 'first' });
       });
 
       it('can handle large deltas without exploding', async () => {

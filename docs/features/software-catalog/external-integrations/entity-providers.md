@@ -279,7 +279,10 @@ await connection.applyMutation({
 
 _Delta mutation_ — creates or updates the entities in `added` and deletes
 those in `removed`. If the same reference appears in both lists, the catalog
-applies the addition without first removing the entity.
+applies the addition without first removing the entity. If you remove a
+parent and add one of its children directly in the same delta, the catalog
+adds the child as a provider root even if its definition is unchanged. The
+child may get a new `metadata.uid` if removing its parent deletes it first.
 This is a better fit for event-based providers where you receive individual
 change notifications rather than full snapshots.
 

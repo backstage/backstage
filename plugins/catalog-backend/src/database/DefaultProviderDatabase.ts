@@ -185,25 +185,8 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       );
       return;
     }
-    const {
-      toAdd,
-      toUpsert,
-      toRemove,
-      keyChanges,
-      acceptedKeys,
-      unchangedAfterMove,
-    } = await this.createDelta(tx, options);
-
-    if (toRemove.length) {
-      const removedCount = await deleteWithEagerPruningOfChildren({
-        knex: tx,
-        entityRefs: toRemove,
-        sourceKey: options.sourceKey,
-      });
-      this.options.logger.debug(
-        `removed, ${removedCount} entities: ${JSON.stringify(toRemove)}`,
-      );
-    }
+    const { toAdd, toUpsert, keyChanges, acceptedKeys, unchangedAfterMove } =
+      await this.pruneAndPlanAdditions(tx, options);
 
     if (toAdd.length) {
       // The reason for this chunking, rather than just massively batch
@@ -215,7 +198,21 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       // chunks needs to weigh the benefit of fast successful inserts, against
       // the drawback of super slow but more rare fallbacks. There's quickly
       // diminishing returns though with turning up this value way high.
-      for (const chunk of lodash.chunk(toAdd, 50)) {
+      const deferredRefs = new Set<string>();
+      for (const batch of lodash.chunk(toAdd, 50)) {
+        // A later batch must not insert a duplicate ahead of an earlier copy
+        // waiting for the individual upsert path.
+        let chunk = batch;
+        if (deferredRefs.size) {
+          const [pending, fresh] = lodash.partition(batch, item =>
+            deferredRefs.has(item.entityRef),
+          );
+          toUpsert.push(...pending);
+          if (!fresh.length) {
+            continue;
+          }
+          chunk = fresh;
+        }
         try {
           await tx.batchInsert(
             'refresh_state',
@@ -254,6 +251,11 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             this.options.logger.debug(
               `Fast insert path failed, falling back to slow path, ${error}`,
             );
+            if (options.type === 'delta') {
+              for (const item of chunk) {
+                deferredRefs.add(item.entityRef);
+              }
+            }
             toUpsert.push(...chunk);
           }
         }
@@ -403,17 +405,29 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     await refreshByRefreshKeys({ tx, keys: options.keys });
   }
 
-  private async createDelta(
-    tx: Knex | Knex.Transaction,
+  private async pruneAndPlanAdditions(
+    tx: Knex,
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<{
     toAdd: PreparedDeferredEntity[];
     toUpsert: PreparedDeferredEntity[];
-    toRemove: string[];
     keyChanges?: Set<string>;
     acceptedKeys?: Map<string, string | null>;
     unchangedAfterMove?: Set<string>;
   }> {
+    const prune = async (entityRefs: string[]) => {
+      if (entityRefs.length) {
+        const removedCount = await deleteWithEagerPruningOfChildren({
+          knex: tx,
+          entityRefs,
+          sourceKey: options.sourceKey,
+        });
+        this.options.logger.debug(
+          `removed, ${removedCount} entities: ${JSON.stringify(entityRefs)}`,
+        );
+      }
+    };
+
     if (options.type === 'delta') {
       const toAdd = new Array<PreparedDeferredEntity>();
       const toUpsert = new Array<PreparedDeferredEntity>();
@@ -422,6 +436,16 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       const unchangedAfterMove = new Set<string>();
       const prepared =
         options.preparedItems ?? (await prepareDeferredEntities(options.added));
+      // An explicit addition wins over direct removal. Prune the remaining
+      // roots before comparing inputs: an unchanged child may disappear with
+      // its parent and need to be inserted as a provider root.
+      if (removed.size) {
+        for (const item of prepared) {
+          removed.delete(item.entityRef);
+        }
+        await prune([...removed]);
+      }
+
       // A null key represents an accepted keyless copy, distinct from an unseen ref.
       const acceptedKeys = prepared.some(
         item => item.deferred.locationKey !== undefined,
@@ -446,8 +470,6 @@ export class DefaultProviderDatabase implements ProviderDatabase {
 
         for (const item of chunk) {
           const { deferred, entityRef, hash } = item;
-          // An explicit addition wins over removal, even if it's a no-op.
-          removed.delete(entityRef);
           const oldState = oldStates.get(entityRef);
           if (oldState === undefined) {
             // Add any entity that does not exist in the database
@@ -472,7 +494,6 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       return {
         toAdd,
         toUpsert,
-        toRemove: [...removed],
         keyChanges,
         acceptedKeys,
         unchangedAfterMove,
@@ -535,6 +556,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       }
     }
 
-    return { toAdd, toUpsert, toRemove };
+    await prune(toRemove);
+    return { toAdd, toUpsert };
   }
 }
