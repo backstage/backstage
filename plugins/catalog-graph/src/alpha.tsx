@@ -16,6 +16,7 @@
 
 import {
   ApiBlueprint,
+  createApiRef,
   createFrontendPlugin,
   PageBlueprint,
 } from '@backstage/frontend-plugin-api';
@@ -24,10 +25,17 @@ import { RiMindMap } from '@remixicon/react';
 import { EntityCardBlueprint } from '@backstage/plugin-catalog-react/alpha';
 import { catalogGraphRouteRef, catalogEntityRouteRef } from './routes';
 import {
-  catalogGraphApiRef,
+  type CatalogGraphApi,
   DefaultCatalogGraphApi,
   Direction,
 } from '@backstage/plugin-catalog-graph';
+
+// The same API as `catalogGraphApiRef`, declared as one that may be a promise.
+// An app that defers loading this plugin provides the API as a promise until
+// the plugin has loaded, and the hooks of this plugin unwrap it.
+const deferrableCatalogGraphApiRef = createApiRef<
+  CatalogGraphApi | Promise<CatalogGraphApi>
+>().with({ id: 'plugin.catalog-graph.service' });
 
 const CatalogGraphEntityCard = EntityCardBlueprint.makeWithOverrides({
   name: 'relations',
@@ -86,10 +94,10 @@ const CatalogGraphPage = PageBlueprint.makeWithOverrides({
   },
 });
 
-const CatalogGraphApi = ApiBlueprint.make({
+const CatalogGraphApiExtension = ApiBlueprint.make({
   params: defineParams =>
     defineParams({
-      api: catalogGraphApiRef,
+      api: deferrableCatalogGraphApiRef,
       deps: {},
       factory: () => new DefaultCatalogGraphApi(),
     }),
@@ -106,7 +114,11 @@ export default createFrontendPlugin({
   externalRoutes: {
     catalogEntity: catalogEntityRouteRef,
   },
-  extensions: [CatalogGraphPage, CatalogGraphEntityCard, CatalogGraphApi],
+  extensions: [
+    CatalogGraphPage,
+    CatalogGraphEntityCard,
+    CatalogGraphApiExtension,
+  ],
 });
 
 import { catalogGraphTranslationRef as _catalogGraphTranslationRef } from './translation';

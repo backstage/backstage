@@ -53,7 +53,9 @@ export const CatalogGraphPage: (
 // @public
 export const catalogGraphPlugin: BackstagePlugin<
   {
-    catalogGraph: RouteRef<undefined>;
+    catalogGraph: RouteRef<undefined> & {
+      readonly I: 'page:catalog-graph';
+    };
   },
   {
     catalogEntity: ExternalRouteRef<
@@ -68,7 +70,9 @@ export const catalogGraphPlugin: BackstagePlugin<
 >;
 
 // @public
-export const catalogGraphRouteRef: RouteRef<undefined>;
+export const catalogGraphRouteRef: RouteRef<undefined> & {
+  readonly I: 'page:catalog-graph';
+};
 
 // @public (undocumented)
 export const catalogGraphTranslationRef: TranslationRef<
