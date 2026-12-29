@@ -148,16 +148,32 @@ describe.each(databases.eachSupportedId())(
       await db.destroy();
     });
 
+    it('logs the parked step before the stream ends on cancellation', async () => {
+      const { db, store, taskId, wait } = await setup();
+      await store.suspensions.park(wait);
+      await store.cancelTask({ taskId, body: { message: 'Cancelled' } });
+
+      const { events } = await store.listEvents({ taskId });
+      expect(events).toMatchObject([
+        {
+          type: 'log',
+          body: {
+            stepId: wait.stepId,
+            status: 'cancelled',
+            message: `Step ${wait.stepId} has been cancelled.`,
+          },
+        },
+        { type: 'cancelled' },
+        { type: 'completion' },
+      ]);
+      await db.destroy();
+    });
+
     it('keeps cancelled attempts separate when retry reuses a key', async () => {
       const { db, store, taskId, wait, response } = await setup();
       await store.suspensions.park(wait);
       await store.cancelTask({ taskId, body: { message: 'Cancelled' } });
       expect((await store.getTask(taskId)).status).toBe('cancelled');
-      const { events } = await store.listEvents({ taskId });
-      expect(events.map(event => event.type)).toEqual([
-        'cancelled',
-        'completion',
-      ]);
       await store.retryTask({ taskId });
       expect((await store.claimTask())?.attempt).toBe(2);
       await store.suspensions.park({ ...wait, attempt: 2 });
