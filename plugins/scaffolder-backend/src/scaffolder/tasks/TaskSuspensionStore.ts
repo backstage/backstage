@@ -15,7 +15,12 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { ConflictError, InputError, NotFoundError } from '@backstage/errors';
+import {
+  ConflictError,
+  InputError,
+  isError,
+  NotFoundError,
+} from '@backstage/errors';
 import { JsonObject } from '@backstage/types';
 import { Knex } from 'knex';
 
@@ -199,10 +204,12 @@ export class TaskSuspensionStore {
       } catch (error) {
         // The wait may have been consumed or deleted since the scan.
         if (
-          !(error instanceof ConflictError || error instanceof NotFoundError)
+          isError(error) &&
+          (error.name === 'ConflictError' || error.name === 'NotFoundError')
         ) {
-          throw error;
+          continue;
         }
+        throw error;
       }
     }
   }
