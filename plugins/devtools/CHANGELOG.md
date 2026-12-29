@@ -1,5 +1,16 @@
 # @backstage/plugin-devtools
 
+## 0.1.47-next.0
+
+### Patch Changes
+
+- af08e22: Added `devToolsTranslationRef` to both the main and `/alpha` exports. The DevTools page title and its tab titles in the new frontend system can now be translated.
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/core-compat-api@0.6.2-next.0
+
 ## 0.1.46
 
 ### Patch Changes

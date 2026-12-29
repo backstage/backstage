@@ -48,8 +48,6 @@ export interface DynamicPluginsSchemasService {
 
 /**
  * A service that provides the config schemas of scanned dynamic plugins.
- *
- * @public
  */
 export const dynamicPluginsSchemasServiceRef =
   createServiceRef<DynamicPluginsSchemasService>({
@@ -73,6 +71,7 @@ export interface DynamicPluginsSchemasOptions {
   schemaLocator?: (pluginPackage: ScannedPluginPackage) => string;
 }
 
+/** @ignore */
 const dynamicPluginsSchemasServiceFactoryWithOptions = (
   options?: DynamicPluginsSchemasOptions,
 ) =>
@@ -100,7 +99,9 @@ const dynamicPluginsSchemasServiceFactoryWithOptions = (
               config,
               logger,
               // eslint-disable-next-line no-restricted-syntax
-              backstageRoot: targetPaths.rootDir,
+              backstageRoot: targetPaths.installationRootDir,
+              // eslint-disable-next-line no-restricted-syntax
+              workspaceRoot: targetPaths.workspaceRootDir,
               preferAlpha: true,
             });
 

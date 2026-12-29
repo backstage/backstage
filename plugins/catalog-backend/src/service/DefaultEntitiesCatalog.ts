@@ -43,6 +43,7 @@ import {
   DbSearchRow,
 } from '../database/tables';
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
+import { retryOnDeadlock } from '../database/util';
 
 import {
   isQueryEntitiesCursorRequest,
@@ -703,8 +704,15 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
   }
 
   async removeEntityByUid(uid: string): Promise<void> {
-    const relationPeerRefs = await this.database.transaction(async tx => {
+    const remove = async (tx: Knex.Transaction) => {
       const dbConfig = tx.client.config;
+
+      // Wait for any processor replacing this entity's relations before the
+      // parent lookup establishes MySQL's repeatable-read snapshot.
+      await tx('refresh_state')
+        .where('entity_id', uid)
+        .forUpdate()
+        .first('entity_id');
 
       // Clear the hashed state of the immediate parents of the deleted entity.
       // This makes sure that when they get reprocessed, their output is written
@@ -785,15 +793,17 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         .where('entity_id', uid)
         .delete();
 
-      return new Set(relationPeers.map(p => p.ref));
-    });
-
-    if (relationPeerRefs.size > 0) {
+      // Once the deletion commits the cascaded relations can no longer be
+      // used to recover a missing stitch request.
       await markForStitching({
-        knex: this.database,
-        entityRefs: relationPeerRefs,
+        knex: tx,
+        entityRefs: new Set(relationPeers.map(p => p.ref)),
       });
-    }
+    };
+    await retryOnDeadlock(
+      () => this.database.transaction(remove),
+      this.database,
+    );
   }
 
   async entityAncestry(rootRef: string): Promise<EntityAncestryResponse> {

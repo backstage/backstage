@@ -1,5 +1,13 @@
 # @backstage/plugin-search-backend-module-pg
 
+## 0.5.63-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-search-backend-node@1.4.12-next.0
+
 ## 0.5.62
 
 ### Patch Changes

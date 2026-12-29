@@ -42,6 +42,7 @@ import { BuildOptions, Output } from './types';
 import { targetPaths } from '@backstage/cli-common';
 
 import { BackstagePackageJson } from '@backstage/cli-node';
+import { detectPackageManager } from '@backstage/cli-node/alpha';
 import { readEntryPoints, SCRIPT_EXTS } from '../entryPoints';
 
 const MODULE_EXTS = ['.mjs', '.mts'];
@@ -86,16 +87,14 @@ function multiOutputFormat(): OutputPlugin {
   return {
     name: 'backstage-multi-output-format',
     generateBundle(opts, bundle) {
-      const filter: (name: string) => boolean =
-        opts.format === 'cjs'
-          ? s => s.endsWith(MOD_EXT)
-          : s => !s.endsWith(MOD_EXT);
+      // Source maps belong to the file that they are named after
+      const isModule = (name: string) =>
+        name.replace(/\.map$/, '').endsWith(MOD_EXT);
 
       // Delete any files that don't match the current output format
       for (const name in bundle) {
-        if (filter(name)) {
+        if (isModule(name) === (opts.format === 'cjs')) {
           delete bundle[name];
-          delete bundle[`${name}.map`];
         }
       }
     },
@@ -258,6 +257,7 @@ export async function makeRollupConfigs(
           },
         }),
         forwardFileImports({
+          srcDir: resolvePath(targetDir, 'src'),
           exclude: /\.icon\.svg$/,
           include: [
             /\.svg$/,
@@ -289,9 +289,9 @@ export async function makeRollupConfigs(
     const input = Object.fromEntries(
       scriptEntryPoints.map(e => [
         e.name,
-        targetPaths.resolveRoot(
+        targetPaths.resolveInstallationRoot(
           'dist-types',
-          relativePath(targetPaths.rootDir, targetDir),
+          relativePath(targetPaths.installationRootDir, targetDir),
           e.path.replace(/\.[jt]sx?$/, '.d.ts'),
         ),
       ]),
@@ -301,9 +301,10 @@ export async function makeRollupConfigs(
       const declarationsExist = await fs.pathExists(path);
       if (!declarationsExist) {
         const declarationPath = relativePath(targetDir, path);
+        const packageManager = await detectPackageManager();
         throw new Error(
           `No declaration files found at ${declarationPath}, be sure to run ${chalk.bgRed.white(
-            'yarn tsc',
+            packageManager.getCommandHint(['tsc']),
           )} to generate .d.ts files before packaging`,
         );
       }

@@ -13,6 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import type {
+  StandardJSONSchemaV1,
+  StandardSchemaV1,
+} from '@standard-schema/spec';
 import { z, AnyZodObject } from 'zod/v3';
 import { BasicPermission } from '@backstage/plugin-permission-common';
 import {
@@ -24,13 +28,10 @@ import {
  * @alpha
  */
 export type ActionsRegistryActionContext<
-  TInputSchema extends AnyZodObject,
-  TSecretsSchema extends AnyZodObject | undefined = undefined,
+  TSchema extends ActionsRegistrySchemas,
 > = {
-  input: z.infer<TInputSchema>;
-  secrets: TSecretsSchema extends AnyZodObject
-    ? z.infer<TSecretsSchema>
-    : undefined;
+  input: InferSchemaOutput<TSchema['input']>;
+  secrets: InferSchemaOutput<TSchema['secrets']>;
   logger: LoggerService;
   credentials: BackstageCredentials;
 };
@@ -41,34 +42,27 @@ export type ActionsRegistryActionContext<
  * @alpha
  */
 export type ActionsRegistryActionExample<
-  TInputSchema extends AnyZodObject,
-  TOutputSchema extends AnyZodObject,
+  TSchema extends ActionsRegistrySchemas,
 > = {
   title: string;
   description?: string;
-  input: z.infer<TInputSchema>;
-  output?: z.infer<TOutputSchema>;
+  input: InferSchemaInput<TSchema['input']>;
+  output?: InferSchemaOutput<TSchema['output']>;
 };
 
 /**
+ * The handler receives validated input and secrets. Examples use the caller's types.
+ *
  * @alpha
  */
 export type ActionsRegistryActionOptions<
-  TInputSchema extends AnyZodObject,
-  TOutputSchema extends AnyZodObject,
-  TSecretsSchema extends AnyZodObject | undefined = undefined,
+  TSchema extends ActionsRegistrySchemas,
 > = {
   name: string;
   title: string;
   description: string;
-  schema: {
-    input: (zod: typeof z) => TInputSchema;
-    output: (zod: typeof z) => TOutputSchema;
-    secrets?: (
-      zod: typeof z,
-    ) => TSecretsSchema extends AnyZodObject ? TSecretsSchema : never;
-  };
-  examples?: Array<ActionsRegistryActionExample<TInputSchema, TOutputSchema>>;
+  schema: TSchema;
+  examples?: Array<ActionsRegistryActionExample<TSchema>>;
   visibilityPermission?: BasicPermission;
   attributes?: {
     /**
@@ -81,27 +75,54 @@ export type ActionsRegistryActionOptions<
     readOnly?: boolean;
   };
   action: (
-    context: ActionsRegistryActionContext<TInputSchema, TSecretsSchema>,
-  ) => Promise<
-    z.infer<TOutputSchema> extends void
-      ? void
-      : { output: z.infer<TOutputSchema> }
-  >;
+    context: ActionsRegistryActionContext<TSchema>,
+  ) => Promise<{ output: InferSchemaInput<TSchema['output']> }>;
 };
+
+/**
+ * The schemas must describe JSON objects in draft-07. The input schema must
+ * declare `type: 'object'` at its root so that MCP clients can discover it.
+ *
+ * @alpha
+ */
+export type ActionsRegistryStandardSchemas = {
+  input: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
+  output: StandardSchemaV1<unknown, Record<string, unknown>> &
+    StandardJSONSchemaV1;
+  secrets?: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
+};
+
+/**
+ * Supply all schemas directly. Zod v3 callbacks are deprecated.
+ *
+ * @alpha
+ */
+export type ActionsRegistrySchemas =
+  | ActionsRegistryStandardSchemas
+  | {
+      input: (zod: typeof z) => AnyZodObject;
+      output: (zod: typeof z) => AnyZodObject;
+      secrets?: (zod: typeof z) => AnyZodObject;
+    };
+
+/** @ignore */
+type InferSchemaOutput<T> = T extends StandardSchemaV1
+  ? StandardSchemaV1.InferOutput<T>
+  : T extends ((zod: typeof z) => infer TSchema extends AnyZodObject)
+  ? z.infer<TSchema>
+  : undefined;
+
+/** @ignore */
+type InferSchemaInput<T> = T extends StandardSchemaV1
+  ? StandardSchemaV1.InferInput<T>
+  : InferSchemaOutput<T>;
 
 /**
  * @alpha
  */
 export interface ActionsRegistryService {
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
-  ): void;
+  /** Register an action with Standard Schema and Standard JSON Schema. */
+  register: <TSchema extends ActionsRegistrySchemas>(
+    options: ActionsRegistryActionOptions<TSchema>,
+  ) => void;
 }

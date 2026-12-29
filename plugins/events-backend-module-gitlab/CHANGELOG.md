@@ -1,5 +1,13 @@
 # @backstage/plugin-events-backend-module-gitlab
 
+## 0.4.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 0.4.1
 
 ### Patch Changes

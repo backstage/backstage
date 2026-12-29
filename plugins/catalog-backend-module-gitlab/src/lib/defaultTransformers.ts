@@ -93,8 +93,6 @@ export function defaultGroupEntitiesTransformer(
 /**
  * The default implementation of the transformation from a graph user entry to
  * a User entity.
- *
- * @public
  */
 export function defaultUserTransformer(
   options: UserTransformerOptions,

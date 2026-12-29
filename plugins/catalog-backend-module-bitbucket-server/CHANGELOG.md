@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-backend-module-bitbucket-server
 
+## 0.5.19-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+
 ## 0.5.18
 
 ### Patch Changes

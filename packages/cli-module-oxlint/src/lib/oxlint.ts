@@ -55,7 +55,7 @@ export function resolveOxlintBin(): string {
 
 /**
  * Walks up from `startDir` looking for a native Oxlint config file. Stops at
- * the repo root and rejects ambiguous configs in the same directory.
+ * the workspace root and rejects ambiguous configs in the same directory.
  *
  * @param startDir - Directory to start searching from
  * @returns The absolute path to the nearest config file, or undefined
@@ -67,7 +67,7 @@ function findConfigFiles(dir: string): string[] {
 export function resolveOxlintConfig(
   startDir: string = targetPaths.dir,
 ): string | undefined {
-  const { rootDir } = targetPaths;
+  const { workspaceRootDir } = targetPaths;
   let dir = resolve(startDir);
 
   while (true) {
@@ -81,8 +81,8 @@ export function resolveOxlintConfig(
       return join(dir, matches[0]);
     }
 
-    // Stop at the repo root
-    if (dir === rootDir || dir === dirname(dir)) {
+    // Stop at the workspace root
+    if (dir === workspaceRootDir || dir === dirname(dir)) {
       break;
     }
 

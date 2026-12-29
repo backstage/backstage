@@ -1,5 +1,22 @@
 # @backstage/plugin-catalog
 
+## 2.2.1-next.0
+
+### Patch Changes
+
+- 83be4bf: Added the `entity-card:catalog/dependency-of-components` entity card to the new frontend system, so component entity pages can show which components depend on them.
+- d86adf0: The default entity page layout now displays legacy `summary` cards alongside regular content cards in their original order, without a separate horizontal row or console warning.
+- a8b47e0: Fixed entity pages that repeated the same catalog requests several times while loading. Asynchronous `EntitySwitch` conditions, such as the check for processing errors, now run once per page load.
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- af08e22: In the new frontend system, page titles and sub-page tab titles can now be translated through the plugin's translation ref. Titles set in app configuration still take precedence in the default language.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+  - @backstage/plugin-search-react@1.13.1-next.0
+  - @backstage/core-compat-api@0.6.2-next.0
+  - @backstage/plugin-techdocs-react@1.5.2-next.0
+
 ## 2.2.0
 
 ### Minor Changes

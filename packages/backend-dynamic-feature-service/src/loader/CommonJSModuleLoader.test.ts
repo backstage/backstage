@@ -195,6 +195,13 @@ describe('CommonJSModuleLoader', () => {
         'project/node_modules/test-shared/index.js': '',
         'project/packages/backend/node_modules/test-shared/index.js': '',
         'project/packages/backend/node_modules/test-backend-only/index.js': '',
+        // pnpm's hidden hoisting directory, which holds the packages that the
+        // backend only gets indirectly. Under the global virtual store, it is
+        // the only place within the root where they are found.
+        'project/node_modules/.pnpm/node_modules/test-hoisted-only/index.js':
+          '',
+        'project/node_modules/.pnpm/node_modules/test-backend-only/index.js':
+          '',
         'project/dynamic-plugins-root/plugin/index.js': pluginSource,
         'outside/plugin/index.js': pluginSource,
         'custom/node_modules/test-shared/index.js': '',
@@ -264,6 +271,14 @@ describe('CommonJSModuleLoader', () => {
         );
         expect(p.resolve('test-backend-only')).toBe(
           path.join(backendNodeModules, 'test-backend-only/index.js'),
+        );
+        // The hidden hoisting directory of pnpm comes after the backend
+        // package
+        expect(p.resolve('test-hoisted-only')).toBe(
+          path.join(
+            rootNodeModules,
+            '.pnpm/node_modules/test-hoisted-only/index.js',
+          ),
         );
         expect(() => p.resolve('test-missing')).toThrow(
           expect.objectContaining({ code: 'MODULE_NOT_FOUND' }),

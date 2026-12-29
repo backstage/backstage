@@ -253,6 +253,33 @@ describe('productionPack', () => {
     expect(read('target-backend').engines).toEqual({
       node: '^24.15.0 || >=26.13.0',
     });
+
+    // The root is the one of the Backstage installation, which can be a
+    // subdirectory of the workspace
+    mockDir.addContent({
+      'apps/backstage/package.json': JSON.stringify({
+        name: 'installation',
+        engines: { node: '^26.13.0' },
+      }),
+      'apps/backstage/plugins/nested/package.json': JSON.stringify({
+        name: 'nested',
+        version: '1.0.0',
+      }),
+    });
+    overrideTargetPaths({
+      dir: mockDir.resolve('apps/backstage/plugins/nested'),
+      workspaceRootDir: mockDir.path,
+      installationRootDir: mockDir.resolve('apps/backstage'),
+    });
+    try {
+      await productionPack({
+        packageDir: mockDir.resolve('apps/backstage/plugins/nested'),
+        targetDir: mockDir.resolve('target-nested'),
+      });
+    } finally {
+      overrideTargetPaths(mockDir.path);
+    }
+    expect(read('target-nested').engines).toEqual({ node: '>=26.13.0' });
   });
 
   it('should restore TypeScript schemas after packing for publishing', async () => {

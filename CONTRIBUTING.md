@@ -137,7 +137,7 @@ If you're contributing to the backend or CLI tooling, be mindful of cross-platfo
 
 Also be sure to skim through our [ADRs](docs/architecture-decisions) to see if they cover what you're working on. In particular [ADR006: Avoid React.FC and React.SFC](docs/architecture-decisions/adr006-avoid-react-fc.md) is one to look out for.
 
-If there are any updates in `markdown` file please make sure to run `yarn run lint:docs`. Though it is checked on `lint-staged`. It is required to install [vale](https://vale.sh/docs/vale-cli/installation/) separately and make sure it is accessed by global command.
+If there are any updates in `markdown` file please make sure to run `yarn run lint:docs`. Though it is checked on `lint-staged`. It is required to install [vale](https://docs.vale.sh/topics/installation/) separately and make sure it is accessed by global command.
 
 ### Editor
 
@@ -206,7 +206,7 @@ yarn tsc:full # Run full type checking, for example without skipLibCheck, use in
 
 yarn build:backend # Build the backend package, depends on tsc
 yarn build:all # Build published versions of packages, depends on tsc
-yarn build:api-reports # Build API Reports used for documentation
+yarn build:api-reports # Update API reports for review
 
 yarn lint # Lint packages that have changed since later commit on origin/master
 yarn lint:all # Lint all packages
@@ -240,7 +240,7 @@ We use [changesets](https://github.com/atlassian/changesets) to help us prepare 
 
 ### When to use a changeset?
 
-Any time a patch, minor, or major change aligning to [Semantic Versioning](https://semver.org) is made to any published package in `packages/` or `plugins/`, a changeset should be used. It helps to align your change to the [Backstage package versioning policy](https://backstage.io/docs/overview/versioning-policy#package-versioning-policy) for the package you are changing, for example, when to provide additional clarity on deprecation or impacting changes which will then be included into CHANGELOGs.
+Any time a patch, minor, or major change aligning to [Semantic Versioning](https://semver.org) is made to any published package in `packages/` or `plugins/`, a changeset should be used. It helps to align your change to the [Backstage package versioning policy](https://backstage.io/docs/overview/versioning-policy#package-versioning-policy) for the package you are changing, for example, when to provide additional clarity on deprecation or impacting changes which will then be included into changelog entries.
 
 In general, changesets are only needed for changes to packages within `packages/` or `plugins/` directories, and only for the packages that are not marked as `private`. Changesets are also not needed for changes that do not affect the published version of each package, for example changes to tests or in-line source code comments.
 
@@ -401,16 +401,22 @@ Or from the Settings UI look for the "Git: Always Sign Off" setting and check th
 
 ## API Reports
 
-Backstage uses [API Extractor](https://api-extractor.com/) and TSDoc comments to generate API Reports in Markdown format. What this means is that if you are making changes to the API or adding a new plugin then you will need either generate a new API Report or update an existing API Report. If you don't do this the CI build will fail when you create your Pull Request.
+When you change a public API or add a plugin, update the API reports and commit the resulting Markdown files. CI checks that the reports are up to date.
 
-There are two ways you can do this:
+Run `yarn install` first, then choose one of these commands from the repository root.
 
-1. You can run `yarn build:api-reports` from the root of the project and it will go through all of the existing API Reports and update them or create new ones as needed. This may take a while but is generally the best method if you are new to this.
-2. You can run `yarn build:api-reports plugins/<your-plugin-with-changes>` from the root and it will update the existing API Report or create a new one.
+```sh
+# Update TypeScript, CLI and SQL reports for the whole repository
+yarn build:api-reports
 
-> Note: the above commands assume you've run `yarn install` beforehand or recently.
+# Update reports for one package
+yarn build:api-reports plugins/catalog
 
-Each plugin/package has its own API Report which means you might see more than one file updated or created depending on your changes. These changes will then need to be committed as well.
+# Check reports without writing changes
+yarn build:api-reports --ci
+```
+
+The [API report generator](packages/cli-module-report-api/README.md) reads source files directly. You can update reports without running `yarn tsc` first.
 
 ## Submitting a Pull Request
 

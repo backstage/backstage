@@ -1,5 +1,13 @@
 # @backstage/plugin-techdocs-module-addons-contrib
 
+## 1.2.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/plugin-techdocs-react@1.5.2-next.0
+
 ## 1.2.1
 
 ### Patch Changes

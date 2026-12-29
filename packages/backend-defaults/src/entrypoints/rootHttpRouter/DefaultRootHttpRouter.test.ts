@@ -61,6 +61,11 @@ describe('DefaultRootHttpRouter', () => {
       ).toThrow('absolute pathname');
     }
     expect(server.listenerCount('upgrade')).toBe(0);
+    for (const path of ['/rooms/:', '/:123', '/:room-id', '/:id*']) {
+      expect(() => router.addWebSocketHandler({ path, handler })).toThrow(
+        'Invalid WebSocket parameter',
+      );
+    }
     const legacy = jest.fn();
     server.on('upgrade', legacy);
     router.addWebSocketHandler({ path: '/events', handler });
@@ -68,6 +73,16 @@ describe('DefaultRootHttpRouter', () => {
     expect(server.listeners('upgrade')).toContain(legacy);
     expect(server.listenerCount('upgrade')).toBe(2);
     server.off('upgrade', legacy);
+    expect(() =>
+      router.addWebSocketHandler({ path: '/%65vents', handler }),
+    ).toThrow('already registered');
+    router.addWebSocketHandler({ path: '/rooms/:id', handler });
+    expect(() =>
+      router.addWebSocketHandler({ path: '/rooms/:name', handler }),
+    ).toThrow('already registered');
+    expect(() =>
+      router.addWebSocketHandler({ path: '/:id/:id', handler }),
+    ).toThrow('Duplicate WebSocket parameter');
     router.addWebSocketHandler({ path: '/other', handler: handler });
     expect(server.listenerCount('upgrade')).toBe(1);
     expect(() =>

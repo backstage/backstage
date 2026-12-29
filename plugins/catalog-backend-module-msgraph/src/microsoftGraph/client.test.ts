@@ -14,12 +14,100 @@
  * limitations under the License.
  */
 
-import { TokenCredential } from '@azure/identity';
+import {
+  ClientCertificateCredential,
+  ClientSecretCredential,
+  DefaultAzureCredential,
+  TokenCredential,
+} from '@azure/identity';
 import { registerMswTestHooks } from '@backstage/backend-test-utils';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { getEventListeners } from 'node:events';
 import { MicrosoftGraphClient } from './client';
+
+jest.mock('@azure/identity', () => ({
+  ...jest.requireActual('@azure/identity'),
+  ClientCertificateCredential: jest.fn(),
+  ClientSecretCredential: jest.fn(),
+  DefaultAzureCredential: jest.fn(),
+}));
+
+describe('MicrosoftGraphClient.create', () => {
+  const baseConfig = {
+    id: 'default',
+    target: 'https://example.com',
+    authority: 'https://login.example.com',
+    tenantId: 'tenant-id',
+  };
+  const options = {
+    authorityHost: 'https://login.example.com',
+    tenantId: 'tenant-id',
+  };
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('uses a client secret credential when a client secret is configured', () => {
+    MicrosoftGraphClient.create({
+      ...baseConfig,
+      clientId: 'client-id',
+      clientSecret: 'secret',
+    });
+
+    expect(ClientSecretCredential).toHaveBeenCalledWith(
+      'tenant-id',
+      'client-id',
+      'secret',
+      options,
+    );
+    expect(ClientCertificateCredential).not.toHaveBeenCalled();
+    expect(DefaultAzureCredential).not.toHaveBeenCalled();
+  });
+
+  it('uses a client certificate credential when a client certificate is configured', () => {
+    MicrosoftGraphClient.create({
+      ...baseConfig,
+      clientId: 'client-id',
+      clientCertificate: 'pem',
+    });
+
+    expect(ClientCertificateCredential).toHaveBeenCalledWith(
+      'tenant-id',
+      'client-id',
+      { certificate: 'pem' },
+      options,
+    );
+    expect(ClientSecretCredential).not.toHaveBeenCalled();
+    expect(DefaultAzureCredential).not.toHaveBeenCalled();
+  });
+
+  it('uses a client certificate credential when a client certificate path is configured', () => {
+    MicrosoftGraphClient.create({
+      ...baseConfig,
+      clientId: 'client-id',
+      clientCertificatePath: '/path/to/cert.pem',
+    });
+
+    expect(ClientCertificateCredential).toHaveBeenCalledWith(
+      'tenant-id',
+      'client-id',
+      { certificatePath: '/path/to/cert.pem' },
+      options,
+    );
+    expect(ClientSecretCredential).not.toHaveBeenCalled();
+    expect(DefaultAzureCredential).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the default credential chain when no client credentials are configured', () => {
+    MicrosoftGraphClient.create(baseConfig);
+
+    expect(DefaultAzureCredential).toHaveBeenCalledWith(options);
+    expect(ClientSecretCredential).not.toHaveBeenCalled();
+    expect(ClientCertificateCredential).not.toHaveBeenCalled();
+  });
+});
 
 describe('MicrosoftGraphClient', () => {
   const tokenCredential: jest.Mocked<TokenCredential> = {
@@ -198,34 +286,56 @@ describe('MicrosoftGraphClient', () => {
     ).rejects.toBe(reason);
   });
 
-  it('should load user profile photo with max size of 120', async () => {
-    worker.use(
-      http.get('https://example.com/users/user-id/photos', () =>
-        HttpResponse.json({
-          value: [
-            {
-              height: 120,
-              id: 120,
-            },
-            {
-              height: 500,
-              id: 500,
-            },
-          ],
-        }),
-      ),
-    );
-    worker.use(
-      http.get(
-        'https://example.com/users/user-id/photos/120/*',
-        () => new HttpResponse('911'),
-      ),
-    );
+  it.each([
+    { heights: [48, 120, 500], expectedHeight: 120 },
+    { heights: [500, 120, 48], expectedHeight: 120 },
+    { heights: [120, 500, 48], expectedHeight: 120 },
+    { heights: [500, 96, 48], expectedHeight: 96 },
+  ])(
+    'should select the largest photo within the limit from $heights',
+    async ({ heights, expectedHeight }) => {
+      worker.use(
+        http.get('https://example.com/users/user-id/photos', () =>
+          HttpResponse.json({
+            value: heights.map(height => ({ height, id: String(height) })),
+          }),
+        ),
+      );
+      worker.use(
+        http.get(
+          `https://example.com/users/user-id/photos/${expectedHeight}/*`,
+          () => new HttpResponse('911'),
+        ),
+      );
 
-    const photo = await client.getUserPhotoWithSizeLimit('user-id', 120);
+      const photo = await client.getUserPhotoWithSizeLimit('user-id', 120);
 
-    expect(photo).toEqual('data:image/jpeg;base64,OTEx');
-  });
+      expect(photo).toEqual('data:image/jpeg;base64,OTEx');
+    },
+  );
+
+  it.each([{ heights: [] }, { heights: [240, 500] }])(
+    'should omit photos when none fit the limit: $heights',
+    async ({ heights }) => {
+      const downloadPhoto = jest.fn(() => new HttpResponse('911'));
+      worker.use(
+        http.get('https://example.com/users/user-id/photos', () =>
+          HttpResponse.json({
+            value: heights.map(height => ({ height, id: String(height) })),
+          }),
+        ),
+        http.get(
+          'https://example.com/users/user-id/photos/:size/*',
+          downloadPhoto,
+        ),
+      );
+
+      await expect(
+        client.getUserPhotoWithSizeLimit('user-id', 120),
+      ).resolves.toBeUndefined();
+      expect(downloadPhoto).not.toHaveBeenCalled();
+    },
+  );
 
   it('should not fail if user has no profile photo', async () => {
     worker.use(

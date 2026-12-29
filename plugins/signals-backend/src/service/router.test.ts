@@ -264,6 +264,7 @@ describe('signals framework router', () => {
       request: upgradeRequest,
       socket,
       head: Buffer.alloc(0),
+      params: {},
       credentials: mockCredentials.user(),
     });
     expect(userInfo.getUserInfo).toHaveBeenCalledTimes(1);

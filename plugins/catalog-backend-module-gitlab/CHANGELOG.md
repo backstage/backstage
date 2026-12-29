@@ -1,5 +1,16 @@
 # @backstage/plugin-catalog-backend-module-gitlab
 
+## 0.8.13-next.0
+
+### Patch Changes
+
+- 2c476d5: Fixed `GitlabOrgDiscoveryEntityProvider` ingesting project and group access token bots from `gitlab.user_create` events on self-managed instances. The event now uses the same filtered user lookup as the full refresh.
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/backend-defaults@0.20.1-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+
 ## 0.8.12
 
 ### Patch Changes

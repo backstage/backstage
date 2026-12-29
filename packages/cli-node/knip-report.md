@@ -4,7 +4,7 @@
 
 | Name               | Location          | Severity |
 | :----------------- | :---------------- | :------- |
-| @types/shell-quote | package.json:56:6 | error    |
+| @types/shell-quote | package.json:76:6 | error    |
 
 ## Referenced optional peerDependencies (1)
 

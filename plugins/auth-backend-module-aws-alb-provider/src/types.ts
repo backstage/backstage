@@ -28,9 +28,6 @@ export type AwsAlbResult = {
   accessToken: string;
 };
 
-/**
- * @public
- */
 export type AwsAlbClaims = {
   sub: string;
   name: string;

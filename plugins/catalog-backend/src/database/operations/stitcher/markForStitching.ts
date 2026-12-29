@@ -28,17 +28,10 @@ const UPDATE_CHUNK_SIZE = 100; // Smaller chunks reduce contention
  *
  * @remarks
  *
- * If there is no existing stitch_queue entry, a new row is created with
- * next_stitch_at set to now() (immediately eligible). If an entry already
- * exists, only the stitch_ticket is updated — the timestamp is left
- * unchanged. This prevents interrupting an in-progress stitch: the worker
- * that claimed the entry pushed next_stitch_at forward by the timeout
- * duration, and we don't want to yank it back to now() which would allow
- * another worker to claim the same entity and cause overlapping stitches.
- *
- * When the in-progress stitch completes, markDeferredStitchCompleted
- * detects the ticket change and makes the entry immediately eligible for
- * the follow-up stitch.
+ * A new ticket resets the failure count but normally preserves the deadline
+ * so requests coalesce while a worker is active. PostgreSQL also wakes a
+ * failed stitch immediately, even if a retry has already started. Only the
+ * current ticket can publish.
  */
 export async function markForStitching(options: {
   knex: Knex | Knex.Transaction;
@@ -53,44 +46,45 @@ export async function markForStitching(options: {
   // be uniquely generated for every new stitch request.
   const ticket = uuid();
 
+  async function enqueue(refs: string[]) {
+    if (!refs.length) {
+      return;
+    }
+    const insert = knex<DbStitchQueueRow>('stitch_queue')
+      .insert(
+        refs.map(ref => ({
+          entity_ref: ref,
+          stitch_ticket: ticket,
+          failure_count: 0,
+          next_stitch_at: knex.fn.now(),
+        })),
+      )
+      .onConflict('entity_ref');
+
+    if (knex.client.config.client === 'pg') {
+      // Keep in sync with the refresh_state deletion trigger.
+      await insert.merge({
+        stitch_ticket: knex.raw('excluded.stitch_ticket'),
+        failure_count: 0,
+        next_stitch_at: knex.raw(`CASE WHEN stitch_queue.failure_count > 0
+          THEN LEAST(stitch_queue.next_stitch_at, excluded.next_stitch_at)
+          ELSE stitch_queue.next_stitch_at END`),
+      });
+    } else {
+      await insert.merge(['stitch_ticket', 'failure_count']);
+    }
+  }
+
   for (const chunk of entityRefs) {
-    await retryOnDeadlock(async () => {
-      if (chunk.length > 0) {
-        await knex<DbStitchQueueRow>('stitch_queue')
-          .insert(
-            chunk.map(ref => ({
-              entity_ref: ref,
-              stitch_ticket: ticket,
-              failure_count: 0,
-              next_stitch_at: knex.fn.now(),
-            })),
-          )
-          .onConflict('entity_ref')
-          .merge(['stitch_ticket', 'failure_count']);
-      }
-    }, knex);
+    await retryOnDeadlock(() => enqueue(chunk), knex);
   }
 
   for (const chunk of entityIds) {
     await retryOnDeadlock(async () => {
-      // Look up entity_refs from refresh_state by entity_id
-      const refreshStateRows = await knex<DbRefreshStateRow>('refresh_state')
+      const rows = await knex<DbRefreshStateRow>('refresh_state')
         .select('entity_ref')
         .whereIn('entity_id', chunk);
-
-      if (refreshStateRows.length > 0) {
-        await knex<DbStitchQueueRow>('stitch_queue')
-          .insert(
-            refreshStateRows.map(row => ({
-              entity_ref: row.entity_ref,
-              stitch_ticket: ticket,
-              failure_count: 0,
-              next_stitch_at: knex.fn.now(),
-            })),
-          )
-          .onConflict('entity_ref')
-          .merge(['stitch_ticket', 'failure_count']);
-      }
+      await enqueue(rows.map(row => row.entity_ref));
     }, knex);
   }
 }
