@@ -30,7 +30,7 @@ export type ProjectToolName = 'typescript' | 'typedoc';
  * The versions of each project tool that repo-tools is known to work with.
  */
 export const supportedProjectToolVersions: Record<ProjectToolName, string> = {
-  typescript: '> 3.0.0',
+  typescript: '>=5.0.0',
   typedoc: '^0.28.0',
 };
 
@@ -75,7 +75,7 @@ function warnIfUnsupportedVersion(name: ProjectToolName, version: string) {
  */
 export function findProjectTool(
   name: ProjectToolName,
-  rootDir: string = targetPaths.rootDir,
+  rootDir: string = targetPaths.installationRootDir,
 ): ProjectTool | undefined {
   const projectRequire = createRequire(resolvePath(rootDir, 'package.json'));
 
@@ -126,7 +126,7 @@ export function findProjectTool(
  */
 export function requireProjectTool(
   name: ProjectToolName,
-  rootDir: string = targetPaths.rootDir,
+  rootDir: string = targetPaths.installationRootDir,
 ): ProjectTool {
   const tool = findProjectTool(name, rootDir);
   if (!tool) {
