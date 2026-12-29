@@ -22,6 +22,7 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { ComponentType, useEffect, useRef, useState } from 'react';
 import type { SignInPageProps } from '@backstage/plugin-app-react';
+import { createSessionIdentity } from '../session';
 import { ProxiedSignInIdentity } from './ProxiedSignInIdentity';
 import { Alert } from '@backstage/ui';
 import { authReactTranslationRef } from '../../translation';
@@ -99,7 +100,7 @@ export function ProxiedSignInPage(props: ProxiedSignInPageProps) {
           // The app owns the identity once sign-in succeeds.
           pending = false;
           setLoading(false);
-          onSignInSuccessRef.current(identity);
+          onSignInSuccessRef.current(createSessionIdentity(identity));
         }
       },
       err => {

@@ -37,6 +37,8 @@ const provider = {
   message: 'Use GitHub',
   apiRef: githubAuthApiRef,
 };
+const lastSeenKey = '@backstage/autologout:lastSeenOnline';
+const redirectKey = '@backstage/auth-react:SignInPage:redirect';
 const providerKey = '@backstage/core:SignInPage:provider';
 const identity = {
   type: 'user',
@@ -57,14 +59,17 @@ describe('SignInPage', () => {
   const post = jest.fn();
   const onSignInSuccess = jest.fn<void, [IdentityApi]>();
 
-  function renderPage(props: SignInPageProps, path = '/') {
+  function renderPage(props: SignInPageProps, path = '/', redirect = false) {
     return renderInTestApp(
       <StrictMode>
         <SignInPage {...props} />
       </StrictMode>,
       {
         initialRouteEntries: [path],
-        config: { app: { title: 'Test portal', baseUrl: 'http://localhost' } },
+        config: {
+          enableExperimentalRedirectFlow: redirect,
+          app: { title: 'Test portal', baseUrl: 'http://localhost' },
+        },
         apis: [
           [coreApis.analytics, { captureEvent }],
           [coreApis.error, { post }],
@@ -80,6 +85,7 @@ describe('SignInPage', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     jest.resetAllMocks();
     auth.getProfile.mockResolvedValue({ displayName: 'Test' });
   });
@@ -88,12 +94,14 @@ describe('SignInPage', () => {
   });
 
   it('checks a single provider, opens one popup and refreshes credentials after unmount', async () => {
+    localStorage.setItem(lastSeenKey, 'old');
     auth.getBackstageIdentity
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(session)
       .mockResolvedValue({ ...session, token: 'fresh' });
     const { unmount } = renderPage({ provider, auto: true, onSignInSuccess });
     await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem(lastSeenKey)).toBeNull();
     expect(auth.getBackstageIdentity.mock.calls).toEqual([
       [{ optional: true }],
       [{ instantPopup: true }],
@@ -115,7 +123,33 @@ describe('SignInPage', () => {
     );
   });
 
+  it('resets inactivity once when returning from an interactive redirect', async () => {
+    localStorage.setItem(lastSeenKey, 'old');
+    auth.getBackstageIdentity
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValue(session);
+    const props = { provider, auto: true, onSignInSuccess };
+    const first = renderPage(props, '/', true);
+    await waitFor(() =>
+      expect(sessionStorage.getItem(redirectKey)).toBe('github'),
+    );
+    first.unmount();
+    expect(localStorage.getItem(lastSeenKey)).toBe('old');
+    const returned = renderPage(props, '/', true);
+    await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem(lastSeenKey)).toBeNull();
+    expect(sessionStorage.getItem(redirectKey)).toBeNull();
+    returned.unmount();
+    localStorage.setItem(lastSeenKey, 'active');
+    renderPage(props, '/', true);
+    await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(2));
+    expect(localStorage.getItem(lastSeenKey)).toBe('active');
+  });
+
   it('suppresses automatic popups after a redirect error and allows manual retry', async () => {
+    sessionStorage.setItem(redirectKey, 'github');
+    localStorage.setItem(lastSeenKey, 'old');
     auth.getBackstageIdentity
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(session);
@@ -129,12 +163,15 @@ describe('SignInPage', () => {
       '/?error=denied',
     );
     expect(await screen.findByText('Oops denied')).toBeInTheDocument();
+    expect(sessionStorage.getItem(redirectKey)).toBeNull();
+    expect(localStorage.getItem(lastSeenKey)).toBe('old');
     expect(auth.getBackstageIdentity).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
     await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
   });
 
   it('remembers a provider before redirect, restores its session and forgets it on sign-out', async () => {
+    localStorage.setItem(lastSeenKey, 'old');
     const props: SignInPageProps = {
       providers: [provider, 'guest'],
       onSignInSuccess,
@@ -149,13 +186,23 @@ describe('SignInPage', () => {
     expect(auth.getBackstageIdentity).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
     await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem(lastSeenKey)).toBeNull();
     unmount();
+    localStorage.setItem(lastSeenKey, 'active');
+    sessionStorage.setItem(redirectKey, 'other-provider');
     renderPage(props);
     await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(2));
     expect(auth.getBackstageIdentity).toHaveBeenLastCalledWith({
       optional: true,
     });
-    await onSignInSuccess.mock.calls[1][0].signOut();
+    expect(localStorage.getItem(lastSeenKey)).toBe('active');
+    expect(sessionStorage.getItem(redirectKey)).toBeNull();
+    const [api] = onSignInSuccess.mock.calls[1];
+    auth.signOut.mockRejectedValueOnce(new Error('Offline'));
+    await expect(api.signOut()).rejects.toThrow('Offline');
+    expect(localStorage.getItem(lastSeenKey)).toBe('active');
+    await api.signOut();
+    expect(localStorage.getItem(lastSeenKey)).toBeNull();
     expect(localStorage.getItem(providerKey)).toBeNull();
   });
 
@@ -221,6 +268,7 @@ describe('SignInPage', () => {
   });
 
   it('hands off the guest session to the app', async () => {
+    localStorage.setItem(lastSeenKey, 'old');
     worker.use(
       http.get('http://example.com/api/auth/guest/refresh', () =>
         HttpResponse.json({ profile: {}, backstageIdentity: session }),
@@ -229,6 +277,7 @@ describe('SignInPage', () => {
     const { unmount } = renderPage({ providers: ['guest'], onSignInSuccess });
     await userEvent.click(await screen.findByRole('button', { name: 'Enter' }));
     await waitFor(() => expect(onSignInSuccess).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem(lastSeenKey)).toBeNull();
     unmount();
     const [api] = onSignInSuccess.mock.calls[0];
     await expect(api.getCredentials()).resolves.toEqual({
@@ -292,6 +341,7 @@ describe('SignInPage', () => {
   });
 
   it('validates the custom token without persisting credentials', async () => {
+    localStorage.setItem(lastSeenKey, 'old');
     renderPage({ providers: ['custom'], onSignInSuccess });
     const submit = await screen.findByRole('button', { name: 'Continue' });
     expect(submit).toBeDisabled();
@@ -308,6 +358,7 @@ describe('SignInPage', () => {
     ).replace(/=+$/, '')}.c`;
     fireEvent.change(input, { target: { value: token } });
     await userEvent.click(submit);
+    expect(localStorage.getItem(lastSeenKey)).toBeNull();
     expect(submit).toBeDisabled();
     expect(localStorage.getItem(providerKey)).toBeNull();
     expect(onSignInSuccess).toHaveBeenCalledTimes(1);

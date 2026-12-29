@@ -4,6 +4,17 @@
 
 ```ts
 // @public
+export const authTranslationRef: import('@backstage/frontend-plugin-api').TranslationRef<
+  'auth',
+  {
+    readonly 'autoLogout.stillTherePrompt.buttonText': "Yes! Don't log me out";
+    readonly 'autoLogout.stillTherePrompt.countdown_one': 'You will be signed out in {{ count }} second. Are you still there?';
+    readonly 'autoLogout.stillTherePrompt.countdown_other': 'You will be signed out in {{ count }} seconds. Are you still there?';
+    readonly 'autoLogout.stillTherePrompt.title': 'Logging out due to inactivity';
+  }
+>;
+
+// @public
 const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlugin<
   {
     root: import('@backstage/frontend-plugin-api').RouteRef<undefined>;

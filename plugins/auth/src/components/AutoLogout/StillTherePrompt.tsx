@@ -14,10 +14,7 @@
  * limitations under the License.
  */
 
-import {
-  createTranslationRef,
-  useTranslationRef,
-} from '@backstage/frontend-plugin-api';
+import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import {
   Button,
   Dialog,
@@ -27,23 +24,8 @@ import {
   Text,
 } from '@backstage/ui';
 import { Heading } from 'react-aria-components';
+import { authTranslationRef } from '../../translation';
 import styles from './StillTherePrompt.module.css';
-
-const authTranslationRef = createTranslationRef({
-  id: 'auth',
-  messages: {
-    autoLogout: {
-      stillTherePrompt: {
-        title: 'Logging out due to inactivity',
-        countdown_one:
-          'You will be signed out in {{ count }} second. Are you still there?',
-        countdown_other:
-          'You will be signed out in {{ count }} seconds. Are you still there?',
-        buttonText: "Yes! Don't log me out",
-      },
-    },
-  },
-});
 
 export function StillTherePrompt(props: {
   open: boolean;

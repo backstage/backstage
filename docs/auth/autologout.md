@@ -31,6 +31,10 @@ app:
 
 This example signs users out after 30 minutes of inactivity and warns them one minute before logout. Without an explicit timeout, users are signed out after 15 minutes.
 
+Use `authTranslationRef` from `@backstage/plugin-auth` to translate the warning dialog.
+
+`SignInPage` and `ProxiedSignInPage` from `@backstage/plugin-auth-react` clear the saved activity time on sign-out. `SignInPage` also clears it after a new interactive sign-in. If you use a custom sign-in page, remove `@backstage/autologout:lastSeenOnline` from local storage after successful sign-out or fresh sign-in. Keep it when silently restoring a session so the inactivity check can run.
+
 ## Extension configuration
 
 | Setting                   | Description                                                                                                                                 | Default |
