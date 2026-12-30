@@ -54,8 +54,11 @@
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
+    "@types/fs-extra": "^11.0.0",
     "@types/json-schema-merge-allof": "^0.6.0",
+    "@types/lodash": "^4.14.151",
     "@types/minimist": "^1.2.5",
+    "@types/zen-observable": "^0.8.0",
     "msw": "^3.0.4",
     "zen-observable": "^0.10.0"
   }

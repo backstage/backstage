@@ -54,6 +54,7 @@
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
+    "@types/supertest": "^2.0.8",
     "supertest": "^7.0.0"
   }
 }

@@ -43,7 +43,10 @@
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
+    "@types/fs-extra": "^11.0.0",
+    "@types/semver": "^7",
     "@yarnpkg/builder": "^4.2.1",
+    "@yarnpkg/cli": "^4.7.0",
     "fs-extra": "^11.2.0",
     "nodemon": "^3.0.1",
     "snyk-nodejs-lockfile-parser": "^2.0.0",

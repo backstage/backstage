@@ -1739,6 +1739,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -1814,10 +1815,18 @@ __metadata:
     "@types/cookie": "npm:^0.6.0"
     "@types/cors": "npm:^2.8.6"
     "@types/express": "npm:^4.17.6"
+    "@types/fs-extra": "npm:^11.0.0"
+    "@types/git-url-parse": "npm:^9.0.0"
     "@types/http-errors": "npm:^2.0.0"
     "@types/is-glob": "npm:^4.0.2"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
+    "@types/node-fetch": "npm:^2.6.13"
     "@types/node-forge": "npm:^1.3.0"
+    "@types/pg": "npm:^8.15.6"
     "@types/pg-format": "npm:^1.0.5"
+    "@types/supertest": "npm:^2.0.8"
+    "@types/triple-beam": "npm:^1.3.2"
     "@types/yauzl": "npm:^2.10.0"
     archiver: "npm:^7.0.0"
     base64-stream: "npm:^1.0.0"
@@ -1919,6 +1928,9 @@ __metadata:
     "@manypkg/get-packages": "npm:^1.1.3"
     "@module-federation/sdk": "npm:~2.9.0"
     "@types/express": "npm:^4.17.6"
+    "@types/fs-extra": "npm:^11.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/triple-beam": "npm:^1.3.2"
     chokidar: "npm:^3.5.3"
     express: "npm:^4.22.0"
     fs-extra: "npm:^11.2.0"
@@ -1939,6 +1951,8 @@ __metadata:
     "@backstage/test-utils": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/express": "npm:^4.17.6"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/supertest": "npm:^2.0.8"
     ajv: "npm:^8.16.0"
     express: "npm:^4.22.0"
     get-port: "npm:^5.1.1"
@@ -1959,6 +1973,7 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@types/express": "npm:^4.17.6"
     "@types/express-serve-static-core": "npm:^4.17.5"
+    "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     express-openapi-validator: "npm:^5.5.8"
     express-promise-router: "npm:^4.1.0"
@@ -2014,6 +2029,7 @@ __metadata:
     "@types/cookie": "npm:^0.6.0"
     "@types/express": "npm:^4.17.6"
     "@types/express-serve-static-core": "npm:^4.17.5"
+    "@types/fs-extra": "npm:^11.0.0"
     "@types/jest": "npm:*"
     "@types/keyv": "npm:^4.2.0"
     "@types/qs": "npm:^6.9.6"
@@ -2168,6 +2184,7 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@napi-rs/keyring": "npm:^2.1.2"
     "@types/fs-extra": "npm:^11.0.0"
+    "@types/inquirer": "npm:^8.1.3"
     "@types/proper-lockfile": "npm:^4"
     cleye: "npm:^2.6.0"
     fs-extra: "npm:^11.2.0"
@@ -2208,6 +2225,7 @@ __metadata:
     "@rspack/plugin-react-refresh": "npm:^2.0.2"
     "@swc/core": "npm:^1.15.6"
     "@swc/helpers": "npm:^0.5.23"
+    "@types/cross-spawn": "npm:^6.0.2"
     "@types/fs-extra": "npm:^11.0.0"
     "@types/lodash": "npm:^4.14.151"
     "@types/npm-packlist": "npm:^3.0.0"
@@ -2314,7 +2332,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/cli-module-eslint@workspace:^, @backstage/cli-module-eslint@workspace:packages/cli-module-eslint":
+"@backstage/cli-module-eslint@workspace:*, @backstage/cli-module-eslint@workspace:^, @backstage/cli-module-eslint@workspace:packages/cli-module-eslint":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-eslint@workspace:packages/cli-module-eslint"
   dependencies:
@@ -2323,6 +2341,7 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/eslint-plugin": "workspace:^"
+    "@types/eslint": "npm:^8.56.10"
     "@typescript-eslint/eslint-plugin": "npm:^8.17.0"
     "@typescript-eslint/parser": "npm:^8.16.0"
     chalk: "npm:^4.0.0"
@@ -2351,6 +2370,7 @@ __metadata:
     "@backstage/cli-node": "workspace:^"
     "@octokit/request": "npm:^8.0.0"
     "@types/express": "npm:^4.17.6"
+    "@types/inquirer": "npm:^8.1.3"
     chalk: "npm:^4.0.0"
     cleye: "npm:^2.6.0"
     express: "npm:^4.22.0"
@@ -2397,6 +2417,7 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/eslint": "npm:^8.56.10"
     "@types/fs-extra": "npm:^11.0.0"
     "@typescript-eslint/eslint-plugin": "npm:^8.17.0"
     "@typescript-eslint/parser": "npm:^8.16.0"
@@ -2451,6 +2472,7 @@ __metadata:
     "@types/inquirer": "npm:^8.1.3"
     "@types/lodash": "npm:^4.14.151"
     "@types/recursive-readdir": "npm:^2.2.0"
+    "@types/semver": "npm:^7"
     chalk: "npm:^4.0.0"
     cleye: "npm:^2.6.0"
     fs-extra: "npm:^11.2.0"
@@ -2476,6 +2498,7 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/eslint-plugin": "workspace:^"
+    "@types/node": "npm:^24.0.0"
     cleye: "npm:^2.7.0"
     oxlint: "npm:^1.97.0"
     oxlint-tsgolint: "npm:^7.0.2009"
@@ -2495,6 +2518,7 @@ __metadata:
     "@backstage/cli-node": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@manypkg/get-packages": "npm:^1.1.3"
+    "@types/fs-extra": "npm:^11.0.0"
     "@types/node": "npm:^24.0.0"
     cleye: "npm:^2.6.0"
     fs-extra: "npm:^11.2.0"
@@ -2557,7 +2581,9 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
+    "@types/fs-extra": "npm:^11.0.0"
     "@types/node": "npm:^24.0.0"
+    "@types/prettier": "npm:^2.0.0"
     "@types/semver": "npm:^7"
     cleye: "npm:^2.6.0"
     diff: "npm:^9.0.0"
@@ -2617,12 +2643,17 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
+    "@jest/types": "npm:^30.5.0"
     "@swc/core": "npm:^1.15.6"
     "@swc/jest": "npm:^0.2.39"
+    "@types/yargs": "npm:^17.0.35"
     cleye: "npm:^2.6.0"
     cross-fetch: "npm:^4.0.0"
     fs-extra: "npm:^11.2.0"
+    jest: "npm:^30.5.0"
+    jest-cli: "npm:^30.5.0"
     jest-css-modules: "npm:^2.1.0"
+    jest-runtime: "npm:^30.5.0"
     sucrase: "npm:^3.20.2"
     yaml: "npm:^2.0.0"
     yargs: "npm:^16.2.0"
@@ -2675,7 +2706,9 @@ __metadata:
     "@pnpm/lockfile.fs": "npm:^1100.2.13"
     "@pnpm/logger": "npm:^1100.0.0"
     "@swc/core": "npm:^1.15.6"
+    "@types/fs-extra": "npm:^11.0.0"
     "@types/proper-lockfile": "npm:^4"
+    "@types/semver": "npm:^7"
     "@types/shell-quote": "npm:^1.7.5"
     "@types/yarnpkg__lockfile": "npm:^1.1.4"
     "@yarnpkg/lockfile": "npm:^1.1.0"
@@ -2734,6 +2767,7 @@ __metadata:
     "@swc/jest": "npm:^0.2.39"
     "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^24.0.0"
+    "@types/react": "npm:^18.0.0"
     "@types/webpack-env": "npm:^1.15.2"
     chalk: "npm:^4.0.0"
     jest: "npm:^30.5.0"
@@ -2771,9 +2805,12 @@ __metadata:
     "@backstage/config": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/fs-extra": "npm:^11.0.0"
     "@types/json-schema": "npm:^7.0.6"
     "@types/json-schema-merge-allof": "npm:^0.6.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/minimist": "npm:^1.2.5"
+    "@types/zen-observable": "npm:^0.8.0"
     ajv: "npm:^8.10.0"
     chokidar: "npm:^3.5.2"
     fs-extra: "npm:^11.2.0"
@@ -2796,6 +2833,7 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@backstage/test-utils": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/ms": "npm:^0.7.31"
     ms: "npm:^2.1.3"
   languageName: unknown
   linkType: soft
@@ -2825,7 +2863,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/core-app-api@workspace:^, @backstage/core-app-api@workspace:packages/core-app-api":
+"@backstage/core-app-api@workspace:*, @backstage/core-app-api@workspace:^, @backstage/core-app-api@workspace:packages/core-app-api":
   version: 0.0.0-use.local
   resolution: "@backstage/core-app-api@workspace:packages/core-app-api"
   dependencies:
@@ -2843,8 +2881,10 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/react-hooks": "npm:^8.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/prop-types": "npm:^15.7.3"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/zen-observable": "npm:^0.8.0"
     history: "npm:^5.0.0"
     i18next: "npm:^26.0.0"
@@ -2854,6 +2894,7 @@ __metadata:
     react: "npm:^18.0.2"
     react-aria-components: "npm:~1.22.0"
     react-dom: "npm:^18.0.2"
+    react-router: "npm:^6.30.2"
     react-router-beta: "npm:react-router@6.0.0-beta.0"
     react-router-dom: "npm:^6.30.2"
     react-router-dom-beta: "npm:react-router-dom@6.0.0-beta.0"
@@ -2895,7 +2936,9 @@ __metadata:
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/use-sync-external-store": "npm:^1.7.0"
     lodash: "npm:^4.17.21"
     prop-types: "npm:^15.7.2"
@@ -2914,7 +2957,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/core-components@workspace:^, @backstage/core-components@workspace:packages/core-components":
+"@backstage/core-components@workspace:*, @backstage/core-components@workspace:^, @backstage/core-components@workspace:packages/core-components":
   version: 0.0.0-use.local
   resolution: "@backstage/core-components@workspace:packages/core-components"
   dependencies:
@@ -2942,7 +2985,10 @@ __metadata:
     "@types/d3-selection": "npm:^3.0.1"
     "@types/d3-shape": "npm:^3.0.1"
     "@types/d3-zoom": "npm:^3.0.1"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/qs": "npm:^6.9.6"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/react-helmet": "npm:^6.1.0"
     "@types/react-sparklines": "npm:^1.7.0"
     "@types/react-syntax-highlighter": "npm:^15.0.0"
@@ -2962,6 +3008,7 @@ __metadata:
     lodash: "npm:^4.17.21"
     msw: "npm:^3.0.4"
     parse5: "npm:^6.0.0"
+    popper.js: "npm:1.16.1-lts"
     qs: "npm:^6.15.2"
     rc-progress: "npm:3.5.1"
     react: "npm:^18.0.2"
@@ -2993,7 +3040,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/core-plugin-api@workspace:^, @backstage/core-plugin-api@workspace:packages/core-plugin-api":
+"@backstage/core-plugin-api@workspace:*, @backstage/core-plugin-api@workspace:^, @backstage/core-plugin-api@workspace:packages/core-plugin-api":
   version: 0.0.0-use.local
   resolution: "@backstage/core-plugin-api@workspace:packages/core-plugin-api"
   dependencies:
@@ -3011,6 +3058,7 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     history: "npm:^5.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -3075,6 +3123,8 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    "@types/zen-observable": "npm:^0.8.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -3127,6 +3177,8 @@ __metadata:
     "@typescript-eslint/parser": "npm:^8.16.0"
     eslint: "npm:^8.57.1"
     minimatch: "npm:^11.0.1"
+    react-router: "npm:^6.30.2"
+    react-router-dom: "npm:^6.30.2"
   languageName: unknown
   linkType: soft
 
@@ -3163,6 +3215,7 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.6"
@@ -3195,6 +3248,7 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router: "npm:^7.18.3"
@@ -3230,6 +3284,7 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
   peerDependencies:
@@ -3265,7 +3320,9 @@ __metadata:
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     lodash: "npm:^4.17.21"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -3303,6 +3360,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -3331,6 +3389,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -3362,6 +3421,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     cross-fetch: "npm:^4.0.0"
     msw: "npm:^3.0.4"
     react: "npm:^18.0.2"
@@ -3398,10 +3458,16 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     history: "npm:^5.3.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
+    react-router: "npm:^6.30.2"
+    react-router-beta: "npm:react-router@6.0.0-beta.0"
     react-router-dom: "npm:^6.30.2"
+    react-router-dom-beta: "npm:react-router-dom@6.0.0-beta.0"
+    react-router-dom-stable: "npm:react-router-dom@^6.3.0"
+    react-router-stable: "npm:react-router@^6.3.0"
     zod: "npm:^4.0.0"
   peerDependencies:
     "@types/react": ^18.0.0
@@ -3433,9 +3499,12 @@ __metadata:
     "@backstage/test-utils": "workspace:^"
     "@backstage/types": "workspace:^"
     "@backstage/version-bridge": "workspace:^"
+    "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
+    "@testing-library/react": "npm:^16.0.0"
     "@types/jest": "npm:*"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/zen-observable": "npm:^0.8.0"
     i18next: "npm:^26.0.0"
     lodash: "npm:^4.17.21"
@@ -3497,6 +3566,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -3526,6 +3596,8 @@ __metadata:
     "@octokit/auth-app": "npm:^6.1.4"
     "@octokit/rest": "npm:^20.1.2"
     "@types/git-url-parse": "npm:^9.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
     cross-fetch: "npm:^4.0.0"
     git-url-parse: "npm:^15.0.0"
     lodash: "npm:^4.17.21"
@@ -3577,6 +3649,7 @@ __metadata:
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/highlightjs": "npm:^10.1.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/swagger-ui-react": "npm:^5.0.0"
     graphiql: "npm:^3.9.0"
     graphql: "npm:^16.0.0"
@@ -3586,6 +3659,7 @@ __metadata:
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
     swagger-ui-react: "npm:^5.27.1"
+    use-resize-observer: "npm:^10.0.0"
     zod: "npm:^4.0.0"
   peerDependencies:
     "@types/react": ^18.0.0
@@ -3614,6 +3688,9 @@ __metadata:
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/express": "npm:^4.17.6"
+    "@types/fs-extra": "npm:^11.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
     "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
@@ -3637,6 +3714,7 @@ __metadata:
     "@backstage/plugin-user-settings": "workspace:^"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -3661,6 +3739,7 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/config-loader": "workspace:^"
     "@types/express": "npm:^4.17.6"
+    "@types/fs-extra": "npm:^11.0.0"
     express: "npm:^4.22.0"
     fs-extra: "npm:^11.2.0"
   languageName: unknown
@@ -3680,6 +3759,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -3707,6 +3787,7 @@ __metadata:
     "@backstage/ui": "workspace:^"
     "@remixicon/react": "npm:>=4.6.0 <4.9.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-aria-components: "npm:~1.22.0"
     react-dom: "npm:^18.0.2"
@@ -3757,6 +3838,8 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    "@types/zen-observable": "npm:^0.8.0"
     i18next: "npm:^26.0.0"
     lodash: "npm:^4.17.21"
     motion: "npm:^12.0.0"
@@ -3792,6 +3875,9 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    "@types/passport": "npm:^1.0.3"
+    "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     passport: "npm:^0.7.0"
     passport-atlassian-oauth2: "npm:^2.1.0"
@@ -3811,9 +3897,11 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
     "@types/passport": "npm:^1.0.3"
     "@types/passport-auth0": "npm:^1.0.5"
     "@types/passport-oauth2": "npm:^1.4.15"
+    "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     jose: "npm:^6.1.0"
     passport: "npm:^0.7.0"
@@ -3835,6 +3923,7 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
     express: "npm:^4.22.0"
     jose: "npm:^6.1.0"
     msw: "npm:^3.0.4"
@@ -3854,6 +3943,7 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
+    "@types/express": "npm:^4.17.6"
     "@types/passport": "npm:^1.0.16"
     express: "npm:^4.22.0"
     jose: "npm:^6.1.0"
@@ -3873,6 +3963,9 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    "@types/passport": "npm:^1.0.3"
+    "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     passport: "npm:^0.7.0"
     passport-bitbucket-oauth2: "npm:^0.1.2"
@@ -3893,6 +3986,7 @@ __metadata:
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/passport-oauth2": "npm:^1.4.15"
+    "@types/supertest": "npm:^2.0.8"
     passport: "npm:^0.7.0"
     passport-oauth2: "npm:^1.6.1"
     supertest: "npm:^7.0.0"
@@ -3913,6 +4007,7 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
     express: "npm:^4.22.0"
     jose: "npm:^6.1.0"
     msw: "npm:^3.0.4"
@@ -3931,6 +4026,7 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
     express: "npm:^4.22.0"
     google-auth-library: "npm:^9.0.0"
     zod: "npm:^4.2.0"
@@ -3952,6 +4048,7 @@ __metadata:
     "@backstage/plugin-catalog-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/passport-github2": "npm:^1.2.4"
+    "@types/supertest": "npm:^2.0.8"
     passport-github2: "npm:^0.1.12"
     supertest: "npm:^7.0.0"
     zod: "npm:^4.2.0"
@@ -3969,6 +4066,9 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    "@types/passport": "npm:^1.0.3"
+    "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     passport: "npm:^0.7.0"
     passport-gitlab2: "npm:^5.0.0"
@@ -3988,6 +4088,7 @@ __metadata:
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/passport-google-oauth20": "npm:^2.0.3"
+    "@types/supertest": "npm:^2.0.8"
     google-auth-library: "npm:^9.0.0"
     passport-google-oauth20: "npm:^2.0.0"
     supertest: "npm:^7.0.0"
@@ -4023,7 +4124,9 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
     "@types/passport-microsoft": "npm:^1.0.0"
+    "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     jose: "npm:^6.1.0"
     msw: "npm:^3.0.4"
@@ -4045,6 +4148,8 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/passport-oauth2": "npm:^1.4.15"
+    "@types/supertest": "npm:^2.0.8"
     passport: "npm:^0.7.0"
     passport-oauth2: "npm:^1.6.1"
     supertest: "npm:^7.0.0"
@@ -4078,6 +4183,8 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    "@types/supertest": "npm:^2.0.8"
     cookie-parser: "npm:^1.4.6"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.1"
@@ -4103,6 +4210,10 @@ __metadata:
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@davidzemon/passport-okta-oauth": "npm:^0.0.7"
+    "@types/express": "npm:^4.17.6"
+    "@types/passport": "npm:^1.0.3"
+    "@types/passport-oauth2": "npm:^1.4.15"
+    "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     passport: "npm:^0.7.0"
     supertest: "npm:^7.0.0"
@@ -4121,6 +4232,9 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    "@types/passport": "npm:^1.0.3"
+    "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     passport: "npm:^0.7.0"
     passport-onelogin-oauth: "npm:^0.0.1"
@@ -4142,6 +4256,8 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    "@types/passport-oauth2": "npm:^1.4.15"
     express: "npm:^4.22.0"
     msw: "npm:^3.0.4"
     passport-oauth2: "npm:^1.8.0"
@@ -4162,6 +4278,9 @@ __metadata:
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    "@types/luxon": "npm:^3.0.0"
+    "@types/supertest": "npm:^2.0.8"
     cookie-parser: "npm:^1.4.6"
     express: "npm:^4.22.0"
     express-session: "npm:^1.17.3"
@@ -4189,10 +4308,12 @@ __metadata:
     "@backstage/plugin-auth-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/passport-oauth2": "npm:^1.4.15"
+    "@types/supertest": "npm:^2.0.8"
     jose: "npm:^6.1.0"
     msw: "npm:^3.0.4"
     passport-oauth2: "npm:^1.6.1"
     supertest: "npm:^7.0.0"
+    uid2: "npm:0.0.x"
   languageName: unknown
   linkType: soft
 
@@ -4216,7 +4337,10 @@ __metadata:
     "@types/cookie-parser": "npm:^1.4.2"
     "@types/express": "npm:^4.17.6"
     "@types/express-session": "npm:^1.17.2"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
     "@types/passport": "npm:^1.0.3"
+    "@types/supertest": "npm:^2.0.8"
     cookie-parser: "npm:^1.4.5"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
@@ -4250,8 +4374,11 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@backstage/types": "workspace:^"
     "@standard-schema/spec": "npm:^1.1.0"
+    "@types/cookie-parser": "npm:^1.4.2"
     "@types/express": "npm:^4.17.6"
+    "@types/lodash": "npm:^4.14.151"
     "@types/passport": "npm:^1.0.3"
+    "@types/supertest": "npm:^2.0.8"
     cookie-parser: "npm:^1.4.6"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.1"
@@ -4283,6 +4410,7 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     msw: "npm:^3.0.4"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -4318,6 +4446,7 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-aria-components: "npm:~1.22.0"
     react-dom: "npm:^18.0.2"
@@ -4418,6 +4547,7 @@ __metadata:
     "@backstage/config": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/plugin-catalog-node": "workspace:^"
+    "@types/lodash": "npm:^4.14.151"
     cross-fetch: "npm:^4.0.0"
     lodash: "npm:^4.17.21"
     openapi-merge: "npm:^1.3.2"
@@ -4553,7 +4683,9 @@ __metadata:
     "@octokit/plugin-retry": "npm:^6.0.0"
     "@octokit/plugin-throttling": "npm:^8.1.3"
     "@octokit/rest": "npm:^20.1.2"
+    "@octokit/types": "npm:^13.0.0"
     "@octokit/webhooks-types": "npm:^7.6.1"
+    "@types/git-url-parse": "npm:^9.0.0"
     "@types/lodash": "npm:^4.14.151"
     git-url-parse: "npm:^15.0.0"
     graphql: "npm:^16.0.0"
@@ -4621,6 +4753,7 @@ __metadata:
     "@backstage/plugin-permission-common": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/express": "npm:^4.17.6"
+    "@types/luxon": "npm:^3.0.0"
     "@types/supertest": "npm:^2.0.8"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
@@ -4693,6 +4826,7 @@ __metadata:
     "@backstage/plugin-catalog-node": "workspace:^"
     "@microsoft/microsoft-graph-types": "npm:^2.6.0"
     "@types/lodash": "npm:^4.14.151"
+    "@types/qs": "npm:^6.9.6"
     lodash: "npm:^4.17.21"
     msw: "npm:^3.0.4"
     p-limit: "npm:^3.0.2"
@@ -4801,8 +4935,10 @@ __metadata:
     "@opentelemetry/api": "npm:^1.9.0"
     "@types/core-js": "npm:^2.5.4"
     "@types/express": "npm:^4.17.6"
+    "@types/fs-extra": "npm:^11.0.0"
     "@types/git-url-parse": "npm:^9.0.0"
     "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
     "@types/supertest": "npm:^2.0.8"
     ajv: "npm:^8.10.0"
     ajv-errors: "npm:^3.0.0"
@@ -4858,6 +4994,7 @@ __metadata:
     "@backstage/plugin-catalog": "workspace:^"
     "@backstage/plugin-catalog-react": "workspace:^"
     "@backstage/test-utils": "workspace:^"
+    "@backstage/theme": "workspace:^"
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
     "@material-ui/core": "npm:^4.12.2"
@@ -4868,7 +5005,10 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/qs": "npm:^6.9.6"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     classnames: "npm:^2.3.1"
     lodash: "npm:^4.17.15"
     qs: "npm:^6.15.2"
@@ -4919,7 +5059,10 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/git-url-parse": "npm:^9.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     git-url-parse: "npm:^15.0.0"
     js-base64: "npm:^3.6.0"
     lodash: "npm:^4.17.21"
@@ -4956,6 +5099,7 @@ __metadata:
     "@backstage/plugin-permission-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@opentelemetry/api": "npm:^1.9.0"
+    "@types/lodash": "npm:^4.14.151"
     lodash: "npm:^4.17.21"
     msw: "npm:^3.0.4"
     yaml: "npm:^2.0.0"
@@ -5001,7 +5145,10 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/qs": "npm:^6.9.6"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/react-window": "npm:^1.8.8"
     "@types/zen-observable": "npm:^0.8.0"
     classnames: "npm:^2.2.6"
@@ -5064,7 +5211,9 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/luxon": "npm:^3.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     luxon: "npm:^3.5.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -5121,8 +5270,12 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/pluralize": "npm:^0.0.33"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    "@types/react-helmet": "npm:^6.1.0"
+    "@types/zen-observable": "npm:^0.8.0"
     classnames: "npm:^2.3.1"
     csv-stringify: "npm:^5.6.5"
     dataloader: "npm:^2.0.0"
@@ -5166,6 +5319,8 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    "@types/zen-observable": "npm:^0.8.0"
     jsonschema: "npm:^1.2.6"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -5239,6 +5394,7 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@manypkg/get-packages": "npm:^1.1.3"
     "@types/express": "npm:^4.17.6"
+    "@types/lodash": "npm:^4.14.151"
     "@types/ping": "npm:^0.4.1"
     "@types/supertest": "npm:^2.0.8"
     "@types/yarnpkg__lockfile": "npm:^1.1.4"
@@ -5277,6 +5433,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -5312,9 +5469,11 @@ __metadata:
     "@material-ui/icons": "npm:^4.9.1"
     "@material-ui/lab": "npm:^4.0.0-alpha.57"
     "@remixicon/react": "npm:>=4.6.0 <4.9.0"
+    "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-aria-components: "npm:~1.22.0"
     react-dom: "npm:^18.0.2"
@@ -5346,6 +5505,7 @@ __metadata:
     "@backstage/plugin-events-backend-test-utils": "workspace:^"
     "@backstage/plugin-events-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/luxon": "npm:^3.0.0"
     luxon: "npm:^3.0.0"
   languageName: unknown
   linkType: soft
@@ -5361,6 +5521,7 @@ __metadata:
     "@backstage/plugin-events-backend": "workspace:^"
     "@backstage/plugin-events-backend-test-utils": "workspace:^"
     "@backstage/plugin-events-node": "workspace:^"
+    "@types/supertest": "npm:^2.0.8"
     supertest: "npm:^7.0.0"
   languageName: unknown
   linkType: soft
@@ -5415,6 +5576,7 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@octokit/auth-callback": "npm:^6.0.0"
     "@octokit/webhooks-methods": "npm:^4.1.0"
+    "@types/lodash": "npm:^4.14.151"
     lodash: "npm:^4.17.21"
     octokit: "npm:^3.0.0"
   languageName: unknown
@@ -5495,6 +5657,7 @@ __metadata:
     "@opentelemetry/api": "npm:^1.9.0"
     "@types/content-type": "npm:^1.1.8"
     "@types/express": "npm:^4.17.6"
+    "@types/supertest": "npm:^2.0.8"
     content-type: "npm:^1.0.5"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
@@ -5555,9 +5718,11 @@ __metadata:
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
     "@rjsf/utils": "npm:5.24.13"
+    "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/react-grid-layout": "npm:^1.3.2"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -5605,7 +5770,10 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/react-grid-layout": "npm:^1.3.2"
     lodash: "npm:^4.17.21"
     luxon: "npm:^3.4.3"
@@ -5656,7 +5824,10 @@ __metadata:
     "@smithy/signature-v4": "npm:^4.1.0"
     "@types/express": "npm:^4.17.6"
     "@types/http-proxy-middleware": "npm:^1.0.0"
+    "@types/luxon": "npm:^3.0.0"
+    "@types/node-fetch": "npm:^2.6.13"
     "@types/split2": "npm:^4.2.0"
+    "@types/supertest": "npm:^2.0.8"
     "@types/ws": "npm:^8.18.2"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
@@ -5693,6 +5864,7 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@types/node": "npm:^24.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     kubernetes-models: "npm:^4.1.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -5718,6 +5890,8 @@ __metadata:
     "@backstage/plugin-permission-common": "workspace:^"
     "@backstage/types": "workspace:^"
     "@kubernetes/client-node": "npm:1.4.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
     kubernetes-models: "npm:^4.3.1"
     lodash: "npm:^4.17.21"
     luxon: "npm:^3.0.0"
@@ -5739,6 +5913,8 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@kubernetes/client-node": "npm:1.4.0"
     "@types/express": "npm:^4.17.6"
+    "@types/node-fetch": "npm:^2.6.13"
+    "@types/supertest": "npm:^2.0.8"
     msw: "npm:^3.0.4"
     node-fetch: "npm:^2.7.0"
     selfsigned: "npm:^5.5.0"
@@ -5770,7 +5946,10 @@ __metadata:
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@xterm/addon-attach": "npm:^0.12.0"
     "@xterm/addon-fit": "npm:^0.11.0"
     "@xterm/xterm": "npm:^5.5.0"
@@ -5817,6 +5996,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -5867,12 +6047,15 @@ __metadata:
     "@backstage/test-utils": "workspace:^"
     "@backstage/theme": "workspace:^"
     "@backstage/ui": "workspace:^"
+    "@emotion/react": "npm:^11.10.5"
+    "@emotion/styled": "npm:^11.10.5"
     "@mui/material": "npm:^5.12.2"
     "@mui/system": "npm:^5.16.14"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -5905,6 +6088,7 @@ __metadata:
     "@backstage/plugin-notifications-common": "workspace:^"
     "@backstage/plugin-notifications-node": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@types/lodash": "npm:^4.14.151"
     lodash: "npm:^4.17.21"
     nodemailer: "npm:^10.0.10"
     p-throttle: "npm:^4.1.1"
@@ -6012,8 +6196,10 @@ __metadata:
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/luxon": "npm:^3.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     lodash: "npm:^4.17.21"
     luxon: "npm:^3.0.0"
     msw: "npm:^3.0.4"
@@ -6054,6 +6240,7 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -6089,6 +6276,7 @@ __metadata:
     "@backstage/plugin-permission-common": "workspace:^"
     "@backstage/plugin-permission-react": "workspace:^"
     "@backstage/test-utils": "workspace:^"
+    "@backstage/theme": "workspace:^"
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
     "@material-ui/core": "npm:^4.12.2"
@@ -6099,7 +6287,11 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/pluralize": "npm:^0.0.33"
+    "@types/qs": "npm:^6.9.6"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     lodash: "npm:^4.17.21"
     p-limit: "npm:^3.1.0"
     pluralize: "npm:^8.0.0"
@@ -6211,6 +6403,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     dataloader: "npm:^2.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -6291,6 +6484,7 @@ __metadata:
     "@backstage/plugin-bitbucket-cloud-common": "workspace:^"
     "@backstage/plugin-scaffolder-node": "workspace:^"
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^"
+    "@types/fs-extra": "npm:^11.0.0"
     bitbucket: "npm:^2.12.0"
     fs-extra: "npm:^11.2.0"
     msw: "npm:^3.0.4"
@@ -6311,6 +6505,7 @@ __metadata:
     "@backstage/integration": "workspace:^"
     "@backstage/plugin-scaffolder-node": "workspace:^"
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^"
+    "@types/fs-extra": "npm:^11.0.0"
     fs-extra: "npm:^11.2.0"
     msw: "npm:^3.0.4"
     yaml: "npm:^2.0.0"
@@ -6329,6 +6524,8 @@ __metadata:
     "@backstage/integration": "workspace:^"
     "@backstage/plugin-scaffolder-node": "workspace:^"
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^"
+    "@types/fs-extra": "npm:^11.0.0"
+    "@types/git-url-parse": "npm:^9.0.0"
     fs-extra: "npm:^11.2.0"
     git-url-parse: "npm:^15.0.0"
     msw: "npm:^3.0.4"
@@ -6427,6 +6624,7 @@ __metadata:
     "@octokit/core": "npm:^5.0.0"
     "@octokit/plugin-retry": "npm:^6.0.0"
     "@octokit/webhooks": "npm:^12.3.2"
+    "@types/fs-extra": "npm:^11.0.0"
     "@types/libsodium-wrappers": "npm:^0.8.0"
     fs-extra: "npm:^11.2.0"
     jsonschema: "npm:^1.2.6"
@@ -6453,6 +6651,7 @@ __metadata:
     "@gitbeaker/core": "npm:^43.8.0"
     "@gitbeaker/requester-utils": "npm:^43.8.0"
     "@gitbeaker/rest": "npm:^43.8.0"
+    "@types/luxon": "npm:^3.0.0"
     luxon: "npm:^3.0.0"
     yaml: "npm:^2.0.0"
     zod: "npm:^3.25.76 || ^4.0.0"
@@ -6508,6 +6707,7 @@ __metadata:
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^"
     "@backstage/types": "workspace:^"
     msw: "npm:^3.0.4"
+    winston: "npm:^3.2.1"
     yaml: "npm:^2.3.3"
   languageName: unknown
   linkType: soft
@@ -6522,6 +6722,8 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/config": "workspace:^"
     "@backstage/plugin-scaffolder-node": "workspace:^"
+    "@types/fs-extra": "npm:^11.0.0"
+    better-sqlite3: "npm:^13.2.0"
     fs-extra: "npm:^11.0.0"
     knex: "npm:^3.0.0"
   languageName: unknown
@@ -6569,8 +6771,10 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@types/express": "npm:^4.17.6"
     "@types/fs-extra": "npm:^11.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/luxon": "npm:^3.0.0"
     "@types/supertest": "npm:^2.0.8"
+    "@types/triple-beam": "npm:^1.3.2"
     "@types/zen-observable": "npm:^0.8.0"
     express: "npm:^4.22.0"
     fs-extra: "npm:^11.2.0"
@@ -6609,6 +6813,7 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@microsoft/fetch-event-source": "npm:^2.0.1"
     "@types/json-schema": "npm:^7.0.9"
+    "@types/zen-observable": "npm:^0.8.0"
     cross-fetch: "npm:^4.0.0"
     msw: "npm:^3.0.4"
     nunjitsu: "npm:^0.7.0"
@@ -6627,6 +6832,7 @@ __metadata:
     "@backstage/plugin-scaffolder-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -6659,6 +6865,7 @@ __metadata:
     "@backstage/plugin-scaffolder-common": "workspace:^"
     "@backstage/types": "workspace:^"
     "@isomorphic-pgp/sign-and-verify": "npm:^0.0.12"
+    "@types/fs-extra": "npm:^11.0.0"
     "@types/lodash": "npm:^4.14.151"
     fs-extra: "npm:^11.2.0"
     globby: "npm:^11.0.0"
@@ -6719,7 +6926,12 @@ __metadata:
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/humanize-duration": "npm:^3.18.1"
     "@types/json-schema": "npm:^7.0.9"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
+    "@types/qs": "npm:^6.9.6"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    "@types/zen-observable": "npm:^0.8.0"
     classnames: "npm:^2.2.6"
     flatted: "npm:^3.4.2"
     humanize-duration: "npm:^3.25.1"
@@ -6733,6 +6945,7 @@ __metadata:
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
     react-use: "npm:^17.2.4"
+    react-virtualized-auto-sizer: "npm:^1.0.11"
     swr: "npm:^2.0.0"
     use-immer: "npm:^0.11.0"
     zen-observable: "npm:^0.10.0"
@@ -6782,6 +6995,7 @@ __metadata:
     "@backstage/plugin-techdocs-common": "workspace:^"
     "@backstage/plugin-techdocs-react": "workspace:^"
     "@backstage/test-utils": "workspace:^"
+    "@backstage/theme": "workspace:^"
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
     "@cfworker/json-schema": "npm:^4.1.7"
@@ -6804,7 +7018,11 @@ __metadata:
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/humanize-duration": "npm:^3.18.1"
     "@types/json-schema": "npm:^7.0.9"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/luxon": "npm:^3.0.0"
+    "@types/qs": "npm:^6.9.6"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/react-resizable": "npm:^3.0.8"
     "@types/react-window": "npm:^1.8.8"
     "@uiw/react-codemirror": "npm:^4.9.3"
@@ -6825,6 +7043,7 @@ __metadata:
     react-resizable-panels: "npm:^3.0.4"
     react-router-dom: "npm:^6.30.2"
     react-use: "npm:^17.2.4"
+    react-virtualized-auto-sizer: "npm:^1.0.11"
     react-window: "npm:^1.8.10"
     swr: "npm:^2.0.0"
     yaml: "npm:^2.0.0"
@@ -6874,6 +7093,7 @@ __metadata:
     "@elastic/elasticsearch": "npm:^8.19.0"
     "@opensearch-project/opensearch": "npm:^2.2.1"
     "@types/aws4": "npm:^1.5.1"
+    "@types/lodash": "npm:^4.14.151"
     aws4: "npm:^1.12.0"
     elastic-builder: "npm:^2.16.0"
     lodash: "npm:^4.17.21"
@@ -6919,6 +7139,7 @@ __metadata:
     "@backstage/config": "workspace:^"
     "@backstage/plugin-search-backend-node": "workspace:^"
     "@backstage/plugin-search-common": "workspace:^"
+    "@types/qs": "npm:^6.9.6"
     msw: "npm:^3.0.4"
     qs: "npm:^6.15.2"
   languageName: unknown
@@ -6941,6 +7162,7 @@ __metadata:
     "@backstage/plugin-search-common": "workspace:^"
     "@backstage/plugin-techdocs-common": "workspace:^"
     "@backstage/plugin-techdocs-node": "workspace:^"
+    "@types/lodash": "npm:^4.14.151"
     lodash: "npm:^4.17.21"
     msw: "npm:^3.0.4"
     p-limit: "npm:^3.1.0"
@@ -6985,6 +7207,8 @@ __metadata:
     "@backstage/repo-tools": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/express": "npm:^4.17.6"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/qs": "npm:^6.9.6"
     "@types/supertest": "npm:^2.0.8"
     dataloader: "npm:^2.0.0"
     express: "npm:^4.22.0"
@@ -7030,7 +7254,10 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/lodash": "npm:^4.14.151"
+    "@types/qs": "npm:^6.9.6"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     lodash: "npm:^4.17.21"
     qs: "npm:^6.15.2"
     react: "npm:^18.0.2"
@@ -7075,7 +7302,9 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
+    "@types/qs": "npm:^6.9.6"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     history: "npm:^5.0.0"
     qs: "npm:^6.15.2"
     react: "npm:^18.0.2"
@@ -7144,6 +7373,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -7177,6 +7407,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     jest-websocket-mock: "npm:^2.5.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -7209,7 +7440,9 @@ __metadata:
     "@backstage/test-utils": "workspace:^"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
+    "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -7262,6 +7495,8 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@types/compression": "npm:^1.7.5"
     "@types/express": "npm:^4.17.6"
+    "@types/fs-extra": "npm:^11.0.0"
+    "@types/supertest": "npm:^2.0.8"
     compression: "npm:^1.7.4"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
@@ -7303,7 +7538,9 @@ __metadata:
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
+    "@types/git-url-parse": "npm:^9.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     git-url-parse: "npm:^15.0.0"
     photoswipe: "npm:^5.3.7"
     react: "npm:^18.0.2"
@@ -7345,8 +7582,10 @@ __metadata:
     "@google-cloud/storage": "npm:^7.0.0"
     "@smithy/node-http-handler": "npm:^3.0.0"
     "@trendyol-js/openstack-swift-sdk": "npm:^0.0.7"
+    "@types/dockerode": "npm:^4.0.1"
     "@types/express": "npm:^4.17.6"
     "@types/fs-extra": "npm:^11.0.0"
+    "@types/git-url-parse": "npm:^9.0.0"
     "@types/js-yaml": "npm:^4.0.0"
     "@types/mime-types": "npm:^2.1.0"
     "@types/recursive-readdir": "npm:^2.2.0"
@@ -7385,7 +7624,9 @@ __metadata:
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     jss: "npm:~10.10.0"
     lodash: "npm:^4.17.21"
     react: "npm:^18.0.2"
@@ -7442,7 +7683,11 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/dompurify": "npm:^3.0.0"
+    "@types/git-url-parse": "npm:^9.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    "@types/react-helmet": "npm:^6.1.0"
     dompurify: "npm:^3.4.12"
     git-url-parse: "npm:^15.0.0"
     lodash: "npm:^4.17.21"
@@ -7451,6 +7696,7 @@ __metadata:
     react-helmet: "npm:6.1.0"
     react-router-dom: "npm:^6.30.2"
     react-use: "npm:^17.2.4"
+    react-virtualized-auto-sizer: "npm:^1.0.11"
     zod: "npm:^4.0.0"
   peerDependencies:
     "@types/react": ^18.0.0
@@ -7524,6 +7770,8 @@ __metadata:
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    "@types/zen-observable": "npm:^0.8.0"
     dataloader: "npm:^2.0.0"
     msw: "npm:^3.0.4"
     react: "npm:^18.0.2"
@@ -7588,6 +7836,9 @@ __metadata:
     "@stoplight/spectral-rulesets": "npm:^1.18.0"
     "@stoplight/spectral-runtime": "npm:^1.1.2"
     "@stoplight/types": "npm:^14.0.0"
+    "@types/command-exists": "npm:^1.2.0"
+    "@types/fs-extra": "npm:^11.0.0"
+    "@types/lodash": "npm:^4.14.151"
     "@types/node": "npm:^24.0.0"
     "@types/prettier": "npm:^2.0.0"
     "@types/semver": "npm:^7"
@@ -7609,6 +7860,7 @@ __metadata:
     semver: "npm:^7.5.3"
     ts-morph: "npm:^24.0.0"
     typedoc: "npm:^0.28.0"
+    typescript: "npm:~6.0.0"
     yaml-diff-patch: "npm:^2.0.0"
     zod: "npm:^3.25.76 || ^4.0.0"
   peerDependencies:
@@ -7622,7 +7874,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/test-utils@workspace:^, @backstage/test-utils@workspace:packages/test-utils":
+"@backstage/test-utils@workspace:*, @backstage/test-utils@workspace:^, @backstage/test-utils@workspace:packages/test-utils":
   version: 0.0.0-use.local
   resolution: "@backstage/test-utils@workspace:packages/test-utils"
   dependencies:
@@ -7636,9 +7888,13 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
+    "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
+    "@testing-library/react": "npm:^16.0.0"
     "@types/jest": "npm:*"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
+    "@types/zen-observable": "npm:^0.8.0"
     cross-fetch: "npm:^4.0.0"
     i18next: "npm:^26.0.0"
     msw: "npm:^3.0.4"
@@ -7662,13 +7918,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/theme@workspace:^, @backstage/theme@workspace:packages/theme":
+"@backstage/theme@workspace:*, @backstage/theme@workspace:^, @backstage/theme@workspace:packages/theme":
   version: 0.0.0-use.local
   resolution: "@backstage/theme@workspace:packages/theme"
   dependencies:
     "@backstage/cli": "workspace:^"
     "@emotion/react": "npm:^11.10.5"
     "@emotion/styled": "npm:^11.10.5"
+    "@material-ui/core": "npm:^4.12.2"
     "@mui/material": "npm:^5.12.2"
     "@mui/private-theming": "npm:^5.12.2"
     "@mui/styles": "npm:^5.14.18"
@@ -7676,6 +7933,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -7696,6 +7954,7 @@ __metadata:
   resolution: "@backstage/types@workspace:packages/types"
   dependencies:
     "@backstage/cli": "workspace:^"
+    "@types/luxon": "npm:^3.0.0"
     "@types/zen-observable": "npm:^0.8.0"
     luxon: "npm:^3.0.0"
     zen-observable: "npm:^0.10.0"
@@ -7791,6 +8050,7 @@ __metadata:
     react-aria: "npm:~3.53.0"
     react-aria-components: "npm:~1.22.0"
     react-dom: "npm:^18.0.2"
+    react-router: "npm:^6.30.2"
     react-router-dom: "npm:^6.30.2"
     react-stately: "npm:~3.51.0"
     storybook: "npm:^10.4.0"
@@ -7813,6 +8073,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -10193,6 +10454,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
   peerDependencies:
@@ -10244,6 +10506,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
@@ -10267,7 +10530,18 @@ __metadata:
     "@cfworker/json-schema": "npm:^4.1.7"
     "@rjsf/utils": "npm:5.24.13"
     "@types/lodash": "npm:^4.14.151"
+    "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     lodash: "npm:^4.17.21"
+    react: "npm:^18.0.2"
+    react-dom: "npm:^18.0.2"
+  peerDependencies:
+    "@types/react": ^18.0.0
+    react: ^18.0.0
+    react-dom: ^18.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
   languageName: unknown
   linkType: soft
 
@@ -10799,7 +11073,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jest/types@npm:30.5.1":
+"@jest/types@npm:30.5.1, @jest/types@npm:^30.5.0":
   version: 30.5.1
   resolution: "@jest/types@npm:30.5.1"
   dependencies:
@@ -17521,43 +17795,43 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@swagger-api/apidom-ast@npm:^1.14.0":
-  version: 1.14.0
-  resolution: "@swagger-api/apidom-ast@npm:1.14.0"
+"@swagger-api/apidom-ast@npm:^1.14.0, @swagger-api/apidom-ast@npm:^1.16.0":
+  version: 1.16.0
+  resolution: "@swagger-api/apidom-ast@npm:1.16.0"
   dependencies:
     "@babel/runtime-corejs3": "npm:^7.26.10"
-    "@swagger-api/apidom-error": "npm:^1.14.0"
+    "@swagger-api/apidom-error": "npm:^1.16.0"
     "@types/ramda": "npm:~0.30.0"
     ramda: "npm:~0.30.0"
     ramda-adjunct: "npm:^5.0.0"
     unraw: "npm:^3.0.0"
-  checksum: 10/001b3f2d20a561c54deda795bec66f842cb68da00ca4139d0c008587ce89ffa49c54807335249733bee6d8ab962e536da2676635553c3074d9e4155007ca8988
+  checksum: 10/77f9a36b6af5e9b00ca90be3cb7e7bb6927373493e0cd831967b14d40a1f8fdbdc314194f8951814aee3361c9b6c648b42090b8225cb7c0f21164f83593d5704
   languageName: node
   linkType: hard
 
-"@swagger-api/apidom-core@npm:^1.14.0":
-  version: 1.14.0
-  resolution: "@swagger-api/apidom-core@npm:1.14.0"
+"@swagger-api/apidom-core@npm:^1.0.0, @swagger-api/apidom-core@npm:^1.14.0":
+  version: 1.16.0
+  resolution: "@swagger-api/apidom-core@npm:1.16.0"
   dependencies:
     "@babel/runtime-corejs3": "npm:^7.26.10"
-    "@swagger-api/apidom-ast": "npm:^1.14.0"
-    "@swagger-api/apidom-error": "npm:^1.14.0"
+    "@swagger-api/apidom-ast": "npm:^1.16.0"
+    "@swagger-api/apidom-error": "npm:^1.16.0"
     "@types/ramda": "npm:~0.30.0"
     minim: "npm:~0.23.8"
     ramda: "npm:~0.30.0"
     ramda-adjunct: "npm:^5.0.0"
     short-unique-id: "npm:^5.3.2"
     ts-mixer: "npm:^6.0.3"
-  checksum: 10/dd23324c882d727e368510e6c426c3ec09ec03b778952cd2f0e910b03aecc610a5837021910af28a2928915630f7d3174402e82b1f985c8817add23eea11445f
+  checksum: 10/874d4e6512315768fb050ec11c3b70186fd1a5e5c3a9cfb8a90507865dabbfcba2f77b5eeca24be85ad44d7ec8e96788ca6ff874b0baa018f009ce85411b30eb
   languageName: node
   linkType: hard
 
-"@swagger-api/apidom-error@npm:^1.14.0":
-  version: 1.14.0
-  resolution: "@swagger-api/apidom-error@npm:1.14.0"
+"@swagger-api/apidom-error@npm:^1.14.0, @swagger-api/apidom-error@npm:^1.16.0":
+  version: 1.16.0
+  resolution: "@swagger-api/apidom-error@npm:1.16.0"
   dependencies:
     "@babel/runtime-corejs3": "npm:^7.20.7"
-  checksum: 10/3dd20c20873be5b2d52b105c066493e617d91e6841febe37336a00a522fc71899698ad8d141419e01caac44c6dd577dbd411e7569e87124378f0570b9da75f5f
+  checksum: 10/a2cd84a425b2eca046fe65f54ad8b5feb3fa0b7f6a57d9d0a777873f25f84f193d86fd3abb1244325e85fc5c2df4f2ae2297d880ed9e022a3f28b7d585a66de2
   languageName: node
   linkType: hard
 
@@ -19623,10 +19897,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/ms@npm:*":
-  version: 0.7.31
-  resolution: "@types/ms@npm:0.7.31"
-  checksum: 10/6647b295fb2a5b8347c35efabaaed1777221f094be9941d387b4bf11df0eeacb3f8a4e495b8b66ce0e4c00593bc53ab5fc25f01ebb274cd989a834ae578099de
+"@types/ms@npm:*, @types/ms@npm:^0.7.31":
+  version: 0.7.34
+  resolution: "@types/ms@npm:0.7.34"
+  checksum: 10/f38d36e7b6edecd9badc9cf50474159e9da5fa6965a75186cceaf883278611b9df6669dc3a3cc122b7938d317b68a9e3d573d316fcb35d1be47ec9e468c6bd8a
   languageName: node
   linkType: hard
 
@@ -19836,7 +20110,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/pg@npm:*, @types/pg@npm:8.15.6":
+"@types/pg@npm:*, @types/pg@npm:^8.15.6":
+  version: 8.23.1
+  resolution: "@types/pg@npm:8.23.1"
+  dependencies:
+    "@types/node": "npm:*"
+    pg-protocol: "npm:*"
+    pg-types: "npm:^2.2.0"
+  checksum: 10/c68a88f73e05dc17c20f819682b43fd17b5c80baf5651f391303fef462ce7ba58e9fde2ce0964016a9db0a60a8abb15817b765c2db9f4b4c2907255ab43c5a03
+  languageName: node
+  linkType: hard
+
+"@types/pg@npm:8.15.6":
   version: 8.15.6
   resolution: "@types/pg@npm:8.15.6"
   dependencies:
@@ -20414,7 +20699,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/yargs@npm:^17.0.33, @types/yargs@npm:^17.0.8":
+"@types/yargs@npm:^17.0.33, @types/yargs@npm:^17.0.35, @types/yargs@npm:^17.0.8":
   version: 17.0.35
   resolution: "@types/yargs@npm:17.0.35"
   dependencies:
@@ -22471,6 +22756,7 @@ __metadata:
     "@backstage/frontend-plugin-api": "workspace:^"
     "@material-ui/icons": "npm:^4.9.1"
     "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     cross-fetch: "npm:^4.0.0"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
@@ -27821,7 +28107,7 @@ __metadata:
   languageName: node
   linkType: soft
 
-"example-app@workspace:packages/app":
+"example-app@workspace:*, example-app@workspace:packages/app":
   version: 0.0.0-use.local
   resolution: "example-app@workspace:packages/app"
   dependencies:
@@ -32165,7 +32451,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest-cli@npm:30.5.2":
+"jest-cli@npm:30.5.2, jest-cli@npm:^30.5.0":
   version: 30.5.2
   resolution: "jest-cli@npm:30.5.2"
   dependencies:
@@ -32450,7 +32736,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest-runtime@npm:30.5.2":
+"jest-runtime@npm:30.5.2, jest-runtime@npm:^30.5.0":
   version: 30.5.2
   resolution: "jest-runtime@npm:30.5.2"
   dependencies:
@@ -40935,15 +41221,22 @@ __metadata:
   dependencies:
     "@backstage/cli": "workspace:*"
     "@backstage/cli-defaults": "workspace:*"
+    "@backstage/cli-module-eslint": "workspace:*"
     "@backstage/cli-module-oxlint": "workspace:*"
     "@backstage/cli-module-plugin-analyzer": "workspace:*"
     "@backstage/connections-node": "workspace:*"
+    "@backstage/core-app-api": "workspace:*"
+    "@backstage/core-components": "workspace:*"
+    "@backstage/core-plugin-api": "workspace:*"
     "@backstage/create-app": "workspace:*"
     "@backstage/e2e-test-utils": "workspace:*"
     "@backstage/errors": "workspace:^"
     "@backstage/eslint-plugin": "workspace:*"
     "@backstage/repo-tools": "workspace:*"
+    "@backstage/test-utils": "workspace:*"
+    "@backstage/theme": "workspace:*"
     "@changesets/cli": "npm:^2.14.0"
+    "@changesets/parse": "npm:^0.4.3"
     "@internal/backend": "workspace:*"
     "@internal/cli": "workspace:*"
     "@internal/embedded-postgres": "workspace:*"
@@ -40964,14 +41257,20 @@ __metadata:
     "@storybook/addon-vitest": "npm:^10.4.0"
     "@storybook/react-vite": "npm:^10.4.0"
     "@techdocs/cli": "workspace:*"
+    "@testing-library/dom": "npm:^10.0.0"
+    "@testing-library/react": "npm:^16.0.0"
     "@types/cacheable-request": "npm:^8.3.6"
     "@types/jest": "npm:^30"
     "@types/jsdom": "npm:^27"
     "@types/memjs": "npm:^1.3.3"
+    "@types/minimist": "npm:^1.2.5"
     "@types/node": "npm:^24.0.0"
+    "@types/react": "npm:^18.0.0"
+    "@types/react-dom": "npm:^18.0.0"
     "@types/webpack": "npm:^5.28.0"
     "@types/webpack-env": "npm:^1.15.2"
     array-to-table: "npm:^1.0.1"
+    codeowners-utils: "npm:^1.0.2"
     command-exists: "npm:^1.2.9"
     cross-env: "npm:^10.0.0"
     dependency-cruiser: "npm:^18.8.0"
@@ -40981,15 +41280,20 @@ __metadata:
     eslint-plugin-node-import: "npm:^1.0.5"
     eslint-plugin-react: "npm:^7.28.0"
     eslint-plugin-testing-library: "npm:^7.0.0"
+    example-app: "workspace:*"
     fs-extra: "npm:^11.2.0"
+    globby: "npm:^11.0.0"
     husky: "npm:^9.0.0"
     jest: "npm:^30.5.0"
     js-yaml: "npm:^5.0.0"
     jsdom: "npm:^27"
     lint-staged: "npm:^16.0.0"
+    lodash: "npm:^4.17.21"
     minimist: "npm:^1.2.5"
     node-gyp: "npm:^12.0.0"
     prettier: "npm:^2.2.1"
+    react: "npm:^18.0.2"
+    react-dom: "npm:^18.0.2"
     semver: "npm:^7.5.3"
     shx: "npm:^0.4.0"
     sloc: "npm:^0.3.1"
@@ -46188,7 +46492,10 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/release-manifests": "workspace:^"
+    "@types/fs-extra": "npm:^11.0.0"
+    "@types/semver": "npm:^7"
     "@yarnpkg/builder": "npm:^4.2.1"
+    "@yarnpkg/cli": "npm:^4.7.0"
     "@yarnpkg/core": "npm:^4.9.3"
     "@yarnpkg/fslib": "npm:^3.1.2"
     "@yarnpkg/plugin-essentials": "npm:^4.4.0"

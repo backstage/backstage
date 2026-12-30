@@ -75,6 +75,7 @@
   "devDependencies": {
     "@backstage/cli": "workspace:^",
     "@backstage/test-utils": "workspace:^",
+    "@types/zen-observable": "^0.8.0",
     "msw": "^3.0.4"
   }
 }
