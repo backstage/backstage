@@ -368,13 +368,17 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
     refreshToken,
   ]);
 
-  // The query for the total count. It is only replaced when it changes in
-  // value, so that filter updates that leave it unchanged (e.g. starring an
-  // entity) don't re-run the count. Sorting is left out since it doesn't
-  // affect the count. The debounce lets several filters settle first (e.g.
-  // on page load), and makes changes that are quickly undone a no-op.
-  const [countQuery, setCountQuery] =
-    useState<Omit<CatalogFilters, 'orderFields'>>();
+  // The query for the total count, together with the refresh token it was
+  // computed for. It is only replaced when either changes in value, so that
+  // filter updates that leave the query unchanged (e.g. starring an entity)
+  // don't re-run the count. Sorting is left out since it doesn't affect the
+  // count. The debounce lets several filters settle first (e.g. on page
+  // load), makes changes that are quickly undone a no-op, and makes a
+  // refresh together with a filter change count only once.
+  const [countRequest, setCountRequest] = useState<{
+    query?: Omit<CatalogFilters, 'orderFields'>;
+    refreshToken: number;
+  }>({ refreshToken });
   useDebounce(
     () => {
       const compacted = compact(Object.values(adjustedFilters));
@@ -384,35 +388,37 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
           reduceCatalogFilters(compacted);
         query = rest;
       }
-      setCountQuery(prev => (isEqual(prev, query) ? prev : query));
+      const next = { query, refreshToken };
+      setCountRequest(prev => (isEqual(prev, next) ? prev : next));
     },
     10,
-    [adjustedFilters, paginationMode],
+    [adjustedFilters, paginationMode, refreshToken],
   );
 
-  // Fetch the total count separately, only when the count query changes or
-  // on refresh. This is decoupled from the main list fetch so that page
-  // navigation doesn't re-run the expensive count query, and so that the
-  // count can arrive asynchronously without blocking the list response.
+  // Fetch the total count separately, whenever the count request changes.
+  // This is decoupled from the main list fetch so that page navigation
+  // doesn't re-run the expensive count query, and so that the count can
+  // arrive asynchronously without blocking the list response.
   const [{ value: totalItems, loading: totalItemsLoading }, refreshCount] =
     useAsyncFn(async () => {
-      if (!countQuery) {
+      const { query } = countRequest;
+      if (!query) {
         return undefined;
       }
       try {
         const response = await catalogApi.queryEntities({
-          ...countQuery,
+          ...query,
           limit: 0,
         });
         return response.totalItems;
       } catch {
         return undefined;
       }
-    }, [catalogApi, countQuery]);
+    }, [catalogApi, countRequest]);
 
   useEffect(() => {
     refreshCount();
-  }, [refreshCount, refreshToken]);
+  }, [refreshCount]);
 
   // Frontend filtering — synchronous, no debounce needed. Updates
   // instantly when requestedFilters or backendEntities change.

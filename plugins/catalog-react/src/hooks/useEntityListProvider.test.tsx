@@ -1998,6 +1998,25 @@ describe('<EntityListProvider /> total count', () => {
     expect(result.current.totalItems).toBe(5);
   });
 
+  it('counts once when a refresh and a filter change coincide', async () => {
+    const { result, counts, settle } = setup();
+
+    await waitFor(() => expect(counts).toHaveLength(1));
+    await act(async () => counts[0].resolve(2));
+
+    act(() => {
+      result.current.refresh?.();
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      });
+    });
+    await settle();
+    expect(counts.map(c => c.request.query)).toEqual([
+      { kind: 'component' },
+      { kind: 'api' },
+    ]);
+  });
+
   it('does not count when navigating pages in offset mode', async () => {
     const { result, counts, settle, listCalls } = setup({ mode: 'offset' });
 
