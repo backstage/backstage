@@ -253,7 +253,7 @@ Under `isolated`, set `virtualStoreType: project` in `pnpm-workspace.yaml`, unle
 
 ## Known gaps
 
-- Layouts where a package can only see its own dependencies are not supported: `hoist: false`, and the global virtual store when the backend is started with plain `node` rather than through `pnpm`. The backend plugins of the Backstage repository find their own files there, but a plugin that passes its package name to `resolvePackagePath` from `@backstage/backend-plugin-api`, instead of its module URL, fails to start. The backend also needs the app package in the `dependencies` of the root `package.json`, see [Node linkers](#node-linkers). The `local` TechDocs publisher looks up `@backstage/plugin-techdocs-backend` by name too, and in these layouts it publishes into the temporary directory of the system instead, unless `techdocs.publisher.local.publishDirectory` is set.
+- Layouts where a package can only see its own dependencies are not supported: `hoist: false`, and the global virtual store when the backend is started with plain `node` rather than through `pnpm`. The backend plugins of the Backstage repository find their own files there, but a plugin that passes its package name to `resolvePackagePath` from `@backstage/backend-plugin-api`, instead of its module URL, fails to start. The backend also needs the app package in the `dependencies` of the root `package.json`, see [Node linkers](#node-linkers).
 - Some third-party packages import packages that they don't declare, which breaks frontend builds with `hoist: false` and the global virtual store. See [Undeclared third-party dependencies](#undeclared-third-party-dependencies).
 - Windows is not supported for pnpm projects.
 - The `backstage:^` version protocol needs the Backstage Yarn plugin.
