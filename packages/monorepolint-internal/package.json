@@ -1,0 +1,23 @@
+{
+  "name": "@internal/monorepolint",
+  "version": "0.0.0",
+  "description": "Workspace rules for the Backstage repository",
+  "backstage": {
+    "role": "node-library"
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "packages/monorepolint-internal"
+  },
+  "license": "Apache-2.0",
+  "main": "src/index.mjs",
+  "scripts": {
+    "lint": "backstage-cli package lint"
+  },
+  "devDependencies": {
+    "@backstage/cli": "workspace:^",
+    "@monorepolint/config": "0.6.0-alpha.7"
+  }
+}
