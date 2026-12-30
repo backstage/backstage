@@ -123,15 +123,12 @@ export class AnsiProcessor {
         lastLine?.lineNumber,
       );
 
-      this.lines = [
-        ...this.lines.slice(0, lastLineIndex),
-        // A new line object, since the rendered lines are memoized by identity
-        new AnsiLine(lastLine.lineNumber, [
-          ...lastLine.chunks.slice(0, -1),
-          ...newLines[0].chunks,
-        ]),
-        ...newLines.slice(1),
-      ];
+      // A new line object, since the rendered lines are memoized by identity
+      this.lines[lastLineIndex] = new AnsiLine(lastLine.lineNumber, [
+        ...lastLine.chunks.slice(0, -1),
+        ...newLines[0].chunks,
+      ]);
+      this.lines = this.lines.concat(newLines.slice(1));
     } else {
       this.lines = this.processLines(text);
     }
