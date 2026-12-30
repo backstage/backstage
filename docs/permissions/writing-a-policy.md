@@ -4,7 +4,7 @@ title: Writing a permission policy
 description: How to write your own permission policy as a Backstage integrator
 ---
 
-In the [previous section](./getting-started.md), we used `yarn new` to scaffold a permission policy module and confirmed that the policy is wired up correctly.
+In the [previous section](./getting-started.md), we used `yarn new` to scaffold a [permission policy](../references/glossary.md#policy-permission-plugin) module and confirmed that the policy is wired up correctly.
 
 The generated policy class looks like this:
 
@@ -54,7 +54,7 @@ export class CustomPolicy implements PermissionPolicy {
 }
 ```
 
-Now with this policy in place, the ability to delete entities in the Catalog is not allowed for anyone. The following sections will expand on the concepts used here.
+Now with this policy in place, the ability to delete [entities](../references/glossary.md#entity) in the [Catalog](../references/glossary.md#catalog) is not allowed for anyone. The following sections will expand on the concepts used here.
 
 ## What's in a policy?
 
@@ -132,9 +132,9 @@ The `UserInfoService` is already available in your policy class via the construc
 
 Let's walk through the new code that we just added.
 
-Instead of returning a Definitive Policy Decision, we use factory methods to construct a [Conditional Policy Decision](https://backstage.io/api/stable/types/_backstage_plugin-permission-common.ConditionalPolicyDecision.html) (See the [Concepts page](./concepts.md) for more details). Since the policy doesn't have enough information to determine if `user` is the entity owner, this criteria is encapsulated within the conditional decision. However, `createCatalogConditionalDecision` will not compile unless `request.permission` is a catalog entity [`ResourcePermission`](https://backstage.io/api/stable/types/_backstage_plugin-permission-common.ResourcePermission.html). This type constraint ensures that policies return conditional decisions that are compatible with the requested permission. To address this, we use [`isPermission`](https://backstage.io/api/stable/functions/_backstage_plugin-permission-common.isPermission.html) to ["narrow"](https://www.typescriptlang.org/docs/handbook/2/narrowing.html) the type of `request.permission` to `ResourcePermission<'catalog-entity'>`. This matches the runtime behavior that was in place before, but you'll notice that the type of `request.permission` has changed within the scope of that `if` statement.
+Instead of returning a Definitive Policy Decision, we use factory methods to construct a [Conditional Policy Decision](https://backstage.io/api/stable/types/_backstage_plugin-permission-common.ConditionalPolicyDecision.html) (See the [Concepts page](./concepts.md) for more details). Since the policy doesn't have enough information to determine if `user` is the entity owner, this criteria is encapsulated within the [conditional decision](../references/glossary.md#conditional-decision-permission-plugin). However, `createCatalogConditionalDecision` will not compile unless `request.permission` is a catalog entity [`ResourcePermission`](https://backstage.io/api/stable/types/_backstage_plugin-permission-common.ResourcePermission.html). This type constraint ensures that policies return conditional decisions that are compatible with the requested permission. To address this, we use [`isPermission`](https://backstage.io/api/stable/functions/_backstage_plugin-permission-common.isPermission.html) to ["narrow"](https://www.typescriptlang.org/docs/handbook/2/narrowing.html) the type of `request.permission` to `ResourcePermission<'catalog-entity'>`. This matches the runtime behavior that was in place before, but you'll notice that the type of `request.permission` has changed within the scope of that `if` statement.
 
-The `catalogConditions` object contains all of the rules defined by the catalog plugin. These rules can be combined to form a [`PermissionCriteria`](https://backstage.io/api/stable/types/_backstage_plugin-permission-common.PermissionCriteria.html) object, but for this case we only need to use the `isEntityOwner` rule. This rule accepts a list of entity refs that represent User identity and Group membership used to determine ownership. We use the `UserInfoService` to look up the user's `ownershipEntityRefs` from their credentials. We provide an empty array as a fallback since the user may be anonymous.
+The `catalogConditions` object contains all of the [rules](../references/glossary.md#rule-permission-plugin) defined by the catalog [plugin](../references/glossary.md#plugin). These rules can be combined to form a [`PermissionCriteria`](https://backstage.io/api/stable/types/_backstage_plugin-permission-common.PermissionCriteria.html) object, but for this case we only need to use the `isEntityOwner` rule. This rule accepts a list of entity refs that represent User identity and Group membership used to determine ownership. We use the `UserInfoService` to look up the user's `ownershipEntityRefs` from their credentials. We provide an empty array as a fallback since the user may be anonymous.
 
 You should now be able to see in your Backstage app that the unregister entity button is enabled for entities that you own, but disabled for all other entities!
 

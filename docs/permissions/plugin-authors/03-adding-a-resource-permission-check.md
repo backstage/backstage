@@ -4,11 +4,11 @@ title: 3. Adding a resource permission check
 description: Explains how to add a resource permission check to a Backstage plugin
 ---
 
-When performing updates (or other operations) on specific [resources](../../references/glossary.md#resource-permission-plugin), the permissions framework allows for the decision to be based on characteristics of the resource itself. This means that it's possible to write policies that (for example) allow the operation for users that own a resource, and deny the operation otherwise.
+When performing updates (or other operations) on specific [resources](../../references/glossary.md#resource-permission-plugin), the permissions framework allows for the decision to be based on characteristics of the resource itself. This means that it's possible to write [policies](../../references/glossary.md#policy-permission-plugin) that (for example) allow the operation for users that own a resource, and deny the operation otherwise.
 
 ## Creating the update permission
 
-Let's add a new permission to the file `plugins/todo-list-common/src/permissions.ts` from [the previous section](./02-adding-a-basic-permission-check.md).
+Let's add a new [permission](../../references/glossary.md#permission-permission-plugin) to the file `plugins/todo-list-common/src/permissions.ts` from [the previous section](./02-adding-a-basic-permission-check.md).
 
 ```ts title="plugins/todo-list-common/src/permissions.ts"
 import { createPermission } from '@backstage/plugin-permission-common';

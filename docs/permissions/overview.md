@@ -4,21 +4,21 @@ title: Overview
 description: A high level overview of the Backstage permission framework
 ---
 
-[The previous section](../auth/index.md) covered the various _authentication_ methods of Backstage, but Backstage can also _authorize_ specific data, APIs, or interface actions - meaning that Backstage has the ability to enforce rules about what type of access is allowed for a given user of a system.
+[The previous section](../auth/index.md) covered the various [_authentication_](../references/glossary.md#authentication) methods of Backstage, but Backstage can also [_authorize_](../references/glossary.md#authorization) specific data, APIs, or interface actions - meaning that Backstage has the ability to enforce rules about what type of access is allowed for a given user of a system.
 
-By default, Backstage endpoints are not protected, and all actions are available to anyone. However, configuring which users can access which resources and actions is a common need for many organizations. The permission framework allows integrators to achieve this through the use of granular permissioning for those resources and actions.
+By default, Backstage endpoints are not protected, and all actions are available to anyone. However, configuring which users can access which [resources](../references/glossary.md#resource-permission-plugin) and actions is a common need for many organizations. The permission framework allows [integrators](../references/glossary.md#integrator) to achieve this through the use of granular permissioning for those resources and actions.
 
 The permission framework was designed with a few key properties in mind:
 
 - Flexibility: the framework allows integrators to configure many different authorization methods. This could include implementations like role-based access control (RBAC), attribute-based access control (ABAC), bespoke logic expressed in code, or integrations with external authorization providers.
 
-- Usability: the permission framework allows integrators to focus on configuring what they care about (the permission policy) by providing all of its moving parts out of the box. It also allows plugin authors to integrate support for permissions in their plugins without having to make any changes in Backstage core.
+- Usability: the permission framework allows integrators to focus on configuring what they care about (the [permission policy](../references/glossary.md#policy-permission-plugin)) by providing all of its moving parts out of the box. It also allows plugin authors to integrate support for permissions in their [plugins](../references/glossary.md#plugin) without having to make any changes in Backstage core.
 
 ## How does it work?
 
 - **Plugin authors** can add permission support in their plugins by declaring which resources from their plugins can be placed behind authorization and what types of actions users may take upon those resources.
 
-- **Contributors** can implement and share authorization methods (such as RBAC).
+- **[Contributors](../references/glossary.md#contributor)** can implement and share authorization methods (such as RBAC).
 
 - **Integrators** can author or configure policies that define which users can take certain actions upon which resources.
 
