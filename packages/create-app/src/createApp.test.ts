@@ -265,6 +265,21 @@ describe('command entrypoint', () => {
     );
   });
 
+  it('should only create Yarn apps from the legacy template', async () => {
+    process.env.npm_config_user_agent =
+      'pnpm/12.7.0 npm/? node/v24.11.0 linux x64';
+    await createApp({ legacy: true } as unknown as Command);
+    expect(templatingMock.mock.lastCall?.[2]).toEqual(
+      expect.objectContaining({ packageManager: 'yarn' }),
+    );
+
+    templatingMock.mockClear();
+    await expect(
+      createApp({ legacy: true, packageManager: 'pnpm' } as unknown as Command),
+    ).rejects.toThrow("The legacy app template doesn't support pnpm");
+    expect(templatingMock).not.toHaveBeenCalled();
+  });
+
   it('should reject an unsupported package manager', async () => {
     const cmd = { packageManager: 'npm' } as unknown as Command;
     await expect(createApp(cmd)).rejects.toThrow(

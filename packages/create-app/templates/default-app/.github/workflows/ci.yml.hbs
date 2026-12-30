@@ -69,26 +69,26 @@ jobs:
 {{/if}}
 
       - name: lint
-        run: {{packageManager}} backstage-cli repo lint
+        run: node --run lint:all
 
       - name: type checking and declarations
-        run: {{packageManager}} tsc:full
+        run: node --run tsc:full
 
       - name: deprecations
-        run: {{packageManager}} backstage-cli repo list-deprecations
+        run: node --run backstage-cli -- repo list-deprecations
 
       - name: tests
-        run: {{packageManager}} backstage-cli repo test
+        run: node --run test
 
       - name: build
-        run: {{packageManager}} build:all
+        run: node --run build:all
 
       - name: config check
-        run: {{packageManager}} backstage-cli config:check --lax --strict --config app-config.yaml --config app-config.production.yaml
+        run: node --run backstage-cli -- config:check --lax --strict --config app-config.yaml --config app-config.production.yaml
 
       # Optional: Docker builds can be slow. Consider moving this to a merge
       # or scheduled workflow if it slows down your pull request feedback loop.
       - name: docker build
         env:
           DOCKER_BUILDKIT: 1
-        run: {{packageManager}} build-image
+        run: node --run build-image

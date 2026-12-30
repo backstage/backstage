@@ -59,6 +59,7 @@ jest.mock('./versions', () => ({
     '@backstage/catalog-model': '1.0.0',
     '@backstage/cli': '1.0.0',
     '@backstage/cli-defaults': '1.0.0',
+    '@backstage/cli-module-eslint': '1.0.0',
     '@backstage/config': '1.0.0',
     '@backstage/core-app-api': '1.0.0',
     '@backstage/core-compat-api': '1.0.0',
@@ -374,8 +375,8 @@ describe('tasks', () => {
           },
           packageManager: expect.stringMatching(/^yarn@\d+\.\d+\.\d+$/),
           scripts: expect.objectContaining({
-            'build:backend': 'yarn workspace backend build',
-            'build-image': 'yarn workspace backend build-image',
+            'build:backend': 'cd packages/backend && node --run build --',
+            'build-image': 'cd packages/backend && node --run build-image --',
           }),
         }),
       );
@@ -407,7 +408,6 @@ describe('tasks', () => {
         '# Yarn files\n.pnp.*\n.yarn/*',
       );
       expect(yarnFiles['.dockerignore']).toContain('.yarn/cache');
-      expect(yarnFiles['playwright.config.ts']).toContain("'yarn start app'");
 
       await templatingTask(
         templateDir,
@@ -439,8 +439,8 @@ describe('tasks', () => {
             '@types/webpack-env': expect.any(String),
           }),
           scripts: expect.objectContaining({
-            'build:backend': 'pnpm --filter backend build',
-            'build-image': 'pnpm --filter backend build-image',
+            'build:backend': 'cd packages/backend && node --run build --',
+            'build-image': 'cd packages/backend && node --run build-image --',
           }),
         }),
       );
@@ -492,70 +492,66 @@ describe('tasks', () => {
         'run: pnpm install --frozen-lockfile',
       );
       expect(pnpmFiles['.github/workflows/ci.yml']).toContain(
-        'run: pnpm tsc:full',
+        'run: node --run tsc:full',
       );
       expect(pnpmFiles['README.md']).toContain('pnpm install\npnpm start');
-      expect(pnpmFiles['playwright.config.ts']).toContain("'pnpm start app'");
     });
 
-    it.each(['default-app', 'legacy-app'])(
-      'should leave out the other package manager in the %s template',
-      async templateName => {
-        const templateDir = resolvePath(
-          __dirname,
-          `../../templates/${templateName}`,
+    it('should leave out the other package manager in the default template', async () => {
+      const templateName = 'default-app';
+      const templateDir = resolvePath(
+        __dirname,
+        `../../templates/${templateName}`,
+      );
+      const findMentions = async (dir: string, pattern: RegExp) => {
+        // The bundled Yarn release mentions pnpm
+        const files = await recursive(dir, ['.yarn', '*.png', '*.ico']);
+        const mentions = await Promise.all(
+          files.map(async file =>
+            pattern.test(file) || pattern.test(await fs.readFile(file, 'utf-8'))
+              ? [relativePath(dir, file)]
+              : [],
+          ),
         );
-        const findMentions = async (dir: string, pattern: RegExp) => {
-          // The bundled Yarn release mentions pnpm
-          const files = await recursive(dir, ['.yarn', '*.png', '*.ico']);
-          const mentions = await Promise.all(
-            files.map(async file =>
-              pattern.test(file) ||
-              pattern.test(await fs.readFile(file, 'utf-8'))
-                ? [relativePath(dir, file)]
-                : [],
-            ),
-          );
-          return mentions.flat();
-        };
+        return mentions.flat();
+      };
 
-        await templatingTask(
-          templateDir,
-          `${templateName}-yarn`,
-          { name: 'my-app', packageManager: 'yarn', pnpm: false },
-          { exclude: file => isTemplateFileExcluded('yarn', file) },
-        );
-        await expect(
-          findMentions(`${templateName}-yarn`, /pnpm/i),
-        ).resolves.toEqual([]);
+      await templatingTask(
+        templateDir,
+        `${templateName}-yarn`,
+        { name: 'my-app', packageManager: 'yarn', pnpm: false },
+        { exclude: file => isTemplateFileExcluded('yarn', file) },
+      );
+      await expect(
+        findMentions(`${templateName}-yarn`, /pnpm/i),
+      ).resolves.toEqual([]);
 
-        await templatingTask(
-          templateDir,
-          `${templateName}-pnpm`,
-          {
-            name: 'my-app',
-            packageManager: 'pnpm',
-            pnpm: true,
-            pnpmVersion: '12.30.1',
-          },
-          { exclude: file => isTemplateFileExcluded('pnpm', file) },
-        );
-        await expect(
-          findMentions(`${templateName}-pnpm`, /yarn/i),
-        ).resolves.toEqual([]);
-        await expect(
-          fs.readJson(`${templateName}-pnpm/package.json`),
-        ).resolves.toEqual(
-          expect.objectContaining({
-            packageManager: 'pnpm@12.30.1',
-            // Matches the Node.js versions in the engines field
-            devDependencies: expect.objectContaining({
-              '@types/node': '^24.0.0',
-            }),
+      await templatingTask(
+        templateDir,
+        `${templateName}-pnpm`,
+        {
+          name: 'my-app',
+          packageManager: 'pnpm',
+          pnpm: true,
+          pnpmVersion: '12.30.1',
+        },
+        { exclude: file => isTemplateFileExcluded('pnpm', file) },
+      );
+      await expect(
+        findMentions(`${templateName}-pnpm`, /yarn/i),
+      ).resolves.toEqual([]);
+      await expect(
+        fs.readJson(`${templateName}-pnpm/package.json`),
+      ).resolves.toEqual(
+        expect.objectContaining({
+          packageManager: 'pnpm@12.30.1',
+          // Matches the Node.js versions in the engines field
+          devDependencies: expect.objectContaining({
+            '@types/node': '^24.0.0',
           }),
-        );
-      },
-    );
+        }),
+      );
+    });
   });
 
   describe('readGitConfig', () => {
