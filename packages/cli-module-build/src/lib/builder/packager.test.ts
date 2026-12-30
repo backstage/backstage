@@ -17,6 +17,7 @@
 import { posix } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { buildPackage, formatErrorMessage } from './packager';
 import { Output } from './types';
 
@@ -241,5 +242,47 @@ describe('package output', () => {
 
     expect(dist['index.esm.js']).toContain('process.env.NODE_ENV');
     expect(dist['index.esm.js']).toMatch(/=> require\(['"]external['"]\)/);
+  });
+});
+
+describe('type declaration output', () => {
+  const mockDir = createMockDirectory();
+
+  it('bundles files with names that look like asset types', async () => {
+    mockDir.setContent({
+      'packages/geotools/package.json': '{}',
+      'dist-types/packages/geotools/src/index.d.ts': `
+        import './styles.css';
+        export type { SvgSize } from './svgUtils';
+      `,
+      'dist-types/packages/geotools/src/svgUtils.d.ts': `
+        export interface SvgSize { width: number }
+      `,
+    });
+    const targetDir = mockDir.resolve('packages/geotools');
+    const override = overrideTargetPaths({
+      dir: targetDir,
+      workspaceRootDir: mockDir.path,
+    });
+    try {
+      await buildPackage({
+        targetDir,
+        outputs: new Set([Output.types]),
+        packageJson: {
+          name: 'test-package',
+          version: '1.0.0',
+          exports: { '.': 'src/index.ts' },
+        },
+        workspacePackages: [],
+      });
+    } finally {
+      override.restore();
+    }
+
+    const { 'index.d.ts': types } = mockDir.content({
+      path: 'packages/geotools/dist',
+    }) as Record<string, string>;
+    expect(types).toContain('interface SvgSize');
+    expect(types).not.toContain('./svgUtils');
   });
 });
