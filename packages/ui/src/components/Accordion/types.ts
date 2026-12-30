@@ -21,7 +21,7 @@ import type {
   DisclosurePanelProps as RADisclosurePanelProps,
   DisclosureGroupProps as RADisclosureGroupProps,
 } from 'react-aria-components';
-import type { ProviderBg, TextColorStatus } from '../../types';
+import type { ProviderBg } from '../../types';
 
 /**
  * Own props for the Accordion component.
@@ -49,8 +49,6 @@ export type AccordionTriggerOwnProps = {
   className?: string;
   /** Decorative icon displayed before the title. */
   icon?: ReactElement;
-  /** Semantic color of the title and its icon. */
-  titleColor?: TextColorStatus;
   title?: string;
   subtitle?: string;
   /** Custom content that replaces the icon, title, and subtitle. */

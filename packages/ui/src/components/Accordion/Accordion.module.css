@@ -89,22 +89,6 @@
     font-size: var(--bui-font-size-4);
     font-weight: var(--bui-font-weight-bold);
     line-height: 140%;
-
-    .bui-AccordionTrigger[data-titlecolor='danger'] & {
-      color: var(--bui-fg-danger-on-bg);
-    }
-
-    .bui-AccordionTrigger[data-titlecolor='warning'] & {
-      color: var(--bui-fg-warning-on-bg);
-    }
-
-    .bui-AccordionTrigger[data-titlecolor='success'] & {
-      color: var(--bui-fg-success-on-bg);
-    }
-
-    .bui-AccordionTrigger[data-titlecolor='info'] & {
-      color: var(--bui-fg-info-on-bg);
-    }
   }
 
   .bui-AccordionTriggerSubtitle {
@@ -114,7 +98,6 @@
   }
 
   .bui-AccordionTriggerButton[data-disabled='true'] {
-    .bui-AccordionTriggerTitle,
     .bui-AccordionTriggerSubtitle {
       color: inherit;
     }

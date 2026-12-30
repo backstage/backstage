@@ -23,7 +23,6 @@ describe('Accordion', () => {
       <Accordion>
         <AccordionTrigger
           icon={<span>!</span>}
-          titleColor="danger"
           title="Deployment failed"
           subtitle="Production"
         />
@@ -35,10 +34,6 @@ describe('Accordion', () => {
       name: 'Deployment failed Production',
     });
     expect(screen.getByText('!')).toBeInTheDocument();
-    expect(screen.getByRole('heading')).toHaveAttribute(
-      'data-titlecolor',
-      'danger',
-    );
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(trigger);
@@ -54,7 +49,6 @@ describe('Accordion', () => {
       <Accordion defaultExpanded isDisabled>
         <AccordionTrigger
           icon={<span>!</span>}
-          titleColor="warning"
           title="Title"
           subtitle="Subtitle"
         >

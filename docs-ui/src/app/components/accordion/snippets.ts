@@ -26,8 +26,7 @@ export const withIconAndDividerSnippet = `import { RiErrorWarningLine } from '@r
 
 <Accordion defaultExpanded>
   <AccordionTrigger
-    icon={<RiErrorWarningLine />}
-    titleColor="danger"
+    icon={<RiErrorWarningLine color="var(--bui-fg-negative)" />}
     title="Deployment failed"
     subtitle="Production"
   />

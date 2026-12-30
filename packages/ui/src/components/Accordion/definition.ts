@@ -59,7 +59,6 @@ export const AccordionTriggerDefinition =
     propDefs: {
       className: {},
       icon: {},
-      titleColor: { dataAttribute: true },
       title: {},
       subtitle: {},
       children: {},

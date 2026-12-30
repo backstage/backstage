@@ -46,11 +46,6 @@ export const accordionTriggerPropDefs: Record<string, PropDef> = {
     values: ['ReactElement'],
     description: 'Decorative icon before the title.',
   },
-  titleColor: {
-    type: 'enum',
-    values: ['danger', 'warning', 'success', 'info'],
-    description: 'Color of the title and its icon.',
-  },
   subtitle: {
     type: 'string',
     description: 'Secondary text displayed next to the title.',

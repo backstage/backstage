@@ -52,8 +52,7 @@ export const WithSubtitle = () => {
 export const WithIconAndDivider = () => (
   <Accordion defaultExpanded>
     <AccordionTrigger
-      icon={<RiErrorWarningLine />}
-      titleColor="danger"
+      icon={<RiErrorWarningLine color="var(--bui-fg-negative)" />}
       title="Deployment failed"
       subtitle="Production"
     />

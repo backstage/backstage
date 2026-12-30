@@ -72,8 +72,7 @@ export const WithIconAndDivider = meta.story({
   render: () => (
     <Accordion defaultExpanded>
       <AccordionTrigger
-        icon={<RiErrorWarningLine />}
-        titleColor="danger"
+        icon={<RiErrorWarningLine color="var(--bui-fg-negative)" />}
         title="Deployment failed"
         subtitle="Production"
       />
@@ -90,8 +89,7 @@ export const NarrowTriggers = meta.story({
       <AccordionGroup>
         <Accordion>
           <AccordionTrigger
-            icon={<RiErrorWarningLine />}
-            titleColor="warning"
+            icon={<RiErrorWarningLine color="var(--bui-fg-warning)" />}
             title="Deployment requires approval"
             subtitle="payments-production-eu-west-1-replica"
           />
@@ -100,7 +98,6 @@ export const NarrowTriggers = meta.story({
         <Accordion isDisabled>
           <AccordionTrigger
             icon={<RiErrorWarningLine />}
-            titleColor="danger"
             title="Deployment failed"
             subtitle="Logs unavailable"
           />
