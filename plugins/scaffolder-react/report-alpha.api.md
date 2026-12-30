@@ -208,9 +208,40 @@ export interface ParsedTemplateSchema {
 }
 
 // @alpha
+export type ReviewDisplayValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly ReviewDisplayValue[]
+  | {
+      readonly [key: string]: ReviewDisplayValue | undefined;
+    };
+
+// @alpha
+export type ReviewItem = Readonly<{
+  path: string;
+  label: string;
+  displayValue: ReviewDisplayValue | undefined;
+  presentation: 'value' | 'masked';
+  fieldType?: string;
+}>;
+
+// @alpha
 export const ReviewState: (
   props: ReviewStateProps,
 ) => import('react/jsx-runtime').JSX.Element;
+
+// @alpha
+export const ReviewStateContent: {
+  (props: ReviewStateContentProps): import('react/jsx-runtime').JSX.Element | null;
+  ref: import('@backstage/frontend-plugin-api').SwappableComponentRef<ReviewStateContentProps, ReviewStateContentProps>;
+};
+
+// @alpha
+export type ReviewStateContentProps = Readonly<{
+  items: readonly ReviewItem[];
+}>;
 
 // @alpha
 export type ReviewStateProps = {
