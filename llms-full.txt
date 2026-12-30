@@ -11003,6 +11003,13 @@ instead. That user must be able to read Node.js, your checkout and its
 `node_modules`, so keep them outside `/root`. If neither user exists, the test
 fails with an error.
 
+On Linux, `embedded-postgres` needs library links that its install script
+creates. If your package manager blocks install scripts, use a version that ends
+in `beta.19` or later. The links are then created when the database first starts,
+which requires write access to `node_modules`. If the tests run as root, allow
+the install scripts of the `@embedded-postgres` packages instead, since the
+`postgres` or `nobody` user usually can't write there.
+
 Packages are resolved from the test file. Install `embedded-postgres` at the
 workspace root to manage the version centrally, or in a plugin to override it.
 
@@ -11012,8 +11019,8 @@ versions under npm aliases named `embedded-postgres-<major>`. For example:
 ```json
 {
   "devDependencies": {
-    "embedded-postgres": "18.3.0-beta.17",
-    "embedded-postgres-16": "npm:embedded-postgres@16.13.0-beta.17"
+    "embedded-postgres": "18.6.0-beta.19",
+    "embedded-postgres-16": "npm:embedded-postgres@16.15.0-beta.19"
   }
 }
 ```
