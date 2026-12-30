@@ -6,8 +6,8 @@ description: Documentation on Software Catalog Configuration
 
 ## Processors
 
-The catalog has a concept of _processors_ to perform catalog ingestion tasks,
-such as reading raw entity data from a remote source, parsing it, transforming
+The [catalog](../../references/glossary.md#software-catalog) has a concept of _processors_ to perform catalog ingestion tasks,
+such as reading raw [entity](../../references/glossary.md#entity) data from a remote source, parsing it, transforming
 it, and validating it. These processors are configured under the
 `catalog.processors` configuration key.
 
@@ -34,7 +34,7 @@ configure the [GitHub integration](../../integrations/github/locations.md) to
 read files from [github.com](https://github.com/).
 
 The locations added through static configuration cannot be removed through the
-catalog locations API. To remove these locations, you must remove them from the
+catalog locations [API](../../references/glossary.md#api). To remove these locations, you must remove them from the
 configuration.
 
 Syntax errors or other types of errors present in `catalog-info.yaml` files will
@@ -121,7 +121,7 @@ catalog:
 
 ## Catalog Rules
 
-By default, the catalog will only allow the ingestion of entities with the kind
+By default, the catalog will only allow the ingestion of entities with the [kind](../../references/glossary.md#kind)
 `Component`, `API`, and `Location`. In order to allow entities of other kinds to
 be added, you need to add rules to the catalog. Rules are added either in a
 separate `catalog.rules` key or added to statically configured locations.
@@ -170,7 +170,7 @@ catalog:
   readonly: true
 ```
 
-> **Note that any plugin relying on the catalog API for creating, updating, and
+> **Note that any [plugin](../../references/glossary.md#plugin) relying on the catalog API for creating, updating, and
 > deleting entities will not work in this mode.**
 
 Deleting an entity by UUID, `DELETE /entities/by-uid/:uid`, is allowed when using this mode. It may be rediscovered as noted in [explicit deletion](life-of-an-entity.md#explicit-deletion).
@@ -185,7 +185,7 @@ plugin.
 
 The catalog location analysis endpoint invokes configured location analyzers,
 which may use configured source control integrations and run parts of the
-catalog processing pipeline in dry-run mode. When the permission system is
+catalog processing pipeline in dry-run mode. When the [permission](../../references/glossary.md#permission-permission-plugin) system is
 enabled, callers must be granted `catalog.location.analyze`.
 
 Analysis may read through configured integrations and the `UrlReaderService`,
@@ -287,7 +287,7 @@ cancel the original attempt or impose a database query timeout.
 
 Catalog errors are published to the [events plugin](https://github.com/backstage/backstage/tree/master/plugins/events-node): `@backstage/plugin-events-node`. You can subscribe to events and respond to errors, for example you may wish to log them.
 
-The first step is to add the events backend plugin to your Backstage application. Navigate to your Backstage application directory and add the plugin package.
+The first step is to add the events backend plugin to your Backstage application. Navigate to your Backstage application directory and add the plugin [package](../../references/glossary.md#package).
 
 ```bash title="From your Backstage root directory"
 yarn --cwd packages/backend add @backstage/plugin-events-backend
@@ -422,7 +422,7 @@ spec:
 
 ## Backstage OpenAPI Module
 
-As Backstage increasingly uses OpenAPI to define its core APIs (such as the Catalog and Scaffolder), discovering and interacting with these APIs is essential for integrating external tools.
+As Backstage increasingly uses OpenAPI to define its core APIs (such as the Catalog and [Scaffolder](../../references/glossary.md#scaffolder)), discovering and interacting with these APIs is essential for integrating external tools.
 
 You can install the **Backstage OpenAPI Module** to easily expose the OpenAPI specifications for your Backstage instance plugins directly into the catalog.
 

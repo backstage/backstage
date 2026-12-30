@@ -5,12 +5,12 @@ description: How to add custom filters or interface elements to the Backstage so
 ---
 
 ::::info
-This documentation is for Backstage apps that still use the old frontend
+This documentation is for Backstage [apps](../../references/glossary.md#app) that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./catalog-customization.md) instead.
 ::::
 
-The Backstage software catalog comes with a default `CatalogIndexPage` to filter and find catalog entities. This is already set up by default by `@backstage/create-app`. If you want to change the default index page - to set the initially selected filter, adjust columns, add actions, or to add a custom filter to the catalog - the following sections will show you how.
+The [Backstage software catalog](../../references/glossary.md#software-catalog) comes with a default `CatalogIndexPage` to filter and find catalog [entities](../../references/glossary.md#entity). This is already set up by default by `@backstage/create-app`. If you want to change the default index page - to set the initially selected filter, adjust columns, add actions, or to add a custom filter to the catalog - the following sections will show you how.
 
 ## Pagination
 
@@ -227,7 +227,7 @@ Possible options are: owned, starred, or all
 
 ## Initially Selected Kind
 
-By default, the initially selected Kind when viewing the Catalog is Component, but you may have reasons that you want this to be different. Let's say at your Organization they would like it to always default to Domain, here's how you would do that:
+By default, the initially selected [Kind](../../references/glossary.md#kind) when viewing the Catalog is [Component](../../references/glossary.md#component-catalog-plugin), but you may have reasons that you want this to be different. Let's say at your Organization they would like it to always default to [Domain](../../references/glossary.md#domain), here's how you would do that:
 
 ```tsx title="packages/app/src/App.tsx"
 <Route path="/catalog" element={<CatalogIndexPage initialKind="domain" />} />
@@ -377,7 +377,7 @@ In the examples above, the contents of the files have been shortened for simplic
 
 The `CatalogIndexPage` comes with three default actions - view, edit, and star. You might want to add more.
 
-The existing Material UI v4 components provide screen-reader-only labels. Ensure the component packages are installed in your app:
+The existing Material UI v4 components provide screen-reader-only labels. Ensure the component [packages](../../references/glossary.md#package) are installed in your app:
 
 ```sh
 yarn --cwd packages/app add @material-ui/core @material-ui/icons

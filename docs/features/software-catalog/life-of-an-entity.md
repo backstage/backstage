@@ -5,8 +5,8 @@ sidebar_label: The Life of an Entity
 description: The life cycle of entities, from being introduced into the catalog, through processing, to being removed again
 ---
 
-This document gives a high level overview of the catalog backend, and the
-technical processes involved in making entities flow through it. It is mainly
+This document gives a high level overview of the [catalog](../../references/glossary.md#software-catalog) backend, and the
+technical processes involved in making [entities](../../references/glossary.md#entity) flow through it. It is mainly
 aimed at developers who want to understand the internals while installing or
 extending the catalog. However, it can be informative for other personas too.
 
@@ -14,7 +14,7 @@ extending the catalog. However, it can be informative for other personas too.
 
 The catalog forms a hub of sorts, where entities are ingested from various
 authoritative sources and held in a database, subject to automated processing,
-and then presented through an API for quick and easy access by Backstage and
+and then presented through an [API](../../references/glossary.md#api) for quick and easy access by Backstage and
 others. The most common source is [YAML files](descriptor-format.md) on a
 standard format, living in version control systems near the source code of
 systems that they describe. Those files are registered with the catalog and
@@ -352,7 +352,7 @@ your app-config, are both handled by entity providers. That means that this
 implicit deletion mechanism comes into play in some everyday circumstances.
 Let's illustrate.
 
-Imagine that you have a monorepo, with a single `Location` entity in a
+Imagine that you have a [monorepo](../../references/glossary.md#monorepo), with a single `Location` entity in a
 catalog-info file at the root, and that entity points to three other
 catalog-info files in the repo with a `Component` entity in each one.
 
@@ -385,7 +385,7 @@ actually be deleted in the same operation.
 If you did not want to perform this aggressive pruning, you might have instead
 chosen to remove one of the `target` rows of your `Location` catalog-info file,
 and then deleted the catalog-info file that contained the `Component` you wanted
-to get rid of. Now the catalog would be left with an orphaned component, and you
+to get rid of. Now the catalog would be left with an orphaned [component](../../references/glossary.md#component-catalog-plugin), and you
 would instead be able to use the explicit deletion (see below) to delete that
 single component.
 

@@ -4,7 +4,7 @@ title: External integrations
 description: How to integrate external systems with the Backstage Software Catalog
 ---
 
-Backstage natively supports importing catalog data through
+Backstage natively supports importing [catalog](../../../references/glossary.md#software-catalog) data through
 [entity descriptor YAML files](../descriptor-format.md). If your organization
 already tracks software and ownership in another system, you can integrate
 that system with the catalog rather than duplicating everything in YAML files.
@@ -12,8 +12,8 @@ that system with the catalog rather than duplicating everything in YAML files.
 ## Background
 
 The catalog backend continuously ingests data from configured sources and
-stores it in its database. The frontend plugin communicates with the backend
-through a service API, and the backend runs processing loops to keep
+stores it in its database. The frontend [plugin](../../../references/glossary.md#plugin) communicates with the backend
+through a service [API](../../../references/glossary.md#api), and the backend runs processing loops to keep
 everything up to date. [The Life of an Entity](../life-of-an-entity.md) covers
 this process in detail and is worth reading first.
 
@@ -23,7 +23,7 @@ to different situations.
 ## Entity providers
 
 An _entity provider_ sits at the edge of the catalog as an original source of
-entities. It gives you full control over when and how data is fetched, and can
+[entities](../../../references/glossary.md#entity). It gives you full control over when and how data is fetched, and can
 perform detailed updates to its set of entities — replacing them all at once
 or issuing targeted additions and removals.
 
@@ -41,7 +41,7 @@ child entities based on what it finds.
 
 Use a processor when you want to read from a custom location type, annotate
 entities as they pass through the catalog, or validate entities of a
-particular kind.
+particular [kind](../../../references/glossary.md#kind).
 
 See [Custom processors](processors.md) for a full walkthrough.
 

@@ -5,7 +5,7 @@ description: How to create incremental entity providers for large paginated data
 ---
 
 For large data sources that support pagination but may not fit into memory,
-the incremental entity provider ingests data in pages across multiple
+the incremental [entity](../../../references/glossary.md#entity) provider ingests data in pages across multiple
 "bursts". It handles deletions and updates without holding the full data set
 at once, which keeps memory usage predictable regardless of the source size.
 
@@ -19,7 +19,7 @@ large data sources (100k+ records):
   scale, this can exhaust process memory.
 - A `delta` mutation avoids the memory problem, but cannot guarantee that
   events are never missed. If your Backstage instance is down when a DELETE
-  event arrives, the catalog ends up in an inconsistent state.
+  event arrives, the [catalog](../../../references/glossary.md#software-catalog) ends up in an inconsistent state.
 - Even when using `delta` mutations, you still need a way to build the
   initial list of entities. For example, if you ingest all repositories from
   GitHub using webhooks, you still need the starting set.
@@ -62,7 +62,7 @@ This approach has several benefits:
 
 The incremental entity provider is designed for data sources that provide
 paginated results. Each burst attempts to handle one or more pages. The
-plugin fetches as many pages as it can within a configurable burst length,
+[plugin](../../../references/glossary.md#plugin) fetches as many pages as it can within a configurable burst length,
 and at every iteration it expects to receive the next cursor for the
 following page.
 
@@ -70,14 +70,14 @@ Each iteration may happen on a different replica, which has several
 consequences:
 
 - The cursor must be serializable to JSON (not an issue for most RESTful or
-  GraphQL-based APIs).
+  GraphQL-based [APIs](../../../references/glossary.md#api)).
 - The client must be stateless — a client is created from scratch for each
   iteration to allow distributing processing over multiple replicas.
 - There must be sufficient storage in Postgres to handle the additional data.
 
 ## Installation
 
-1. Install the package from the Backstage root directory:
+1. Install the [package](../../../references/glossary.md#package) from the Backstage root directory:
 
    ```sh
    yarn --cwd packages/backend add @backstage/plugin-catalog-backend-module-incremental-ingestion
@@ -351,8 +351,8 @@ In all cases, `:provider` is the name returned by `getProviderName`.
 The `@backstage/plugin-catalog-common/alpha` package exports
 `catalogIngestionReadPermission` and `catalogIngestionManagePermission` for use
 in a [permission policy](../../../permissions/overview.md). The catalog backend
-registers these permissions automatically. Backstage permits basic permissions
-by default, so you must configure a policy to restrict these operations.
+registers these [permissions](../../../references/glossary.md#permission-permission-plugin) automatically. Backstage permits basic permissions
+by default, so you must configure a [policy](../../../references/glossary.md#policy-permission-plugin) to restrict these operations.
 
 :::caution
 The cleanup endpoint removes records for all providers. Use it with care —

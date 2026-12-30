@@ -4,9 +4,9 @@ title: Entity Presentation
 description: How to display entity names and control how entities are represented in the Backstage interface
 ---
 
-The _Entity Presentation API_ controls how catalog entities are displayed
-throughout the Backstage interface. Instead of rendering raw entity refs like
-`component:default/my-service`, the API resolves a human-friendly display
+The _Entity Presentation API_ controls how [catalog](../../references/glossary.md#software-catalog) [entities](../../references/glossary.md#entity) are displayed
+throughout the Backstage interface. Instead of rendering raw [entity refs](../../references/glossary.md#kind-namespace-name-triplet) like
+`component:default/my-service`, the [API](../../references/glossary.md#api) resolves a human-friendly display
 name from fields such as `metadata.title` and `spec.profile.displayName`.
 
 ## Displaying entity names
@@ -103,7 +103,7 @@ extracted from the ref alone.
 ## Customizing entity presentation
 
 To customize how entities are rendered, provide your own implementation of
-the `EntityPresentationApi` interface and register it with the app's API
+the `EntityPresentationApi` interface and register it with the [app](../../references/glossary.md#app)'s API
 factory:
 
 ```ts

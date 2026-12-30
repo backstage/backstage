@@ -4,20 +4,20 @@ title: Audit Events
 description: Tracking access to your Software Catalog.
 ---
 
-The Catalog backend emits audit events for various operations. Events are grouped logically by `eventId`, with `subEventId` providing further distinction within an operation group.
+The [Catalog](../../references/glossary.md#software-catalog) backend emits audit events for various operations. Events are grouped logically by `eventId`, with `subEventId` providing further distinction within an operation group.
 
 ## Entity Events
 
-- **`entity-fetch`**: Retrieves entities.
+- **`entity-fetch`**: Retrieves [entities](../../references/glossary.md#entity).
 - **Note:** By default, "low" severity audit events like `entity-fetch` aren't logged because they map to the "debug" level, while Backstage defaults to "info" level logging. To see `entity-fetch` events, update your `app-config.yaml` by setting `backend.auditor.severityLogLevelMappings.low: info`. See the [Auditor Service documentation](https://backstage.io/docs/backend-system/core-services/auditor/#severity-levels-and-default-mappings) for details on severity mappings.
 
   Filter on `queryType`.
 
   - **`all`**: Fetching all entities. (GET `/entities`)
   - **`by-id`**: Fetching a single entity using its UID. (GET `/entities/by-uid/:uid`)
-  - **`by-name`**: Fetching a single entity using its kind, namespace, and name. (GET `/entities/by-name/:kind/:namespace/:name`)
+  - **`by-name`**: Fetching a single entity using its [kind](../../references/glossary.md#kind), [namespace](../../references/glossary.md#namespace-catalog-plugin), and name. (GET `/entities/by-name/:kind/:namespace/:name`)
   - **`by-query`**: Fetching multiple entities using a filter query. (GET `/entities/by-query`)
-  - **`by-refs`**: Fetching a batch of entities by their entity refs. (POST `/entities/by-refs`)
+  - **`by-refs`**: Fetching a batch of entities by their [entity refs](../../references/glossary.md#kind-namespace-name-triplet). (POST `/entities/by-refs`)
   - **`ancestry`**: Fetching the ancestry of an entity. (GET `/entities/by-name/:kind/:namespace/:name/ancestry`)
 
 - **`entity-mutate`**: Modifies entities.

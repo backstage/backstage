@@ -5,7 +5,7 @@ description: Documentation on System Model
 ---
 
 We believe that a strong shared understanding and terminology around software
-and resources leads to a better Backstage experience.
+and [resources](../../references/glossary.md#resource-catalog-plugin) leads to a better Backstage experience.
 
 _This description originates from
 [this RFC](https://github.com/backstage/backstage/issues/390). Note that some of
@@ -13,12 +13,12 @@ the concepts are not yet supported in Backstage._
 
 ## Core Entities
 
-We model software in the Backstage catalogue using these three core entities
+We model software in the [Backstage catalogue](../../references/glossary.md#software-catalog) using these three core [entities](../../references/glossary.md#entity)
 (further explained below):
 
-- **Components** are individual pieces of software
+- **[Components](../../references/glossary.md#component-catalog-plugin)** are individual pieces of software
 
-- **APIs** are the boundaries between different components
+- **[APIs](../../references/glossary.md#api)** are the boundaries between different components
 
 - **Resources** are physical or virtual infrastructure needed to operate a
   component
@@ -51,7 +51,7 @@ tooling and analysis on top.
 
 APIs have a visibility: they are either public (making them available for any
 other component to consume), restricted (only available to an allowed set of
-consumers), or private (only available within their system). As public APIs are
+consumers), or private (only available within their [system](../../references/glossary.md#system-catalog-plugin)). As public APIs are
 going to be the primary way interaction between components, Backstage supports
 documenting, indexing and searching all APIs so we can browse them as
 developers.
@@ -85,7 +85,7 @@ these entities using the following (optional) concepts:
 
 - **Systems** are a collection of entities that cooperate to perform some
   function
-- **Domains** relate entities and systems to part of the business
+- **[Domains](../../references/glossary.md#domain)** relate entities and systems to part of the business
 
 ![Diagram showing how Components, APIs and Resources are grouped into Systems, and Systems into Domains](../../assets/software-catalog/software-model-entities.drawio.svg)
 

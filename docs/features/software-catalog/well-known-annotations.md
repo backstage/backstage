@@ -7,7 +7,7 @@ description: Documentation that lists a number of well known Annotations, that h
 
 This section lists a number of well known
 [annotations](descriptor-format.md#annotations-optional), that have defined
-semantics. They can be attached to catalog entities and consumed by plugins as
+semantics. They can be attached to [catalog](../../references/glossary.md#software-catalog) [entities](../../references/glossary.md#entity) and consumed by [plugins](../../references/glossary.md#plugin) as
 needed.
 
 ## Annotations
@@ -65,7 +65,7 @@ have no registered locations or config locations that keep them "active" /
 "alive".
 
 For example, suppose that the user first registers a location URL pointing to a
-`Location` kind entity, which in turn refers to two `Component` kind entities in
+`Location` [kind](../../references/glossary.md#kind) entity, which in turn refers to two `Component` kind entities in
 two other files nearby. The end result is that the catalog contains those three
 entities. Now suppose that the user edits the original `Location` entity to only
 refer to the first of the `Component` kind entities. This will intentionally
@@ -89,7 +89,7 @@ metadata:
     backstage.io/techdocs-ref: dir:.
 ```
 
-The value of this annotation informs _where_ TechDocs source content is stored
+The value of this annotation informs _where_ [TechDocs](../../references/glossary.md#techdocs) source content is stored
 so that it can be read and docs can be generated from it. Most commonly, it's
 written as a path, relative to the location of the `catalog-info.yaml` itself,
 where the associated `mkdocs.yml` file can be found.
@@ -108,7 +108,7 @@ metadata:
     backstage.io/techdocs-visibility: restricted
 ```
 
-When TechDocs permission checks are enabled, a permission policy can use this
+When TechDocs [permission](../../references/glossary.md#permission-permission-plugin) checks are enabled, a [permission policy](../../references/glossary.md#policy-permission-plugin) can use this
 annotation to identify documentation that should be restricted. The annotation
 does not enforce access by itself; the permission policy determines how it is
 used. See [restricting access to TechDocs](../techdocs/how-to-guides.md#how-to-restrict-access-to-techdocs-using-permissions).
@@ -138,7 +138,7 @@ metadata:
     backstage.io/techdocs-entity-path: /path/to/this/component
 ```
 
-The value of this annotation informs of the path to this component's TechDocs within an external entity that owns the TechDocs.
+The value of this annotation informs of the path to this [component](../../references/glossary.md#component-catalog-plugin)'s TechDocs within an external entity that owns the TechDocs.
 In conjunction with [backstage.io/techdocs-entity](#backstageiotechdocs-entity) this allows for deep linking into the TechDocs of
 another entity, not just linking to the root of another entity's TechDocs.
 
@@ -155,7 +155,7 @@ metadata:
 These annotations allow customizing links from the catalog pages. The view URL
 should point to the canonical metadata YAML that governs this entity. The edit
 URL should point to the source file for the metadata. In the example above,
-`my-org` generates its catalog data from Jsonnet files in a monorepo, so the
+`my-org` generates its catalog data from Jsonnet files in a [monorepo](../../references/glossary.md#monorepo), so the
 view and edit links need changing.
 
 ### backstage.io/source-location
@@ -182,7 +182,7 @@ metadata:
     backstage.io/source-template: template:default/create-react-app-template
 ```
 
-Represents the entity ref of the Scaffolder template that was originally used
+Represents the [entity ref](../../references/glossary.md#kind-namespace-name-triplet) of the [Scaffolder](../../references/glossary.md#scaffolder) template that was originally used
 to create the given entity. Useful to power "create something similar"
 experiences, as well as to track adherence to software standards across the
 Catalog.
@@ -277,13 +277,13 @@ metadata:
 The value of this annotation is the global node ID that identifies a user on
 [GitHub](https://github.com) (either the public one, or a private GitHub
 Enterprise installation) that is related to this entity. It is the `node_id`
-field in the REST API and the `id` field in the GraphQL API. Unlike the
+field in the REST [API](../../references/glossary.md#api) and the `id` field in the GraphQL API. Unlike the
 username, which can be changed by the user, the node ID is immutable.
 
 This annotation can be used on a [User entity](descriptor-format.md#kind-user)
 to note that it originated from that user on GitHub. It enables the
 `userIdMatchingUserEntityAnnotation` sign-in resolver to match users by their
-GitHub user ID during authentication.
+GitHub user ID during [authentication](../../references/glossary.md#authentication).
 
 ### gitlab.com/user-id
 

@@ -7,8 +7,8 @@ description: Documentation that lists a number of well known Relations, that hav
 
 This section lists a number of well known
 [entity relation types](descriptor-format.md#common-to-all-kinds-relations),
-that have defined semantics. They can be attached to catalog entities and
-consumed by plugins as needed.
+that have defined semantics. They can be attached to [catalog](../../references/glossary.md#software-catalog) [entities](../../references/glossary.md#entity) and
+consumed by [plugins](../../references/glossary.md#plugin) as needed.
 
 If you are looking to extend the set of relations, see
 [Extending the model](extending-the-model.md).
@@ -37,7 +37,7 @@ capability to develop and maintain it. They will be the point of contact if
 something goes wrong, or if features are to be requested. The main purpose of
 this relation is for display purposes in Backstage, so that people looking at
 catalog entities can get an understanding of to whom this entity belongs. It is
-not to be used by automated processes to for example assign authorization in
+not to be used by automated processes to for example assign [authorization](../../references/glossary.md#authorization) in
 runtime systems. There may be others that also develop or otherwise touch the
 entity, but there will always be one ultimate owner.
 
@@ -49,11 +49,11 @@ where present.
 A relation with an [API](descriptor-format.md#kind-api) entity, typically from a
 [Component](descriptor-format.md#kind-component).
 
-These relations express that a component exposes an API - meaning that it hosts
+These relations express that a [component](../../references/glossary.md#component-catalog-plugin) exposes an [API](../../references/glossary.md#api) - meaning that it hosts
 callable endpoints from which you can consume that API.
 
 This relation is commonly generated based on `spec.providesApis` of the
-component or system in question.
+component or [system](../../references/glossary.md#system-catalog-plugin) in question.
 
 ### `consumesApi` and `apiConsumedBy`
 
@@ -73,7 +73,7 @@ A relation denoting a dependency on another entity.
 This relation is a general expression of being in need of that other entity for
 an entity to function. It can for example be used to express that a website
 component needs a library component as part of its build, or that a service
-component uses a persistent storage resource.
+component uses a persistent storage [resource](../../references/glossary.md#resource-catalog-plugin).
 
 This relation is commonly generated based on `spec.dependsOn` of the component
 or resource in question.
@@ -104,6 +104,6 @@ A relation with a [Domain](descriptor-format.md#kind-domain),
 
 These relations express that a component belongs to a larger component; a
 component, API or resource belongs to a system; that a system is grouped
-under a domain; or that a domain belongs to a larger domain.
+under a [domain](../../references/glossary.md#domain); or that a domain belongs to a larger domain.
 
 This relation is commonly based on `spec.system` or `spec.domain`.

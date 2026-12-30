@@ -7,11 +7,11 @@ description: Declare and extend catalog entity kinds, relations, and metadata us
 
 :::caution[Alpha feature]
 
-Catalog model layers are an **alpha** feature. The APIs on this page come from the `/alpha` entry points of their packages and can change in breaking ways between releases. If you don't register any model sources, the catalog behaves as it always has.
+[Catalog](../../references/glossary.md#software-catalog) model layers are an **alpha** feature. The [APIs](../../references/glossary.md#api) on this page come from the `/alpha` entry points of their [packages](../../references/glossary.md#package) and can change in breaking ways between releases. If you don't register any model sources, the catalog behaves as it always has.
 
 :::
 
-A _catalog model layer_ is a declarative description of part of the catalog model. Instead of writing a custom processor to validate a new kind and emit its relations, you describe the kind with JSON Schema and list which fields produce relations. The catalog then validates entities and emits relations based on that description.
+A _catalog model layer_ is a declarative description of part of the catalog model. Instead of writing a custom processor to validate a new [kind](../../references/glossary.md#kind) and emit its relations, you describe the kind with JSON Schema and list which fields produce relations. The catalog then validates [entities](../../references/glossary.md#entity) and emits relations based on that description.
 
 A layer can contribute:
 
@@ -50,13 +50,13 @@ At startup, the catalog backend reads all registered model sources and compiles 
 - A model-driven processor replaces the built-in kinds processor (`BuiltinKindsEntityProcessor`).
 - The catalog validates each entity against the JSON Schema of the kind that matches its `kind`, `apiVersion`, and `spec.type`.
 - The catalog generates relations from the relation fields declared on the kind. It emits an inverse relation only when a relation pair declares the source kind, target kind, and relation type.
-- Other installed processors keep running alongside the model-driven processor. They still handle kinds that the model doesn't declare, and they can also validate and emit relations for kinds that the model does declare. For example, the scaffolder's entity processor keeps processing `Template` entities. Your model customizations don't override what those processors do.
+- Other installed processors keep running alongside the model-driven processor. They still handle kinds that the model doesn't declare, and they can also validate and emit relations for kinds that the model does declare. For example, the [scaffolder](../../references/glossary.md#scaffolder)'s entity processor keeps processing `Template` entities. Your model customizations don't override what those processors do.
 
 `provideStaticCatalogModel` and `CatalogModelSources.static` always add the default model, so with them you only provide the layers you add on top of it. If you write a model source that doesn't use these helpers, it must include `defaultCatalogEntityModel` itself, or you must register another source that does. Otherwise the catalog no longer recognizes the built-in kinds.
 
 :::note
 
-Registering any model source, including one added by a plugin module you install, switches built-in kinds to model-based processing. If you rely on the catalog emitting inverse relations to custom kinds, see [Relations to custom kinds](#relations-to-custom-kinds).
+Registering any model source, including one added by a [plugin](../../references/glossary.md#plugin) module you install, switches built-in kinds to model-based processing. If you rely on the catalog emitting inverse relations to custom kinds, see [Relations to custom kinds](#relations-to-custom-kinds).
 
 :::
 
@@ -160,7 +160,7 @@ In this example:
   - The root `type` must be `object` or omitted.
   - The root must have a `properties` object, and it must not declare `apiVersion`, `kind`, or `metadata`.
   - The root, and each schema directly under the root `properties`, must not use `allOf`, `anyOf`, `oneOf`, `if`, `then`, `else`, `not`, or `$ref`.
-- Each relation field reads an entity reference, or a list of them, from the `selector.path` of the entity and emits the given `relation`. Use `defaultKind` and `defaultNamespace` to fill in shorthand references.
+- Each relation field reads an [entity reference](../../references/glossary.md#kind-namespace-name-triplet), or a list of them, from the `selector.path` of the entity and emits the given `relation`. Use `defaultKind` and `defaultNamespace` to fill in shorthand references.
 - `allowedKinds` limits which target kinds produce a relation. It doesn't validate the reference or reject the entity: if a reference points to a kind that isn't listed, the catalog silently skips that relation.
 - The `addRelationPair` call makes the catalog emit the inverse `ownerOf` relation on the owner. Without it, the catalog only emits `ownedBy`. See [Relations to custom kinds](#relations-to-custom-kinds).
 
@@ -382,7 +382,7 @@ The following parts of Backstage use model layers:
   backend.add(import('@backstage/plugin-catalog-backend-module-ai-model'));
   ```
 
-- **Software Templates.** `scaffolderCatalogModelLayer` in `@backstage/plugin-scaffolder-common/alpha` declares the `Template` kind. It isn't registered automatically; add it with `provideStaticCatalogModel` as shown in [Enabling model layers](#enabling-model-layers).
+- **[Software Templates](../../references/glossary.md#software-templates).** `scaffolderCatalogModelLayer` in `@backstage/plugin-scaffolder-common/alpha` declares the `Template` kind. It isn't registered automatically; add it with `provideStaticCatalogModel` as shown in [Enabling model layers](#enabling-model-layers).
 - **Catalog model description action.** The catalog backend registers a `get-catalog-model-description` action with the actions registry. It returns a Markdown description of all kinds, relations, annotations, labels, and tags in the compiled model. AI agents connected through the Model Context Protocol (MCP) actions backend can call it to learn the shape of your catalog. Without a model source, it describes the default model.
 
 ## Limitations

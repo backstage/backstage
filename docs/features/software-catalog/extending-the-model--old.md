@@ -4,7 +4,7 @@ title: Extending the model
 description: Documentation on extending the catalog model
 ---
 
-The Backstage catalog [entity data model](descriptor-format.md) is based on the
+The [Backstage catalog](../../references/glossary.md#software-catalog) [entity data model](descriptor-format.md) is based on the
 [Kubernetes objects format](https://kubernetes.io/docs/concepts/overview/working-with-objects/kubernetes-objects/),
 and borrows a lot of its semantics as well. This page describes those semantics
 at a higher level and how to extend them to fit your organization.
@@ -12,11 +12,11 @@ at a higher level and how to extend them to fit your organization.
 Backstage comes with a number of catalog concepts out of the box:
 
 - There are a number of builtin versioned _kinds_, such as `Component`, `User`
-  etc. These encapsulate the high level concept of an entity, and define the
+  etc. These encapsulate the high level concept of an [entity](../../references/glossary.md#entity), and define the
   schema for its entity definition data.
 - An entity has both a _metadata_ object and a _spec_ object at the root.
-- Each kind may or may not have a _type_. For example, there are several well
-  known types of component, such as `service` and `website`. These clarify the
+- Each [kind](../../references/glossary.md#kind) may or may not have a _type_. For example, there are several well
+  known types of [component](../../references/glossary.md#component-catalog-plugin), such as `service` and `website`. These clarify the
   more detailed nature of the entity, and may affect what features are exposed
   in the interface.
 - Entities may have a number of _[annotations](well-known-annotations.md)_ on
@@ -46,14 +46,14 @@ If you add an [`apiVersion`](descriptor-format.md#apiversion-and-kind-required)
 space of your own, you are effectively branching out from the underlying kind
 and making your own. An entity kind is identified by the `apiVersion` + `kind` pair,
 so even though the resulting entity may be similar to the core one, there will
-be no guarantees that plugins will be able to parse or understand its data. See
+be no guarantees that [plugins](../../references/glossary.md#plugin) will be able to parse or understand its data. See
 below about adding a new kind.
 
 ## Adding a New Kind
 
 Example intents:
 
-> "The kinds that come with the package are lacking. I want to model this other
+> "The kinds that come with the [package](../../references/glossary.md#package) are lacking. I want to model this other
 > thing that is a poor fit for either of the builtins."
 
 > "This core kind is a decent fit but we want to evolve it at will so we'll move
@@ -72,7 +72,7 @@ mind that most plugins will be compiled against the builtin
 `@backstage/catalog-model` package and have expectations that kinds align with
 that.
 
-The catalog backend itself, from a storage and API standpoint, does not care
+The catalog backend itself, from a storage and [API](../../references/glossary.md#api) standpoint, does not care
 about the kind of entities it stores. Extending with new kinds is mainly a
 matter of permitting them to pass validation when building the backend catalog
 using the `CatalogBuilder`, and then to make plugins be able to understand the
@@ -147,7 +147,7 @@ system).
 
 The risk and impact of this type of extension varies, based on what it is that
 you want to do. For example, extending the valid character set for kinds,
-namespaces and names can be fairly harmless, with a few notable exceptions -
+[namespaces](../../references/glossary.md#namespace-catalog-plugin) and names can be fairly harmless, with a few notable exceptions -
 there is code that expects these to never ever contain a colon or slash, for
 example, and introducing URL-unsafe characters risks breaking plugins that
 aren't careful about encoding arguments. Supporting non-strings in annotations

@@ -4,7 +4,7 @@ title: API
 description: The Software Catalog API
 ---
 
-The software catalog backend has a JSON based REST API, which can be leveraged
+The [software catalog](../../references/glossary.md#software-catalog) backend has a JSON based REST [API](../../references/glossary.md#api), which can be leveraged
 by external systems. This page describes its shape and features. The OpenAPI spec
 for this API can be found [here](https://github.com/backstage/backstage/blob/master/plugins/catalog-backend/src/schema/openapi.yaml).
 A UI visualizing the OpenAPI endpoints including the ability to try them out in the browser can be found [here](https://www.postman.com/backstage-io/workspace/catalog-api/overview).
@@ -26,12 +26,12 @@ one organization to the other, especially in production, but is commonly your
 `backend.baseUrl` in your app config, plus `/api/catalog` at the end.
 
 Some or all of the endpoints may accept or require an `Authorization` header
-with a `Bearer` token, which should then be the Backstage token returned by the
+with a `Bearer` [token](../../references/glossary.md#token), which should then be the Backstage token returned by the
 [`identity API`](https://backstage.io/api/stable/variables/_backstage_core-plugin-api.index.identityApiRef.html).
 
 ## Entities
 
-These are the endpoints that deal with reading of entities directly. What it
+These are the endpoints that deal with reading of [entities](../../references/glossary.md#entity) directly. What it
 exposes are final entities - i.e. the output of all processing and the stitching
 process, not the raw originally ingested entity data. See
 [The Life of an Entity](./life-of-an-entity.md) for more details about this process and
@@ -148,7 +148,7 @@ Some more real world usable examples:
 
   `/entities/by-query?filter=kind=user&filter=kind=group`
 
-- Return all service components:
+- Return all service [components](../../references/glossary.md#component-catalog-plugin):
 
   `/entities/by-query?filter=kind=component,spec.type=service`
 
@@ -609,7 +609,7 @@ Example:
 /entities?order=asc:kind&order=desc:metadata.name
 ```
 
-This will order the output first by kind ascending, and then within each kind
+This will order the output first by [kind](../../references/glossary.md#kind) ascending, and then within each kind
 (if there's more than one of a given kind) by their name descending. When given
 a field that does NOT exist on all entities in the result set, those entities
 that do not have the field will always be sorted last in that particular order
@@ -688,7 +688,7 @@ error if there was no entity with that reference triplet.
 
 ### `GET /entities/by-name/{kind}/{namespace}/{name}/ancestry`
 
-Get an entity's ancestry by entity ref.
+Get an entity's ancestry by [entity ref](../../references/glossary.md#kind-namespace-name-triplet).
 
 ### `POST /entities/by-refs`
 
