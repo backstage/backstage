@@ -22,7 +22,6 @@ import {
   DefaultEventsService,
   EventsService,
 } from '@backstage/plugin-events-node';
-import { graphql } from '@octokit/graphql';
 import {
   GithubMultiOrgEntityProvider,
   withLocations,
@@ -30,14 +29,15 @@ import {
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { mockServices } from '@backstage/backend-test-utils';
 import {
+  createGraphqlClient,
   createRestClient,
   isGitHubEnterprise,
   isSuspended,
 } from '../lib/github';
 
-jest.mock('@octokit/graphql');
 jest.mock('../lib/github', () => ({
   ...jest.requireActual('../lib/github'),
+  createGraphqlClient: jest.fn(),
   createRestClient: jest.fn(),
   isGitHubEnterprise: jest.fn(),
   isSuspended: jest.fn(),
@@ -64,7 +64,7 @@ describe('GithubMultiOrgEntityProvider', () => {
 
     beforeEach(() => {
       mockClient = jest.fn();
-      (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+      (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
       entityProviderConnection = {
         applyMutation: jest.fn(),
@@ -211,7 +211,7 @@ describe('GithubMultiOrgEntityProvider', () => {
           },
         });
 
-      (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+      (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
       await entityProvider.read();
 
@@ -220,6 +220,12 @@ describe('GithubMultiOrgEntityProvider', () => {
       });
       expect(mockGetCredentials).toHaveBeenCalledWith({
         url: 'https://github.com/orgB',
+      });
+      expect(createGraphqlClient).toHaveBeenCalledWith({
+        headers: { token: 'blah' },
+        baseUrl: undefined,
+        logger,
+        signal: undefined,
       });
 
       expect(entityProviderConnection.applyMutation).toHaveBeenCalledWith({
@@ -412,7 +418,7 @@ describe('GithubMultiOrgEntityProvider', () => {
         },
       });
 
-      (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+      (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
       // The read should throw to prevent silent entity deletion
       await expect(entityProvider.read()).rejects.toThrow(
@@ -466,7 +472,7 @@ describe('GithubMultiOrgEntityProvider', () => {
         },
       });
 
-      (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+      (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
       // Should throw to prevent the full mutation from deleting orgB's entities
       await expect(entityProvider.read()).rejects.toThrow(
@@ -512,7 +518,7 @@ describe('GithubMultiOrgEntityProvider', () => {
           teams: { pageInfo: { hasNextPage: false }, nodes: [] },
         },
       });
-      (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+      (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
       // Should throw the original error
       await expect(entityProvider.read()).rejects.toThrow(
@@ -551,7 +557,7 @@ describe('GithubMultiOrgEntityProvider', () => {
           teams: { pageInfo: { hasNextPage: false }, nodes: [] },
         },
       });
-      (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+      (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
       // Should throw the original error
       await expect(entityProvider.read()).rejects.toThrow(
@@ -706,7 +712,7 @@ describe('GithubMultiOrgEntityProvider', () => {
           },
         });
 
-      (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+      (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
       const githubCredentialsProvider: GithubCredentialsProvider = {
         getCredentials: mockGetCredentials,
@@ -992,7 +998,7 @@ describe('GithubMultiOrgEntityProvider', () => {
           },
         });
 
-      (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+      (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
       entityProvider = new GithubMultiOrgEntityProvider({
         id: 'my-id',
@@ -1174,6 +1180,54 @@ describe('GithubMultiOrgEntityProvider', () => {
       await expect(entityProvider.read()).rejects.toThrow('Network Error');
 
       expect(entityProviderConnection.applyMutation).not.toHaveBeenCalled();
+    });
+
+    it('should not call applyMutation if the scheduled task is aborted', async () => {
+      let taskFn: ((signal: AbortSignal) => void | Promise<void>) | undefined;
+      entityProvider = GithubMultiOrgEntityProvider.fromConfig(
+        new ConfigReader({
+          integrations: { github: [{ host: 'github.com', token: 'blah' }] },
+        }),
+        {
+          id: 'my-id',
+          githubCredentialsProvider: {
+            getCredentials: mockGetCredentials,
+          },
+          githubUrl: 'https://github.com',
+          logger,
+          orgs: ['orgA', 'orgB'],
+          schedule: {
+            run: async task => {
+              taskFn = task.fn;
+            },
+          },
+        },
+      );
+      await entityProvider.connect(entityProviderConnection);
+
+      const controller = new AbortController();
+      mockClient.mockImplementation(() => {
+        controller.abort();
+        return Promise.resolve({
+          organization: {
+            membersWithRole: { pageInfo: { hasNextPage: false }, nodes: [] },
+            teams: { pageInfo: { hasNextPage: false }, nodes: [] },
+          },
+        });
+      });
+
+      await expect(taskFn!(AbortSignal.abort())).rejects.toThrow('aborted');
+      expect(mockGetCredentials).not.toHaveBeenCalled();
+
+      await expect(taskFn!(controller.signal)).rejects.toThrow('aborted');
+      expect(mockClient).toHaveBeenCalledTimes(1);
+      expect(createGraphqlClient).toHaveBeenCalledWith(
+        expect.objectContaining({ signal: controller.signal }),
+      );
+      expect(entityProviderConnection.applyMutation).not.toHaveBeenCalled();
+
+      await taskFn!(new AbortController().signal);
+      expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1427,7 +1481,7 @@ describe('GithubMultiOrgEntityProvider', () => {
             },
           });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await events.publish({
           topic: 'github.installation',
@@ -1560,7 +1614,7 @@ describe('GithubMultiOrgEntityProvider', () => {
             },
           });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await events.publish({
           topic: 'github.organization',
@@ -1632,7 +1686,7 @@ describe('GithubMultiOrgEntityProvider', () => {
           },
         });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await events.publish({
           topic: 'github.organization',
@@ -1729,7 +1783,7 @@ describe('GithubMultiOrgEntityProvider', () => {
             },
           });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await events.publish({
           topic: 'github.organization',
@@ -2058,7 +2112,7 @@ describe('GithubMultiOrgEntityProvider', () => {
             },
           });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await events.publish({
           topic: 'github.team',
@@ -2253,7 +2307,7 @@ describe('GithubMultiOrgEntityProvider', () => {
             },
           });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await events.publish({
           topic: 'github.team',
@@ -2432,7 +2486,7 @@ describe('GithubMultiOrgEntityProvider', () => {
             },
           });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await events.publish({
           topic: 'github.membership',
@@ -2590,7 +2644,7 @@ describe('GithubMultiOrgEntityProvider', () => {
             },
           });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await events.publish({
           topic: 'github.membership',
@@ -2765,7 +2819,7 @@ describe('GithubMultiOrgEntityProvider', () => {
           },
         });
 
-        (graphql.defaults as jest.Mock).mockReturnValue(mockClient);
+        (createGraphqlClient as jest.Mock).mockReturnValue(mockClient);
 
         await suspendedEvents.publish({
           topic: 'github.membership',

@@ -21,6 +21,8 @@ import {
   TokenParams,
   tokenTypes,
 } from '@backstage/plugin-auth-node';
+import { UserTokenClaimsProvider } from '@backstage/plugin-auth-node/alpha';
+import { JsonValue } from '@backstage/types';
 import { omit } from 'lodash';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { CryptoKey, GeneralSign, importJWK, JWK, SignJWT } from 'jose';
@@ -37,6 +39,7 @@ export async function issueUserToken({
   omitClaimsFromToken,
   params,
   includeIssuerInProof,
+  claimsProviders = [],
 }: {
   issuer: string;
   key: JWK;
@@ -45,12 +48,10 @@ export async function issueUserToken({
   omitClaimsFromToken?: string[];
   params: TokenParams & { claims: { ent: string[] } };
   includeIssuerInProof?: boolean;
+  claimsProviders?: UserTokenClaimsProvider[];
 }): Promise<BackstageSignInResult> {
   const { sub, ent, ...additionalClaims } = params.claims;
   const aud = tokenTypes.user.audClaim;
-  const iat = Math.floor(Date.now() / MS_IN_S);
-  const exp = iat + keyDurationSeconds;
-
   try {
     // The subject must be a valid entity ref
     parseEntityRef(sub);
@@ -66,6 +67,34 @@ export async function issueUserToken({
 
   logger.info(`Issuing token for ${sub}, with entities ${ent}`);
 
+  const providedClaims: Record<string, JsonValue> = {};
+  const providerResults = await Promise.all(
+    claimsProviders.map(provider =>
+      provider.getAdditionalClaims({
+        identity: {
+          type: 'user',
+          userEntityRef: sub,
+          ownershipEntityRefs: ent,
+        },
+      }),
+    ),
+  );
+  for (const result of providerResults) {
+    for (const [claim, value] of Object.entries(result?.claims ?? {})) {
+      if (claim in providedClaims) {
+        throw new Error(
+          `Failed to issue user token, the '${claim}' claim was provided by multiple user token claims providers`,
+        );
+      }
+      providedClaims[claim] = value;
+    }
+  }
+
+  // Computed after the claims providers have run, so that the time they take
+  // doesn't shorten the lifetime of the token
+  const iat = Math.floor(Date.now() / MS_IN_S);
+  const exp = iat + keyDurationSeconds;
+
   const signingKey = await importJWK(key);
 
   const { uip, uipc } = await createUserIdentityClaim({
@@ -75,13 +104,12 @@ export async function issueUserToken({
       kid: key.kid,
     },
     payload: includeIssuerInProof
-      ? { sub, iat, exp, iss: issuer }
-      : { sub, iat, exp },
+      ? { sub, iat, exp, iss: issuer, ...providedClaims }
+      : { sub, iat, exp, ...providedClaims },
     key: signingKey,
   });
 
-  const claims: BackstageTokenPayload = {
-    ...additionalClaims,
+  const standardClaims = {
     iss: issuer,
     sub,
     ent,
@@ -90,6 +118,18 @@ export async function issueUserToken({
     exp,
     uip,
     uipc,
+  };
+  for (const claim of Object.keys(providedClaims)) {
+    if (claim in standardClaims || claim in additionalClaims) {
+      throw new Error(
+        `Failed to issue user token, the '${claim}' claim can't be overridden`,
+      );
+    }
+  }
+  const claims: BackstageTokenPayload = {
+    ...additionalClaims,
+    ...providedClaims,
+    ...standardClaims,
   };
 
   const tokenClaims = omitClaimsFromToken
@@ -146,6 +186,11 @@ interface BackstageUserIdentityProofPayload {
    * The issuer of the token, only included if enabled through `auth.experimentalUserIdentityProofIssuer`
    */
   iss?: string;
+
+  /**
+   * Additional claims from the user token claims providers
+   */
+  [claim: string]: JsonValue | undefined;
 }
 
 /**
@@ -181,6 +226,7 @@ async function createUserIdentityClaim(options: {
     iat: options.payload.iat,
     exp: options.payload.exp,
     ...(options.payload.iss ? { iss: options.payload.iss } : {}),
+    ...omit(options.payload, ['sub', 'iat', 'exp', 'iss']),
   };
 
   const jws = await new GeneralSign(

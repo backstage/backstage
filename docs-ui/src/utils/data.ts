@@ -1,6 +1,7 @@
 interface Page {
   title: string;
   slug: string;
+  packageName?: '@backstage/ui' | '@backstage/ui-devx';
   status?: 'alpha' | 'beta' | 'stable' | 'deprecated' | 'inProgress' | 'new';
 }
 
@@ -71,6 +72,12 @@ export const components: Page[] = [
     slug: 'dialog',
   },
   {
+    title: 'EmptyState',
+    slug: 'empty-state',
+    packageName: '@backstage/ui-devx',
+    status: 'new',
+  },
+  {
     title: 'Flex',
     slug: 'flex',
   },
@@ -127,12 +134,23 @@ export const components: Page[] = [
     slug: 'select',
   },
   {
+    title: 'Separator',
+    slug: 'separator',
+    status: 'new',
+  },
+  {
     title: 'Skeleton',
     slug: 'skeleton',
   },
   {
     title: 'Slider',
     slug: 'slider',
+  },
+  {
+    title: 'Status',
+    slug: 'status',
+    packageName: '@backstage/ui-devx',
+    status: 'new',
   },
   {
     title: 'Switch',

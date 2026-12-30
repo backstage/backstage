@@ -52,20 +52,16 @@ describe('buildEntitySearch', () => {
     });
 
     it('handles large arrays without quadratic performance degradation', () => {
-      // Generate an array with 500 unique string items to verify that the
-      // Set-based dedup scales linearly rather than quadratically.
-      // With the previous Array.some() approach this would cause ~125,000
-      // comparisons; with Set.has() it's ~500 lookups.
-      const items = Array.from({ length: 500 }, (_, i) => `tag-${i}`);
-      const input = { tags: items };
+      // Large enough that a linear scan for duplicates per item takes far longer
+      // than the limit, while Set lookups stay far below it on a slow machine.
+      const items = Array.from({ length: 50_000 }, (_, i) => `tag-${i}`);
 
       const start = performance.now();
-      const output = traverse(input);
+      const output = traverse({ tags: items });
       const elapsed = performance.now() - start;
 
-      expect(output).toHaveLength(1000);
-      // Should complete well under 100ms with O(n); O(n²) would be noticeably slower
-      expect(elapsed).toBeLessThan(100);
+      expect(output).toHaveLength(100_000);
+      expect(elapsed).toBeLessThan(5_000);
     });
 
     it('skips over special keys', () => {

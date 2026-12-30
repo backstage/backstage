@@ -5,8 +5,23 @@ This package defined basic types for event-based interactions inside of Backstag
 Additionally, it provides the core event service `eventsServiceRef` of type `EventsService`
 with its default implementation that uses the `DefaultEventsService` implementation.
 
-`DefaultEventsService` is a simple in-memory implementation
-that requires the co-deployment of producers and consumers of events.
+The default service delivers events locally. To deliver events across backend
+instances, install and enable the [events backend](../events-backend).
+
+## Subscribing across instances
+
+By default, instances of the same plugin share events for a given subscriber ID.
+If each instance needs to act on every event, for example to notify its own
+WebSocket clients, use the same ID on each instance and request fan-out.
+
+```ts
+await events.subscribe({
+  id: 'connections',
+  instances: 'all',
+  topics: ['signals'],
+  onEvent: notifyLocalClients,
+});
+```
 
 ## Installation
 

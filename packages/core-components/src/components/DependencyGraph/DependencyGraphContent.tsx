@@ -29,6 +29,7 @@ import * as d3Zoom from 'd3-zoom';
 import * as d3Selection from 'd3-selection';
 import useTheme from '@material-ui/core/styles/useTheme';
 import dagre from '@dagrejs/dagre';
+import type { Edge as DagreEdge, Graph, GraphLabel } from '@dagrejs/dagre';
 import debounce from 'lodash/debounce';
 import { DependencyGraphTypes as Types } from './types';
 import { Node } from './Node';
@@ -269,9 +270,7 @@ export function DependencyGraph<NodeData, EdgeData>(
   const styles = useStyles();
   const { t } = useTranslationRef(coreComponentsTranslationRef);
 
-  const graph = useRef<dagre.graphlib.Graph<Types.DependencyNode<NodeData>>>(
-    new dagre.graphlib.Graph(),
-  );
+  const graph = useRef<Graph<GraphLabel>>(new dagre.graphlib.Graph());
   const [graphWidth, setGraphWidth] = useState<number>(
     graph.current.graph()?.width || 0,
   );
@@ -279,7 +278,7 @@ export function DependencyGraph<NodeData, EdgeData>(
     graph.current.graph()?.height || 0,
   );
   const [graphNodes, setGraphNodes] = useState<string[]>([]);
-  const [graphEdges, setGraphEdges] = useState<dagre.Edge[]>([]);
+  const [graphEdges, setGraphEdges] = useState<DagreEdge[]>([]);
   const [settled, setSettled] = useState(false);
   const [transitionsReady, setTransitionsReady] = useState(false);
   const settledRef = useRef(false);
@@ -537,7 +536,7 @@ export function DependencyGraph<NodeData, EdgeData>(
   );
 
   const setEdge = useCallback(
-    (id: dagre.Edge, edge: Types.DependencyEdge<EdgeData>) => {
+    (id: DagreEdge, edge: Types.DependencyEdge<EdgeData>) => {
       graph.current.setEdge(id, edge);
       updateGraph();
       return graph.current;

@@ -1,6 +1,6 @@
 ---
 id: leadership-buy-in
-sidebar_label: 004 - Secure leadership investment
+sidebar_label: Secure leadership investment
 title: Secure leadership investment
 description: Use PoC evidence to request sponsorship and continued investment in Backstage
 ---

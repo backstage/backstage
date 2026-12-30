@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { waitFor } from './helpers';
+import {
+  findExitingChildren,
+  isIncompleteRelease,
+  isRunning,
+  waitFor,
+} from './helpers';
 
 describe('waitFor', () => {
   it('should wait for true', async () => {
@@ -23,11 +28,61 @@ describe('waitFor', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  it('should time out', async () => {
+  it('should time out and stop checking', async () => {
+    const clearInterval = jest.spyOn(global, 'clearInterval');
     const fn = jest.fn().mockReturnValue(false);
     await expect(waitFor(fn, 1)).rejects.toThrow(
       'Timed out while waiting for condition',
     );
     expect(fn).toHaveBeenCalled();
+    expect(clearInterval).toHaveBeenCalledTimes(1);
+    clearInterval.mockRestore();
+  });
+});
+
+describe('findExitingChildren', () => {
+  it('returns the children that taskkill was denied access to', () => {
+    const exited =
+      'ERROR: The process with PID 1124 (child process of PID 5764) could not be terminated.\r\n' +
+      'Reason: There is no running instance of the task.\r\n';
+    const denied = exited
+      .replace('1124', '3024')
+      .replace(
+        'There is no running instance of the task.',
+        'Access is denied.',
+      );
+    expect(findExitingChildren(exited + exited)).toEqual([]);
+    expect(findExitingChildren(exited + denied + exited)).toEqual([3024]);
+    expect(findExitingChildren(`${exited}Unexpected diagnostic`)).toBe(
+      undefined,
+    );
+    expect(findExitingChildren('')).toBe(undefined);
+  });
+});
+
+describe('isRunning', () => {
+  it('checks whether a process exists', () => {
+    expect(isRunning(process.pid)).toBe(true);
+    expect(isRunning(2 ** 30)).toBe(false);
+  });
+});
+
+describe('isIncompleteRelease', () => {
+  it('recognizes versions that are missing from the registry', () => {
+    const notFound =
+      '\x1B[91m➤\x1B[39m YN0035: │ foo@npm:1.0.0: The remote server failed to provide the requested resource\n' +
+      '\x1B[91m➤\x1B[39m YN0035:   \x1B[38;5;111mResponse Code\x1B[39m: \x1B[38;5;220m404\x1B[39m (Not Found)\n' +
+      '\x1B[91m➤\x1B[39m YN0035:   \x1B[38;5;111mRequest URL\x1B[39m: \x1B[38;5;170mhttps://registry.yarnpkg.com/foo/-/foo-1.0.0.tgz\x1B[39m\n';
+    expect(isIncompleteRelease(notFound)).toBe(true);
+    expect(isIncompleteRelease(notFound.replace('404', '401'))).toBe(false);
+    expect(isIncompleteRelease(notFound.replace('/-/foo-1.0.0.tgz', ''))).toBe(
+      false,
+    );
+    expect(
+      isIncompleteRelease(
+        '\x1B[91m➤\x1B[39m YN0082: │ foo@npm:^1.0.0: No candidates found\n',
+      ),
+    ).toBe(true);
+    expect(isIncompleteRelease('➤ YN0000: · Failed with errors')).toBe(false);
   });
 });

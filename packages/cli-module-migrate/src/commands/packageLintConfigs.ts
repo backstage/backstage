@@ -18,10 +18,27 @@ import { cli } from 'cleye';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
 import { PackageGraph } from '@backstage/cli-node';
-import { runOutput } from '@backstage/cli-common';
+import { runOutput, targetPaths } from '@backstage/cli-common';
 import type { CliCommandContext } from '@backstage/cli-node';
 
-const PREFIX = `module.exports = require('@backstage/cli/config/eslint-factory')`;
+// The command isn't necessarily in the PATH, e.g. in a package directory
+function findPrettier() {
+  try {
+    const packageJsonPath = require.resolve('prettier/package.json', {
+      paths: [targetPaths.installationRootDir],
+    });
+    const { bin } = fs.readJsonSync(packageJsonPath);
+    return resolvePath(
+      packageJsonPath,
+      '..',
+      typeof bin === 'string' ? bin : bin.prettier,
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+const PREFIX = `module.exports = require('@backstage/cli-module-eslint/config/factory')`;
 
 const LEGACY_CONFIGS = [
   '@backstage/cli/config/eslint.js',
@@ -91,16 +108,21 @@ export default async ({ args, info }: CliCommandContext) => {
     }),
   );
 
-  // If prettier is present, then we run that too
-  let hasPrettier = false;
-  try {
-    require.resolve('prettier');
-    hasPrettier = true;
-  } catch {
-    /* ignore */
+  // If prettier is present in the project, then we run that too
+  const prettierPath = configPaths.length > 0 && findPrettier();
+  if (prettierPath) {
+    await runOutput([
+      process.execPath,
+      prettierPath,
+      '--write',
+      ...configPaths,
+    ]);
   }
 
-  if (hasPrettier) {
-    await runOutput(['prettier', '--write', ...configPaths]);
+  if (configPaths.length > 0) {
+    console.log(`Updated ${configPaths.length} package lint config(s)`);
+    console.log(
+      `The lint config factory is provided by @backstage/cli-module-eslint, which is part of @backstage/cli-defaults`,
+    );
   }
 };

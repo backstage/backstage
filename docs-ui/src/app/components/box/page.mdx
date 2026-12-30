@@ -38,6 +38,8 @@ Use surface levels to create visual hierarchy.
 
 <Snippet preview={<Surface />} code={boxSurfaceSnippet} layout="side-by-side" />
 
+React portals inherit the background of their parent in the React tree. If you build a custom overlay with its own surface, wrap it in `BgReset` from `@backstage/ui` so its first `<Box bg="neutral">` starts at `neutral-1`. Backstage UI overlays already do this.
+
 ### Responsive props
 
 Props can accept breakpoint objects for responsive behavior.

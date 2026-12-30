@@ -46,6 +46,7 @@ export class LdapClient {
     target: string,
     bind?: BindConfig,
     tls?: TLSConfig,
+    options?: { signal?: AbortSignal },
   ): Promise<LdapClient> {
     let secureContext;
     if (tls && tls.certs && tls.keys) {
@@ -67,11 +68,11 @@ export class LdapClient {
         : undefined),
     });
 
-    const ldapClient = new LdapClient(client, logger);
+    const ldapClient = new LdapClient(client, logger, options);
 
     if (bind) {
       try {
-        await client.bind(bind.dn, bind.secret);
+        await ldapClient.closeOnAbort(() => client.bind(bind.dn, bind.secret));
       } catch (error) {
         await client.unbind();
         throw new ForwardedError(
@@ -85,10 +86,16 @@ export class LdapClient {
 
   private readonly client: Client;
   private readonly logger: LoggerService;
+  private readonly signal?: AbortSignal;
 
-  constructor(client: Client, logger: LoggerService) {
+  constructor(
+    client: Client,
+    logger: LoggerService,
+    options?: { signal?: AbortSignal },
+  ) {
     this.client = client;
     this.logger = logger;
+    this.signal = options?.signal;
   }
 
   /**
@@ -110,7 +117,9 @@ export class LdapClient {
         paged: options.paged,
       };
 
-      const result = await this.client.search(dn, ldaptsOptions);
+      const result = await this.closeOnAbort(() =>
+        this.client.search(dn, ldaptsOptions),
+      );
 
       return result;
     } catch (e) {
@@ -212,10 +221,12 @@ export class LdapClient {
    * @see https://ldapwiki.com/wiki/RootDSE
    */
   async getRootDSE(): Promise<Entry | undefined> {
-    const result = await this.client.search('', {
-      scope: 'base',
-      filter: '(objectclass=*)',
-    } as SearchOptions);
+    const result = await this.closeOnAbort(() =>
+      this.client.search('', {
+        scope: 'base',
+        filter: '(objectclass=*)',
+      } as SearchOptions),
+    );
     if (result && result.searchEntries.length === 1) {
       return result.searchEntries[0];
     }
@@ -227,5 +238,27 @@ export class LdapClient {
    */
   async unbind(): Promise<void> {
     await this.client.unbind();
+  }
+
+  private async closeOnAbort<T>(request: () => Promise<T>): Promise<T> {
+    const signal = this.signal;
+    if (!signal) {
+      return request();
+    }
+
+    // ldapts reconnects on demand, so a request must not start after an abort.
+    signal.throwIfAborted();
+
+    return new Promise<T>((resolve, reject) => {
+      const onAbort = () => {
+        this.client.unbind().catch(() => {});
+        // Closing the socket does not settle a request that is still connecting.
+        reject(signal.reason);
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      request()
+        .then(resolve, reject)
+        .finally(() => signal.removeEventListener('abort', onAbort));
+    });
   }
 }

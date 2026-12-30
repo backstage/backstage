@@ -16,3 +16,4 @@
 
 export { isPromise, unwrapFeature } from './wiring';
 export { OpaqueExtensionPointFactoryMiddleware } from './wiring';
+export { prepareAction, getActionJsonSchema, invokeAction } from './actions';

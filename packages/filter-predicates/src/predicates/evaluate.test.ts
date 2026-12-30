@@ -288,4 +288,63 @@ describe('evaluate', () => {
     expect(filterPredicateToFilterFunction(operator)(entities[0])).toBe(false);
     expect(filterPredicateToFilterFunction(value)(entities[0])).toBe(false);
   });
+
+  it('supports strict case and type comparisons', () => {
+    const value = {
+      sub: 'service-A',
+      name: 'admın',
+      ver: 2,
+      roles: ['Admin', 'viewer'],
+      nested: { tags: [{ id: 'X1' }] },
+    };
+    const strict = { case: 'strict', coercion: 'strict' } as const;
+
+    const caseSensitive: FilterPredicate[] = [
+      { sub: 'service-a' },
+      { sub: { $in: ['service-a', 'other'] } },
+      { sub: { $hasPrefix: 'SERVICE' } },
+      { roles: { $contains: 'admin' } },
+      { 'nested.tags': { $contains: { id: 'x1' } } },
+      { $not: { sub: 'service-a' } },
+      { $all: [{ sub: 'service-A' }, { roles: { $contains: 'admin' } }] },
+      { $any: [{ sub: 'service-a' }, { name: 'admin' }] },
+    ];
+    for (const predicate of caseSensitive) {
+      const matches = !('$not' in predicate);
+      expect(evaluateFilterPredicate(predicate, value)).toBe(matches);
+      expect(evaluateFilterPredicate(predicate, value, strict)).toBe(!matches);
+      expect(filterPredicateToFilterFunction(predicate, strict)(value)).toBe(
+        !matches,
+      );
+    }
+
+    // The default ignores letter case, which also matches different strings
+    // that are equal once upper cased
+    expect(evaluateFilterPredicate({ name: 'admin' }, value)).toBe(true);
+
+    // Exact matches still pass in strict mode
+    expect(
+      evaluateFilterPredicate(
+        {
+          sub: 'service-A',
+          name: { $in: ['admın'] },
+          roles: { $contains: 'Admin' },
+          ver: 2,
+        },
+        value,
+        strict,
+      ),
+    ).toBe(true);
+
+    // Numbers only match numbers with strict coercion
+    expect(evaluateFilterPredicate({ ver: '2' }, value)).toBe(true);
+    expect(evaluateFilterPredicate({ ver: { $in: ['2'] } }, value)).toBe(true);
+    expect(evaluateFilterPredicate({ ver: '2' }, value, strict)).toBe(false);
+    expect(
+      evaluateFilterPredicate({ ver: { $in: ['2'] } }, value, strict),
+    ).toBe(false);
+    expect(
+      evaluateFilterPredicate({ ver: '2' }, value, { case: 'strict' }),
+    ).toBe(true);
+  });
 });

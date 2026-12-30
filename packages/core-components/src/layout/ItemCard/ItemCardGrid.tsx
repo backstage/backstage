@@ -69,7 +69,7 @@ export type ItemCardGridProps = Partial<WithStyles<typeof styles>> & {
  * minimum size of the cells to fit the content better.
  *
  * @public
- * @deprecated Use `Grid.Root` from `@backstage/ui` or CSS grid instead. Configure
+ * @deprecated Use `Grid` from `@backstage/ui` or CSS grid instead. Configure
  * responsive columns, gaps, and equal row heights to suit your cards.
  */
 export function ItemCardGrid(props: ItemCardGridProps) {

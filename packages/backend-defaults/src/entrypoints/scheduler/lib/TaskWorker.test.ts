@@ -320,7 +320,8 @@ describe.each(databases.eachSupportedId())('TaskWorker, %s', databaseId => {
         knex,
         logger,
         poller,
-        Duration.fromMillis(500),
+        // Much longer than the test, so that a slow machine doesn't reach it
+        Duration.fromObject({ minutes: 1 }),
       );
 
       try {

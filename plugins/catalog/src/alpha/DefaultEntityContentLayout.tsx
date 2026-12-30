@@ -30,15 +30,8 @@ import {
   EntityProcessingErrorsPanel,
   hasCatalogProcessingErrors,
 } from '../components/EntityProcessingErrorsPanel';
-import { HorizontalScrollGrid } from '@backstage/core-components';
 
-// Module-level flag to ensure deprecation warning is only logged once
-let hasLoggedSummaryWarning = false;
-
-const useStyles = makeStyles<
-  Theme,
-  { infoCards: boolean; summaryCards: boolean; contentCards: boolean }
->(theme => ({
+const useStyles = makeStyles<Theme, { infoCards: boolean }>(theme => ({
   root: {
     display: 'flex',
     flexFlow: 'column nowrap',
@@ -54,13 +47,6 @@ const useStyles = makeStyles<
       display: 'none',
     },
   },
-  mainContent: {
-    display: 'flex',
-    flexFlow: 'column',
-    gap: theme.spacing(3),
-    alignItems: 'stretch',
-    minWidth: 0,
-  },
   infoArea: {
     display: 'flex',
     flexFlow: 'column nowrap',
@@ -70,17 +56,6 @@ const useStyles = makeStyles<
     '& > *': {
       flexShrink: 0,
       flexGrow: 0,
-    },
-  },
-  summaryArea: {
-    minWidth: 0,
-    margin: theme.spacing(1), // To counteract MUI negative grid margin
-  },
-  summaryCard: {
-    flex: '0 0 auto',
-    width: '100%',
-    '& + &': {
-      marginLeft: theme.spacing(3),
     },
   },
   contentArea: {
@@ -94,22 +69,13 @@ const useStyles = makeStyles<
     root: {
       display: 'grid',
       gap: theme.spacing(3),
-      gridTemplateAreas: ({ summaryCards }) => `
-        "${summaryCards ? 'summary' : 'content'} info"
-        "content info"
-      `,
+      gridTemplateAreas: ({ infoCards }) =>
+        infoCards ? '"content info"' : '"content"',
       gridTemplateColumns: ({ infoCards }) => (infoCards ? '2fr 1fr' : '1fr'),
       alignItems: 'start',
     },
-    mainContent: {
-      display: 'contents',
-    },
     contentArea: {
       gridArea: 'content',
-    },
-    summaryArea: {
-      gridArea: 'summary',
-      margin: theme.spacing(1), // To counteract MUI negative grid margin
     },
     infoArea: {
       gridArea: 'info',
@@ -130,9 +96,6 @@ const useStyles = makeStyles<
         display: 'none',
       },
     },
-    summaryCard: {
-      width: 'auto',
-    },
   },
 }));
 
@@ -140,26 +103,8 @@ export function DefaultEntityContentLayout(props: EntityContentLayoutProps) {
   const { cards } = props;
 
   const infoCards = cards.filter(card => card.type === 'info');
-  // Keep support for 'summary' type at runtime for backward compatibility
-  // even though it's been removed from the type system
-  const summaryCards = cards.filter(card => card.type === ('summary' as any));
-  const contentCards = cards.filter(
-    card => !card.type || card.type === 'content',
-  );
-
-  if (summaryCards.length > 0 && !hasLoggedSummaryWarning) {
-    hasLoggedSummaryWarning = true;
-    // eslint-disable-next-line no-console
-    console.warn(
-      "The 'summary' entity card type has been removed. Please update your cards to use 'content' or 'info' types instead.",
-    );
-  }
-
-  const classes = useStyles({
-    infoCards: !!infoCards.length,
-    summaryCards: !!summaryCards.length,
-    contentCards: !!contentCards.length,
-  });
+  const contentCards = cards.filter(card => card.type !== 'info');
+  const classes = useStyles({ infoCards: !!infoCards.length });
 
   return (
     <>
@@ -192,31 +137,15 @@ export function DefaultEntityContentLayout(props: EntityContentLayoutProps) {
             ))}
           </div>
         ) : null}
-        <div className={classes.mainContent}>
-          {summaryCards.length > 0 ? (
-            <div className={classes.summaryArea}>
-              <HorizontalScrollGrid scrollStep={400} scrollSpeed={100}>
-                {summaryCards.map((card, index) => (
-                  <div
-                    key={card.element.key ?? index}
-                    className={classes.summaryCard}
-                  >
-                    {card.element}
-                  </div>
-                ))}
-              </HorizontalScrollGrid>
-            </div>
-          ) : null}
-          {contentCards.length > 0 ? (
-            <div className={classes.contentArea}>
-              {contentCards.map((card, index) => (
-                <Fragment key={card.element.key ?? index}>
-                  {card.element}
-                </Fragment>
-              ))}
-            </div>
-          ) : null}
-        </div>
+        {contentCards.length > 0 ? (
+          <div className={classes.contentArea}>
+            {contentCards.map((card, index) => (
+              <Fragment key={card.element.key ?? index}>
+                {card.element}
+              </Fragment>
+            ))}
+          </div>
+        ) : null}
       </div>
     </>
   );

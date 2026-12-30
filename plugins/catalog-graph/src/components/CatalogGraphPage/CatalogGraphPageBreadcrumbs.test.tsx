@@ -190,7 +190,7 @@ describe('catalog graph page breadcrumbs', () => {
 
     expect(
       await screen.findByText(
-        'No entity was found for component:default/missing.',
+        "component:default/missing can't be found in the catalog or you don't have access to it.",
       ),
     ).toBeInTheDocument();
 

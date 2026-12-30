@@ -15,7 +15,6 @@
  */
 
 import lunr from 'lunr';
-import { range } from 'lodash';
 import { TestPipeline } from '../test-utils';
 import { LunrSearchEngineIndexer } from './LunrSearchEngineIndexer';
 
@@ -64,7 +63,7 @@ describe('LunrSearchEngineIndexer', () => {
   });
 
   it('should index documents in bulk', async () => {
-    const documents = range(350).map(i => ({
+    const documents = Array.from({ length: 350 }, (_, i) => ({
       title: `Hello World ${i}`,
       text: 'Lorem Ipsum',
       location: `location-${i}`,

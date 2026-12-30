@@ -140,6 +140,36 @@ describe('InMemoryCatalogClient', () => {
       ).resolves.toEqual({ items: [entity2, entity4] });
     });
 
+    it('applies every key of a filter that has array values', async () => {
+      const client = new InMemoryCatalogClient({ entities });
+
+      // e3 is in another namespace, e4 has a different type
+      await expect(
+        client.getEntities({
+          filter: {
+            kind: ['CustomKind', 'SecondCustomKind'],
+            'metadata.namespace': ['default', 'nowhere'],
+            'spec.type': ['service', 'library'],
+          },
+        }),
+      ).resolves.toEqual({ items: [entity1, entity2] });
+
+      await expect(
+        client.getEntities({
+          filter: { kind: ['CustomKind'], 'metadata.name': ['e2', 'e4'] },
+        }),
+      ).resolves.toEqual({ items: [] });
+
+      await expect(
+        client.getEntities({
+          filter: {
+            kind: ['CustomKind', 'SecondCustomKind'],
+            'metadata.annotations.backstage.io/orphan': CATALOG_FILTER_EXISTS,
+          },
+        }),
+      ).resolves.toEqual({ items: [entity1] });
+    });
+
     it('supports multiple filter sets as OR', async () => {
       const client = new InMemoryCatalogClient({ entities });
 
@@ -372,6 +402,23 @@ describe('InMemoryCatalogClient', () => {
       ]);
     });
 
+    it('applies every key of a filter that has array values', async () => {
+      const client = new InMemoryCatalogClient({ entities });
+      await expect(
+        client.getEntitiesByRefs({
+          entityRefs: [
+            'customkind:default/e1',
+            'customkind:other/e3',
+            'secondcustomkind:default/e2',
+          ],
+          filter: {
+            kind: ['CustomKind', 'SecondCustomKind'],
+            'metadata.namespace': ['default'],
+          },
+        }),
+      ).resolves.toEqual({ items: [entity1, undefined, entity2] });
+    });
+
     it('supports query predicate filter', async () => {
       const client = new InMemoryCatalogClient({ entities });
       const result = await client.getEntitiesByRefs({
@@ -400,6 +447,30 @@ describe('InMemoryCatalogClient', () => {
         totalItems: 4,
         pageInfo: {},
       });
+    });
+
+    it('applies every key of a filter that has array values, across cursor pages', async () => {
+      const client = new InMemoryCatalogClient({ entities });
+      const filter = {
+        kind: ['CustomKind', 'SecondCustomKind'],
+        'metadata.namespace': ['default', 'nowhere'],
+        'spec.type': ['service', 'library'],
+      };
+
+      const first = await client.queryEntities({
+        filter,
+        orderFields: { field: 'metadata.name', order: 'asc' },
+        limit: 1,
+      });
+      expect(first.items).toEqual([entity1]);
+      expect(first.totalItems).toBe(2);
+
+      const second = await client.queryEntities({
+        cursor: first.pageInfo.nextCursor!,
+        limit: 1,
+      });
+      expect(second.items).toEqual([entity2]);
+      expect(second.pageInfo.nextCursor).toBeUndefined();
     });
 
     it('filters by entity filter', async () => {
@@ -985,6 +1056,25 @@ describe('InMemoryCatalogClient', () => {
       );
       // Should count as 1 per entity, not 2 for duplicate values
       expect(javaFacet?.count).toBe(1);
+    });
+
+    it('applies every key of a filter that has array values', async () => {
+      const client = new InMemoryCatalogClient({ entities });
+      const result = await client.getEntityFacets({
+        facets: ['spec.type'],
+        filter: {
+          kind: ['CustomKind', 'SecondCustomKind'],
+          'metadata.namespace': ['default'],
+        },
+      });
+      expect(result.facets['spec.type']).toEqual(
+        expect.arrayContaining([
+          { value: 'service', count: 1 },
+          { value: 'library', count: 1 },
+          { value: 'website', count: 1 },
+        ]),
+      );
+      expect(result.facets['spec.type']).toHaveLength(3);
     });
 
     it('returns multiple facets at once', async () => {

@@ -1,6 +1,6 @@
 ---
 id: define-the-problem
-sidebar_label: 001 - Define the problem
+sidebar_label: Define the problem
 title: Define the problem
 description: Identify an organizational problem and decide whether it is worth exploring with Backstage
 ---

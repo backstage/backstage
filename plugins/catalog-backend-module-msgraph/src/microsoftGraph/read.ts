@@ -240,9 +240,12 @@ export async function readMicrosoftGraphGroups(
   groupMember: Map<string, Set<string>>;
   groupMemberOf: Map<string, Set<string>>;
 }> {
-  const groups: GroupEntity[] = [];
+  const groupsById = new Map<string, GroupEntity>();
+  const queriedGroups = new Map<string, MicrosoftGraph.Group>();
+  const includedSubGroups = new Set<string>();
   const groupMember: Map<string, Set<string>> = new Map();
   const groupMemberOf: Map<string, Set<string>> = new Map();
+  const membershipReads = new Map<string, Promise<MicrosoftGraph.Group[]>>();
   const limiter = limiterFactory(10);
 
   const { rootGroup } = await readMicrosoftGraphOrganization(client, tenantId, {
@@ -251,13 +254,47 @@ export async function readMicrosoftGraphGroups(
   });
   if (rootGroup) {
     groupMember.set(rootGroup.metadata.name, new Set<string>());
-    groups.push(rootGroup);
   }
 
   const transformer = options?.groupTransformer ?? defaultGroupTransformer;
   const promises: Promise<void>[] = [];
 
-  for await (const group of client.getGroups(
+  function readMemberships(groupId: string): Promise<MicrosoftGraph.Group[]> {
+    let pending = membershipReads.get(groupId);
+    if (!pending) {
+      pending = (async () => {
+        const childGroups: MicrosoftGraph.Group[] = [];
+        for await (const member of client.getGroupMembers(
+          groupId,
+          { top: PAGE_SIZE },
+          undefined,
+          options?.signal,
+        )) {
+          if (!member.id) {
+            continue;
+          }
+          if (member['@odata.type'] === '#microsoft.graph.user') {
+            ensureItem(groupMemberOf, member.id, groupId);
+          }
+          if (member['@odata.type'] === '#microsoft.graph.group') {
+            ensureItem(groupMember, groupId, member.id);
+            if (options?.groupIncludeSubGroups) {
+              childGroups.push(member);
+            }
+          }
+        }
+        return childGroups;
+      })();
+      // Share in-flight reads too, since several parents may discover a group
+      // while its memberships are still being fetched.
+      membershipReads.set(groupId, pending);
+    }
+    return pending;
+  }
+
+  let groupsToRead:
+    | Iterable<MicrosoftGraph.Group>
+    | AsyncIterable<MicrosoftGraph.Group> = client.getGroups(
     {
       expand: options?.groupExpand,
       filter: options?.groupFilter,
@@ -268,83 +305,57 @@ export async function readMicrosoftGraphGroups(
     options?.queryMode,
     options?.groupPath,
     options?.signal,
-  )) {
+  );
+
+  if (options?.groupIncludeSubGroups) {
+    // Read every query page first so that a partial membership result cannot
+    // override a queried group's identity or a transformer's decision to omit it.
+    for await (const group of groupsToRead) {
+      queriedGroups.set(group.id!, group);
+    }
+    groupsToRead = queriedGroups.values();
+  }
+
+  for await (const group of groupsToRead) {
     // Process all groups in parallel, otherwise it can take quite some time
     promises.push(
       limiter(async () => {
-        // TODO: Loading groups photos doesn't work right now as Microsoft Graph
-        // doesn't allows this yet: https://microsoftgraph.uservoice.com/forums/920506-microsoft-graph-feature-requests/suggestions/37884922-allow-application-to-set-or-update-a-group-s-photo
-        /* const groupPhoto = await client.getGroupPhotoWithSizeLimit(
-          group.id!,
-          // We are limiting the photo size, as groups with full resolution photos
-          // can make the Backstage API slow
-          120,
-        );*/
-
-        const entity = await transformer(group /* , groupPhoto*/);
-
+        const entity = await transformer(group);
         if (!entity) {
           return;
         }
 
-        for await (const member of client.getGroupMembers(
-          group.id!,
-          {
-            top: PAGE_SIZE,
-          },
-          undefined,
-          options?.signal,
-        )) {
-          if (!member.id) {
-            continue;
-          }
-
-          if (member['@odata.type'] === '#microsoft.graph.user') {
-            ensureItem(groupMemberOf, member.id, group.id!);
-          }
-
-          if (member['@odata.type'] === '#microsoft.graph.group') {
-            ensureItem(groupMember, group.id!, member.id);
-
-            if (options?.groupIncludeSubGroups) {
-              const groupMemberEntity = await transformer(member);
-
-              if (groupMemberEntity) {
-                groups.push(groupMemberEntity);
-
-                for await (const subMember of client.getGroupMembers(
-                  member.id!,
-                  { top: PAGE_SIZE },
-                  undefined,
-                  options?.signal,
-                )) {
-                  if (!subMember.id) {
-                    continue;
-                  }
-
-                  if (subMember['@odata.type'] === '#microsoft.graph.user') {
-                    ensureItem(groupMemberOf, subMember.id, member.id!);
-                  }
-
-                  if (subMember['@odata.type'] === '#microsoft.graph.group') {
-                    ensureItem(groupMember, member.id!, subMember.id);
-                  }
-                }
-              }
+        const childGroups = await readMemberships(group.id!);
+        if (options?.groupIncludeSubGroups) {
+          for (const member of childGroups) {
+            if (
+              queriedGroups.has(member.id!) ||
+              includedSubGroups.has(member.id!)
+            ) {
+              continue;
             }
+            // Claim the Graph ID before awaiting the transformer, since several
+            // parents may discover the same subgroup concurrently.
+            includedSubGroups.add(member.id!);
+            const memberEntity = await transformer(member);
+            if (!memberEntity) {
+              continue;
+            }
+
+            groupsById.set(member.id!, memberEntity);
+            await readMemberships(member.id!);
           }
         }
 
-        groups.push(entity);
+        groupsById.set(group.id!, entity);
       }),
     );
   }
 
-  // Wait for all group members and photos to be loaded
   await Promise.all(promises);
 
   return {
-    groups,
+    groups: [...(rootGroup ? [rootGroup] : []), ...groupsById.values()],
     rootGroup,
     groupMember,
     groupMemberOf,

@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 import { ApiResources } from '../ApiResources/ApiResources';
-import Grid from '@material-ui/core/Grid';
-import Typography from '@material-ui/core/Typography';
+import { Grid, GridItem, Text } from '@backstage/ui';
 import { Nodes } from '../Nodes/Nodes';
 import { ClusterOverview } from '../ClusterOverview';
 import {
@@ -32,33 +31,30 @@ const ContentGrid = () => {
   const { error } = useKubernetesClusterError();
   return (
     <>
-      <Grid container>
+      <Grid columns="12" gap="4">
         {error && (
-          <Grid item xs={12}>
+          <GridItem colSpan="12">
             <WarningPanel title="Error loading Kubernetes Cluster Plugin">
-              <Typography>{error}</Typography>
+              <Text as="p" variant="body-large">
+                {error}
+              </Text>
             </WarningPanel>
-          </Grid>
+          </GridItem>
         )}
-        <Grid item xs={6}>
+        <GridItem colSpan="6">
           <ClusterOverview />
-        </Grid>
-        <Grid item xs={6}>
+        </GridItem>
+        <GridItem colSpan="6">
           <ApiResources />
-        </Grid>
-        <Grid item xs={12}>
+        </GridItem>
+        <GridItem colSpan="12">
           <Nodes />
-        </Grid>
+        </GridItem>
       </Grid>
     </>
   );
 };
 
-/**
- *
- *
- * @public
- */
 export const KubernetesClusterContent = () => {
   const { t } = useTranslationRef(kubernetesClusterTranslationRef);
 

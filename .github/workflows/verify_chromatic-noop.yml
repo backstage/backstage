@@ -5,9 +5,12 @@ name: Chromatic Void
 on:
   pull_request:
     paths-ignore:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_chromatic.yml'
       - '.storybook/**'
       - 'packages/ui/src/**'
+      - 'packages/ui-devx/src/**'
       - 'plugins/app/src/**'
       - '**/*.stories.tsx'
 

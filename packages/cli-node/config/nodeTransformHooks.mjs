@@ -107,8 +107,8 @@ function resolveSync(specifier, context, nextResolve) {
  * @returns {import('module').ResolveFnOutput}
  */
 function withDetectedModuleType(resolved) {
-  // Already has an explicit format
-  if (resolved.format) {
+  // Already has an explicit format, or isn't a file, e.g. a data: URL
+  if (resolved.format || !resolved.url.startsWith('file://')) {
     return resolved;
   }
 

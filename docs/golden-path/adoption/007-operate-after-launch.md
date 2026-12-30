@@ -1,6 +1,6 @@
 ---
 id: operate-after-launch
-sidebar_label: 007 - Operate after launch
+sidebar_label: Operate after launch
 title: Operate after launch
 description: Establish a product rhythm for feedback, measurement, prioritization, and stakeholder communication
 ---

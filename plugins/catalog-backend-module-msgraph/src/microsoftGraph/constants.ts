@@ -43,3 +43,19 @@ export const MICROSOFT_GRAPH_GROUP_ID_ANNOTATION =
  * @public
  */
 export const MICROSOFT_GRAPH_USER_ID_ANNOTATION = 'graph.microsoft.com/user-id';
+
+/**
+ * The user's job title, as returned by the Microsoft Graph API
+ *
+ * @public
+ */
+export const MICROSOFT_GRAPH_USER_JOB_TITLE_ANNOTATION =
+  'graph.microsoft.com/job-title';
+
+/**
+ * The user's office location, as returned by the Microsoft Graph API
+ *
+ * @public
+ */
+export const MICROSOFT_GRAPH_USER_OFFICE_LOCATION_ANNOTATION =
+  'graph.microsoft.com/office-location';

@@ -255,8 +255,6 @@ export const InternalRouter = (
 
 /**
  * The Scaffolder Router
- *
- * @public
  */
 export const Router = (props: PropsWithChildren<RouterProps>) => {
   return <InternalRouter {...props} />;

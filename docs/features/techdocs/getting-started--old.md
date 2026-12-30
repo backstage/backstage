@@ -199,7 +199,7 @@ apt).
 You can do so by including the following lines right above `USER node` of your
 `Dockerfile`:
 
-```Dockerfile
+```dockerfile
 RUN apt-get update && \
     apt-get install -y python3 python3-pip python3-venv && \
     rm -rf /var/lib/apt/lists/*
@@ -226,7 +226,7 @@ Version numbers can be found in the corresponding
 [changelog](https://github.com/backstage/mkdocs-techdocs-core#changelog). In
 case you want to pin the version, use the example below:
 
-```Dockerfile
+```dockerfile
 RUN pip3 install mkdocs-techdocs-core==1.2.3
 ```
 

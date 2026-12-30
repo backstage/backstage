@@ -20,7 +20,6 @@ import styles from './FieldError.module.css';
 
 /**
  * Component definition for FieldError
- * @public
  */
 export const FieldErrorDefinition = defineComponent<FieldErrorOwnProps>()({
   styles,

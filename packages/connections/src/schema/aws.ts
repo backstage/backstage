@@ -40,8 +40,6 @@ function accountIdFromArn(arn: string): string | undefined {
  * assumption. `roleName` always means the role to assume in the account being
  * resolved: on an auth entry that is the entry's own account, while the
  * connection-level `roleName` covers any account without an entry of its own.
- *
- * @public
  */
 export const AwsConnectionType = createConnectionType({
   type: 'aws',

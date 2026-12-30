@@ -53,7 +53,7 @@ import { parseEntityRef, stringifyEntityRef } from '@backstage/catalog-model';
 import { FormField } from '@backstage/plugin-scaffolder-react/alpha';
 import { OpaqueFormField } from '@internal/scaffolder';
 import { RegisterExistingButton } from './TemplateListPage/RegisterExistingButton';
-import { TemplateWizardPageContent } from './TemplateWizardPage';
+import { TemplateWizardPageContent } from './TemplateWizardPage/TemplateWizardPage';
 import {
   registerComponentRouteRef,
   selectedTemplateRouteRef,
@@ -195,9 +195,15 @@ function TemplateWizardWithBreadcrumb(props: {
   layouts: LayoutOptions[];
   formProps?: FormProps;
 }) {
+  const { t } = useTranslationRef(scaffolderTranslationRef);
   const { templateName } = useParams<{ templateName: string }>();
   return (
-    <BreadcrumbEntry entry={{ label: templateName ?? 'Template', href: '.' }}>
+    <BreadcrumbEntry
+      entry={{
+        label: templateName ?? t('templateWizardPage.breadcrumbFallbackTitle'),
+        href: '.',
+      }}
+    >
       <SecretsContextProvider>
         <TemplateWizardPageContent
           customFieldExtensions={props.customFieldExtensions}

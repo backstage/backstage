@@ -18,6 +18,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   createExtensionTester,
+  mockApis,
   renderInTestApp,
 } from '@backstage/frontend-test-utils';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
@@ -40,7 +41,9 @@ describe('searchPage', () => {
       query: jest.fn().mockResolvedValue({ results: [], numberOfResults: 0 }),
     };
 
-    const tester = createExtensionTester(searchPage);
+    const tester = createExtensionTester(searchPage, {
+      apis: [mockApis.translation()],
+    });
     await renderInTestApp(tester.reactElement(), {
       apis: [catalogApi, [searchApiRef, searchApi]],
       config: {
@@ -90,7 +93,9 @@ describe('searchPage', () => {
       query: jest.fn().mockResolvedValue({ results: [], numberOfResults: 0 }),
     };
 
-    const tester = createExtensionTester(searchPage);
+    const tester = createExtensionTester(searchPage, {
+      apis: [mockApis.translation()],
+    });
     await renderInTestApp(tester.reactElement(), {
       apis: [catalogApi, [searchApiRef, searchApi]],
       config: {

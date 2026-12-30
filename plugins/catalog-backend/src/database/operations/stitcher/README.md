@@ -46,14 +46,26 @@ as a warning. During a rolling upgrade it repairs
 deletions whose stitch request an older stitcher consumed without clearing the
 row.
 
+Provider removal and orphan cleanup also request stitches for surviving
+sources of relations emitted by a deleted entity. The originator owns the
+relation and need not be either endpoint.
+
 A trigger on `refresh_state` deletions requests a stitch for every deleted ref,
 using the same ticket contract as application code. PostgreSQL uses one
 statement-level trigger per deletion; MySQL and SQLite only have row-level
-triggers, which cost more for wide deletions but behave the same. When the stitcher then finds no candidate for a live slot, it clears the
+triggers, which cost more for wide deletions but also request a stitch. When the stitcher then finds no candidate for a live slot, it clears the
 body, deletes the search rows and assigns a generation in one publication.
 Re-creation revives the same slot. The hash is the plain content hash while the
 slot and candidate IDs match; otherwise the candidate ID is folded in, so that
 identical content from a new candidate still publishes its new UID.
+
+## Retry delays
+
+On PostgreSQL, a new request or deletion makes a failed stitch eligible
+immediately without moving overdue work to the back of the queue. This can
+interrupt a running retry. Its old ticket can no longer publish, and the
+replacement starts with zero failures, so further requests preserve its lease.
+Other databases preserve the deadline even after a failure.
 
 ## Transaction and lock order
 
@@ -62,18 +74,15 @@ counter uses a transaction, not a sequence: the next allocator waits for commit
 or rollback, and rollback restores both publication and counter. Decimal strings
 preserve bigint precision in JavaScript.
 
-Final rows no longer reference `refresh_state`, so publication takes the lock
-that the foreign key used to take implicitly: its first statement takes a key
-share lock on the candidate (a shared lock on MySQL), held until commit. If
-the candidate is already gone, the publication abandons. Otherwise deleting
-the candidate waits for the publication, and the deletion's stitch request,
-which replaces the ticket but keeps the current lease, then sees the committed
-body and tombstones it. Without that lock, a publication that stalled past its
-lease could commit a live body after the deletion's stitch had already found
-nothing to tombstone and settled.
+Publication checks the ticket early to skip obsolete work, but does not lock
+the candidate or queue while writing the final entity and synchronizing search.
+It then deletes the queue row only if the ref, ticket and captured lease still
+match. If a new request (including a candidate deletion) or reclaim won the
+race, the whole publication rolls back. Otherwise a concurrent request waits
+for commit and creates a new ticket. This also applies to tombstones. During
+a rolling upgrade, older publishers can still commit after losing their claim.
 
-Lock the candidate, write and validate the final entity, then synchronize
-search. On PostgreSQL, a deferred constraint trigger on `final_entities` then
+On PostgreSQL, a deferred constraint trigger on `final_entities` then
 allocates the generation inside `COMMIT`: it runs after all other work in the
 transaction, so the counter lock is taken last and held only for the commit
 itself, with no round trip to the client. PostgreSQL makes a transaction visible
@@ -82,8 +91,8 @@ trigger fires whenever the entity body is written, including when a tombstone
 clears it and when older instances write during a rolling upgrade. SQLite and MySQL allocate in
 application code as the last statements before commit. Never acquire queue or
 unrelated entity locks after the counter lock.
-Claim settlement stays after commit. Publication requires a root connection;
-releasing a nested `SAVEPOINT` would retain the counter lock into queue settlement.
+Only attempts that did not publish settle separately. Publication requires a
+root connection so that returning from the transaction releases its locks.
 
 ## Performance validation
 
@@ -95,6 +104,5 @@ column does not guarantee an index-only scan.
 Measure counter waits, changed-publication throughput, transaction duration,
 index writes, WAL, and dead tuples before rollout. The counter serializes each
 publication's final update and commit, and the second row version changes an
-indexed column, preventing a HOT update. Candidate lookup and generation assignment
-should remain single-row primary-key index probes. PostgreSQL is the performance
-target; MySQL and SQLite retain their existing best-effort ownership semantics.
+indexed column, preventing a HOT update. Ticket consumption and generation assignment
+should remain single-row primary-key index probes.

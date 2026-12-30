@@ -140,10 +140,11 @@
       );
       pointer-events: none;
       opacity: 0;
-      animation: bui-card-body-shadow linear forwards,
-        bui-card-body-shadow linear forwards reverse;
-      animation-timeline: scroll(), scroll();
-      animation-range: 0px 1px, calc(100% - 2.5rem) 100%;
+      /* Shown while more content is below. Without overflow the scroll
+         timeline is inactive and the fade stays hidden. */
+      animation: bui-card-body-shadow linear both reverse;
+      animation-timeline: scroll();
+      animation-range: calc(100% - 2.5rem) 100%;
     }
   }
 

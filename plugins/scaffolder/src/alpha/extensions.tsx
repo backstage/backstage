@@ -45,6 +45,7 @@ import {
   TemplateGroupFilter,
 } from '@backstage/plugin-scaffolder-react';
 import { ScaffolderClient } from '../api';
+import { scaffolderTranslationRef } from '../translation';
 
 export const scaffolderPage = PageBlueprint.makeWithOverrides({
   inputs: {
@@ -56,7 +57,7 @@ export const scaffolderPage = PageBlueprint.makeWithOverrides({
     return originalFactory({
       routeRef: rootRouteRef,
       path: '/create',
-      title: 'Create',
+      title: scaffolderTranslationRef('page.title'),
       icon: <CreateComponentIcon fontSize="inherit" />,
     });
   },
@@ -101,7 +102,7 @@ export const scaffolderTemplatesSubPage = SubPageBlueprint.makeWithOverrides({
 
     return originalFactory({
       path: 'templates',
-      title: 'Templates',
+      title: scaffolderTranslationRef('templatesTab.title'),
       loader: async () => {
         const formFields = (await formFieldsApi?.loadFormFields()) ?? [];
 
@@ -139,7 +140,7 @@ export const scaffolderTasksSubPage = SubPageBlueprint.makeWithOverrides({
   factory(originalFactory, { inputs }) {
     return originalFactory({
       path: 'tasks',
-      title: 'Tasks',
+      title: scaffolderTranslationRef('tasksTab.title'),
       loader: async () => {
         const templateOutputsComponents = inputs.templateOutputsComponents?.map(
           input => ({
@@ -164,7 +165,7 @@ export const scaffolderActionsSubPage = SubPageBlueprint.make({
   name: 'actions',
   params: {
     path: 'actions',
-    title: 'Actions',
+    title: scaffolderTranslationRef('actionsTab.title'),
     loader: () =>
       Promise.all([
         import('../components/ActionsPage'),
@@ -181,7 +182,7 @@ export const scaffolderEditorSubPage = SubPageBlueprint.make({
   name: 'editor',
   params: {
     path: 'edit',
-    title: 'Template Editor',
+    title: scaffolderTranslationRef('editorTab.title'),
     loader: () =>
       import('./components/EditorSubPage').then(m => <m.EditorSubPage />),
   },
@@ -191,7 +192,7 @@ export const scaffolderTemplatingExtensionsSubPage = SubPageBlueprint.make({
   name: 'templating-extensions',
   params: {
     path: 'templating-extensions',
-    title: 'Templating Extensions',
+    title: scaffolderTranslationRef('templatingExtensionsTab.title'),
     loader: () =>
       Promise.all([
         import('../components/TemplatingExtensionsPage'),
