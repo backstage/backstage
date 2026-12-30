@@ -22,9 +22,9 @@
     "build": "backstage-cli package build",
     "clean": "backstage-cli package clean",
     "lint": "backstage-cli package lint",
-    "start": "yarn nodemon --",
+    "start": "nodemon --",
     "test": "backstage-cli package test",
-    "test:e2e": "yarn start"
+    "test:e2e": "node --run start --"
   },
   "nodemonConfig": {
     "exec": "bin/e2e-test",

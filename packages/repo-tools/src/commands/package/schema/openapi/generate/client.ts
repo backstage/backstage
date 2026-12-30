@@ -60,6 +60,8 @@ async function generate(
     [
       'node',
       require.resolve('@openapitools/openapi-generator-cli/main.js'),
+      '--openapitools',
+      resolvePackagePath(import.meta.url, 'openapitools.json'),
       'generate',
       '-i',
       resolvedOpenapiPath,
