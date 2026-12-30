@@ -14,19 +14,18 @@
  * limitations under the License.
  */
 
-import { MouseEvent, useState, useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   catalogApiRef,
   defaultEntityPresentation,
   entityPresentationApiRef,
 } from '@backstage/plugin-catalog-react';
-import TextField from '@material-ui/core/TextField';
-import Autocomplete from '@material-ui/lab/Autocomplete';
 import useAsync from 'react-use/esm/useAsync';
-import Popover from '@material-ui/core/Popover';
 import { useApi, useApiHolder } from '@backstage/core-plugin-api';
 import { ResponseErrorPanel } from '@backstage/core-components';
-import { GroupEntity } from '@backstage/catalog-model';
+import { GroupEntity, stringifyEntityRef } from '@backstage/catalog-model';
+import { Combobox, DialogTrigger, Popover } from '@backstage/ui';
+import type { Key } from 'react-aria-components';
 import { GroupListPickerButton } from './GroupListPickerButton';
 
 /**
@@ -48,18 +47,9 @@ export const GroupListPicker = (props: GroupListPickerProps) => {
   const entityPresentationApi = apis.get(entityPresentationApiRef);
 
   const { onChange, groupTypes, placeholder = '', defaultValue = '' } = props;
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const [inputValue, setInputValue] = useState(defaultValue);
-
-  const handleClick = (event: MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
-
-  const open = Boolean(anchorEl);
+  const [open, setOpen] = useState(false);
+  const [selectedLabel, setSelectedLabel] = useState(defaultValue);
+  const [query, setQuery] = useState('');
 
   const {
     loading,
@@ -76,52 +66,76 @@ export const GroupListPicker = (props: GroupListPickerProps) => {
     return groupsList.items as GroupEntity[];
   }, [catalogApi, groupTypes]);
 
-  const handleChange = useCallback(
-    (_: unknown, v: GroupEntity | null) => {
-      onChange(v ?? undefined);
-      setAnchorEl(null);
+  const { entitiesByRef, labelsByRef, sections } = useMemo(() => {
+    const getLabel = (entity: GroupEntity) =>
+      entityPresentationApi
+        ? entityPresentationApi.forEntity(entity).snapshot.primaryTitle
+        : defaultEntityPresentation(entity).primaryTitle;
+
+    const byRef = new Map<string, GroupEntity>();
+    const labels = new Map<string, string>();
+    const byType = new Map<string, Array<{ id: string; label: string }>>();
+    for (const entity of groups ?? []) {
+      const id = stringifyEntityRef(entity);
+      byRef.set(id, entity);
+      const type = entity.spec.type;
+      if (!byType.has(type)) {
+        byType.set(type, []);
+      }
+      const label = getLabel(entity);
+      labels.set(id, label);
+      byType.get(type)!.push({ id, label });
+    }
+
+    // Sections are sorted by type, mirroring the grouping of the previous
+    // Autocomplete, which expected options to be ordered by group.
+    const sorted = [...byType.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([title, options]) => ({ title, options }));
+
+    return { entitiesByRef: byRef, labelsByRef: labels, sections: sorted };
+  }, [groups, entityPresentationApi]);
+
+  const handleSelectionChange = useCallback(
+    (key: Key | null) => {
+      const entity = key === null ? undefined : entitiesByRef.get(String(key));
+      if (entity) {
+        setSelectedLabel(labelsByRef.get(String(key)) ?? '');
+      }
+      onChange(entity);
+      setOpen(false);
     },
-    [onChange],
+    [onChange, entitiesByRef, labelsByRef],
   );
+
+  const handleOpenChange = useCallback((isOpen: boolean) => {
+    setOpen(isOpen);
+    if (isOpen) {
+      setQuery('');
+    }
+  }, []);
 
   if (error) {
     return <ResponseErrorPanel error={error} />;
   }
 
   return (
-    <>
-      <Popover
-        anchorEl={anchorEl}
-        open={open}
-        onClose={handleClose}
-        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
-      >
-        <Autocomplete
+    <DialogTrigger isOpen={open} onOpenChange={handleOpenChange}>
+      <GroupListPickerButton group={selectedLabel} />
+      <Popover placement="bottom start" hideArrow>
+        <Combobox
           data-testid="group-list-picker-input"
-          loading={loading}
-          options={groups ?? []}
-          groupBy={option => option.spec.type}
-          getOptionLabel={option =>
-            entityPresentationApi
-              ? entityPresentationApi.forEntity(option).snapshot.primaryTitle
-              : defaultEntityPresentation(option).primaryTitle
-          }
-          inputValue={inputValue}
-          onInputChange={(_, value) => setInputValue(value)}
-          onChange={handleChange}
+          // eslint-disable-next-line jsx-a11y/no-autofocus
+          autoFocus
+          aria-label={placeholder || 'Group'}
+          placeholder={placeholder}
+          options={sections}
+          loading={{ state: loading ? 'loading' : 'idle' }}
+          search={{ inputValue: query, onInputChange: setQuery }}
+          onSelectionChange={handleSelectionChange}
           style={{ width: '300px' }}
-          renderInput={params => (
-            <TextField
-              {...params}
-              // eslint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
-              placeholder={placeholder}
-              variant="outlined"
-            />
-          )}
         />
       </Popover>
-      <GroupListPickerButton handleClick={handleClick} group={inputValue} />
-    </>
+    </DialogTrigger>
   );
 };

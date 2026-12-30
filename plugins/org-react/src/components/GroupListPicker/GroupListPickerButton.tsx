@@ -14,57 +14,27 @@
  * limitations under the License.
  */
 
-import { MouseEvent } from 'react';
-import Typography from '@material-ui/core/Typography';
-import Button from '@material-ui/core/Button';
-import { makeStyles } from '@material-ui/core/styles';
-import KeyboardArrowDownIcon from '@material-ui/icons/KeyboardArrowDown';
-import PeopleIcon from '@material-ui/icons/People';
-
-const useStyles = makeStyles(theme => ({
-  btn: {
-    padding: '10px',
-    width: '100%',
-    cursor: 'pointer',
-    justifyContent: 'space-between',
-  },
-  title: {
-    fontSize: '1.5rem',
-    fontStyle: 'normal',
-    fontWeight: theme.typography.fontWeightBold,
-    height: '32px',
-    letterSpacing: '-0.25px',
-    marginBottom: 0,
-    marginLeft: '4px',
-    textAlign: 'left',
-    textTransform: 'none',
-    width: '100%',
-  },
-  icon: {
-    transform: 'scale(1.5)',
-  },
-}));
+import { Button, Text } from '@backstage/ui';
+import { RiArrowDownSLine, RiGroupLine } from '@remixicon/react';
 
 type GroupListPickerButtonProps = {
-  handleClick: (event: MouseEvent<HTMLElement>) => void;
   group: string | undefined;
 };
 
 export const GroupListPickerButton = (props: GroupListPickerButtonProps) => {
-  const { handleClick, group } = props;
-  const classes = useStyles();
+  const { group } = props;
 
   return (
     <Button
-      onClick={handleClick}
       data-testid="group-list-picker-button"
-      aria-describedby="group-list-popover"
-      startIcon={<PeopleIcon className={classes.icon} />}
-      className={classes.btn}
-      size="large"
-      endIcon={<KeyboardArrowDownIcon className={classes.icon} />}
+      variant="tertiary"
+      size="medium"
+      iconStart={<RiGroupLine />}
+      iconEnd={<RiArrowDownSLine />}
     >
-      <Typography className={classes.title}>{group}</Typography>
+      <Text as="span" variant="title-small" weight="bold">
+        {group}
+      </Text>
     </Button>
   );
 };
