@@ -17,7 +17,6 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { stringifyEntityRef } from '@backstage/catalog-model';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
-
 import { performance } from 'node:perf_hooks';
 import { setImmediate } from 'node:timers/promises';
 
@@ -31,6 +30,7 @@ export async function normalizeEmissions(
 ): Promise<ReadonlyMap<string, DeferredEntity>> {
   const emissions = new Map<string, DeferredEntity>();
   let start = performance.now();
+  let count = 0;
   for (const item of items) {
     const ref = stringifyEntityRef(item.entity);
     const key = emissions.get(ref)?.locationKey;
@@ -41,7 +41,10 @@ export async function normalizeEmissions(
     } else {
       emissions.set(ref, item);
     }
-    if (performance.now() - start >= PREPARATION_TIME_SLICE_MS) {
+    if (
+      ++count % 256 === 0 &&
+      performance.now() - start >= PREPARATION_TIME_SLICE_MS
+    ) {
       await setImmediate();
       start = performance.now();
     }
