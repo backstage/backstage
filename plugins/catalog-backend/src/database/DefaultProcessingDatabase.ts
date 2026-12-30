@@ -387,6 +387,8 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         .where(whereInArray('entity_ref', refs))
         .orderBy('entity_id')
         .forUpdate();
+      // PostgreSQL can also batch changed inputs if the ownership check
+      // below confirms that this parent is still the sole owner.
       const matching = rows.filter(row => {
         const item = children.get(row.entity_ref);
         return (
