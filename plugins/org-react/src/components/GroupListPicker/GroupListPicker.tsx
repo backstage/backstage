@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   catalogApiRef,
   defaultEntityPresentation,
@@ -66,54 +66,39 @@ export const GroupListPicker = (props: GroupListPickerProps) => {
     return groupsList.items as GroupEntity[];
   }, [catalogApi, groupTypes]);
 
-  const { entitiesByRef, labelsByRef, sections } = useMemo(() => {
-    const getLabel = (entity: GroupEntity) =>
-      entityPresentationApi
-        ? entityPresentationApi.forEntity(entity).snapshot.primaryTitle
-        : defaultEntityPresentation(entity).primaryTitle;
+  const getLabel = (entity: GroupEntity) =>
+    entityPresentationApi
+      ? entityPresentationApi.forEntity(entity).snapshot.primaryTitle
+      : defaultEntityPresentation(entity).primaryTitle;
 
-    const byRef = new Map<string, GroupEntity>();
-    const labels = new Map<string, string>();
-    const byType = new Map<string, Array<{ id: string; label: string }>>();
-    for (const entity of groups ?? []) {
-      const id = stringifyEntityRef(entity);
-      byRef.set(id, entity);
-      const type = entity.spec.type;
-      if (!byType.has(type)) {
-        byType.set(type, []);
-      }
-      const label = getLabel(entity);
-      labels.set(id, label);
-      byType.get(type)!.push({ id, label });
+  // One section per group type, sorted by type like the old grouped list.
+  const sections = [...new Set(groups?.map(group => group.spec.type))]
+    .sort()
+    .map(type => ({
+      title: type,
+      options: (groups ?? [])
+        .filter(group => group.spec.type === type)
+        .map(group => ({
+          id: stringifyEntityRef(group),
+          label: getLabel(group),
+        })),
+    }));
+
+  const handleSelectionChange = (key: Key | null) => {
+    const entity = groups?.find(group => stringifyEntityRef(group) === key);
+    if (entity) {
+      setSelectedLabel(getLabel(entity));
     }
+    onChange(entity);
+    setOpen(false);
+  };
 
-    // Sections are sorted by type, mirroring the grouping of the previous
-    // Autocomplete, which expected options to be ordered by group.
-    const sorted = [...byType.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([title, options]) => ({ title, options }));
-
-    return { entitiesByRef: byRef, labelsByRef: labels, sections: sorted };
-  }, [groups, entityPresentationApi]);
-
-  const handleSelectionChange = useCallback(
-    (key: Key | null) => {
-      const entity = key === null ? undefined : entitiesByRef.get(String(key));
-      if (entity) {
-        setSelectedLabel(labelsByRef.get(String(key)) ?? '');
-      }
-      onChange(entity);
-      setOpen(false);
-    },
-    [onChange, entitiesByRef, labelsByRef],
-  );
-
-  const handleOpenChange = useCallback((isOpen: boolean) => {
+  const handleOpenChange = (isOpen: boolean) => {
     setOpen(isOpen);
     if (isOpen) {
       setQuery('');
     }
-  }, []);
+  };
 
   if (error) {
     return <ResponseErrorPanel error={error} />;
