@@ -74,7 +74,7 @@ The priority field on the review board is a number calculated automatically by t
 - **Pull request size** — Smaller pull requests receive higher priority, where the priority reduces significantly for roughly every 500 lines added.
 - **Reviewer approval** — Pull requests with the `reviewer-approved` label receive a large priority boost.
 - **Author review contributions** — Authors who have themselves reviewed other pull requests in the repository receive a priority boost proportional to their review activity.
-- **Draft status** — Draft pull requests receive significantly reduced priority.
+- **Draft status** — Draft pull requests receive significantly reduced priority and generally won't be reviewed until they're marked as ready for review.
 - **CI status** — Pull requests where required CI checks are failing or still pending receive reduced priority. The required checks include DCO, tests, verification, and E2E tests.
 
 ### Stale Review Handling
