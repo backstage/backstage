@@ -167,7 +167,7 @@ export type DetectedErrorsByCluster = Map<string, DetectedError[]>;
 
 // @public
 export const detectErrors: (
-  objects: import('@backstage/plugin-kubernetes-common').ObjectsByEntityResponse,
+  objects: ObjectsByEntityResponse,
 ) => DetectedErrorsByCluster;
 
 // @public
@@ -229,7 +229,7 @@ export interface GroupedResponses extends DeploymentResources {
 
 // @public
 export const groupResponses: (
-  fetchResponse: import('@backstage/plugin-kubernetes-common').FetchResponse[],
+  fetchResponse: FetchResponse[],
 ) => GroupedResponses;
 
 // @public

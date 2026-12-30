@@ -106,7 +106,10 @@ function generateBuiVariables(theme: Mui5Theme): Record<string, string> {
     'success-on-bg': palette.success.dark,
     'info-on-bg': palette.info?.dark ?? palette.primary.dark,
   }).forEach(([key, value]) => {
-    styleObject[`--bui-fg-${key}`] = value;
+    // Only Backstage themes have the additional palette colors
+    if (value) {
+      styleObject[`--bui-fg-${key}`] = value;
+    }
   });
 
   // Generate neutral background colors

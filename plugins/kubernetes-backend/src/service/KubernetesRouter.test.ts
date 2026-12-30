@@ -116,7 +116,7 @@ describe('API integration tests', () => {
         minimalValidConfigService,
         auditor.factory,
         mockServices.permissions.factory({ result: AuthorizeResult.DENY }),
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
       ],
     });
     return server;
@@ -150,7 +150,7 @@ describe('API integration tests', () => {
       features: [
         minimalValidConfigService,
         auditor.factory,
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
         import('@backstage/plugin-permission-backend'),
         import('@backstage/plugin-permission-backend-module-allow-all-policy'),
         createBackendModule({
@@ -223,7 +223,7 @@ describe('API integration tests', () => {
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           createBackendModule({
             pluginId: 'kubernetes',
             moduleId: 'testObjectsProvider',
@@ -320,7 +320,7 @@ describe('API integration tests', () => {
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           withClusters([
             {
               name: 'cluster-name',
@@ -476,7 +476,7 @@ describe('API integration tests', () => {
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           withClusters(clusters),
           createBackendModule({
             pluginId: 'kubernetes',
@@ -545,7 +545,7 @@ describe('API integration tests', () => {
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           withClusters([
             {
               name: 'custom-cluster',
@@ -788,7 +788,7 @@ metadata:
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           withClusters([
             {
               name: 'custom-cluster',
@@ -861,7 +861,7 @@ metadata:
               },
             },
           }),
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           createBackendModule({
             pluginId: 'kubernetes',
             moduleId: 'testAuthStrategy',
@@ -905,7 +905,7 @@ metadata:
     const { server } = await startTestBackend({
       features: [
         minimalValidConfigService,
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
         withClusters([
           {
             name: 'ws-cluster',
@@ -985,7 +985,7 @@ metadata:
               },
             },
           }),
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           createBackendModule({
             pluginId: 'kubernetes',
             moduleId: 'testAuthStrategy',
@@ -1050,7 +1050,7 @@ metadata:
               },
             },
           }),
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
         ],
       }),
     ).rejects.toThrow(
@@ -1062,7 +1062,7 @@ metadata:
     const { server } = await startTestBackend({
       features: [
         minimalValidConfigService,
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
         createBackendModule({
           pluginId: 'kubernetes',
           moduleId: 'testRouter',

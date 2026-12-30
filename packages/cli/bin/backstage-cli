@@ -28,6 +28,6 @@ if (!isLocal) {
 } else if (process.env.BACKSTAGE_E2E_CLI_TEST) {
   require('../dist/index.cjs.js');
 } else {
-  require('@backstage/cli/config/nodeTransform.cjs');
+  require('../config/nodeTransform.cjs');
   require('../src');
 }

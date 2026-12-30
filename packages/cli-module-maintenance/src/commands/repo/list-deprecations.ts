@@ -41,6 +41,10 @@ export default async ({ args, info }: CliCommandContext) => {
 
   const eslint = new ESLint({
     cwd: targetPaths.dir,
+    // Provided here since it would otherwise be looked up from the project
+    plugins: {
+      '@typescript-eslint': require('@typescript-eslint/eslint-plugin'),
+    },
     overrideConfig: {
       plugins: ['@typescript-eslint'],
       rules: {

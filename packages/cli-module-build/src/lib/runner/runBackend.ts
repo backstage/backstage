@@ -20,7 +20,7 @@ import { IpcServer, ServerDataStore } from '../ipc';
 import debounce from 'lodash/debounce';
 import { fileURLToPath } from 'node:url';
 import { isAbsolute as isAbsolutePath } from 'node:path';
-import { targetPaths } from '@backstage/cli-common';
+import { findOwnPaths, targetPaths } from '@backstage/cli-common';
 
 import spawn from 'cross-spawn';
 import { readDatabaseConfig, startEmbeddedDb } from './startEmbeddedDb';
@@ -28,7 +28,8 @@ import { readDatabaseConfig, startEmbeddedDb } from './startEmbeddedDb';
 const loaderArgs = [
   '--enable-source-maps',
   '--require',
-  require.resolve('@backstage/cli-module-build/config/backendLifecycle.cjs'),
+  /* eslint-disable-next-line no-restricted-syntax */
+  findOwnPaths(__dirname).resolve('config/backendLifecycle.cjs'),
   '--require',
   require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
   // TODO: Support modules, although there's currently no way to load them since import() is transpiled to require()
