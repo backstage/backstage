@@ -23086,14 +23086,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"axios@npm:^1.0.0, axios@npm:^1.15.0, axios@npm:^1.16.0, axios@npm:^1.20.0, axios@npm:^1.7.4":
-  version: 1.22.0
-  resolution: "axios@npm:1.22.0"
+"axios@npm:^1.0.0, axios@npm:^1.15.0, axios@npm:^1.16.0, axios@npm:^1.20.0, axios@npm:^1.22.0, axios@npm:^1.7.4":
+  version: 1.23.0
+  resolution: "axios@npm:1.23.0"
   dependencies:
     follow-redirects: "npm:^1.16.2"
     form-data: "npm:^4.0.6"
     https-proxy-agent: "npm:^5.0.1"
-  checksum: 10/c846a0246114ee16f2c118e744fbfb4392023f9d9d8a22005ccc8bddfeb5fe319c3f26d42b6f10cd4a91d1eb74e6daa22ecedd1e972b59ffc2e1173a96250c6e
+  checksum: 10/dc49d13781988109b19e2e23ca190f257ff23494c65fd704203d4700892b2e4370aa80e70d1be45afcfe57771aecfb8a82474bc37e18b0c4ef4ada4e7ec63ba9
   languageName: node
   linkType: hard
 
@@ -37843,13 +37843,13 @@ __metadata:
   linkType: hard
 
 "passport-auth0@npm:^1.4.3":
-  version: 1.4.5
-  resolution: "passport-auth0@npm:1.4.5"
+  version: 1.4.6
+  resolution: "passport-auth0@npm:1.4.6"
   dependencies:
-    axios: "npm:^1.7.4"
+    axios: "npm:^1.22.0"
     passport-oauth: "npm:^1.0.0"
     passport-oauth2: "npm:^1.6.0"
-  checksum: 10/e9e40e82862f75312ffd0dbed09cd62693008551b07e7ada75725597c3763361aa2f3070ea485e70219572a23d459ea03553dd8f2c5d683ece83577007bdf5b9
+  checksum: 10/45ded966faadf1f1b28e6e0823874b1c96058ce1e9c3c1ec21f706f66b02cdcad1d5d0d667f9c0a7e82da09773d37da2fb93fb3e0e6c230f2a0a574e3d646370
   languageName: node
   linkType: hard
 
