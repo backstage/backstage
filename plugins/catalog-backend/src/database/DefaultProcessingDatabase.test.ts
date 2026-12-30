@@ -435,6 +435,103 @@ describe.each(databases.eachSupportedId())(
         },
       );
 
+      if (databaseId.startsWith('POSTGRES')) {
+        it('batches changed child inputs without rewriting retained references', async () => {
+          const { knex, db } = await createDatabase();
+          const parentRef = stringifyEntityRef(processedEntity);
+          const children = Array.from({ length: 1_002 }, (_, i) => ({
+            entity: { ...processedEntity, metadata: { name: `child-${i}` } },
+            locationKey: i % 2 ? 'A' : undefined,
+          }));
+          const rows = children.map(({ entity, locationKey }, i) => ({
+            entity_id: uuid(),
+            entity_ref: stringifyEntityRef(entity),
+            location_key: locationKey ?? null,
+            unprocessed_entity: JSON.stringify(entity),
+            unprocessed_hash: generateStableHash(entity),
+            processing_revision: i === 0 ? '9007199254740993' : '0',
+            errors: '[]',
+            next_update_at: '2037-04-01 13:37:00',
+            last_discovery_at: '2021-04-01 13:37:00',
+          }));
+          await insertRefreshStateRow(knex, {
+            entity_id: id,
+            entity_ref: parentRef,
+            unprocessed_entity: '{}',
+            errors: '[]',
+            next_update_at: '2037-04-01 13:37:00',
+            last_discovery_at: '2021-04-01 13:37:00',
+          });
+          await knex.batchInsert('refresh_state', rows, 500);
+          await knex.batchInsert(
+            'refresh_state_references',
+            rows.map(row => ({
+              source_entity_ref: parentRef,
+              target_entity_ref: row.entity_ref,
+            })),
+            500,
+          );
+          const edges = () =>
+            knex('refresh_state_references').orderBy('id').pluck('id');
+          const before = await edges();
+          const changed = children.map(({ entity, locationKey }, i) => ({
+            entity:
+              i === 1
+                ? entity
+                : {
+                    ...entity,
+                    metadata: { ...entity.metadata, title: `new ${i}` },
+                  },
+            locationKey,
+          }));
+          const writes: string[] = [];
+          await db.transaction(async tx => {
+            (tx as Knex.Transaction).on('query', ({ sql }) => {
+              if (/^update .*refresh_state/i.test(sql)) writes.push(sql);
+            });
+            await db.updateProcessedEntity(tx, {
+              id,
+              processingRevision: '0',
+              processedEntity,
+              resultHash: 'parent',
+              errors: '[]',
+              relations: [],
+              refreshKeys: [],
+              deferredEntities: changed,
+            });
+          });
+          // One parent update and two batches of changed children.
+          expect(writes).toHaveLength(3);
+          expect(await edges()).toEqual(before);
+          const claim = {
+            id: rows[0].entity_id,
+            processingRevision: rows[0].processing_revision,
+          };
+          await expect(db.assertProcessingClaim(claim)).rejects.toBeInstanceOf(
+            StaleProcessingError,
+          );
+          await db.assertProcessingClaim({
+            id: rows[1].entity_id,
+            processingRevision: '0',
+            locationKey: 'A',
+          });
+          const due = await knex('refresh_state')
+            .where('next_update_at', '<=', knex.fn.now())
+            .select();
+          expect(due).toHaveLength(1_001);
+          for (const i of [0, 1_001]) {
+            expect(
+              due.find(row => row.entity_id === rows[i].entity_id),
+            ).toMatchObject({
+              processing_revision: i === 0 ? '9007199254740994' : '1',
+              unprocessed_entity: JSON.stringify(changed[i].entity),
+              unprocessed_hash: generateStableHash(changed[i].entity),
+              location_key: rows[i].location_key,
+            });
+          }
+        });
+      }
+
       it('allows a slow worker to commit after another periodic claim of the same input', async () => {
         const { knex, db } = await createDatabase();
         const due = '2021-04-01 13:37:00';

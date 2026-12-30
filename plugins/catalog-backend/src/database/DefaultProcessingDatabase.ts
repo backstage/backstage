@@ -47,7 +47,12 @@ import {
   moveOwnedEntities,
   updateUnprocessedEntity,
 } from './operations/refreshState/updateUnprocessedEntity';
-import { generateStableHash, generateTargetKey, whereInArray } from './util';
+import {
+  generateStableHash,
+  generateTargetKey,
+  processingSchedule,
+  whereInArray,
+} from './util';
 import {
   syncRelations,
   SyncRelationsResult,
@@ -374,7 +379,8 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
     // Lock inputs before checking ownership, just as for location key moves.
     // A matching input alone could be a reattachment or a change of parent.
-    const unchanged: string[] = [];
+    const retainedRefs: string[] = [];
+    const batchUpdates = tx.client.config.client === 'pg';
     for (const refs of lodash.chunk([...children.keys()], 1_000)) {
       const rows = await tx<DbRefreshStateRow>('refresh_state')
         .select('entity_ref', 'location_key', 'unprocessed_hash')
@@ -385,7 +391,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         const item = children.get(row.entity_ref);
         return (
           item &&
-          item.hash === row.unprocessed_hash &&
+          (batchUpdates || item.hash === row.unprocessed_hash) &&
           (item.deferred.locationKey ?? null) === row.location_key
         );
       });
@@ -404,7 +410,8 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         )
         .forUpdate();
       const owners = lodash.groupBy(edges, 'target_entity_ref');
-      for (const { entity_ref: ref } of matching) {
+      const changed: PreparedDeferredEntity[] = [];
+      for (const { entity_ref: ref, unprocessed_hash: hash } of matching) {
         const incoming = owners[ref];
         if (
           incoming?.length &&
@@ -412,8 +419,39 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
             edge => edge.source_entity_ref === options.sourceEntityRef,
           )
         ) {
-          unchanged.push(ref);
+          const item = children.get(ref)!;
+          if (item.hash !== hash) {
+            changed.push(item);
+          }
+          retainedRefs.push(ref);
           children.delete(ref);
+        }
+      }
+      if (changed.length) {
+        // Inputs and ownership are locked, so only the payload and schedule
+        // need updating. Keep the existing parent references in place.
+        const updated = await tx('refresh_state')
+          .update({
+            unprocessed_entity: tx.ref('input.entity'),
+            unprocessed_hash: tx.ref('input.hash'),
+            last_discovery_at: tx.fn.now(),
+            ...processingSchedule(tx),
+          })
+          .updateFrom(
+            tx.raw(
+              'unnest(?::text[], ?::text[], ?::text[]) as input(ref, entity, hash)',
+              [
+                changed.map(item => item.entityRef),
+                changed.map(item => JSON.stringify(item.deferred.entity)),
+                changed.map(item => item.hash),
+              ],
+            ),
+          )
+          .where('refresh_state.entity_ref', tx.ref('input.ref'));
+        if (updated !== changed.length) {
+          throw new Error(
+            `Expected to update ${changed.length} locked children, updated ${updated}`,
+          );
         }
       }
     }
@@ -495,10 +533,10 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       }
     }
 
-    // Retain unchanged edges and remove children no longer emitted.
+    // Keep existing edges for retained children and remove those no longer emitted.
     await tx<DbRefreshStateReferencesRow>('refresh_state_references')
       .where({ source_entity_ref: options.sourceEntityRef })
-      .whereNot(whereInArray('target_entity_ref', unchanged))
+      .whereNot(whereInArray('target_entity_ref', retainedRefs))
       .orWhere(whereInArray('target_entity_ref', targetRefs))
       .delete();
     await tx.batchInsert(
