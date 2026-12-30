@@ -177,6 +177,22 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
         routeRef?: RouteRef_2;
       };
+      literals: {
+        params: {
+          path: 'auth-providers';
+          title: 'Authentication Providers';
+        };
+        paramKeys: 'title' | 'path' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: never;
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'sub-page:user-settings/feature-flags': OverridableExtensionDefinition<{
       kind: 'sub-page';

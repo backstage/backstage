@@ -21,6 +21,7 @@ import { createApiRef } from '../apis';
 import { createRouteRef, RouteRef } from '../routing';
 import { ExtensionDefinition } from './createExtension';
 import { createFrontendPlugin } from './createFrontendPlugin';
+import { z } from 'zod/v4';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B
   ? 1
@@ -97,6 +98,22 @@ const lazyApi = ApiBlueprint.make({
       api: lazyApiRef,
       deps: {},
       factory: async () => ({ x: 'lazy' }),
+    }),
+});
+
+// An API that may be a promise counts as one
+const maybeLazyApiRef = createApiRef<
+  { x: string } | Promise<{ x: string }>
+>().with({
+  id: 'test.maybe-lazy',
+});
+const maybeLazyApi = ApiBlueprint.make({
+  name: 'maybe-lazy',
+  params: defineParams =>
+    defineParams({
+      api: maybeLazyApiRef,
+      deps: {},
+      factory: () => ({ x: 'eager' }),
     }),
 });
 
@@ -218,6 +235,50 @@ const inlineNamedPlugin = createFrontendPlugin({
   ],
 });
 
+const overridePage = PageBlueprint.makeWithOverrides({
+  name: 'override',
+  configSchema: { height: z.number() },
+  factory(originalFactory) {
+    return originalFactory({
+      path: '/override',
+      routeRef: rootRouteRef,
+      loader: async () => null as any,
+    });
+  },
+});
+const generatorPage = PageBlueprint.makeWithOverrides({
+  name: 'generator',
+  *factory(originalFactory) {
+    yield* originalFactory({ path: '/generator' });
+  },
+});
+const contextPage = PageBlueprint.makeWithOverrides({
+  name: 'context',
+  factory(originalFactory, { config }) {
+    return originalFactory({ path: '/context' }, { config });
+  },
+});
+const conditionalPage = PageBlueprint.makeWithOverrides({
+  name: 'conditional',
+  factory(originalFactory, { config }) {
+    return config.path
+      ? originalFactory({ path: '/a' })
+      : originalFactory({ path: '/b', title: 'B' });
+  },
+});
+const overrideApi = ApiBlueprint.makeWithOverrides({
+  name: 'override',
+  factory(originalFactory) {
+    return originalFactory(defineParams =>
+      defineParams({
+        api: lazyApiRef,
+        deps: {},
+        factory: async () => ({ x: 'lazy' }),
+      }),
+    );
+  },
+});
+
 type PluginLiteralsOf<T> = T extends { literals?: infer L } ? L : never;
 
 describe('ExtensionDefinitionLiterals', () => {
@@ -287,7 +348,55 @@ describe('ExtensionDefinitionLiterals', () => {
         >['extensionIds'],
         never[]
       >,
+      Equal<
+        LiteralsOf<typeof overridePage>,
+        {
+          params: { path: '/override'; routeRef: { id: 'lazy-demo.root' } };
+          paramKeys: 'path' | 'routeRef' | 'loader';
+          paramsCallback: undefined;
+          attachTo: undefined;
+          disabled: undefined;
+          if: undefined;
+          overrides: {
+            configKeys: 'height';
+            output: false;
+            originalParams: true;
+          };
+        }
+      >,
+      // The params are unknown unless the factory returns the result of
+      // the original factory, called without a context
+      Equal<
+        NonNullable<LiteralsOf<typeof generatorPage>['overrides']>,
+        { configKeys: never; output: false; originalParams: false }
+      >,
+      Equal<LiteralsOf<typeof generatorPage>['params'], undefined>,
+      Equal<
+        NonNullable<
+          LiteralsOf<typeof contextPage>['overrides']
+        >['originalParams'],
+        false
+      >,
+      Equal<
+        LiteralsOf<typeof conditionalPage>['params'],
+        { path: '/a' } | { path: '/b'; title: 'B' }
+      >,
+      Equal<
+        LiteralsOf<typeof maybeLazyApi>['paramsCallback'],
+        { apiRefId: 'test.maybe-lazy'; apiIsPromise: true; deps: {} }
+      >,
+      Equal<
+        LiteralsOf<typeof overrideApi>['paramsCallback'],
+        { apiRefId: 'test.lazy'; apiIsPromise: true; deps: {} }
+      >,
     ] = [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
       true,
       true,
       true,

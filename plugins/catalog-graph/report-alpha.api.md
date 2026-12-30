@@ -59,7 +59,9 @@ export const catalogGraphTranslationRef: TranslationRef<
 // @public (undocumented)
 const _default: OverridableFrontendPlugin<
   {
-    catalogGraph: RouteRef<undefined>;
+    catalogGraph: RouteRef<undefined> & {
+      readonly I: 'page:catalog-graph';
+    };
   },
   {
     catalogEntity: ExternalRouteRef<
@@ -109,9 +111,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -120,8 +122,8 @@ const _default: OverridableFrontendPlugin<
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
-          apiRefId: string;
-          apiIsPromise: false;
+          apiRefId: 'plugin.catalog-graph.service';
+          apiIsPromise: true;
           deps: {};
         };
         attachTo: undefined;
@@ -192,6 +194,31 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
         type?: EntityCardType;
+      };
+      literals: {
+        params: {};
+        paramKeys: 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys:
+            | 'height'
+            | 'curve'
+            | 'direction'
+            | 'zoom'
+            | 'title'
+            | 'showArrowHeads'
+            | 'relations'
+            | 'maxDepth'
+            | 'kinds'
+            | 'mergeRelations'
+            | 'relationPairs'
+            | 'unidirectional';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
     'page:catalog-graph': OverridableExtensionDefinition<{
@@ -310,6 +337,38 @@ const _default: OverridableFrontendPlugin<
         loader?: () => Promise<JSX_2.Element>;
         routeRef?: RouteRef_2;
         noHeader?: boolean;
+      };
+      literals: {
+        params: {
+          path: '/catalog-graph';
+          routeRef: {
+            id: 'page:catalog-graph';
+          };
+        };
+        paramKeys: 'path' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys:
+            | 'curve'
+            | 'direction'
+            | 'zoom'
+            | 'showArrowHeads'
+            | 'relations'
+            | 'maxDepth'
+            | 'rootEntityRefs'
+            | 'kinds'
+            | 'mergeRelations'
+            | 'relationPairs'
+            | 'unidirectional'
+            | 'selectedRelations'
+            | 'selectedKinds'
+            | 'showFilters';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
   },

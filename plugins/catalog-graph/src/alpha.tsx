@@ -86,7 +86,7 @@ const CatalogGraphPage = PageBlueprint.makeWithOverrides({
   },
 });
 
-const CatalogGraphApi = ApiBlueprint.make({
+const CatalogGraphApiExtension = ApiBlueprint.make({
   params: defineParams =>
     defineParams({
       api: catalogGraphApiRef,
@@ -106,7 +106,11 @@ export default createFrontendPlugin({
   externalRoutes: {
     catalogEntity: catalogEntityRouteRef,
   },
-  extensions: [CatalogGraphPage, CatalogGraphEntityCard, CatalogGraphApi],
+  extensions: [
+    CatalogGraphPage,
+    CatalogGraphEntityCard,
+    CatalogGraphApiExtension,
+  ],
 });
 
 import { catalogGraphTranslationRef as _catalogGraphTranslationRef } from './translation';

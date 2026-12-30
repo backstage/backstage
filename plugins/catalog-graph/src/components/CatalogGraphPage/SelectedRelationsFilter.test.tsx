@@ -26,13 +26,22 @@ import userEvent from '@testing-library/user-event';
 import { ALL_RELATIONS } from '../../lib/types';
 import { SelectedRelationsFilter } from './SelectedRelationsFilter';
 import { renderInTestApp, TestApiRegistry } from '@backstage/test-utils';
-import { catalogGraphApiRef, DefaultCatalogGraphApi } from '../../api';
+import { ApiRef } from '@backstage/core-plugin-api';
+import {
+  CatalogGraphApi,
+  catalogGraphApiRef,
+  DefaultCatalogGraphApi,
+} from '../../api';
+
+// The registry can't infer the API type of a ref to an API that may be a
+// promise, so the test provides the API as a plain value
+const testCatalogGraphApiRef = catalogGraphApiRef as ApiRef<CatalogGraphApi>;
 
 function GraphContext(props: PropsWithChildren<{}>) {
   return (
     <ApiProvider
       apis={TestApiRegistry.from([
-        catalogGraphApiRef,
+        testCatalogGraphApiRef,
         new DefaultCatalogGraphApi(),
       ])}
     >

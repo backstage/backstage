@@ -336,17 +336,24 @@ export interface ExtensionBlueprint<
     TNewExtensionConfigSchema extends {
       [key in string]: StandardSchemaV1;
     } = {},
+    TFactoryResult = unknown,
+    const TAttachTo extends
+      | ExtensionDefinitionAttachTo<UParentInputs>
+      | undefined = undefined,
+    TDisabled extends boolean | undefined = undefined,
+    const TIf extends FilterPredicate | undefined = undefined,
   >(args: {
     name?: TName;
-    attachTo?: ExtensionDefinitionAttachTo<UParentInputs> &
+    attachTo?: TAttachTo &
+      ExtensionDefinitionAttachTo<UParentInputs> &
       VerifyExtensionAttachTo<
         ExtensionDataRef extends UNewOutput
           ? NonNullable<T['output']>
           : UNewOutput,
         UParentInputs
       >;
-    disabled?: boolean;
-    if?: FilterPredicate;
+    disabled?: TDisabled;
+    if?: TIf;
     inputs?: TExtraInputs & {
       [KName in keyof T['inputs']]?: `Error: Input '${KName &
         string}' is already defined in parent definition`;
@@ -359,18 +366,24 @@ export interface ExtensionBlueprint<
     };
     factory(
       originalFactory: <
-        TParamsInput extends AnyParamsInput<NonNullable<T['params']>>,
+        const TParamsInput extends AnyParamsInput<NonNullable<T['params']>>,
+        TContext extends
+          | {
+              config?: T['config'];
+              inputs?: ResolvedInputValueOverrides<NonNullable<T['inputs']>>;
+            }
+          | undefined = undefined,
       >(
-        params: TParamsInput extends ExtensionBlueprintDefineParams
-          ? TParamsInput
-          : T['params'] extends ExtensionBlueprintDefineParams
-          ? 'Error: This blueprint uses advanced parameter types and requires you to pass parameters as using the following callback syntax: `originalFactory(defineParams => defineParams(<params>))`'
-          : T['params'],
-        context?: {
-          config?: T['config'];
-          inputs?: ResolvedInputValueOverrides<NonNullable<T['inputs']>>;
-        },
-      ) => ExtensionDataContainer<NonNullable<T['output']>>,
+        params: TParamsInput &
+          OriginalFactoryParamsCheck<T['params'], TParamsInput>,
+        context?: TContext,
+      ) => ExtensionDataContainer<NonNullable<T['output']>> & {
+        /**
+         * The literal values of the params, recorded so that tools can read
+         * them from type declarations. Never present at runtime.
+         */
+        readonly literals?: OriginalFactoryLiterals<TParamsInput, TContext>;
+      },
       context: {
         node: AppNode;
         apis: ApiHolder;
@@ -382,6 +395,7 @@ export interface ExtensionBlueprint<
         inputs: Expand<ResolvedExtensionInputs<T['inputs'] & TExtraInputs>>;
       },
     ): Iterable<UFactoryOutput> &
+      TFactoryResult &
       VerifyExtensionFactoryOutput<
         ExtensionDataRef extends UNewOutput
           ? NonNullable<T['output']>
@@ -408,8 +422,90 @@ export interface ExtensionBlueprint<
     kind: T['kind'];
     name: string | undefined extends TName ? undefined : TName;
     params: T['params'];
+    literals: {
+      params: MakeWithOverridesParamsLiterals<TFactoryResult>['params'];
+      paramKeys: MakeWithOverridesParamsLiterals<TFactoryResult>['paramKeys'];
+      paramsCallback: MakeWithOverridesParamsLiterals<TFactoryResult>['paramsCallback'];
+      attachTo: PickLiteralAttachTo<TAttachTo>;
+      disabled: TDisabled;
+      if: TIf;
+      overrides: {
+        configKeys: keyof TNewExtensionConfigSchema & string;
+        output: ExtensionDataRef extends UNewOutput ? false : true;
+        originalParams: MakeWithOverridesParamsLiterals<TFactoryResult>['originalParams'];
+      };
+    };
   }>;
 }
+
+/**
+ * Checks the params passed to the original factory in `makeWithOverrides`,
+ * in the same way as the params passed to `make`.
+ *
+ * @ignore
+ */
+type OriginalFactoryParamsCheck<TBlueprintParams, TParamsInput> =
+  TParamsInput extends ExtensionBlueprintDefineParams
+    ? unknown
+    : [TBlueprintParams] extends [ExtensionBlueprintDefineParams]
+    ? 'Error: This blueprint uses advanced parameter types and requires you to pass parameters as using the following callback syntax: `originalFactory(defineParams => defineParams(<params>))`'
+    : MakeObjectParamsCheck<TBlueprintParams, TParamsInput>;
+
+/**
+ * The literals that the result of the original factory in
+ * `makeWithOverrides` records for the params that it was called with.
+ *
+ * @public
+ * @ignore
+ */
+export type OriginalFactoryLiterals<TParamsInput, TContext> = {
+  params: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+    ? undefined
+    : PickLiteralParams<TParamsInput>;
+  paramKeys: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+    ? undefined
+    : keyof TParamsInput & string;
+  paramsCallback: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+    ? PickCallbackLiterals<TParamsInput>
+    : undefined;
+  /** Whether the original factory was called with a context */
+  context: [TContext] extends [undefined] ? false : true;
+};
+
+/**
+ * The literals of the params that the factory of `makeWithOverrides` passes
+ * to the original factory.
+ *
+ * @remarks
+ *
+ * The params are only known if the factory returns the result of the
+ * original factory called without a context, in which case the outputs of the
+ * extension are the same as if it was made with `make`, apart from the config
+ * that is added by the overrides.
+ *
+ * @public
+ * @ignore
+ */
+export type MakeWithOverridesParamsLiterals<
+  TFactoryResult,
+  TUnknown = {
+    params: undefined;
+    paramKeys: undefined;
+    paramsCallback: undefined;
+    originalParams: false;
+  },
+> = [TFactoryResult] extends [{ readonly literals?: infer ILiterals }]
+  ? [ILiterals] extends [OriginalFactoryLiterals<any, any>]
+    ? [ILiterals['context']] extends [false]
+      ? {
+          params: ILiterals['params'];
+          paramKeys: ILiterals['paramKeys'];
+          paramsCallback: ILiterals['paramsCallback'];
+          originalParams: true;
+        }
+      : TUnknown
+    : TUnknown
+  : TUnknown;
 
 function unwrapParamsFactory<TParams extends object>(
   // Allow `Function` because `typeof <object> === 'function'` allows it, but in practice this should always be a param factory

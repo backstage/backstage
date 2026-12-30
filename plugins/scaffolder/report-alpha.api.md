@@ -103,9 +103,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -178,13 +178,30 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
       >;
+      literals: {
+        params: undefined;
+        paramKeys: undefined;
+        paramsCallback: {
+          apiRefId: string;
+          apiIsPromise: false;
+          deps: {};
+        };
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: never;
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'api:scaffolder/form-fields': OverridableExtensionDefinition<{
       config: {};
@@ -236,13 +253,32 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
       >;
+      literals: {
+        params: undefined;
+        paramKeys: undefined;
+        paramsCallback: {
+          apiRefId: string;
+          apiIsPromise: false;
+          deps: {
+            appTreeApi: 'core.app-tree';
+          };
+        };
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: never;
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'entity-icon-link:scaffolder/launch-template': OverridableExtensionDefinition<{
       kind: 'entity-icon-link';
@@ -305,6 +341,26 @@ const _default: OverridableFrontendPlugin<
       kind: 'home-page-widget';
       name: 'featured-templates';
       params: HomePageWidgetBlueprintParams;
+      literals: {
+        params: {
+          name: 'HomePageFeaturedTemplates';
+        };
+        paramKeys:
+          | 'name'
+          | 'title'
+          | 'layout'
+          | 'components'
+          | 'componentProps';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'title' | 'tag';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'page:scaffolder': OverridableExtensionDefinition<{
       config: {
@@ -406,6 +462,22 @@ const _default: OverridableFrontendPlugin<
         loader?: () => Promise<JSX_2.Element>;
         routeRef?: RouteRef_2;
         noHeader?: boolean;
+      };
+      literals: {
+        params: {
+          path: '/create';
+          title: 'Create';
+        };
+        paramKeys: 'title' | 'path' | 'icon' | 'routeRef';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: never;
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
     'scaffolder-form-field:scaffolder/entity-name-picker': OverridableExtensionDefinition<{
@@ -812,6 +884,22 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
         routeRef?: RouteRef_2;
       };
+      literals: {
+        params: {
+          path: 'tasks';
+          title: 'Tasks';
+        };
+        paramKeys: 'title' | 'path' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: never;
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
     'sub-page:scaffolder/templates': OverridableExtensionDefinition<{
       config: {
@@ -885,6 +973,22 @@ const _default: OverridableFrontendPlugin<
         icon?: IconElement;
         loader: () => Promise<JSX.Element>;
         routeRef?: RouteRef_2;
+      };
+      literals: {
+        params: {
+          path: 'templates';
+          title: 'Templates';
+        };
+        paramKeys: 'title' | 'path' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'groups' | 'templateFilter' | 'enableBackstageUi';
+          output: false;
+          originalParams: true;
+        };
       };
     }>;
     'sub-page:scaffolder/templating-extensions': OverridableExtensionDefinition<{
@@ -1038,13 +1142,30 @@ export const formDecoratorsApi: OverridableExtensionDefinition<{
       apiIsPromise: TApiRef extends {
         readonly T: infer TValue;
       }
-        ? [TValue] extends [PromiseLike<unknown>]
-          ? true
-          : false
+        ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+          ? false
+          : true
         : boolean;
       deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
     }
   >;
+  literals: {
+    params: undefined;
+    paramKeys: undefined;
+    paramsCallback: {
+      apiRefId: string;
+      apiIsPromise: false;
+      deps: {};
+    };
+    attachTo: undefined;
+    disabled: undefined;
+    if: undefined;
+    overrides: {
+      configKeys: never;
+      output: false;
+      originalParams: true;
+    };
+  };
 }>;
 
 // @public (undocumented)

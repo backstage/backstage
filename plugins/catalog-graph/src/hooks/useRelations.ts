@@ -16,7 +16,7 @@
 
 import { useCallback, useMemo } from 'react';
 
-import { useApi } from '@backstage/core-plugin-api';
+import { useApi } from '@backstage/frontend-plugin-api';
 
 import { catalogGraphApiRef } from '../api';
 import { RelationPairs } from '../lib/types';

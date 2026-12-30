@@ -173,6 +173,37 @@ describe('catalog-graph alpha plugin', () => {
       ).toBeInTheDocument();
     });
 
+    it('should render when the API is provided as a promise', async () => {
+      const entity: ComponentEntity = {
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Component',
+        metadata: { name: 'my-service', namespace: 'default' },
+        spec: { type: 'service', lifecycle: 'production', owner: 'team-a' },
+      };
+
+      // An app that defers loading the plugin provides its API as a promise
+      // until the plugin has loaded
+      renderTestApp({
+        extensions: [createTestEntityPage({ entity }), CatalogGraphEntityCard],
+        mountedRoutes: {
+          '/catalog-graph': catalogGraphRouteRef,
+        },
+        apis: [
+          catalogApiMock({ entities: [entity] }),
+          [catalogGraphApiRef, Promise.resolve(new DefaultCatalogGraphApi())],
+        ],
+      });
+
+      expect(await screen.findByText('Relations')).toBeInTheDocument();
+      expect(
+        await screen.findByText(
+          'component:default/my-service',
+          {},
+          { timeout: 5_000 },
+        ),
+      ).toBeInTheDocument();
+    });
+
     it('should render entity node in the graph for any entity kind', async () => {
       const entity: Entity = {
         apiVersion: 'backstage.io/v1alpha1',

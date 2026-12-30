@@ -67,6 +67,8 @@ export {
   type ExtensionBlueprintParameters,
   type ExtensionBlueprintParams,
   type ExtensionBlueprintDefineParams,
+  type MakeWithOverridesParamsLiterals,
+  type OriginalFactoryLiterals,
   createExtensionBlueprint,
   createExtensionBlueprintParams,
 } from './createExtensionBlueprint';

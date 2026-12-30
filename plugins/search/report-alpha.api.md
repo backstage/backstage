@@ -67,9 +67,9 @@ const _default: OverridableFrontendPlugin<
           apiIsPromise: TApiRef extends {
             readonly T: infer TValue;
           }
-            ? [TValue] extends [PromiseLike<unknown>]
-              ? true
-              : false
+            ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+              ? false
+              : true
             : boolean;
           deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
         }
@@ -253,6 +253,22 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef;
         noHeader?: boolean;
       };
+      literals: {
+        params: {
+          path: '/search';
+          title: 'Search';
+        };
+        paramKeys: 'title' | 'path' | 'icon' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+        overrides: {
+          configKeys: 'noTrack';
+          output: false;
+          originalParams: true;
+        };
+      };
     }>;
   },
   {
@@ -306,9 +322,9 @@ export const searchApi: OverridableExtensionDefinition<{
       apiIsPromise: TApiRef extends {
         readonly T: infer TValue;
       }
-        ? [TValue] extends [PromiseLike<unknown>]
-          ? true
-          : false
+        ? [Extract<TValue, PromiseLike<unknown>>] extends [never]
+          ? false
+          : true
         : boolean;
       deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
     }
@@ -467,6 +483,22 @@ export const searchPage: OverridableExtensionDefinition<{
     loader?: () => Promise<JSX_2.Element>;
     routeRef?: RouteRef;
     noHeader?: boolean;
+  };
+  literals: {
+    params: {
+      path: '/search';
+      title: 'Search';
+    };
+    paramKeys: 'title' | 'path' | 'icon' | 'routeRef' | 'loader';
+    paramsCallback: undefined;
+    attachTo: undefined;
+    disabled: undefined;
+    if: undefined;
+    overrides: {
+      configKeys: 'noTrack';
+      output: false;
+      originalParams: true;
+    };
   };
 }>;
 

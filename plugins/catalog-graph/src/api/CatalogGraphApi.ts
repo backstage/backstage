@@ -14,16 +14,23 @@
  * limitations under the License.
  */
 
-import { createApiRef } from '@backstage/core-plugin-api';
+import { createApiRef } from '@backstage/frontend-plugin-api';
 
 /**
  * Utility API reference for the {@link CatalogGraphApi}.
  *
+ * @remarks
+ *
+ * The API may be a promise, since an app that defers loading this plugin
+ * provides the API as a promise until the plugin has loaded. The `useApi`
+ * hook from `@backstage/frontend-plugin-api` unwraps it, while direct lookups
+ * must await it.
+ *
  * @public
  */
-export const catalogGraphApiRef = createApiRef<CatalogGraphApi>({
-  id: 'plugin.catalog-graph.service',
-});
+export const catalogGraphApiRef = createApiRef<
+  CatalogGraphApi | Promise<CatalogGraphApi>
+>().with({ id: 'plugin.catalog-graph.service' });
 
 /** @public */
 export type DefaultRelationsInclude = { include: string[] };

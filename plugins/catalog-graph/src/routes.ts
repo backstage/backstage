@@ -16,6 +16,7 @@
 import {
   createExternalRouteRef,
   createRouteRef,
+  RouteRef,
 } from '@backstage/core-plugin-api';
 
 /**
@@ -23,9 +24,14 @@ import {
  *
  * @public
  */
+// The type records the ID of the page that the route ref is passed to in the
+// new frontend system, in the same way as the `extensionId` option of
+// `createRouteRef` from `@backstage/frontend-plugin-api`. This lets the
+// Backstage CLI match the route of the page when it defers the plugin. It is
+// only recorded in the type, and is not present at runtime.
 export const catalogGraphRouteRef = createRouteRef({
   id: 'catalog-graph',
-});
+}) as RouteRef<undefined> & { readonly I: 'page:catalog-graph' };
 
 /**
  * Route pointing to the entity page.

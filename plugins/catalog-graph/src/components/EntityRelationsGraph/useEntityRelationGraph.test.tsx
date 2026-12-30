@@ -26,7 +26,16 @@ import { renderHook } from '@testing-library/react';
 import { pick } from 'lodash';
 import { useEntityRelationGraph } from './useEntityRelationGraph';
 import { useEntityStore as useEntityStoreMocked } from './useEntityStore';
-import { catalogGraphApiRef, DefaultCatalogGraphApi } from '../../api';
+import { ApiRef } from '@backstage/core-plugin-api';
+import {
+  CatalogGraphApi,
+  catalogGraphApiRef,
+  DefaultCatalogGraphApi,
+} from '../../api';
+
+// The registry can't infer the API type of a ref to an API that may be a
+// promise, so the test provides the API as a plain value
+const testCatalogGraphApiRef = catalogGraphApiRef as ApiRef<CatalogGraphApi>;
 
 jest.mock('./useEntityStore');
 
@@ -38,7 +47,7 @@ function GraphContext(props: PropsWithChildren<{}>) {
   return (
     <ApiProvider
       apis={TestApiRegistry.from([
-        catalogGraphApiRef,
+        testCatalogGraphApiRef,
         new DefaultCatalogGraphApi(),
       ])}
     >
