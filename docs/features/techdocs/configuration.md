@@ -284,7 +284,7 @@ This determines where generated documentation files are stored.
 
 **Options:**
 
-- `'local'` - techdocs-backend will create a 'static' directory at its root to store generated documentation files
+- `'local'` - techdocs-backend will store generated documentation files on the local file system, see [Local Storage](#local-storage)
 - `'googleGcs'` - techdocs-backend will use a Google Cloud Storage Bucket
 - `'awsS3'` - techdocs-backend will use an Amazon Web Service (AWS) S3 bucket
 - `'azureBlobStorage'` - techdocs-backend will use Azure Blob Storage
@@ -309,7 +309,7 @@ Optional when `techdocs.publisher.type` is set to `'local'`.
 
 `techdocs.publisher.local.publishDirectory`
 
-(Optional) This specifies where the generated documentation is stored.
+(Optional) This specifies where the generated documentation is stored. The default is `node_modules/.cache/backstage/techdocs` in the root of your Backstage project, which is found from the directory that the backend is started in.
 
 **Example:**
 
