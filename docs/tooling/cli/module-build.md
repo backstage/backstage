@@ -124,15 +124,17 @@ without a deprecation period. It is hidden from the main `--help` output.
 
 Bundle a plugin for dynamic loading. This creates a self-contained plugin
 package that can be deployed independently and loaded dynamically by a Backstage
-application. Supports both backend and frontend plugins.
+application. Supports both backend and frontend plugins, in Yarn and pnpm
+projects.
 
 Unlike regular builds, the bundle command:
 
 - Creates a fully self-contained plugin deliverable
 
 - Produces module federation assets (frontend) or includes plugin dependencies
-  in the plugin's private `node_modules`, building and packing (with
-  `yarn pack`) the local `workspace:^` dependencies first (backend).
+  in the plugin's private `node_modules`, building and packing (with the
+  pack command of the package manager) the local `workspace:^` dependencies
+  first (backend).
 - Generates a config schema from plugin-related packages only.
 - Validates that the plugin exports valid dynamic loading entry points (backend
   only)
@@ -191,8 +193,21 @@ Options:
   --pre-packed-dir <dir>      Path to a pre-built dist workspace (from
                               build-workspace --alwaysPack). Skips local dependency
                               packing and uses pre-packed packages directly. For frontend
-                              plugins, this also enables yarn.lock generation for SBOM.
+                              plugins, this also enables lockfile generation for SBOM.
 ```
+
+### Lockfile and installation
+
+The bundle is a project of its own, with a lockfile that is seeded from the project and pruned to what the bundle needs. For backend plugins, the private `node_modules` is installed from it. Install the project before bundling, since the prune step runs offline against the cache of the package manager.
+
+In Yarn projects, the bundle gets a `.yarnrc.yml` and a `yarn.lock`, and the `resolutions` of the root `package.json`.
+
+In pnpm projects, the install step is offline too, and the bundle gets a `pnpm-lock.yaml` and a `pnpm-workspace.yaml`. The workspace file sets `nodeLinker: hoisted` and copies the settings of the project, with these exceptions:
+
+- Settings that hold local paths, proxies, or certificates, or that would break the bundle, such as `modulesDir`, are left out. So are `include` and `globalPnpmfile`, with a warning, since they read other files.
+- Registries from `pnpm-workspace.yaml` and the root `.npmrc` are copied without auth settings, and without the user, password, and query string of their URLs. The path is kept, so don't put a token there. URLs with `${VAR}` placeholders are left out.
+- Patch files and the pnpmfile are copied. A missing patch file fails the command. The pnpmfile can't load other local files, and packages that it loads must be installed in a parent directory of the bundle.
+- `overrides` with relative `file:` or `link:` paths give a warning, since they point to other places from the bundle.
 
 ### Output contract
 
