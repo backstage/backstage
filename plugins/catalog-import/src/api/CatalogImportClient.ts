@@ -25,7 +25,12 @@ import { AnalyzeResult, CatalogImportApi } from './CatalogImportApi';
 import { GitHubOptions, submitGitHubPrToRepo } from './GitHub';
 import { getCatalogFilename } from '../components/helpers';
 import { AnalyzeLocationResponse } from '@backstage/plugin-catalog-common';
-import { CompoundEntityRef } from '@backstage/catalog-model';
+import {
+  CompoundEntityRef,
+  getCompoundEntityRef,
+  isLocationEntity,
+  stringifyEntityRef,
+} from '@backstage/catalog-model';
 import parseGitUrl from 'git-url-parse';
 import { submitAzurePrToRepo } from './AzureDevops';
 
@@ -75,6 +80,7 @@ export class CatalogImportClient implements CatalogImportApi {
           {
             exists: location.exists,
             target: location.location.target,
+            previewEntityRef: location.location.entityRef,
             entities: location.entities.map(e => ({
               kind: e.kind,
               namespace: e.metadata.namespace ?? 'default',
@@ -107,35 +113,39 @@ export class CatalogImportClient implements CatalogImportApi {
     });
 
     if (analyzation.existingEntityFiles.length > 0) {
-      const locations = analyzation.existingEntityFiles.reduce<
-        Record<
-          string,
-          {
-            target: string;
-            exists?: boolean;
-            entities: CompoundEntityRef[];
-          }
-        >
-      >((state, curr) => {
-        state[curr.location.target] = {
-          target: curr.location.target,
-          exists: curr.isRegistered,
-          entities: [
-            ...(curr.location.target in state
-              ? state[curr.location.target].entities
-              : []),
-            {
-              name: curr.entity.metadata.name,
-              namespace: curr.entity.metadata.namespace ?? 'default',
-              kind: curr.entity.kind,
-            },
-          ],
-        };
-        return state;
-      }, {});
+      const locations = new Map<
+        string,
+        {
+          target: string;
+          exists: boolean;
+          previewEntityRef?: string;
+          entities: CompoundEntityRef[];
+        }
+      >();
+      for (const {
+        entity,
+        location,
+        isRegistered,
+      } of analyzation.existingEntityFiles) {
+        const { target } = location;
+        let entry = locations.get(target);
+        if (!entry) {
+          entry = { target, exists: isRegistered, entities: [] };
+          locations.set(target, entry);
+        }
+        // Repository analysis includes the dry-run root alongside nested locations.
+        if (
+          isLocationEntity(entity) &&
+          entity.spec?.type === location.type &&
+          entity.spec?.target === target
+        ) {
+          entry.previewEntityRef = stringifyEntityRef(entity);
+        }
+        entry.entities.push(getCompoundEntityRef(entity));
+      }
       return {
         type: 'locations',
-        locations: Object.values(locations),
+        locations: Array.from(locations.values()),
       };
     }
 

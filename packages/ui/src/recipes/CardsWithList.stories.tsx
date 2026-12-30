@@ -211,10 +211,10 @@ export const Default = meta.story({
   decorators: [withRouter],
   render: () => (
     <Container pt="6">
-      <Grid.Root columns="2" gap="4">
+      <Grid columns="2" gap="4">
         <ServiceListCard title="Frontend services" items={frontendServices} />
         <ServiceListCard title="Backend services" items={backendServices} />
-      </Grid.Root>
+      </Grid>
     </Container>
   ),
 });
@@ -227,7 +227,7 @@ export const WithNoIcons = meta.story({
   },
   render: args => (
     <Container pt="6">
-      <Grid.Root columns="2" gap="4">
+      <Grid columns="2" gap="4">
         <ServiceListCard
           title="Frontend services"
           items={frontendServices}
@@ -240,7 +240,7 @@ export const WithNoIcons = meta.story({
           description={args.description}
           icons={args.icons}
         />
-      </Grid.Root>
+      </Grid>
     </Container>
   ),
 });
@@ -251,7 +251,7 @@ export const WithDescription = meta.story({
   },
   render: args => (
     <Container pt="4">
-      <Grid.Root columns="2" gap="4">
+      <Grid columns="2" gap="4">
         <ServiceListCard
           title="Frontend services"
           items={frontendServices}
@@ -262,7 +262,7 @@ export const WithDescription = meta.story({
           items={backendServices}
           description={args.description}
         />
-      </Grid.Root>
+      </Grid>
     </Container>
   ),
 });

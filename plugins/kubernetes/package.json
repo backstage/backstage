@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-kubernetes",
-  "version": "0.12.26-next.1",
+  "version": "0.12.27-next.1",
   "description": "A Backstage plugin that integrates towards Kubernetes",
   "backstage": {
     "role": "frontend-plugin",
@@ -67,7 +67,7 @@
     "@backstage/plugin-kubernetes-common": "workspace:^",
     "@backstage/plugin-kubernetes-react": "workspace:^",
     "@backstage/plugin-permission-react": "workspace:^",
-    "@material-ui/core": "^4.12.2"
+    "@backstage/ui": "workspace:^"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",

@@ -19,6 +19,7 @@ import { ConfigReader } from '@backstage/config';
 import webpack from 'webpack';
 import { createConfig } from './config';
 import { BundlingPaths } from './paths';
+import { STATIC_ASSET_HASH_LENGTH } from './staticAssetHash';
 import { BundlingOptions } from './types';
 
 const paths: BundlingPaths = {
@@ -28,8 +29,6 @@ const paths: BundlingPaths = {
   targetRunFile: undefined,
   targetDist: '/fake/app/dist',
   targetAssets: '/fake/app/assets',
-  targetSrc: '/fake/app/src',
-  targetDev: '/fake/app/dev',
   targetEntry: '/fake/app/src/index.tsx',
   targetTsConfig: '/fake/tsconfig.json',
   targetPackageJson: '/fake/app/package.json',
@@ -125,6 +124,50 @@ describe('createConfig', () => {
     expect(remoteConfig.lazyCompilation).toBe(false);
   });
 
+  // WebPack resolves the filename of the module federation runtime's chunk
+  // before the chunk has a content hash, which fails on a hashed name.
+  it('leaves the hash out of WebPack remote filenames until it exists', async () => {
+    const moduleFederationRemote = { name: 'remote', sharedDependencies: {} };
+    const hashedFilename = `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].js`;
+
+    const rspackRemoteConfig = await createConfig(
+      paths,
+      createOptions({ moduleFederationRemote }),
+    );
+    expect(rspackRemoteConfig.output?.filename).toBe(hashedFilename);
+    const webpackAppConfig = await createConfig(
+      paths,
+      createOptions({ webpack }),
+    );
+    expect(webpackAppConfig.output?.filename).toBe(hashedFilename);
+
+    const webpackRemoteConfig = await createConfig(
+      paths,
+      createOptions({ webpack, moduleFederationRemote }),
+    );
+    const filename = webpackRemoteConfig.output?.filename;
+    if (typeof filename !== 'function') {
+      throw new Error('Expected a filename function');
+    }
+    const contentHashType = 'javascript';
+    expect(filename({ chunk: { contentHash: {} }, contentHashType })).toBe(
+      'static/[name].js',
+    );
+    expect(
+      filename({
+        chunk: { contentHash: { javascript: 'abc' } },
+        contentHashType,
+      }),
+    ).toBe(hashedFilename);
+    expect(
+      filename({
+        chunk: { contentHash: {} },
+        contentHash: 'abc',
+        contentHashType,
+      }),
+    ).toBe(hashedFilename);
+  });
+
   // Rspack picks the browserslist environment by NODE_ENV, which package
   // builds in the same process can change, unless the target names it.
   it('names the browserslist environment for production builds', async () => {
@@ -153,5 +196,16 @@ describe('createConfig', () => {
 
     // Without a browserslist config, Rspack targets `web`
     expect((await createConfig(paths, createOptions())).target).toBeUndefined();
+  });
+
+  // The React Refresh plugins validate their options when they're created
+  it('creates development configs with React Refresh for both bundlers', async () => {
+    const pluginNames = async (options: Partial<BundlingOptions>) =>
+      (
+        await createConfig(paths, createOptions({ isDev: true, ...options }))
+      ).plugins?.map(plugin => plugin?.constructor.name);
+
+    expect(await pluginNames({})).toContain('ReactRefreshRspackPlugin');
+    expect(await pluginNames({ webpack })).toContain('ReactRefreshPlugin');
   });
 });

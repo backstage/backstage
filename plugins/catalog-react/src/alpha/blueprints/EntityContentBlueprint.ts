@@ -132,7 +132,11 @@ export const EntityContentBlueprint = createExtensionBlueprint({
 
     yield entityContentTitleDataRef(title);
     if (translation) {
-      yield coreExtensionData.titleTranslation(translation);
+      yield coreExtensionData.titleTranslation(
+        config.title === undefined
+          ? translation
+          : { ...translation, defaultLanguageOverride: config.title },
+      );
     }
 
     if (params.routeRef) {

@@ -60,31 +60,48 @@ function describeModule(variant: CommandVariant): string {
 }
 
 /**
- * Selects which variant of a command to run.
+ * A variant of a command or run target that may be toggled per package.
  *
- * A single variant without `if` is returned directly without looking
- * up the package context. Otherwise, the `if` predicates are evaluated
- * against the package context: exactly one enabled variant is selected, more
- * than one is an error, and none falls back to the variant without
- * `if`, or is an error if there is no fallback.
+ * @internal
  */
-export async function resolveCommandVariant(
-  variants: ReadonlyArray<CommandVariant>,
-  getPackageContext: () => Promise<CliPackageContext | undefined>,
-): Promise<CliCommand> {
+export interface ToggleableVariant {
+  if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+}
+
+/**
+ * Selects which variant of a command or run target to use for a package,
+ * in the same way for both.
+ *
+ * A single variant without `if` is returned directly. Otherwise, the `if`
+ * predicates are evaluated against the package context: exactly one enabled
+ * variant is selected, more than one is an error, and none falls back to the
+ * variant without `if`, or is an error if there is no fallback.
+ *
+ * @param subject - Human readable subject used in error messages, e.g.
+ *   `Command "package test"` or `Run target "test"`.
+ * @param enabledUnit - How to refer to the selection in the error message
+ *   when multiple variants are enabled, e.g. `this command` or `it`.
+ */
+export async function selectVariant<T extends ToggleableVariant>(options: {
+  variants: ReadonlyArray<T>;
+  getContext: () => Promise<CliPackageContext | undefined>;
+  subject: string;
+  enabledUnit: string;
+  describe: (variant: T) => string;
+}): Promise<T> {
+  const { variants, getContext, subject, enabledUnit, describe } = options;
   if (variants.length === 0) {
-    throw new Error('Command has no implementations');
+    throw new Error(`${subject} has no implementations`);
   }
   const fallback = variants.find(v => !v.if);
   const toggled = variants.filter(v => v.if);
   if (toggled.length === 0) {
-    return variants[0].command;
+    return variants[0];
   }
 
-  const commandName = variants[0].command.path.join(' ');
-  const context = await getPackageContext();
+  const context = await getContext();
 
-  const enabled: CommandVariant[] = [];
+  const enabled: T[] = [];
   if (context) {
     for (const variant of toggled) {
       if (await variant.if!(context)) {
@@ -99,20 +116,44 @@ export async function resolveCommandVariant(
 
   if (enabled.length > 1) {
     throw new InputError(
-      `Command "${commandName}" is enabled by multiple modules for ${packageDescription}: ${enabled
-        .map(describeModule)
-        .join(', ')}. Only one module may enable this command per package.`,
+      `${subject} is enabled by multiple modules for ${packageDescription}: ${enabled
+        .map(describe)
+        .join(', ')}. Only one module may enable ${enabledUnit} per package.`,
     );
   }
   if (enabled.length === 1) {
-    return enabled[0].command;
+    return enabled[0];
   }
   if (fallback) {
-    return fallback.command;
+    return fallback;
   }
   throw new NotFoundError(
-    `Command "${commandName}" is not enabled for ${packageDescription}. Candidate modules: ${toggled
-      .map(describeModule)
+    `${subject} is not enabled for ${packageDescription}. Candidate modules: ${toggled
+      .map(describe)
       .join(', ')}`,
   );
+}
+
+/**
+ * Selects which variant of a command to run.
+ *
+ * A single variant without `if` is returned directly without looking
+ * up the package context. Otherwise, the `if` predicates are evaluated
+ * against the package context: exactly one enabled variant is selected, more
+ * than one is an error, and none falls back to the variant without
+ * `if`, or is an error if there is no fallback.
+ */
+export async function resolveCommandVariant(
+  variants: ReadonlyArray<CommandVariant>,
+  getPackageContext: () => Promise<CliPackageContext | undefined>,
+): Promise<CliCommand> {
+  const commandName = variants[0]?.command.path.join(' ') ?? 'unknown';
+  const selected = await selectVariant({
+    variants,
+    getContext: getPackageContext,
+    subject: `Command "${commandName}"`,
+    enabledUnit: 'this command',
+    describe: describeModule,
+  });
+  return selected.command;
 }

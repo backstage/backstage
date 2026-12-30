@@ -22,6 +22,9 @@ import { createTranslationRef } from '@backstage/frontend-plugin-api';
 export const apiDocsTranslationRef = createTranslationRef({
   id: 'api-docs',
   messages: {
+    page: {
+      title: 'APIs',
+    },
     apiDefinitionCard: {
       error: {
         title: 'Could not fetch the API',

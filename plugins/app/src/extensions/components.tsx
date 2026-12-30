@@ -22,11 +22,7 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { useRouteMatches, normalizeBasePath } from '@internal/frontend';
 import { SwappableComponentBlueprint } from '@backstage/plugin-app-react';
-import {
-  ErrorPage,
-  ErrorPanel,
-  Progress as ProgressComponent,
-} from '@backstage/core-components';
+import { ErrorPanel } from '@backstage/core-components';
 import {
   BreadcrumbEntry,
   useBreadcrumbEntries,
@@ -34,6 +30,8 @@ import {
 
 import { PluginHeader } from '@backstage/ui';
 import Button from '@material-ui/core/Button';
+import { DefaultProgress } from '../components/DefaultProgress';
+import { DefaultNotFoundPage } from '../components/DefaultNotFoundPage';
 import { useMemo } from 'react';
 
 export const Progress = SwappableComponentBlueprint.make({
@@ -41,7 +39,7 @@ export const Progress = SwappableComponentBlueprint.make({
   params: define =>
     define({
       component: SwappableProgress,
-      loader: () => ProgressComponent,
+      loader: () => DefaultProgress,
     }),
 });
 
@@ -50,8 +48,7 @@ export const NotFoundErrorPage = SwappableComponentBlueprint.make({
   params: define =>
     define({
       component: SwappableNotFoundErrorPage,
-      loader: () => () =>
-        <ErrorPage status="404" statusMessage="PAGE NOT FOUND" />,
+      loader: () => DefaultNotFoundPage,
     }),
 });
 

@@ -31,7 +31,7 @@ import {
   createExtensionDataContainer,
   OpaqueFrontendPlugin,
 } from '@internal/frontend';
-import { OpaqueType } from '@internal/opaque';
+import { createOpaqueType } from '@backstage/types';
 import { ComponentType, ReactNode } from 'react';
 
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
@@ -169,7 +169,7 @@ export type SpecializedAppSessionState = {
   $$type: '@backstage/SpecializedAppSessionState';
 };
 
-const OpaqueSpecializedAppSessionState = OpaqueType.create<{
+const OpaqueSpecializedAppSessionState = createOpaqueType<{
   public: SpecializedAppSessionState;
   versions: InternalSpecializedAppSessionState & {
     version: 'v1';
@@ -403,7 +403,7 @@ export function prepareSpecializedApp(
     // As soon as a real identity is available we swap the phase proxy over so
     // the finalized tree observes the same API instance.
     updateIdentityApiTarget(identityApi);
-    const sessionState = OpaqueSpecializedAppSessionState.createInstance('v1', {
+    const sessionState = OpaqueSpecializedAppSessionState.create('v1', {
       apis: phase.apis,
       identityApi,
       predicateContext,
@@ -751,7 +751,7 @@ function finalizeFromBootstrapError(options: {
   // it so the error app reflects the same identity and API view.
   const finalizedSessionState =
     options.finalizedSessionState ??
-    OpaqueSpecializedAppSessionState.createInstance('v1', {
+    OpaqueSpecializedAppSessionState.create('v1', {
       apis: options.phase.apis,
       identityApi:
         options.signInRuntime?.readyIdentityApi ??

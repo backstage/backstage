@@ -26,7 +26,7 @@ import {
 } from 'react';
 import { act, screen, fireEvent } from '@testing-library/react';
 import { withLogCollector } from '@backstage/test-utils';
-import { mockApis, TestApiProvider } from '@backstage/frontend-test-utils';
+import { mockApis, TestApiProvider } from '../apis';
 import {
   useAnalytics,
   createRouteRef,

@@ -60,8 +60,6 @@ export type DocsTableProps = {
 
 /**
  * Component which renders a table documents
- *
- * @public
  */
 const DocsTableComponent = (props: DocsTableProps): JSX.Element | null => {
   const { entities, title, loading, columns, actions, options } = props;

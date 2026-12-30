@@ -16,6 +16,7 @@
 
 import { Entity } from '@backstage/catalog-model';
 import { JsonObject } from '@backstage/types';
+import { ConflictError } from '@backstage/errors';
 import { DateTime } from 'luxon';
 import {
   EntityRelationSpec,
@@ -31,37 +32,41 @@ import { Knex } from 'knex';
 export type Transaction = {
   rollback(): Promise<unknown>;
 };
-export type UpdateProcessedEntityOptions = {
+
+export class StaleProcessingError extends ConflictError {}
+
+export type ProcessingClaim = {
   id: string;
+  /** Exact BIGINT value claimed by this worker, independent of driver number handling. */
+  processingRevision: string;
+  locationKey?: string;
+};
+
+export type UpdateProcessedEntityOptions = ProcessingClaim & {
   processedEntity: Entity;
   resultHash: string;
   errors?: string;
   relations: EntityRelationSpec[];
   deferredEntities: DeferredEntity[];
-  locationKey?: string;
   refreshKeys: RefreshKeyData[];
 };
 
-export type UpdateEntityCacheOptions = {
-  id: string;
+export type UpdateEntityCacheOptions = ProcessingClaim & {
   state?: JsonObject;
 };
 
-export type UpdateProcessedEntityErrorsOptions = {
-  id: string;
+export type UpdateProcessedEntityErrorsOptions = ProcessingClaim & {
   errors?: string;
   resultHash: string;
 };
 
-export type RefreshStateItem = {
-  id: string;
+export type RefreshStateItem = ProcessingClaim & {
   entityRef: string;
   unprocessedEntity: Entity;
   resultHash: string;
   nextUpdateAt: DateTime;
   state?: JsonObject;
   errors?: string;
-  locationKey?: string;
 };
 
 export type GetProcessableEntitiesResult = {
@@ -124,6 +129,8 @@ export type ListParentsOptions = {
 
 export type ListParentsResult = {
   entityRefs: string[];
+  /** Requested refs with no incoming reference from a provider or parent. */
+  unreferencedRefs: Set<string>;
 };
 
 /**
@@ -131,6 +138,8 @@ export type ListParentsResult = {
  */
 export interface ProcessingDatabase {
   transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>;
+
+  assertProcessingClaim(claim: ProcessingClaim): Promise<void>;
 
   getProcessableEntities(
     txOpaque: Transaction | Knex,
@@ -164,10 +173,10 @@ export interface ProcessingDatabase {
     options: UpdateProcessedEntityErrorsOptions,
   ): Promise<void>;
 
-  listParents(
-    txOpaque: Transaction,
-    options: ListParentsOptions,
-  ): Promise<ListParentsResult>;
+  listParents(options: ListParentsOptions): Promise<ListParentsResult>;
+
+  /** Checks whether any of the given refs are absent from refresh state. */
+  hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean>;
 }
 
 /**

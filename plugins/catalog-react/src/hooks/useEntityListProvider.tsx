@@ -56,6 +56,7 @@ import {
 import { EntityFilter, EntityListPagination } from '../types';
 import {
   reduceBackendCatalogFilters,
+  CatalogFilters,
   reduceCatalogFilters,
   reduceEntityFilters,
 } from '../utils/filters';
@@ -367,32 +368,57 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
     refreshToken,
   ]);
 
-  // Fetch the total count separately, only when filters change. This is
-  // decoupled from the main list fetch so that page navigation doesn't
-  // re-run the expensive count query, and so that the count can arrive
-  // asynchronously without blocking the list response.
+  // The query for the total count, together with the refresh token it was
+  // computed for. It is only replaced when either changes in value, so that
+  // filter updates that leave the query unchanged (e.g. starring an entity)
+  // don't re-run the count. Sorting is left out since it doesn't affect the
+  // count. The debounce lets several filters settle first (e.g. on page
+  // load), makes changes that are quickly undone a no-op, and makes a
+  // refresh together with a filter change count only once.
+  const [countRequest, setCountRequest] = useState<{
+    query?: Omit<CatalogFilters, 'orderFields'>;
+    refreshToken: number;
+  }>({ refreshToken });
+  useDebounce(
+    () => {
+      const compacted = compact(Object.values(adjustedFilters));
+      let query: Omit<CatalogFilters, 'orderFields'> | undefined;
+      if (paginationMode !== 'none' && compacted.length > 0) {
+        const { orderFields: _orderFields, ...rest } =
+          reduceCatalogFilters(compacted);
+        query = rest;
+      }
+      const next = { query, refreshToken };
+      setCountRequest(prev => (isEqual(prev, next) ? prev : next));
+    },
+    10,
+    [adjustedFilters, paginationMode, refreshToken],
+  );
+
+  // Fetch the total count separately, whenever the count request changes.
+  // This is decoupled from the main list fetch so that page navigation
+  // doesn't re-run the expensive count query, and so that the count can
+  // arrive asynchronously without blocking the list response.
   const [{ value: totalItems, loading: totalItemsLoading }, refreshCount] =
     useAsyncFn(async () => {
-      if (paginationMode === 'none') {
+      const { query } = countRequest;
+      if (!query) {
         return undefined;
       }
-      const compacted = compact(Object.values(adjustedFilters));
-      if (compacted.length === 0) {
-        return undefined;
-      }
-      const backendFilter = reduceCatalogFilters(compacted);
       try {
         const response = await catalogApi.queryEntities({
-          ...backendFilter,
+          ...query,
           limit: 0,
         });
         return response.totalItems;
       } catch {
         return undefined;
       }
-    }, [catalogApi, paginationMode, adjustedFilters]);
+    }, [catalogApi, countRequest]);
 
-  useDebounce(refreshCount, 10, [adjustedFilters, refreshToken]);
+  useEffect(() => {
+    refreshCount();
+  }, [refreshCount]);
 
   // Frontend filtering — synchronous, no debounce needed. Updates
   // instantly when requestedFilters or backendEntities change.

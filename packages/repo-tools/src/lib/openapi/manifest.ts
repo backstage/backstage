@@ -184,8 +184,9 @@ export async function verifyManifest(
   }
   const errors: string[] = [];
   const warnings: string[] = [];
+  // The fix commands resolve --client-package from the installation root
   const packageRelative = toPosix(
-    relativePath(targetPaths.rootDir, packageDir),
+    relativePath(targetPaths.installationRootDir, packageDir),
   );
 
   if (!(await fs.pathExists(manifestPath))) {
@@ -199,7 +200,7 @@ export async function verifyManifest(
   const specPath = resolvePath(generatedDir, manifest.spec.path);
   const specPackageDir = resolvePath(specPath, '..', '..', '..');
   const specPackage = toPosix(
-    relativePath(targetPaths.rootDir, specPackageDir),
+    relativePath(targetPaths.installationRootDir, specPackageDir),
   );
   const fix =
     manifest.kind === 'server'
@@ -219,17 +220,24 @@ export async function verifyManifest(
       `Generated files in \`${OUTPUT_PATH}\` changed: a file was edited, added or removed.`,
     );
   }
+  // The templates come from the installed version of this package, so output
+  // generated from older templates is stale and fails the check until it is
+  // regenerated. A generator version difference may just be a locally cached
+  // jar, so it only warns.
+  if (
+    manifest.generator.templateSha256 !==
+    (await computeTemplateHash(manifest.kind))
+  ) {
+    problems.push(
+      `\`${OUTPUT_PATH}\` was generated from out-of-date templates.`,
+    );
+  }
   if (problems.length > 0) {
     errors.push(`${problems.join('\n')}\n${fix}`);
   }
-
-  if (
-    manifest.generator.openapiGenerator !== (await readGeneratorVersion()) ||
-    manifest.generator.templateSha256 !==
-      (await computeTemplateHash(manifest.kind))
-  ) {
+  if (manifest.generator.openapiGenerator !== (await readGeneratorVersion())) {
     warnings.push(
-      `\`${OUTPUT_PATH}\` was generated with a different generator version or templates. ${fix.replace(
+      `\`${OUTPUT_PATH}\` was generated with a different generator version. ${fix.replace(
         'Fix: run',
         'Consider running',
       )}`,

@@ -127,6 +127,40 @@ describe('<CatalogGraphCard/>', () => {
     expect(await screen.findByText('Custom Title')).toBeInTheDocument();
   });
 
+  test('treats height as a minimum so the graph can fill the card', async () => {
+    catalog.getEntitiesByRefs.mockImplementation(async _ => ({
+      items: [{ ...entity, relations: [] }],
+    }));
+
+    await renderInTestApp(
+      <ApiProvider apis={apis}>
+        <EntityProvider entity={entity}>
+          <CatalogGraphCard height={300} />
+        </EntityProvider>
+      </ApiProvider>,
+      {
+        mountedRoutes: {
+          '/entity/{kind}/{namespace}/{name}': entityRouteRef,
+          '/catalog-graph': catalogGraphRouteRef,
+        },
+      },
+    );
+
+    await screen.findAllByTestId('node', {}, { timeout: 5_000 });
+    const graph = document.querySelector(
+      '[class*="PluginCatalogGraphCatalogGraphCard-graph"]',
+    );
+    expect(graph).toHaveStyle({
+      height: '100%',
+      minHeight: '300px',
+      contain: 'size',
+    });
+    // The graph is pinned to the container so it fits instead of overflowing
+    expect(graph?.querySelector(':scope > .fullscreen')).toHaveStyle({
+      position: 'absolute',
+    });
+  });
+
   test('renders with action attribute', async () => {
     catalog.getEntitiesByRefs.mockImplementation(async _ => ({
       items: [

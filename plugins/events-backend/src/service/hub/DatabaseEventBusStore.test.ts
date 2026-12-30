@@ -303,13 +303,10 @@ describe.each(databases.eachSupportedId())(
         { count: COUNT },
       ]);
 
-      const start = Date.now();
-
+      // Not timed, since this mostly depends on how fast the disk commits the
+      // batches. The cleanup stops by itself if it takes too long, which would
+      // leave more events than expected.
       await store.clean();
-
-      // Local testing shows this takes about 80ms, but CI containers can
-      // be significantly slower under load.
-      expect(Date.now() - start).toBeLessThan(2000);
 
       await expect(db('event_bus_events').count()).resolves.toEqual([
         { count: '5' },
@@ -509,6 +506,112 @@ describe.each(databases.eachSupportedId())(
       await expect(db('event_bus_subscriptions').count()).resolves.toEqual([
         { count: '505' },
       ]);
+    });
+
+    it('skips subscription batches during an event backlog once none are stale', async () => {
+      const db = await databases.init(databaseId);
+      const store = await DatabaseEventBusStore.forTest({ logger, db });
+      await db.raw(`
+        INSERT INTO event_bus_events (id, created_by, topic, data_json)
+        SELECT id, 'abc', 'test', '{}'
+        FROM generate_series(1, 2505) AS id
+      `);
+      // Not stale until the events before them are deleted
+      await db('event_bus_subscriptions').insert([
+        { id: 'behind', created_by: 'abc', read_until: 2000, topics: ['test'] },
+        {
+          id: 'current',
+          created_by: 'abc',
+          read_until: 2505,
+          topics: ['test'],
+        },
+      ]);
+
+      let subscriptionDeletes = 0;
+      const onQuery = (query: { sql: string }) => {
+        if (/delete from event_bus_subscriptions/i.test(query.sql)) {
+          subscriptionDeletes++;
+        }
+      };
+      db.on('query', onQuery);
+      try {
+        await store.clean();
+      } finally {
+        db.off('query', onQuery);
+      }
+
+      await expect(db('event_bus_events').count()).resolves.toEqual([
+        { count: '5' },
+      ]);
+      await expect(db('event_bus_subscriptions').pluck('id')).resolves.toEqual([
+        'current',
+      ]);
+      // One batch before the event cleanup and one after it, instead of one
+      // for each of the 3 event batches
+      expect(subscriptionDeletes).toBe(2);
+    });
+
+    it('keeps subscriptions that are still being read when the event log is empty', async () => {
+      const db = await databases.init(databaseId);
+      const store = await DatabaseEventBusStore.forTest({ logger, db });
+      const credentials = mockCredentials.service();
+
+      await store.upsertSubscription('active', ['test'], credentials);
+      await store.upsertSubscription('stale', ['test'], credentials);
+      await db('event_bus_subscriptions').update({
+        updated_at: new Date(Date.now() - 60_000),
+      });
+
+      await expect(store.readSubscription('active')).resolves.toEqual({
+        events: [],
+      });
+      await store.clean();
+
+      await expect(db('event_bus_subscriptions').pluck('id')).resolves.toEqual([
+        'active',
+      ]);
+    });
+
+    it('keeps up-to-date subscriptions once events are published to an emptied event log', async () => {
+      const db = await databases.init(databaseId);
+      const store = await DatabaseEventBusStore.forTest({ logger, db });
+      const credentials = mockCredentials.service();
+
+      await store.upsertSubscription('existing', ['test'], credentials);
+      await store.upsertSubscription('other', ['other'], credentials);
+      for (let i = 0; i < 5; ++i) {
+        await store.publish({
+          event: { topic: 'test', eventPayload: { n: i } },
+          credentials,
+        });
+      }
+      const { events } = await store.readSubscription('existing');
+      expect(events.length).toBe(5);
+
+      await db('event_bus_events').update({
+        created_at: new Date(Date.now() - 60_000),
+      });
+      await store.clean();
+      await expect(db('event_bus_events').pluck('id')).resolves.toEqual([]);
+
+      await store.readSubscription('existing');
+      await store.upsertSubscription('new', ['test'], credentials);
+
+      await store.publish({
+        event: { topic: 'other', eventPayload: {} },
+        credentials,
+      });
+      await store.clean();
+      await store.publish({
+        event: { topic: 'test', eventPayload: { n: 5 } },
+        credentials,
+      });
+
+      for (const id of ['existing', 'new']) {
+        await expect(store.readSubscription(id)).resolves.toEqual({
+          events: [{ topic: 'test', eventPayload: { n: 5 } }],
+        });
+      }
     });
 
     it('schedules cleanup globally and honors an aborted signal', async () => {

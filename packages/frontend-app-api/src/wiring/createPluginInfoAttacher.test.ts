@@ -200,6 +200,51 @@ describe('createPluginInfoAttacher', () => {
       },
     });
 
+    it('normalizes manifest owners and additional owners supplied by the resolver', async () => {
+      const attacher = createPluginInfoAttacher(mockConfig, async ctx => {
+        const { info } = await ctx.defaultResolver({
+          packageJson: undefined,
+          manifest: {
+            metadata: { namespace: 'Platform' },
+            spec: { owner: 'Team' },
+          },
+        });
+        expect(info.ownerEntityRefs).toEqual(['group:platform/team']);
+        return {
+          info: {
+            ...info,
+            ownerEntityRefs: [
+              ...(info.ownerEntityRefs ?? []),
+              'User:Alice',
+              'Ops/Team',
+              'User:Ops/ID:123',
+            ],
+          },
+        };
+      });
+
+      await expect(getInfo(attacher(plugin))).resolves.toMatchObject({
+        ownerEntityRefs: [
+          'group:platform/team',
+          'user:default/alice',
+          'group:ops/team',
+          'user:ops/id:123',
+        ],
+      });
+    });
+
+    it.each(['', ':team', 'group:/team', 'ops/'])(
+      'rejects malformed owner %j',
+      async owner => {
+        const attacher = createPluginInfoAttacher(mockConfig, async () => ({
+          info: { ownerEntityRefs: [owner] },
+        }));
+        await expect(getInfo(attacher(plugin))).rejects.toThrow(
+          'Entity reference',
+        );
+      },
+    );
+
     it('should use the default resolver', async () => {
       const attacher = createPluginInfoAttacher(mockConfig, async ctx =>
         ctx.defaultResolver({

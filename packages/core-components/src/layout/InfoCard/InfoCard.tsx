@@ -18,14 +18,18 @@ import Card from '@material-ui/core/Card';
 import CardActions from '@material-ui/core/CardActions';
 import CardContent from '@material-ui/core/CardContent';
 import CardHeader, { CardHeaderProps } from '@material-ui/core/CardHeader';
-import Divider from '@material-ui/core/Divider';
+import { Separator } from '@backstage/ui';
 import { makeStyles, withStyles } from '@material-ui/core/styles';
 import classNames from 'classnames';
 import { ReactNode } from 'react';
 import { BottomLink, BottomLinkProps } from '../BottomLink';
 import { ErrorBoundary, ErrorBoundaryProps } from '../ErrorBoundary';
 
-/** @public */
+/**
+ * @public
+ * @deprecated Style the corresponding `Card`, `CardHeader` and `CardBody` components from `@backstage/ui` directly.
+ * See https://ui.backstage.io/components/card
+ */
 export type InfoCardClassKey =
   | 'noPadding'
   | 'header'
@@ -66,7 +70,11 @@ const useStyles = makeStyles(
   { name: 'BackstageInfoCard' },
 );
 
-/** @public */
+/**
+ * @public
+ * @deprecated Place and style actions inside `CardHeader` from `@backstage/ui`.
+ * See https://ui.backstage.io/components/card
+ */
 export type CardActionsTopRightClassKey = 'root';
 
 const CardActionsTopRight = withStyles(
@@ -112,7 +120,11 @@ const VARIANT_STYLES = {
   },
 };
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use CSS to size `Card` from `@backstage/ui` within its parent layout.
+ * See https://ui.backstage.io/components/card
+ */
 export type InfoCardVariants = 'flex' | 'fullHeight' | 'gridItem';
 
 /**
@@ -159,10 +171,13 @@ export type Props = {
 };
 
 /**
- * Material-ui card with header , content and actions footer
+ * Card with a header, content and optional actions.
  *
  * @public
- *
+ * @deprecated Use `Card` from `@backstage/ui` with a title and actions in
+ * `CardHeader`, content in `CardBody` and optional links in `CardFooter`.
+ * `Card` does not provide an error boundary.
+ * See https://ui.backstage.io/components/card
  */
 export function InfoCard(props: Props): JSX.Element {
   const {
@@ -252,7 +267,7 @@ export function InfoCard(props: Props): JSX.Element {
         {actionsTopRight && (
           <CardActionsTopRight>{actionsTopRight}</CardActionsTopRight>
         )}
-        {divider && <Divider />}
+        {divider && <Separator />}
         <CardContent
           className={classNames(cardClassName, {
             [classes.noPadding]: noPadding,

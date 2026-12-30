@@ -18,8 +18,6 @@ import { Config } from '@backstage/config';
 
 /**
  * The configuration parameters for a single AWS account for the AWS integration.
- *
- * @public
  */
 export type AwsIntegrationAccountConfig = {
   /**
@@ -71,8 +69,6 @@ export type AwsIntegrationAccountConfig = {
 
 /**
  * The configuration parameters for the main AWS account for the AWS integration.
- *
- * @public
  */
 export type AwsIntegrationMainAccountConfig = {
   /**
@@ -99,8 +95,6 @@ export type AwsIntegrationMainAccountConfig = {
 
 /**
  * The default configuration parameters to use for accounts for the AWS integration.
- *
- * @public
  */
 export type AwsIntegrationDefaultAccountConfig = {
   /**
@@ -131,8 +125,6 @@ export type AwsIntegrationDefaultAccountConfig = {
 
 /**
  * The configuration parameters for AWS account integration.
- *
- * @public
  */
 export type AwsIntegrationConfig = {
   /**
@@ -338,7 +330,6 @@ function readAwsIntegrationAccountDefaultsConfig(
  * Reads an AWS integration configuration
  *
  * @param config - the integration config object
- * @public
  */
 export function readAwsIntegrationConfig(config: Config): AwsIntegrationConfig {
   const accounts = config

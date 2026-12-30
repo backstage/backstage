@@ -234,6 +234,10 @@ export const SingleSignInPage = ({
   );
 };
 
+/**
+ * @public
+ * @deprecated For the new frontend system, import from `@backstage/plugin-auth-react` instead.
+ */
 export function SignInPage(props: Props) {
   if ('provider' in props) {
     return <SingleSignInPage {...props} />;

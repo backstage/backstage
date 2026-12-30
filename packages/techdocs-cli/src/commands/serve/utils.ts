@@ -16,6 +16,20 @@
 
 import * as winston from 'winston';
 import { runCheck } from '@backstage/cli-common';
+import { isError } from '@backstage/errors';
+
+/** Waits for a server to stop, treating signal termination as a normal shutdown. */
+export async function waitForServerExit(child: {
+  waitForExit(): Promise<void>;
+}) {
+  try {
+    await child.waitForExit();
+  } catch (error) {
+    if (!isError(error) || error.name !== 'SignalError') {
+      throw error;
+    }
+  }
+}
 
 export async function checkIfDockerIsOperational(
   logger: winston.Logger,

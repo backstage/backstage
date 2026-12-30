@@ -5,6 +5,8 @@ name: Microsite Void
 on:
   pull_request:
     paths-ignore:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_microsite.yml'
       - 'microsite/**'
       - 'beps/**'

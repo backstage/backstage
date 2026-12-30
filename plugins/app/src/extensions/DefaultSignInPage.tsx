@@ -18,7 +18,7 @@ import { SignInPageBlueprint } from '@backstage/plugin-app-react';
 export const DefaultSignInPage = SignInPageBlueprint.make({
   params: {
     loader: async () => {
-      const { SignInPage } = await import('@backstage/core-components');
+      const { SignInPage } = await import('@backstage/plugin-auth-react');
       return props => <SignInPage {...props} providers={['guest']} />;
     },
   },

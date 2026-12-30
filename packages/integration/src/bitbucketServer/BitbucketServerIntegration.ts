@@ -21,6 +21,34 @@ import {
   readBitbucketServerIntegrationConfigs,
 } from './config';
 
+const REPOSITORY_PATH =
+  /^(.*?\/(?:projects|users)\/[^/]+\/repos\/[^/]+)(\/.*)?$/;
+
+/**
+ * Repository root URLs such as `https://host/projects/PROJ/repos/repo` don't
+ * point at repository content, so paths resolved against them would end up
+ * outside of the repository. The same goes for `.../repos/repo/browse`
+ * without a trailing slash, which is the repository link Bitbucket Server
+ * itself returns. Point both at the `/browse/` view instead.
+ */
+function toBrowseUrl(base: string): string {
+  let url: URL;
+  try {
+    url = new URL(base);
+  } catch {
+    return base;
+  }
+
+  const match = url.pathname.match(REPOSITORY_PATH);
+  const rest = match?.[2];
+  if (!match || (rest && rest !== '/' && rest !== '/browse')) {
+    return base;
+  }
+
+  url.pathname = `${match[1]}/browse/`;
+  return url.toString();
+}
+
 /**
  * A Bitbucket Server based integration.
  *
@@ -60,7 +88,10 @@ export class BitbucketServerIntegration implements ScmIntegration {
     base: string;
     lineNumber?: number;
   }): string {
-    const resolved = defaultScmResolveUrl(options);
+    const resolved = defaultScmResolveUrl({
+      ...options,
+      base: toBrowseUrl(options.base),
+    });
 
     // Bitbucket Server line numbers use the syntax #42, rather than #L42
     if (options.lineNumber) {

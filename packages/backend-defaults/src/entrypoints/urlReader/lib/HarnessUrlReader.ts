@@ -43,6 +43,7 @@ import {
 } from '@backstage/errors';
 import { Readable } from 'node:stream';
 import { predicateFromConfig } from './FetchUrlReader';
+import { drainResponseBody } from './util';
 
 const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308];
 const MAX_REDIRECTS = 5;
@@ -116,6 +117,8 @@ export class HarnessUrlReader implements UrlReaderService {
       throw new Error(`Unknown json: ${jsonResponse}`);
     }
 
+    drainResponseBody(response);
+
     const message = `${url} x ${blobUrl}, ${response.status} ${response.statusText}`;
     if (response.status === 404) {
       throw new NotFoundError(message);
@@ -145,6 +148,15 @@ export class HarnessUrlReader implements UrlReaderService {
     const archiveUri = getHarnessArchiveUrl(this.integration.config, url);
 
     const response = await this.fetchUrl(archiveUri, options?.signal);
+    if (!response.ok) {
+      drainResponseBody(response);
+
+      const message = `Failed to read tree from ${archiveUri}, ${response.status} ${response.statusText}`;
+      if (response.status === 404) {
+        throw new NotFoundError(message);
+      }
+      throw new Error(message);
+    }
 
     const parsedUri = parseHarnessUrl(this.integration.config, url);
 
@@ -227,7 +239,7 @@ export class HarnessUrlReader implements UrlReaderService {
         return response;
       }
 
-      response.body.resume();
+      drainResponseBody(response);
 
       let redirectUrl: URL;
       try {
@@ -266,6 +278,8 @@ export class HarnessUrlReader implements UrlReaderService {
 
     const response = await this.fetchUrl(commitUri);
     if (!response.ok) {
+      drainResponseBody(response);
+
       const message = `Failed to retrieve latest commit information from ${commitUri}, ${response.status} ${response.statusText}`;
       if (response.status === 404) {
         throw new NotFoundError(message);

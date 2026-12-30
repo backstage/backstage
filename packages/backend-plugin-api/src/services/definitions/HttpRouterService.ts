@@ -20,14 +20,31 @@ import type { Duplex } from 'node:stream';
 import type { BackstageCredentials } from './AuthService';
 
 /**
+ * Parameters for each possible WebSocket route. Dynamic paths accept any key.
+ *
+ * @public
+ */
+export type WebSocketPathParams<Path extends string> = string extends Path
+  ? Record<string, string>
+  : Path extends `${infer Segment}/${infer Rest}`
+  ? WebSocketPathParams<Segment> & WebSocketPathParams<Rest>
+  : Path extends `:${infer Name}`
+  ? Record<Name, string>
+  : Record<never, string>;
+
+/**
  * Request, transport, and credentials available to a WebSocket upgrade handler.
  *
  * @public
  */
-export interface HttpRouterServiceWebSocketContext {
+export interface HttpRouterServiceWebSocketContext<
+  Path extends string = string,
+> {
   request: IncomingMessage;
   socket: Duplex;
   head: Buffer;
+  /** Decoded path parameters, or an empty object for a literal path. */
+  params: WebSocketPathParams<Path>;
   credentials: BackstageCredentials;
   /** The offered protocol value that authenticated the caller, if any. */
   authProtocol?: string;
@@ -38,14 +55,18 @@ export interface HttpRouterServiceWebSocketContext {
  *
  * @public
  */
-export interface HttpRouterServiceWebSocketHandler {
-  /** An exact path relative to the plugin base URL. Use `/` for the base URL. */
-  path: string;
+export interface HttpRouterServiceWebSocketHandler<
+  Path extends string = string,
+> {
+  /** A path relative to the plugin base URL. Use `/` for the base URL. */
+  path: Path;
   /**
    * Handles an authenticated upgrade or forwards it upstream. The request retains
    * its full URL. Take ownership of the socket or close it before resolving.
    */
-  handler(context: HttpRouterServiceWebSocketContext): void | Promise<void>;
+  handler(
+    context: HttpRouterServiceWebSocketContext<Path>,
+  ): void | Promise<void>;
   /**
    * Requires token authentication by default. Set to `unauthenticated` to handle
    * authentication in the handler. Cookie authentication is not supported.
@@ -82,20 +103,26 @@ export interface HttpRouterService {
   use(handler: Handler): void;
 
   /**
-   * Registers a WebSocket upgrade handler at an exact plugin-relative path.
+   * Registers a WebSocket upgrade handler at a plugin-relative path.
    * Paths must start with `/`. Matching is case-sensitive, ignores the query
-   * string, and treats a trailing slash as significant. Patterns are not supported.
+   * string, and treats a trailing slash as significant. Use `:name` for a whole
+   * segment, for example `/rooms/:roomId`. Literal paths take precedence, then
+   * parameterized paths match in registration order.
    *
    * The handler receives the raw upgrade request, socket, and buffered data.
    * The framework waits for plugin startup and authenticates before invoking the
    * handler, rejecting upgrades during shutdown. The handler owns the handshake
    * or forwarding, including protocol selection. HTTP middleware, including
    * rate limiting and request logging, and path-based auth policies do not apply,
-   * even when the route uses `authPolicy: 'unauthenticated'`. Existing upgrade
-   * handlers that rely on Express routing must migrate to registered routes.
+   * even when the route uses `authPolicy: 'unauthenticated'`. Upgrade requests
+   * that match no registered route are left to other server `upgrade` listeners
+   * if there are any, and otherwise go through the regular Express routes. New
+   * upgrade handlers should use this method instead of Express routes.
    * The framework destroys upgraded sockets when the backend shuts down.
    */
-  addWebSocketHandler(options: HttpRouterServiceWebSocketHandler): void;
+  addWebSocketHandler<Path extends string>(
+    options: HttpRouterServiceWebSocketHandler<Path>,
+  ): void;
 
   /**
    * Adds an auth policy to the router. This is used to allow unauthenticated or

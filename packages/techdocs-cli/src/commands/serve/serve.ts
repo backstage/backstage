@@ -23,7 +23,11 @@ import { runEngineServer } from '../../lib/server';
 import { createLogger } from '../../lib/utility';
 import { getMkdocsYml } from '@backstage/plugin-techdocs-node';
 import fs from 'fs-extra';
-import { checkIfDockerIsOperational, resolveDeprecatedOption } from './utils';
+import {
+  checkIfDockerIsOperational,
+  resolveDeprecatedOption,
+  waitForServerExit,
+} from './utils';
 import { getEngineConfig } from '../../lib/engines';
 import { resolveEngine } from '../../lib/catalogEntity';
 import { prepareServeConfig } from '../../lib/prepareServeConfig';
@@ -191,7 +195,7 @@ export default async function serve(opts: OptionValues) {
       );
     });
 
-  await docsChildProcess.waitForExit();
+  await waitForServerExit(docsChildProcess);
 
   if (configIsTemporary) {
     process.on('exit', async () => {

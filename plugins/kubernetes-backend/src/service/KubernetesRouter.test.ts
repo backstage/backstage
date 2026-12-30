@@ -43,7 +43,11 @@ import {
 } from '@backstage/backend-test-utils';
 import { http, HttpResponse, passthrough } from 'msw';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
-import { createBackendModule } from '@backstage/backend-plugin-api';
+import {
+  coreServices,
+  createBackendModule,
+  createBackendPlugin,
+} from '@backstage/backend-plugin-api';
 import {
   AuthMetadata,
   KubernetesObjectsProvider,
@@ -54,6 +58,9 @@ import {
   kubernetesServiceLocatorExtensionPoint,
 } from '@backstage/plugin-kubernetes-node';
 import { ExtendedHttpServer } from '@backstage/backend-defaults/rootHttpRouter';
+import { once } from 'node:events';
+import { AddressInfo } from 'node:net';
+import { WebSocket, WebSocketServer } from 'ws';
 
 jest.mock('@backstage/catalog-client', () => ({
   CatalogClient: jest.fn().mockReturnValue({
@@ -109,7 +116,7 @@ describe('API integration tests', () => {
         minimalValidConfigService,
         auditor.factory,
         mockServices.permissions.factory({ result: AuthorizeResult.DENY }),
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
       ],
     });
     return server;
@@ -143,7 +150,7 @@ describe('API integration tests', () => {
       features: [
         minimalValidConfigService,
         auditor.factory,
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
         import('@backstage/plugin-permission-backend'),
         import('@backstage/plugin-permission-backend-module-allow-all-policy'),
         createBackendModule({
@@ -216,7 +223,7 @@ describe('API integration tests', () => {
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           createBackendModule({
             pluginId: 'kubernetes',
             moduleId: 'testObjectsProvider',
@@ -313,7 +320,7 @@ describe('API integration tests', () => {
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           withClusters([
             {
               name: 'cluster-name',
@@ -469,7 +476,7 @@ describe('API integration tests', () => {
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           withClusters(clusters),
           createBackendModule({
             pluginId: 'kubernetes',
@@ -538,7 +545,7 @@ describe('API integration tests', () => {
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           withClusters([
             {
               name: 'custom-cluster',
@@ -781,7 +788,7 @@ metadata:
       const { server } = await startTestBackend({
         features: [
           minimalValidConfigService,
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           withClusters([
             {
               name: 'custom-cluster',
@@ -854,7 +861,7 @@ metadata:
               },
             },
           }),
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           createBackendModule({
             pluginId: 'kubernetes',
             moduleId: 'testAuthStrategy',
@@ -889,6 +896,78 @@ metadata:
     });
   });
 
+  it('proxies WebSocket upgrades when another plugin has a WebSocket route', async () => {
+    const upstream = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    upstream.on('connection', socket => {
+      socket.on('message', data => socket.send(`echo: ${data}`));
+    });
+    await once(upstream, 'listening');
+    const { server } = await startTestBackend({
+      features: [
+        minimalValidConfigService,
+        import('..'),
+        withClusters([
+          {
+            name: 'ws-cluster',
+            url: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`,
+            authMetadata: { [ANNOTATION_KUBERNETES_AUTH_PROVIDER]: 'custom' },
+          },
+        ]),
+        createBackendModule({
+          pluginId: 'kubernetes',
+          moduleId: 'testAuthStrategy',
+          register(env) {
+            env.registerInit({
+              deps: { extension: kubernetesAuthStrategyExtensionPoint },
+              async init({ extension }) {
+                extension.addAuthStrategy('custom', {
+                  getCredential: jest
+                    .fn()
+                    .mockResolvedValue({ type: 'anonymous' }),
+                  validateCluster: jest.fn().mockReturnValue([]),
+                  presentAuthMetadata: jest.fn().mockReturnValue({}),
+                });
+              },
+            });
+          },
+        }),
+        // Like the signals plugin, registers a WebSocket route of its own
+        createBackendPlugin({
+          pluginId: 'websockets',
+          register(env) {
+            env.registerInit({
+              deps: { httpRouter: coreServices.httpRouter },
+              async init({ httpRouter }) {
+                httpRouter.addWebSocketHandler({
+                  path: '/',
+                  handler: ({ socket }) => {
+                    socket.destroy();
+                  },
+                });
+              },
+            });
+          },
+        }),
+      ],
+    });
+    const client = new WebSocket(
+      `ws://127.0.0.1:${server.port()}/api/kubernetes/proxy/api/v1/namespaces/default/pods/pod/exec`,
+      { headers: { [HEADER_KUBERNETES_CLUSTER]: 'ws-cluster' } },
+    );
+    try {
+      await once(client, 'open');
+      const message = once(client, 'message');
+      client.send('ls');
+      expect(String((await message)[0])).toBe('echo: ls');
+    } finally {
+      client.terminate();
+      for (const socket of upstream.clients) {
+        socket.terminate();
+      }
+      upstream.close();
+    }
+  });
+
   it('forbids custom auth strategies with dashes', () => {
     const throwError = () =>
       startTestBackend({
@@ -906,7 +985,7 @@ metadata:
               },
             },
           }),
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
           createBackendModule({
             pluginId: 'kubernetes',
             moduleId: 'testAuthStrategy',
@@ -971,7 +1050,7 @@ metadata:
               },
             },
           }),
-          import('@backstage/plugin-kubernetes-backend'),
+          import('..'),
         ],
       }),
     ).rejects.toThrow(
@@ -983,7 +1062,7 @@ metadata:
     const { server } = await startTestBackend({
       features: [
         minimalValidConfigService,
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
         createBackendModule({
           pluginId: 'kubernetes',
           moduleId: 'testRouter',

@@ -22,12 +22,6 @@ import {
 import { OpaqueFrontendPlugin } from '@internal/frontend';
 import { JsonObject, JsonValue } from '@backstage/types';
 import once from 'lodash/once';
-// Avoid full dependency on catalog-model
-// eslint-disable-next-line @backstage/no-relative-monorepo-imports
-import {
-  parseEntityRef,
-  stringifyEntityRef,
-} from '../../../catalog-model/src/entity/ref';
 
 /**
  * A function that resolves plugin info from a plugin manifest and package.json.
@@ -87,16 +81,34 @@ export function createPluginInfoAttacher(
   };
 }
 
+// Plugin owners use [kind:][namespace/]name. Only a colon before the
+// first slash separates the kind, since the name itself may contain colons.
+function normalizeOwnerRef(ref: string, defaultNamespace?: string) {
+  if (!ref) {
+    throw new Error('Entity reference must not be empty');
+  }
+
+  const slash = ref.indexOf('/');
+  const colon = ref.indexOf(':');
+  const hasKind = colon !== -1 && (slash === -1 || colon < slash);
+  const kind = hasKind ? ref.slice(0, colon) : 'group';
+  const rest = hasKind ? ref.slice(colon + 1) : ref;
+  const separator = rest.indexOf('/');
+  const namespace =
+    separator === -1 ? defaultNamespace || 'default' : rest.slice(0, separator);
+  const name = rest.slice(separator + 1);
+  if (!kind || !namespace || !name) {
+    throw new TypeError(
+      `Entity reference "${ref}" was not on the form [<kind>:][<namespace>/]<name>`,
+    );
+  }
+  return `${kind}:${namespace}/${name}`.toLowerCase();
+}
+
 function normalizePluginInfo(info: FrontendPluginInfo) {
   return {
     ...info,
-    ownerEntityRefs: info.ownerEntityRefs?.map(ref =>
-      stringifyEntityRef(
-        parseEntityRef(ref, {
-          defaultKind: 'Group',
-        }),
-      ),
-    ),
+    ownerEntityRefs: info.ownerEntityRefs?.map(ref => normalizeOwnerRef(ref)),
   };
 }
 
@@ -162,11 +174,9 @@ function resolveManifestInfo(manifest?: JsonValue) {
 
   if (isJsonObject(manifest.spec) && typeof manifest.spec.owner === 'string') {
     info.ownerEntityRefs = [
-      stringifyEntityRef(
-        parseEntityRef(manifest.spec.owner, {
-          defaultKind: 'Group',
-          defaultNamespace: manifest.metadata.namespace?.toString(),
-        }),
+      normalizeOwnerRef(
+        manifest.spec.owner,
+        manifest.metadata.namespace?.toString(),
       ),
     ];
   }

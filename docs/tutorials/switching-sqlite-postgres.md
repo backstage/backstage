@@ -4,12 +4,8 @@ title: Switching Backstage from SQLite to PostgreSQL
 description: How to get ready for deploying Backstage to production with PostgreSQL
 ---
 
-The default `@backstage/create-app` database is SQLite, an in-memory database
-that's perfect for initial experimentation as it requires no environment setup.
-
-Once you're ready to deploy Backstage in production, or to have a more
-persistent development setup, you can switch the Backstage database to
-PostgreSQL.
+If your Backstage app uses SQLite, follow this guide to configure a PostgreSQL
+server for production or persistent local development.
 
 Backstage uses the [Knex](https://knexjs.org/) library, making it fairly easy to
 switch between database backends.

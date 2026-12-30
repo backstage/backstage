@@ -53,6 +53,7 @@ import {
 
 import { useTechdocsReaderIconLinkProps } from './hooks/useTechdocsReaderIconLinkProps';
 import { DocsIcon } from '@backstage/core-components';
+import { techdocsTranslationRef as _techdocsTranslationRef } from '../translation';
 
 /** @alpha */
 const techdocsEntityIconLink = EntityIconLinkBlueprint.make({
@@ -148,7 +149,7 @@ const techDocsPage = PageBlueprint.makeWithOverrides({
     return originalFactory({
       path: '/docs',
       routeRef: rootRouteRef,
-      title: 'Docs',
+      title: _techdocsTranslationRef('page.title'),
       icon: <RiArticleLine />,
       loader: () =>
         import('./components/TechDocsIndexPageContent').then(m => (
@@ -299,5 +300,8 @@ export default createFrontendPlugin({
   },
 });
 
-/** @alpha */
-export { techdocsTranslationRef } from '../translation';
+/**
+ * @alpha
+ * @deprecated Import from `@backstage/plugin-techdocs` instead.
+ */
+export const techdocsTranslationRef = _techdocsTranslationRef;

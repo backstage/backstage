@@ -62,8 +62,6 @@ export type EntityListDocsTableProps = {
 
 /**
  * Component which renders a table with entities from catalog.
- *
- * @public
  */
 const EntityListDocsTableComponent = (
   props: EntityListDocsTableProps,

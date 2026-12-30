@@ -1,6 +1,6 @@
 ---
 id: scaling
-sidebar_label: 007 - Scaling
+sidebar_label: Scaling
 title: Scaling your deployment
 description: How to scale Backstage as usage grows
 ---

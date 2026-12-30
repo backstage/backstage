@@ -31,7 +31,7 @@ import type {
   NormalizedOption,
 } from '../../types/selectableCollection';
 import type { SelectContentOwnProps } from './types';
-import type { Node } from '@react-types/shared';
+import type { Node } from 'react-stately';
 
 type SearchFilter<T extends CollectionItem> = (
   textValue: string,
