@@ -281,6 +281,8 @@ describe('package output', () => {
           export const loadFile = () =>
             Promise.resolve().then(() => require("./file"));
         `,
+        // Reads `__esModule` from another object, so that a build that only
+        // searches the code for that name thinks the marker is already there
         'src/lazy.ts': `
           const other: any = {};
           export default other.__esModule ? 0 : 1;
@@ -293,6 +295,9 @@ describe('package output', () => {
     expect(dist['index.cjs.js']).toContain('require("external")');
     expect(dist['index.cjs.js']).toContain('require("./file")');
 
+    // Runs the built file to check that it marks itself as an ES module. Without
+    // the marker, `import('./lazy')` gets `{ default: { default: 1 } }` in
+    // webpack and Jest, which for example breaks `React.lazy`
     const exports = {};
     runInNewContext(dist['lazy.cjs.js'], { exports });
     expect(exports).toMatchObject({ default: 1 });
