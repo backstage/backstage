@@ -5,8 +5,8 @@ sidebar_label: GitHub
 description: Adding GitHub OAuth as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a GitHub authentication
-provider that can authenticate users using GitHub or GitHub Enterprise OAuth.
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a GitHub [authentication](../../references/glossary.md#authentication)
+provider that can authenticate users using GitHub or GitHub Enterprise [OAuth](../../references/glossary.md#oauth).
 
 ## Create an OAuth App on GitHub
 
@@ -16,8 +16,8 @@ App from the GitHub
 should point to Backstage's frontend, while the `Authorization callback URL`
 will point to the auth backend.
 
-Note that if you're using a GitHub App, the allowed scopes are configured as
-part of that app. This means you need to verify what scopes the plugins you use
+Note that if you're using a GitHub App, the allowed [scopes](../../references/glossary.md#scope) are configured as
+part of that app. This means you need to verify what scopes the [plugins](../../references/glossary.md#plugin) you use
 require, so be sure to check the plugin READMEs for that information.
 
 Settings for local development:
@@ -71,7 +71,7 @@ The GitHub provider is a structure with these configuration keys:
 - `sessionDuration` (optional): Lifespan of the user session.
 - `signIn`: The configuration for the sign-in process, including the **resolvers**
   that should be used to match the user from the auth provider with the user
-  entity in the Backstage catalog (typically a single resolver is sufficient).
+  [entity](../../references/glossary.md#entity) in the [Backstage catalog](../../references/glossary.md#software-catalog) (typically a single resolver is sufficient).
 
 ### Resolvers
 

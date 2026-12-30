@@ -5,11 +5,11 @@ sidebar_label: OAuth 2 Custom Proxy
 description: Adding OAuth2Proxy as an authentication provider in Backstage
 ---
 
-The Backstage `@backstage/plugin-auth-backend` package comes with an
-`oauth2Proxy` authentication provider that can authenticate users by using a
+The Backstage `@backstage/plugin-auth-backend` [package](../../references/glossary.md#package) comes with an
+`oauth2Proxy` [authentication](../../references/glossary.md#authentication) provider that can authenticate users by using a
 [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) in front of an
 actual Backstage instance. This enables to reuse existing authentications within
-a cluster. In general the `oauth2-proxy` supports all OpenID Connect providers,
+a cluster. In general the `oauth2-proxy` supports all [OpenID Connect](../../references/glossary.md#openid-connect-aka-oidc) providers,
 for more details check this
 [list of supported providers](https://oauth2-proxy.github.io/oauth2-proxy/configuration/providers/).
 
@@ -39,7 +39,7 @@ auth:
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.
 - `forwardedUserMatchingUserEntityName`: Matches the value in the `x-forwarded-user` header from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.
 - `forwardedPreferredUsernameMatchingUserEntityName`: Matches the value in the `x-forwarded-preferred-username` header from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.

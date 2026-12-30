@@ -31,7 +31,7 @@ auth:
           - resolver: emailMatchingUserEntityProfileEmail
 ```
 
-The `signer` option is required, and the provider fails to start if it is missing. The value is not validated at startup, so make sure it is the ARN of the ALB that signs the tokens. At sign-in, the `signer` claim of the token must match the configured value exactly, and the sign-in is rejected otherwise. It is also recommended that you restrict your target groups' security policy to only accept connections from that ALB.
+The `signer` option is required, and the provider fails to start if it is missing. The value is not validated at startup, so make sure it is the ARN of the ALB that signs the [tokens](../../references/glossary.md#token). At sign-in, the `signer` claim of the token must match the configured value exactly, and the sign-in is rejected otherwise. It is also recommended that you restrict your target groups' security policy to only accept connections from that ALB.
 
 ### Optional
 
@@ -41,7 +41,7 @@ The `signer` option is required, and the provider fails to start if it is missin
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found, it will throw a `NotFoundError`.
 
 :::note
@@ -54,7 +54,7 @@ If these resolvers do not fit your needs, you can build a custom resolver, this 
 
 ## Backend Installation
 
-To add the provider to the backend, we will first need to install the package by running this command:
+To add the provider to the backend, we will first need to install the [package](../../references/glossary.md#package) by running this command:
 
 ```bash title="from your Backstage root directory"
 yarn --cwd packages/backend add @backstage/plugin-auth-backend-module-aws-alb-provider

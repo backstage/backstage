@@ -5,8 +5,8 @@ sidebar_label: OneLogin
 description: Adding OneLogin OIDC as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a OneLogin authentication
-provider that can authenticate users using OpenID Connect.
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a OneLogin [authentication](../../references/glossary.md#authentication)
+provider that can authenticate users using [OpenID Connect](../../references/glossary.md#openid-connect-aka-oidc).
 
 ## Create an Application on OneLogin
 
@@ -61,7 +61,7 @@ found on the SSO tab** for the OneLogin Application:
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.
 - `usernameMatchingUserEntityName`: Matches the username from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.
 

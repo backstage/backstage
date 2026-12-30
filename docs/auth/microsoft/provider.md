@@ -5,8 +5,8 @@ sidebar_label: Azure
 description: Adding Microsoft Azure as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a Microsoft authentication
-provider that can authenticate users using Azure OAuth.
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a Microsoft [authentication](../../references/glossary.md#authentication)
+provider that can authenticate users using Azure [OAuth](../../references/glossary.md#oauth).
 
 ## Configure App Registration on Azure
 
@@ -21,14 +21,14 @@ On your app registration's overview page, add a new `Web` platform configuration
 - **Front-channel logout Url**: blank
 - **Implicit grant and hybrid flows**: All unchecked
 
-On the **API permissions** tab, click on `Add Permission`, then add the following `Delegated` permission for the `Microsoft Graph` API.
+On the **API permissions** tab, click on `Add Permission`, then add the following `Delegated` [permission](../../references/glossary.md#permission) for the `Microsoft Graph` [API](../../references/glossary.md#api).
 
 - `email`
 - `offline_access`
 - `openid`
 - `profile`
 - `User.Read`
-- Optional custom scopes of the `Microsoft Graph` API defined in the app-config.yaml file.
+- Optional custom [scopes](../../references/glossary.md#scope) of the `Microsoft Graph` API defined in the app-config.yaml file.
 
 Your company may require you to grant [admin consent](https://learn.microsoft.com/en-us/azure/active-directory/manage-apps/user-admin-consent-overview) for these permissions.
 Even if your company doesn't require admin consent, you may wish to do so as it means users don't need to individually consent the first time they access backstage.
@@ -46,7 +46,7 @@ If your organization doesn't allow client secrets, Backstage can authenticate to
 [certificate credential](https://learn.microsoft.com/en-us/entra/identity-platform/certificate-credentials) instead.
 Go to the **Certificates & Secrets** page, then the **Certificates** tab, and upload the public certificate (`.cer`, `.pem` or `.crt`).
 Backstage needs the certificate together with its RSA private key in PEM format, without a passphrase.
-It signs a client assertion with the private key whenever it exchanges an authorization code or refreshes a token.
+It signs a client assertion with the private key whenever it exchanges an [authorization code](../../references/glossary.md#code-grant) or refreshes a [token](../../references/glossary.md#token).
 
 ## Outbound Network Access
 
@@ -54,8 +54,8 @@ If your environment has restrictions on outgoing access (e.g. through
 firewall rules), make sure your Backstage backend has access to the following
 hosts:
 
-- `login.microsoftonline.com`, to get and exchange authorization codes and access
-  tokens
+- `login.microsoftonline.com`, to get and exchange authorization codes and
+  [access tokens](../../references/glossary.md#access-token)
 - `graph.microsoft.com`, to fetch user profile information (as seen
   in [this source code](https://github.com/seanfisher/passport-microsoft/blob/0456aa9bce05579c18e77f51330176eb26373658/lib/strategy.js#L93-L95)).
   If this host is unreachable, users may see an `Authentication failed, failed to fetch user profile` error when they attempt to log in.
@@ -111,7 +111,7 @@ auth:
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.
 - `emailMatchingUserEntityAnnotation`: Matches the email address from the auth provider with the User entity where the value of the `microsoft.com/email` annotation matches. If no match is found it will throw a `NotFoundError`.
 - `userIdMatchingUserEntityAnnotation`: Matches the user profile ID from the auth provider with the User entity where the value of the `graph.microsoft.com/user-id` annotation matches. This resolver is recommended to resolve users without an email in their profile. If no match is found it will throw a `NotFoundError`.

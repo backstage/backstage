@@ -6,13 +6,13 @@ description: Adding Keycloak as an authentication provider in Backstage
 ---
 
 Backstage can authenticate users using [Keycloak](https://www.keycloak.org/)
-OpenID Connect. This provider is available through the community-maintained
+[OpenID Connect](../../references/glossary.md#openid-connect-aka-oidc). This provider is available through the community-maintained
 [`@backstage-community/plugin-auth-backend-module-keycloak-provider`](https://github.com/backstage/community-plugins/tree/main/workspaces/keycloak/plugins/auth-backend-module-keycloak)
 module.
 
 ## Create a client on Keycloak
 
-Create an OpenID Connect client with **Client authentication** enabled and
+Create an OpenID Connect client with **Client [authentication](../../references/glossary.md#authentication)** enabled and
 `<backend-url>/api/auth/keycloak/handler/frame` as a valid redirect URI. See the
 [module documentation](https://github.com/backstage/community-plugins/tree/main/workspaces/keycloak/plugins/auth-backend-module-keycloak#create-a-client-on-keycloak)
 for the full steps.
@@ -59,7 +59,7 @@ If none of them fit your needs, see
 
 ## Backend installation
 
-To add the provider to the backend we will first need to install the package
+To add the provider to the backend we will first need to install the [package](../../references/glossary.md#package)
 by running this command:
 
 ```bash title="from your Backstage root directory"
@@ -79,19 +79,19 @@ backend.add(
 
 ## Synchronizing users and groups
 
-The sign-in resolvers require a matching User entity to already exist in the
-Software Catalog. The recommended way to achieve this is to install the
+The sign-in resolvers require a matching User [entity](../../references/glossary.md#entity) to already exist in the
+[Software Catalog](../../references/glossary.md#software-catalog). The recommended way to achieve this is to install the
 community-maintained
 [`@backstage-community/plugin-catalog-backend-module-keycloak`](https://github.com/backstage/community-plugins/tree/main/workspaces/keycloak/plugins/catalog-backend-module-keycloak)
-plugin, which synchronizes Keycloak users and groups into the catalog on a
+[plugin](../../references/glossary.md#plugin), which synchronizes Keycloak users and groups into the catalog on a
 schedule. See
 [Keycloak Organizational Data](../../integrations/keycloak/org.md) for more
 information.
 
 ## Adding the provider to the Backstage frontend
 
-Backstage does not ship a built-in auth API for Keycloak, so you need to
-create and register a Keycloak auth API reference in your app. The
+Backstage does not ship a built-in auth [API](../../references/glossary.md#api) for Keycloak, so you need to
+create and register a Keycloak auth API reference in your [app](../../references/glossary.md#app). The
 [module documentation](https://github.com/backstage/community-plugins/tree/main/workspaces/keycloak/plugins/auth-backend-module-keycloak#adding-the-provider-to-the-backstage-frontend)
 contains a complete example. Then add the `SignInPage` component as shown in
 [Adding the provider to the sign-in page](../index.md#sign-in-configuration).

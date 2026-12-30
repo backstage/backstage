@@ -11,7 +11,7 @@ This section describes how to setup the Auto Logout mechanism in Backstage in ca
 The Auto Logout feature is an optional added security to Backstage, designed to automatically log out users after a preconfigured duration of inactivity. This capability helps to effectively mitigate the risks associated with unauthorized access through abandoned sessions, especially in shared device scenarios.
 
 The Auto Logout mechanism actively tracks user activity such as mouse movements, clicks, key pressing, and taps. If the system detects no activity over a set time span (idle timeout), it invalidates the user session and redirects to the login page.
-If a user closes all Backstage tabs, the app checks the time since their last activity when they return. By default, it signs them out then if the idle timeout has elapsed.
+If a user closes all Backstage tabs, the [app](../references/glossary.md#app) checks the time since their last activity when they return. By default, it signs them out then if the idle timeout has elapsed.
 
 This feature is particularly beneficial if your application should comply with internal policies within your organization that may require automatic logout after a specific period of inactivity.
 

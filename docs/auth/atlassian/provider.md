@@ -5,9 +5,9 @@ sidebar_label: Atlassian
 description: Adding Atlassian as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with an Atlassian authentication
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with an Atlassian [authentication](../../references/glossary.md#authentication)
 provider that can authenticate users using Atlassian products. This auth
-**only** provides scopes for the following APIs:
+**only** provides [scopes](../../references/glossary.md#scope) for the following [APIs](../../references/glossary.md#api):
 
 - Confluence API
 - User REST API
@@ -18,7 +18,7 @@ provider that can authenticate users using Atlassian products. This auth
 
 ## Create an OAuth 2.0 (3LO) app in the Atlassian developer console
 
-To add Atlassian authentication, you must create an OAuth 2.0 (3LO) app.
+To add Atlassian authentication, you must create an [OAuth 2.0](../../references/glossary.md#oauth) (3LO) app.
 
 Go to `https://developer.atlassian.com/console/myapps/`.
 
@@ -29,8 +29,8 @@ Name your integration and click on the `Create` button.
 Settings for local development:
 
 - Callback URL: `http://localhost:7007/api/auth/atlassian/handler/frame`
-- Use rotating refresh tokens
-- For permissions, you **must** enable `View user profile` for the currently
+- Use rotating [refresh tokens](../../references/glossary.md#refresh-token)
+- For [permissions](../../references/glossary.md#permission), you **must** enable `View user profile` for the currently
   logged-in user, under `User identity API`
 
 ## Configuration
@@ -63,7 +63,7 @@ The Atlassian provider is a structure with the following configuration keys:
 
 - `clientId`: The Key you generated in the developer console.
 - `clientSecret`: The Secret tied to the generated Key.
-- `audience`: (Optional) Specifies the intended recipient of the tokens.
+- `audience`: (Optional) Specifies the intended recipient of the [tokens](../../references/glossary.md#token).
 - `callbackUrl`: (Optional) Must match the redirect URL set in Atlassian OAuth settings.
 - `additionalScopes` : (Optional) Additional permissions requested from Atlassian.
 
@@ -77,7 +77,7 @@ The Atlassian provider is a structure with the following configuration keys:
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found, it will throw a `NotFoundError`.
 
 :::note

@@ -6,7 +6,7 @@ description: Documentation on adding new authentication providers
 
 :::note
 
-The primary audience for this documentation are contributors that want to add support for new authentication providers.
+The primary audience for this documentation are [contributors](../references/glossary.md#contributor) that want to add support for new [authentication](../references/glossary.md#authentication) providers.
 While you can follow it to implement your own custom providers it is much
 more advanced than using our built-in providers.
 
@@ -31,7 +31,7 @@ certain operation as follows:
 The flow is as follows:
 
 1. A user attempts to sign in.
-2. A popup window is opened, pointing to the `auth` endpoint. That endpoint does
+2. A [popup](../references/glossary.md#popup) window is opened, pointing to the `auth` endpoint. That endpoint does
    initial preparations and then re-directs the user to an external
    authenticator, still inside the popup.
 3. The authenticator validates the user and returns the result of the validation
@@ -44,7 +44,7 @@ The flow is as follows:
 ## Implementing Your Own Auth Wrapper
 
 The core interface of any auth wrapper is the `AuthProviderRouteHandlers`
-interface. This interface has four methods corresponding to the API described in
+interface. This interface has four methods corresponding to the [API](../references/glossary.md#api) described in
 the initial section. Any auth wrapper will have to implement this interface.
 
 When initiating a login, a pop-up window is created by the frontend, to allow
@@ -79,7 +79,7 @@ parameter.
 implements the `AuthProviderRouteHandlers` interface while supporting multiple
 `env`s.
 
-To instantiate OAuth providers (the same but for different environments), use
+To instantiate [OAuth](../references/glossary.md#oauth) providers (the same but for different environments), use
 `OAuthEnvironmentHandler.mapConfig`. It's a helper to iterate over a
 configuration object that is a map of environments to configurations. See one of
 the existing OAuth providers for an example of how it is used.
@@ -125,7 +125,7 @@ due to its comprehensive set of supported authentication
 
 In this example we will create auth module for a made up service named foobar.
 
-Create a new module using `yarn new`, pick `backend-module` and provide `auth-backend` as the plugin ID and `foobar-provider` as the module ID.
+Create a new module using `yarn new`, pick `backend-module` and provide `auth-backend` as the [plugin](../references/glossary.md#plugin) ID and `foobar-provider` as the module ID.
 
 Make sure that the module has the appropriate passport provider as a dependency.
 
@@ -181,7 +181,7 @@ JSON Schema conversion. With Zod, use `zod@^4.2.0` and import `z` from `zod`.
 Use an optional schema if adopters can select the resolver in `app-config.yaml`
 without supplying any options.
 
-Now let's implement the actual authenticator for our provider using `Strategy` from a passport package.
+Now let's implement the actual authenticator for our provider using `Strategy` from a passport [package](../references/glossary.md#package).
 The authenticator is responsible for creating the passport strategy and handling the authentication flow using secrets from the config file.
 
 ```ts title="plugins/auth-backend-foobar-provider/src/authenticator.ts"
@@ -304,5 +304,5 @@ name.
 
 You can `curl -i localhost:7007/api/auth/providerA/start` and which should
 provide a `302` redirect with a `Location` header. Paste the URL from that
-header into a web browser and you should be able to trigger the authorization
+header into a web browser and you should be able to trigger the [authorization](../references/glossary.md#authorization)
 flow.

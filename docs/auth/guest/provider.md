@@ -5,14 +5,14 @@ sidebar_label: Guest
 description: Adding a guest authentication provider in Backstage
 ---
 
-Audience: Admins or developers
+Audience: [Admins](../../references/glossary.md#administrator) or developers
 
 ## Summary
 
-The goal of this guide is to get you set up with a guest authentication provider that emits tokens. This is different than the old guest authentication that is purely stored on the frontend and does not have tokens. The main reason you'd want to use this provider is to use permissioned plugins.
+The goal of this guide is to get you set up with a guest [authentication](../../references/glossary.md#authentication) provider that emits [tokens](../../references/glossary.md#token). This is different than the old guest authentication that is purely stored on the frontend and does not have tokens. The main reason you'd want to use this provider is to use permissioned [plugins](../../references/glossary.md#plugin).
 
 :::caution
-This provider should only ever be enabled for `development`. To prevent unauthorized access to your data, this package is _explicitly_ disabled for non-development environments.
+This provider should only ever be enabled for `development`. To prevent unauthorized access to your data, this [package](../../references/glossary.md#package) is _explicitly_ disabled for non-development environments.
 :::
 
 ## Installation
@@ -71,7 +71,7 @@ auth:
       dangerouslyAllowOutsideDevelopment: false
 ```
 
-The `userEntityRef` is used as the entity reference for the guest user and the `ownershipEntityRefs` is a list of entity references to use for ownership of the guest user, if the user is not found in the catalog.
+The `userEntityRef` is used as the [entity reference](../../references/glossary.md#kind-namespace-name-triplet) for the guest user and the `ownershipEntityRefs` is a list of entity references to use for ownership of the guest user, if the user is not found in the [catalog](../../references/glossary.md#software-catalog).
 
 The `dangerouslyAllowOutsideDevelopment` flag is used to allow users to sign in with the guest provider outside of their development environments, e.g. in production.
 

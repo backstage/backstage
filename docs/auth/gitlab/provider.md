@@ -5,8 +5,8 @@ sidebar_label: GitLab
 description: Adding GitLab OAuth as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a GitLab authentication
-provider that can authenticate users using GitLab OAuth.
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a GitLab [authentication](../../references/glossary.md#authentication)
+provider that can authenticate users using GitLab [OAuth](../../references/glossary.md#oauth).
 
 ## Create an OAuth App on GitLab
 
@@ -18,13 +18,13 @@ should point to your Backstage backend auth handler.
 2. The Authorization Callback URL should match the redirect URI set in Backstage.
    1. Set this to `http://localhost:7007/api/auth/gitlab/handler/frame` for local development.
    2. Set this to `http://{APP_FQDN}:{APP_BACKEND_PORT}/api/auth/gitlab/handler/frame` for non-local deployments.
-   3. Select the following scopes from the list:
-      - [x] `api` Grants full read-write access to the api. This is only required if users need to be able to create merge requests with their own permissions.
-      - [x] `read_api` Grants read access to the API, including all groups and projects, the container registry, and the package registry.
+   3. Select the following [scopes](../../references/glossary.md#scope) from the list:
+      - [x] `api` Grants full read-write access to the api. This is only required if users need to be able to create merge requests with their own [permissions](../../references/glossary.md#permission).
+      - [x] `read_api` Grants read access to the [API](../../references/glossary.md#api), including all groups and projects, the container registry, and the [package registry](../../references/glossary.md#package-registry).
       - [x] `read_user` Grants read-only access to the authenticated user's profile through the /user API endpoint, which includes username, public email, and full name. Also grants access to read-only API endpoints under /users.
       - [x] `read_repository` Grants read-only access to repositories on private projects using Git-over-HTTP (not using the API).
       - [x] `write_repository` Grants read-write access to repositories on private projects using Git-over-HTTP (not using the API).
-      - [x] `openid` Grants permission to authenticate with GitLab using OpenID Connect. Also gives read-only access to the user's profile and group memberships.
+      - [x] `openid` Grants permission to authenticate with GitLab using [OpenID Connect](../../references/glossary.md#openid-connect-aka-oidc). Also gives read-only access to the user's profile and group memberships.
       - [x] `profile` Grants read-only access to the user's profile data using OpenID Connect.
       - [x] `email` Grants read-only access to the user's primary email address using OpenID Connect.
 
@@ -69,7 +69,7 @@ The GitLab provider is a structure with three configuration keys:
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found, it will throw a `NotFoundError`.
 - `usernameMatchingUserEntityName`: Matches the username from the auth provider with the User entity that has a matching `name`. If no match is found, it will throw a `NotFoundError`.
 - `userIdMatchingUserEntityAnnotation`: Matches the GitLab user ID with the User entity that has a matching `gitlab.com/user-id` annotation (or `{integration-host}/user-id` for self-hosted GitLab instances). If no match is found, it will throw a `NotFoundError`.

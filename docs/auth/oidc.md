@@ -6,16 +6,16 @@ description: This section shows how to enable and use the Backstage OIDC provide
 
 ::::info
 This documentation is written for the new frontend system, which is the default
-in new Backstage apps. If your Backstage app still uses the old frontend system,
+in new Backstage [apps](../references/glossary.md#app). If your Backstage app still uses the old frontend system,
 read the [old frontend system version of this guide](./oidc--old.md)
 instead.
 ::::
 
-This section shows how to enable and use the Backstage OIDC provider.
+This section shows how to enable and use the Backstage [OIDC](../references/glossary.md#openid-connect-aka-oidc) provider.
 
 ## Summary
 
-OIDC is a protocol which has numerous implementations. It's likely that many of your users won't know what the OIDC **protocol** is, but they will recognise your OIDC **implementation**. Backstage supplies a generic `oidc` authorization strategy. You should re-badge this with the name and branding of your OIDC implementation, so that your users will recognise it on the Backstage sign-in page.
+OIDC is a protocol which has numerous implementations. It's likely that many of your users won't know what the OIDC **protocol** is, but they will recognise your OIDC **implementation**. Backstage supplies a generic `oidc` [authorization](../references/glossary.md#authorization) strategy. You should re-badge this with the name and branding of your OIDC implementation, so that your users will recognise it on the Backstage sign-in page.
 
 For example, if your organization uses [Keycloak](https://www.keycloak.org), you would re-badge the OIDC provider as `Keycloak` and tell users to `Sign In using Keycloak`.
 
@@ -88,7 +88,7 @@ These parameters have implicit default values. Don't override them unless you kn
 - `timeout`: Override the default timeout for calls to the OIDC provider.
 - `tokenEndpointAuthMethod`
 - `tokenSignedResponseAlg`
-- `additionalScopes`: Requests additional scopes on top of the default `openid profile
+- `additionalScopes`: Requests additional [scopes](../references/glossary.md#scope) on top of the default `openid profile
 email` scopes. Do not configure `scope` directly, as the OIDC provider will reject
   configurations that include it.
 - `prompt`: Recommended to use `auto` so the browser will request sign-in to the identity
@@ -185,7 +185,7 @@ For a more detailed explanation about resolvers, see the [Identity Resolver](./i
 
 The last step is to configure the sign-in page in the frontend to use your OIDC provider.
 
-Since OIDC does not have a built-in auth API ref in `@backstage/frontend-plugin-api`, you need to create a custom one and wire it up using a `SignInPageBlueprint`. The following example shows how to set this up for a Keycloak-branded OIDC provider in `packages/app/src/App.tsx`:
+Since OIDC does not have a built-in auth [API](../references/glossary.md#api) ref in `@backstage/frontend-plugin-api`, you need to create a custom one and wire it up using a `SignInPageBlueprint`. The following example shows how to set this up for a Keycloak-branded OIDC provider in `packages/app/src/App.tsx`:
 
 ```tsx title="packages/app/src/App.tsx"
 import { createApp } from '@backstage/frontend-defaults';
@@ -272,7 +272,7 @@ export default createApp({
 The `id` of the API ref (e.g. `'auth.keycloak'`) and the `id` used in the `SignInPage` provider configuration (e.g. `'keycloak-auth-provider'`) can be customized. However, the `provider.id` passed to `OAuth2.create` must remain `'oidc'` to match Backstage's generic OIDC auth strategy on the backend.
 
 :::note
-You can configure sign-in to use a redirect flow with no pop-up by adding `enableExperimentalRedirectFlow: true` to the root of your `app-config.yaml`.
+You can configure sign-in to use a redirect flow with no [pop-up](../references/glossary.md#popup) by adding `enableExperimentalRedirectFlow: true` to the root of your `app-config.yaml`.
 :::
 
 For more information about sign-in configuration, see [Sign-in Configuration](./index.md#sign-in-configuration).

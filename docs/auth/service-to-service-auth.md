@@ -5,7 +5,7 @@ description: This section describes service to service authentication works, bot
 ---
 
 This article describes how _service-to-service auth_ works in Backstage, both
-between Backstage backend plugins and for external callers who want to make
+between Backstage backend [plugins](../references/glossary.md#plugin) and for external callers who want to make
 requests to them. This is in contrast to _user and user-to-service auth_ which
 use different flows.
 
@@ -14,8 +14,8 @@ Each section describes one distinct type of auth flow.
 ## Standard Plugin-to-Plugin Auth
 
 Backstage plugins that use the backend system and handle credentials using
-the `auth` and `httpAuth` service APIs are secure by default, without requiring
-any configuration. They generate self-signed tokens automatically for making
+the `auth` and `httpAuth` service [APIs](../references/glossary.md#api) are secure by default, without requiring
+any configuration. They generate self-signed [tokens](../references/glossary.md#token) automatically for making
 requests to other Backstage backend plugins, and the receivers use the caller's
 public key set endpoint to be able to perform verification.
 
@@ -245,7 +245,7 @@ Authorization: Bearer eZv5o+fW3KnR3kVabMW4ZcDNLPl8nmMW
 
 ## JWKS Token Auth
 
-This access method allows for external caller token authentication using configured
+This access method allows for external caller token [authentication](../references/glossary.md#authentication) using configured
 JSON Web Key Sets (JWKS). This is useful for callers that are authenticating to our
 instance of Backstage with third-party tools, such as Auth0.
 
@@ -276,7 +276,7 @@ backend:
 
 The URL should point at an unauthenticated endpoint that returns the JWKS.
 
-`issuer` specifies the issuer(s) of the JWT that the authenticating app will accept.
+`issuer` specifies the issuer(s) of the [JWT](../references/glossary.md#json-web-token-aka-jwt) that the authenticating [app](../references/glossary.md#app) will accept.
 Passed JWTs must have an `iss` claim which matches one of the specified issuers.
 
 `algorithm` specifies the algorithm(s) that are used to verify the JWT. The passed JWTs
@@ -290,7 +290,7 @@ claim that matches one of the audiences specified, or have no audience specified
 that's evaluated against the verified JWT payload, and tokens that don't match it are rejected. Keys
 are claim names, and dot-separated paths can be used to match nested claims. Use `$in` to allow
 any one of several values, and `$contains` to match an entry of a claim whose value is an array. The
-`scope` claim is conventionally a space-delimited string of individual scopes (as used by OAuth), so
+`scope` claim is conventionally a space-delimited string of individual [scopes](../references/glossary.md#scope) (as used by [OAuth](../references/glossary.md#oauth)), so
 it's split into an array before evaluation and can be matched using `$contains` as well. Claims are
 matched strictly, since JWT claim values are case sensitive and typed: string comparisons are
 case-sensitive, and a number only matches a number, so `2` doesn't match `"2"`. The `claims` check
@@ -359,7 +359,7 @@ Each entry has one or more of the following fields:
   ```
 
 - **`permission`**: Optional. A collection (comma/space separated string or
-  string array) of permission names. If given, this method is limited to only
+  string array) of [permission](../references/glossary.md#permission-permission-plugin) names. If given, this method is limited to only
   performing actions with these named permissions in the plugin with the ID
   given above.
 

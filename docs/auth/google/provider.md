@@ -5,8 +5,8 @@ sidebar_label: Google
 description: Adding Google OAuth as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a Google authentication
-provider that can authenticate users using Google OAuth.
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a Google [authentication](../../references/glossary.md#authentication)
+provider that can authenticate users using Google [OAuth](../../references/glossary.md#oauth).
 
 ## Create OAuth Credentials
 
@@ -19,7 +19,7 @@ To support Google authentication, you must create OAuth credentials:
 4. Click **Create Credentials** and choose `OAuth client ID`
 5. Configure an OAuth consent screen, if required
    - For local development, you do not need to enter any Authorized domain
-   - For scopes, select `openid`, `auth/userinfo.email` and
+   - For [scopes](../../references/glossary.md#scope), select `openid`, `auth/userinfo.email` and
      `auth/userinfo.profile`
    - Add yourself as a test user, if using External user type
 6. Set **Application Type** to `Web Application` with these settings:
@@ -64,7 +64,7 @@ The Google provider is a structure with two configuration keys:
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.
 - `emailMatchingUserEntityAnnotation`: Matches the email address from the auth provider with the User entity where the value of the `google.com/email` annotation matches. If no match is found it will throw a `NotFoundError`.
 

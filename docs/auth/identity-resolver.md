@@ -30,13 +30,13 @@ configure them.
 
 A user identity within Backstage is built up from two main pieces of
 information: a user [entity reference](../features/software-catalog/references.md), and a set of ownership
-references. When a user signs in, a Backstage token is generated which is then
+references. When a user signs in, a Backstage [token](../references/glossary.md#token) is generated which is then
 used to identify the user within the Backstage ecosystem.
 
-The user entity reference should uniquely identify the logged in user in Backstage.
-It is encouraged that a matching user entity also exists within the Software Catalog,
+The user [entity reference](../references/glossary.md#kind-namespace-name-triplet) should uniquely identify the logged in user in Backstage.
+It is encouraged that a matching user [entity](../references/glossary.md#entity) also exists within the [Software Catalog](../references/glossary.md#software-catalog),
 but it is not required. If the user entity exists in the catalog it can be used to
-store additional data about the user. There may even be some plugins that require
+store additional data about the user. There may even be some [plugins](../references/glossary.md#plugin) that require
 this for them to be able to function.
 
 The ownership references are also entity references, and it is likewise
@@ -53,10 +53,10 @@ required. It is also worth noting that the ownership claims can also be used to
 resolve other relations similar to ownership, such as a claim for a `maintainer` or
 `operator` status.
 
-The Backstage token that encapsulates the user identity is a JWT. The user
+The Backstage token that encapsulates the user identity is a [JWT](../references/glossary.md#json-web-token-aka-jwt). The user
 entity reference is stored in the `sub` claim of the payload, while the
 ownership references are stored in a custom `ent` claim in the old backend
-system but instead is made available through a user info API endpoint on the
+system but instead is made available through a user info [API](../references/glossary.md#api) endpoint on the
 auth backend in the new system. Both the user and ownership references should
 always be full entity references, as opposed to shorthands like just `jane` or
 `user:jane`.
@@ -177,7 +177,7 @@ backend.add(import('@backstage/plugin-auth-backend-module-github-provider'));
 
 When you want to supply a custom sign-in resolver, as a general pattern you
 remove that last import and instead construct your own provider using the
-facilities from the same package.
+facilities from the same [package](../references/glossary.md#package).
 
 Make sure that your `auth` config in your `app-config.yaml` does not contain
 any `resolvers` field - otherwise, they take priority.
@@ -376,7 +376,7 @@ want to at least use the user itself as a lone ownership reference.
 Because we no longer use the catalog as an allow-list of users, it is often important
 that you limit what users are allowed to sign in. This could be a simple email domain
 check like in the example below, or you might for example look up the GitHub organizations
-that the user belongs to using the user access token in the provided result object.
+that the user belongs to using the user [access token](../references/glossary.md#access-token) in the provided result object.
 
 ```ts
 import { stringifyEntityRef, DEFAULT_NAMESPACE } from '@backstage/catalog-model';
@@ -439,7 +439,7 @@ Enabling this option in production poses security risks.
 :::
 
 This option may grant access to unexpected users who haven’t been onboarded into
-Backstage. Since there is no user entity to associate with the signed-in user, permissions
+Backstage. Since there is no user entity to associate with the signed-in user, [permissions](../references/glossary.md#permission-permission-plugin)
 may not apply as expected and they will have the same permissions as a guest user.
 Careful consideration should be given to the permissions assigned to such users,
 particularly when using the permission system.
@@ -491,7 +491,7 @@ function which is used to verify and convert the auth response into the profile
 that will be presented to the user. This is where you can customize things like
 display name and profile picture.
 
-This is also the place where you can do authorization and validation of the user
+This is also the place where you can do [authorization](../references/glossary.md#authorization) and validation of the user
 and throw errors if the user should not be allowed access in Backstage.
 
 ```ts

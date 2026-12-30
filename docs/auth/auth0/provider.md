@@ -5,8 +5,8 @@ sidebar_label: Auth0
 description: Adding Auth0 as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with an Auth0 authentication
-provider that can authenticate users using OAuth.
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with an Auth0 [authentication](../../references/glossary.md#authentication)
+provider that can authenticate users using [OAuth](../../references/glossary.md#oauth).
 
 ## Create an Auth0 Application
 
@@ -61,9 +61,9 @@ Auth0 requires a session, so you need to give the session a secret key.
 
 ### Optional
 
-- `audience`: The intended recipients of the token.
+- `audience`: The intended recipients of the [token](../../references/glossary.md#token).
 - `connection`: Social identity provider name. To check the available social connections, please visit [Auth0 Social Connections](https://marketplace.auth0.com/features/social-connections).
-- `connectionScope`: Additional scopes in the interactive token request. It should always be used in combination with the `connection` parameter.
+- `connectionScope`: Additional [scopes](../../references/glossary.md#scope) in the interactive token request. It should always be used in combination with the `connection` parameter.
 - `prompt`: Controls the prompt sent to Auth0. Set this to `auto` to omit the
   parameter and let Auth0 determine whether to prompt the user. Other values
   are passed through to Auth0. Defaults to `consent`.
@@ -74,7 +74,7 @@ Auth0 requires a session, so you need to give the session a secret key.
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found, it will throw a `NotFoundError`.
 
 :::note
