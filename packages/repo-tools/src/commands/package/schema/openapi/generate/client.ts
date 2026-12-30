@@ -90,7 +90,7 @@ async function generate(
 
   await fs.writeFile(
     resolve(parentDirectory, 'index.ts'),
-    `//\nexport * from './generated';\n`,
+    `export * from './generated';\n`,
   );
 
   // Merge duplicate imports and remove unused ones in generated files
