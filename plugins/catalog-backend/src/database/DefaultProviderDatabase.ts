@@ -57,6 +57,19 @@ import {
 const BATCH_SIZE = 50;
 const PREPARATION_TIME_SLICE_MS = 3;
 
+function newRefreshStateRow(tx: Knex, item: PreparedDeferredEntity) {
+  return {
+    entity_id: uuid(),
+    entity_ref: item.entityRef,
+    unprocessed_entity: JSON.stringify(item.deferred.entity),
+    unprocessed_hash: item.hash,
+    errors: '',
+    location_key: item.deferred.locationKey,
+    next_update_at: tx.fn.now(),
+    last_discovery_at: tx.fn.now(),
+  };
+}
+
 async function forEachWithYield<T>(
   items: readonly T[],
   fn: (item: T, index: number) => void,
@@ -219,16 +232,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         try {
           await tx.batchInsert(
             'refresh_state',
-            chunk.map(item => ({
-              entity_id: uuid(),
-              entity_ref: item.entityRef,
-              unprocessed_entity: JSON.stringify(item.deferred.entity),
-              unprocessed_hash: item.hash,
-              errors: '',
-              location_key: item.deferred.locationKey,
-              next_update_at: tx.fn.now(),
-              last_discovery_at: tx.fn.now(),
-            })),
+            chunk.map(item => newRefreshStateRow(tx, item)),
             BATCH_SIZE,
           );
           await tx.batchInsert(
@@ -541,13 +545,30 @@ export class DefaultProviderDatabase implements ProviderDatabase {
           .forUpdate();
       for (const refs of lodash.chunk([...conflicts].sort(), 1_000)) {
         const rows = await lockInputs(refs);
-        // PostgreSQL can skip a deleted row after waiting for its lock without
-        // seeing the replacement inserted by the same transaction.
+        // PostgreSQL cannot lock a missing row. Unlike DO NOTHING, DO UPDATE
+        // WHERE false locks a concurrent winner without rewriting it, so it
+        // cannot be replaced before we read its key and hash.
         if (tx.client.config.client === 'pg' && rows.length < refs.length) {
           const missing = lodash.difference(
             refs,
             rows.map(row => row.entity_ref),
           );
+          const inserted = await tx('refresh_state')
+            .insert(
+              missing.map(ref => newRefreshStateRow(tx, selected.get(ref)!)),
+            )
+            .onConflict('entity_ref')
+            .merge(['unprocessed_hash'])
+            .whereRaw('false')
+            .returning('entity_ref');
+          if (inserted.length) {
+            await tx('refresh_state_references').insert(
+              inserted.map(row => ({
+                source_key: options.sourceKey,
+                target_entity_ref: row.entity_ref,
+              })),
+            );
+          }
           rows.push(...(await lockInputs(missing)));
         }
         for (const ref of refs) {

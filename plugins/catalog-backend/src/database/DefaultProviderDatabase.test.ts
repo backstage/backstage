@@ -1537,9 +1537,16 @@ describe.each(databases.eachSupportedId())(
           });
         };
 
-        it.each(['owner', 'other'])(
-          'selects the current copy after a concurrent full replacement by %s',
-          async sourceKey => {
+        it.each([
+          ['replacement', 'owner', 'B', 'B'],
+          ['replacement', 'other', 'B', 'B'],
+          ['first insert', 'owner', 'B', 'B'],
+          ['first insert', 'other', 'B', 'B'],
+          ['first insert', 'owner', 'C', 'A'],
+          ['first insert', 'other', 'C', 'C'],
+        ])(
+          'reconciles a full snapshot after a concurrent %s by %s with key %s',
+          async (operation, sourceKey, key, expectedKey) => {
             const { knex, db } = await createDatabase();
             const copy = (locationKey: string, title: string) => ({
               entity: {
@@ -1559,37 +1566,47 @@ describe.each(databases.eachSupportedId())(
                 sourceKey: source,
                 items,
               });
-            await emit(knex, sourceKey, copy('A', 'original'));
+            if (operation === 'replacement') {
+              await emit(knex, sourceKey, copy('A', 'original'));
+            }
+            const first = copy('A', 'first');
             const latest = copy('B', 'latest');
-            let replacementId: string | undefined;
+            const concurrent = copy(key, 'concurrent');
+            let writerId: string | undefined;
             await overlap(
               knex,
               async writer => {
-                await emit(writer, sourceKey, copy('B', 'replacement'));
-                replacementId = (await writer('refresh_state').first())
-                  .entity_id;
+                await emit(writer, sourceKey, concurrent);
+                writerId = (await writer('refresh_state').first()).entity_id;
               },
-              mover => emit(mover, 'owner', copy('A', 'stale'), latest),
+              mover =>
+                emit(mover, 'owner', first, copy('B', 'earlier'), latest),
             );
-            expect(
-              await knex('refresh_state')
-                .join(
-                  'refresh_state_references',
-                  'entity_ref',
-                  'target_entity_ref',
-                )
-                .select(
-                  'source_key',
-                  'location_key',
-                  'entity_id',
-                  'unprocessed_entity',
-                ),
-            ).toEqual([
+            const definitions = new Map([
+              ['A', first],
+              ['B', latest],
+              ['C', concurrent],
+            ]);
+            const rows = await knex('refresh_state')
+              .join(
+                'refresh_state_references',
+                'entity_ref',
+                'target_entity_ref',
+              )
+              .select(
+                'source_key',
+                'location_key',
+                'entity_id',
+                'unprocessed_entity',
+              );
+            expect(rows[0].entity_id === writerId).toBe(expectedKey === key);
+            expect(rows).toMatchObject([
               {
-                source_key: 'owner',
-                location_key: 'B',
-                entity_id: replacementId,
-                unprocessed_entity: JSON.stringify(latest.entity),
+                source_key: expectedKey === 'C' ? 'other' : 'owner',
+                location_key: expectedKey,
+                unprocessed_entity: JSON.stringify(
+                  definitions.get(expectedKey)!.entity,
+                ),
               },
             ]);
           },
