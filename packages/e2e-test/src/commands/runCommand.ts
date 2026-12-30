@@ -394,7 +394,9 @@ async function installApp(appDir: string, pm: PackageManager) {
       await runOutput(installCmd, { cwd: appDir });
       return;
     } catch (error) {
-      const output = String((error as { stdout?: string }).stdout);
+      // Yarn and pnpm 11 print errors to stdout, pnpm 12 to stderr
+      const { stdout, stderr } = error as { stdout?: string; stderr?: string };
+      const output = `${stdout ?? ''}${stderr ?? ''}`;
       const delay = isIncompleteRelease(output)
         ? retryDelaysInMinutes.shift()
         : undefined;

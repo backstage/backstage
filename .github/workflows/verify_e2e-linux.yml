@@ -227,9 +227,9 @@ jobs:
         with:
           cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
-      - run: yarn tsc
+      - run: node --run tsc
 
-      - run: yarn backstage-cli repo build
+      - run: node --run backstage-cli -- repo build
 
       - name: run E2E test
         run: |
@@ -237,7 +237,7 @@ jobs:
           if [ "$KEEP_PNPM_VERSION" = true ]; then
             set -- --keep-pnpm-version
           fi
-          yarn e2e-test run --package-manager pnpm --node-linker "$NODE_LINKER" "$@"
+          node --run e2e-test -- run --package-manager pnpm --node-linker "$NODE_LINKER" "$@"
         env:
           NODE_LINKER: ${{ matrix.node-linker }}
           KEEP_PNPM_VERSION: ${{ matrix.pnpm-version == 'template' }}
