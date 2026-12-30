@@ -26,6 +26,8 @@ creation-date: 2026-05-18
   - [Patch releases](#patch-releases)
 - [Design Details](#design-details)
   - [Repository layout](#repository-layout)
+  - [Dependency boundaries](#dependency-boundaries)
+  - [Staged dependencies](#staged-dependencies)
   - [Staged change file format](#staged-change-file-format)
   - [Author workflow](#author-workflow)
   - [Release workflow](#release-workflow)
@@ -45,11 +47,10 @@ creation-date: 2026-05-18
 
 ## Summary
 
-This BEP proposes restructuring the `backstage/backstage` repository from a single
-Yarn workspace into a set of independent workspaces under a top-level `workspaces/`
-directory, modeled on `backstage/community-plugins`. Each workspace owns its own
-packages, changesets, version lines, and release cadence, so a bug fix in one area
-no longer drags the rest of the repository through a release.
+This BEP proposes one pnpm workspace for `backstage/backstage`, with a separate
+Backstage installation under `workspaces/` for each area. Contributors install
+dependencies once. Each area owns its packages, changesets, version lines and
+release cadence, so a catalog fix can ship without a framework release.
 
 It also introduces an opt-in "staged change" mechanism: a breaking (or otherwise
 held-back) change is committed to `master` as a description plus a patch file under
@@ -103,8 +104,8 @@ cleanly, which is what the patch mechanism is designed to solve.
 
 - Allow each area of Backstage (framework, catalog, scaffolder, auth, ...) to release on
   its own cadence, with its own changeset queue.
-- Move every package — published or private — into a per-area workspace, so that the
-  repository root is package-free and is not itself a Yarn workspace.
+- Share one lockfile and common development tools while letting each area
+  compile against its own published framework version.
 - Ship non-breaking changes from `master` continuously, without waiting for a weekly
   release cycle.
 - Represent every queued breaking change as a reviewable artifact that
@@ -135,38 +136,20 @@ cleanly, which is what the patch mechanism is designed to solve.
 
 ### Workspace layout
 
-The repository moves from a single root Yarn workspace to a set of independent
-workspaces under a top-level `workspaces/` directory, matching the layout used by
-`backstage/community-plugins`:
+In this BEP a **workspace** is an area such as `catalog` with its own Backstage
+installation and release process. The **pnpm workspace** spans the repository.
+The distinction follows the workspace and installation roots in
+[BEP 0016](https://github.com/backstage/backstage/tree/master/beps/0016-pnpm-support).
+Here we also need to support different framework versions in one pnpm workspace.
 
-```
-workspaces/
-  framework/
-    package.json
-    yarn.lock
-    .changeset/
-    packages/
-    plugins/
-  catalog/
-    ...
-  scaffolder/
-    ...
-  ...
-```
+Contributors run `pnpm install` once at the repository root. From there they can
+work in any installation. Each has its own `tsconfig.json`, changesets and staged
+changes. A command run inside `workspaces/catalog/` operates on catalog packages,
+even when the command updates the shared lockfile.
 
-Each workspace:
-
-- Has its own `package.json`, `yarn.lock`, and `tsconfig.json`.
-- Has its own `.changeset/` directory and `changeset` configuration.
-- Has its own `.staged/` directory of pending breaking changes (see
-  [Staged changes](#staged-changes)).
-- Is independently releasable and has an independent version line per package.
-
-No packages live at the repository root once the migration is complete. The root is
-not a Yarn workspace — every package, including private development packages, is
-owned by exactly one workspace under `workspaces/`. The root keeps only repo-wide
-concerns: BEPs, top-level cross-cutting docs, the `.github/` workflows, shared
-tooling configuration, and the CI workflow that fans out to per-workspace jobs.
+Packages in the same installation can use each other's source. Across installations
+they consume published versions by default. Private integrations such as the demo
+can explicitly link local packages. See [Dependency boundaries](#dependency-boundaries).
 
 ### Workspace map
 
@@ -386,12 +369,12 @@ BEP it folds into the main repository as a private workspace at `workspaces/demo
 The demo workspace owns one canonical example frontend app, one example backend, and
 any demo-specific plugins (currently a small catalog processor module and a
 notifications tester backend). It is private — no packages from it are published.
-Local development and the Docker build for the deployed demo both work by Yarn
-workspace linking, so changes to any other workspace flow into the demo build from
-source without going through npm. The trade-off is that building the demo requires
-`yarn install`-ing every workspace it depends on, which we accept as the cost of
-having one always-up-to-date end-to-end example.
-
+The demo declares direct `workspace:` dependencies on the local packages it
+exercises, both in development and in the Docker build. If the demo links the
+frontend plugin API and catalog, it sees the current source of both. Catalog's
+own dependency on that API still resolves to its published version. This tests
+the current app against plugins built for earlier framework releases. The demo
+must preserve those resolutions when bundling.
 This replaces the legacy `packages/app`, `packages/app-legacy`, `packages/backend`,
 `packages/app-example-plugin`, and `plugins/example-todo-list*` examples that
 previously lived at the repository root. None of those have a place under the new
@@ -643,10 +626,13 @@ the protection model, and the `1.0.0` eligibility rule.
 ### Repository layout
 
 ```
+package.json                # private, shared scripts and package manager version
+pnpm-workspace.yaml         # package globs and catalogs
+pnpm-lock.yaml
+backstage-workspaces.yaml   # local dependency policy
 workspaces/
   <workspace-name>/
-    package.json            # workspace root
-    yarn.lock
+    package.json            # private installation root
     tsconfig.json
     backstage.json          # framework version the workspace targets (see below)
     .changeset/
@@ -660,25 +646,109 @@ workspaces/
       <plugin>/...
 ```
 
-Every non-framework workspace has a `backstage.json` at its root carrying a
-single `version` field that records the framework release the workspace was
-built against (see
-[Workspace target framework version](#workspace-target-framework-version)).
-This value is what is propagated into the published `package.json` of every
-package the workspace ships, and is what governs how adopters resolve those
-packages. The `framework` workspace itself does not carry the field — it is
-the source of truth for framework packages.
+Each installation has a `backstage.json` so the CLI can find its root.
+For installations that target a framework release, its `version` field selects
+the [framework manifest](#workspace-target-framework-version). The framework
+itself omits the field.
 
-The repository root keeps:
+### Dependency boundaries
 
-- A minimal `package.json` at the root with no `workspaces` field — the root is not
-  itself a Yarn workspace. It carries only repository-wide metadata and developer
-  scripts that delegate into the per-workspace setups.
-- `beps/`, `docs/`, `OWNERS.md`, `CONTRIBUTING.md`, etc.
-- `.github/workflows/` that fan out per-workspace jobs.
+The root `pnpm-workspace.yaml` lists the installation roots and their packages.
+Disable implicit workspace linking so a matching local version can never silently
+replace a registry dependency. Use the default [pnpm catalog](https://pnpm.io/catalogs)
+for common tools. The Backstage CLI generates a named catalog per installation
+from its framework pin, using the exact versions in the manifest for the framework
+packages that installation consumes.
 
-Each per-workspace `package.json` declares the Node engine range it supports, which is
-how the CI matrix is computed (the same approach used in community-plugins).
+```yaml
+# pnpm-workspace.yaml (excerpt)
+linkWorkspacePackages: false
+packageImportMethod: clone-or-copy
+packages:
+  - workspaces/*
+  - workspaces/*/packages/*
+  - workspaces/*/plugins/*
+catalog:
+  typescript: 5.9.3
+catalogs:
+  backstage-catalog:
+    '@backstage/frontend-plugin-api': 1.12.0
+  backstage-scaffolder:
+    '@backstage/frontend-plugin-api': 1.11.0
+```
+
+For example, `@backstage/plugin-catalog` can use a sibling package from source
+while compiling against its own release of the frontend plugin API:
+
+```json
+{
+  "dependencies": {
+    "@backstage/plugin-catalog-react": "workspace:^",
+    "@backstage/frontend-plugin-api": "catalog:backstage-catalog"
+  }
+}
+```
+
+CI checks that the generated entries agree with each installation's manifest.
+Changing a shared tool version is one edit. Raising catalog's framework floor
+regenerates only its named catalog and updates the shared lockfile. On filesystems
+that support copy-on-write, `clone-or-copy` lets installations share storage while
+keeping in-place edits separate from the store. Elsewhere pnpm copies the files.
+
+#### Local source dependencies
+
+Only private packages in explicitly allowed installations may link source across
+installation boundaries. The root policy lists which installations they may
+consume. For example:
+
+```yaml
+# backstage-workspaces.yaml
+installations:
+  demo:
+    localDependencies: ['*']
+  microsite:
+    localDependencies: [ui]
+```
+
+An allowlist entry grants permission. Only a declared `workspace:` dependency
+creates a link. CI checks the resolved graph and rejects cross-installation
+source links from publishable packages, including indirect links through private
+helpers. Imports must go through declared package entry points. Relative paths,
+TypeScript aliases and local file dependencies cannot bypass the boundary.
+
+Each installation emits declarations into its own `dist-types/`. Catalog can
+compile and pack without building framework first because it reads published
+declarations. Private consumers of local source can use TypeScript project
+references to build the declarations of linked installations first. Reject cycles
+between installations. Keep each installation's compiler options and dependency
+resolution when building it as a prerequisite.
+
+CI starts with the installations whose files changed, then follows actual local
+links back to their consumers, transitively. A catalog change also builds and
+tests the demo if it links catalog. A framework change alone does not invalidate
+catalog's build against a published release. For shared lockfile changes, compare
+each installation's resolved dependencies, including transitive dependencies and
+peer resolutions, before and after the change. Run all checks when a shared
+configuration change or an incomplete comparison makes the affected set unclear.
+Running a consumer's checks never queues a release for that consumer.
+
+### Staged dependencies
+
+A staged change may edit `package.json` or the installation's framework pin.
+Capture the declarations and exclude `pnpm-lock.yaml` and generated catalog
+entries from the patch. A dependency refresh within an existing range can land
+directly on `master`.
+
+For validation and `@next`, start with the committed lockfile, apply the selected
+patches together, regenerate the installation's catalog and run
+`pnpm install --lockfile-only --no-frozen-lockfile` in the temporary checkout. Use the resulting
+lockfile for a frozen install, tests and packaging. Discard the temporary changes
+after the preview. Newly added ranges can resolve differently in a later preview.
+
+The promotion PR repeats this process for the entries being promoted and commits
+the generated catalog and lockfile alongside the source changes. Refresh them
+when the base moves. This keeps unrelated lockfile churn out of long-lived
+patches while making the final dependency changes reviewable.
 
 ### Staged change file format
 
@@ -797,14 +867,14 @@ the conflicting PR to update the staged change.
 
 ### Author workflow
 
-1. **Non-breaking change.** Author edits code, runs `yarn changeset` inside the
+1. **Non-breaking change.** Author edits code, runs `pnpm changeset` inside the
    workspace, commits. Same as today, scoped to one workspace.
 
 2. **Breaking change with same-PR deprecation.** Author:
 
    1. Edits code to add the deprecated alias and a runtime warning.
-   2. Runs `yarn changeset` for the deprecation (regular `minor`/`patch`).
-   3. Runs `yarn release stage create <slug>`. The tool snapshots the
+   2. Runs `pnpm changeset` for the deprecation (regular `minor`/`patch`).
+   3. Runs `pnpm release stage create <slug>`. The tool snapshots the
       current workspace, drops the author into a scratch state where they apply the
       removal, then captures the diff and prompts for a description, writing both
       into a single `.staged/<timestamp>-<slug>.md` file with the description as
@@ -813,7 +883,7 @@ the conflicting PR to update the staged change.
 
 3. **Updating an existing staged change.** When a PR conflicts with a queued staged
    change, CI fails with a pointer to the failing entry. The author runs
-   `yarn release stage refresh <slug>`, which re-runs the
+   `pnpm release stage refresh <slug>`, which re-runs the
    apply/edit/capture loop and produces an updated staged change. The PR is required
    to include the refreshed entry.
 
@@ -852,9 +922,15 @@ on push to master:
                                          to the publishing repo)
 ```
 
-`find-changed-workspaces` is a direct port of the community-plugins script: it diffs
-the push against its base and emits the list of workspaces with changes plus a node
-version matrix.
+`find-changed-workspaces` identifies release candidates from changes owned by
+each installation. The wider set of [CI checks](#local-source-dependencies)
+also covers private consumers. The Node version matrix comes from each
+installation's `package.json`.
+
+The release CLI scopes Changesets to the installation's package list and
+`.changeset/` directory. Versioning must leave other installations' manifests
+and pending changesets untouched, even when they share the lockfile. Regenerate
+the lockfile after versioning and include it in the Version Packages PR.
 
 `release-workspace.yml` is parameterized by `workspace`. Inside the job:
 
@@ -869,7 +945,7 @@ version matrix.
   workspace, or (b) a regular `@latest` release has just shipped for the workspace,
   and only when the workspace has at least one staged change in either case. It
   applies the staged entries to `master` in a temporary checkout, synthesizes a
-  changeset from each entry's front-matter and markdown body, runs `yarn changeset version`
+  changeset from each entry's front-matter and markdown body, runs `pnpm changeset version`
   against **only** that synthesized set (regular pending changesets in
   `.changeset/` are excluded), resolves the workspace-wide `<N>` from the npm
   registry (see
@@ -928,7 +1004,8 @@ The publishing repo is then responsible for:
 - Validating the dispatch (see [Publish-time safeguards](#publish-time-safeguards)
   below).
 - Checking out `backstage/backstage` at the supplied SHA.
-- Running `yarn install` and `yarn build` for the workspace.
+- Preparing [staged dependencies](#staged-dependencies) for previews, running
+  `pnpm install --frozen-lockfile` at the root and building the target installation.
 - Publishing to npm with provenance and an OIDC-bound npm token.
 - Pushing back per-package git tags (e.g. `@backstage/plugin-catalog@2.3.0`),
   matching the convention `backstage/community-plugins` uses today.
@@ -1345,7 +1422,7 @@ concrete set of package versions.
 
 ### Workspace target framework version
 
-Every non-framework workspace declares a specific framework release identifier
+Each workspace that publishes against the framework declares its release identifier
 in its `backstage.json`:
 
 ```json
@@ -1359,9 +1436,9 @@ root of the project they are pinning to a Backstage release.)
 
 This identifier carries three coupled meanings:
 
-1. **The framework manifest the workspace builds against.** The Backstage
-   Yarn plugin resolves `backstage:^` ranges in the packages owned by the
-   workspace against `release-2610.3.5.json` (see
+1. **The framework manifest the workspace builds against.** The installation's
+   pnpm catalog or the adopter's Backstage Yarn plugin selects versions from
+   `release-2610.3.5.json` (see
    [Backstage release manifest](#backstage-release-manifest)).
 2. **The support claim the workspace makes when it publishes.** Every
    package the workspace publishes carries this same identifier under
@@ -1396,10 +1473,11 @@ away:
 
 #### Published-package metadata
 
-The pack-time hook in the Backstage Yarn plugin (`beforeWorkspacePacking`,
-which already rewrites `backstage:^` ranges to concrete `^x.y.z` ranges
-today) is extended to also copy the `version` field from the workspace
-`backstage.json` into the published `package.json` under `backstage.version`:
+The release tooling copies the installation's `version` to `backstage.version`
+when packing. Validate that the tarball contains ordinary semver ranges for
+catalog and workspace dependencies, with the framework versions used for the
+build as the lower bounds of the published ranges. For Yarn projects the
+Backstage Yarn plugin performs this step in `beforeWorkspacePacking`. For example:
 
 ```json
 {
@@ -1419,8 +1497,12 @@ maintain.
 
 #### The `backstage:` protocol applies to every Backstage-ecosystem dependency
 
-The `backstage:` Yarn protocol is what activates the Backstage Yarn
-plugin's resolver. Today it is used primarily for framework packages:
+The following resolution and refresh examples describe adopters using Yarn.
+In the shared pnpm workspace, the CLI applies the same compatibility rules to
+published dependencies when generating or refreshing an installation's catalog.
+Local `workspace:` links are excluded from that resolution.
+
+The `backstage:` protocol activates the Backstage Yarn plugin's resolver:
 adopters declare `@backstage/plugin-foo: backstage:^` and the plugin
 resolves through the framework manifest. Under this BEP we extend it to
 every Backstage-ecosystem dependency a project depends on, regardless of
@@ -1551,8 +1633,9 @@ A workspace bumps its target framework version with the Backstage CLI
 [Backstage CLI commands](#backstage-cli-commands) below):
 
 1. The command updates `backstage.json: version`.
-2. `yarn install` re-resolves the lockfile against the new framework
-   manifest.
+2. In this repository the CLI regenerates that installation's catalog and
+   updates `pnpm-lock.yaml`. In Yarn projects `yarn install` re-resolves the
+   lockfile against the new framework manifest.
 3. CI runs against the new framework; maintainers fix any breakage.
 4. On the next publish, every package the workspace ships carries the new
    value under `backstage.version`.
@@ -1566,7 +1649,7 @@ cadence.
 
 The model is the same for every workspace, regardless of where it lives:
 
-- **Workspaces in `backstage/backstage`.** Each `workspaces/<name>/backstage.json`
+- **Workspaces in `backstage/backstage`.** Each plugin installation's `backstage.json`
   declares its target framework version. The `framework` workspace itself
   is the source of truth for framework packages and does not carry the
   field.
@@ -1609,12 +1692,11 @@ match the simpler shape of the new world. The new commands use the
 space-separated form that the CLI has been migrating towards
 (`backstage-cli versions set …` rather than `backstage-cli versions:set …`).
 
-The same commands serve both plugin workspace maintainers and adopter
-projects; the underlying file edit (`backstage.json: version`) and Yarn
-resolution behavior are identical. The two audiences differ only in
-intent — a plugin maintainer's `versions set` advertises a new supported
-framework version, while an adopter's `versions set` upgrades their
-installation.
+The same commands serve plugin maintainers and adopters. In a shared pnpm
+workspace they update the selected installation's catalog and run pnpm at the
+workspace root. The Yarn examples below use the plugin for resolution. A plugin
+maintainer's `versions set` advertises a new supported framework version, while
+an adopter's `versions set` upgrades their installation.
 
 - **`backstage-cli versions set <target> [--skip-install]`** — Writes a
   specific framework version to `backstage.json: version`. The argument
@@ -1689,15 +1771,10 @@ to the new commands for a transition period.
 
 ### Repository tooling
 
-The root of the repository must remain dependency-free: no `node_modules` directly at
-the repository root, no top-level `yarn install` step. This makes the root cheap to
-clone, lets every workspace own its own dependency tree without contention, and keeps
-the root scripts easy to read without having to reason about transitive packages.
-
-We satisfy that constraint while still running real automation in GitHub Actions —
-and while still being able to share the same tooling with other repositories — by
-introducing a dedicated `workspaces/tooling/` workspace with stricter rules than the
-other workspaces.
+The repository shares development dependencies through the root install.
+Release automation must still be able to inspect a checkout and prepare jobs
+before any install. Keep those scripts in `workspaces/tooling/` so the same
+automation can also ship to repositories with independent Yarn projects.
 
 #### The `tooling` workspace
 
@@ -1732,8 +1809,7 @@ The workspace is constrained in four ways that make this dual role possible:
    invoke scripts directly with `node --experimental-strip-types path/to/script.ts`
    (or the stable successor flag once available). Node strips the type annotations
    at load time, and because the runtime code has no third-party imports, the
-   script runs without ever calling `yarn install` inside `workspaces/tooling/`.
-   This keeps the dependency-free promise for the repository's own automation.
+   script runs before the repository's dependencies are installed.
 
 4. **Built when published.** The workspace has a regular build step that compiles
    the TypeScript sources to JavaScript using TypeScript pinned as a dev
@@ -1743,24 +1819,9 @@ The workspace is constrained in four ways that make this dual role possible:
    that runs on any Node version, without needing the type-stripping flag. The
    build is **not** required for in-repo use; constraint 3 still applies.
 
-Despite the runtime constraints, the `tooling` workspace is still a regular Yarn
-workspace from a developer's point of view. It has a `package.json` with
-`devDependencies` (TypeScript, ESLint, the build runner, test dependencies if
-needed), and contributors working _on_ the tooling workspace itself
-`yarn install` it and use the usual tools — type-checking, linting, running
-tests, building locally — exactly the way they would in any other workspace. The
-dev dependencies are the normal Backstage versions of those tools.
-
-The zero-runtime-dependency rule only kicks in when scripts _from_ the tooling
-workspace are being executed _by other workflows_ to do release automation for
-other workspaces. Those invocations never `yarn install` the tooling workspace;
-they just `node --experimental-strip-types` the script. So:
-
-- Working on the tooling workspace itself: dependencies installed, full
-  TypeScript + ESLint experience.
-- Running tooling-workspace scripts from a release workflow targeting some
-  other workspace: no install, no dependencies, scripts execute directly from
-  source via Node type-stripping.
+Contributors working on `tooling` use the shared install for TypeScript, ESLint,
+tests and the build. Workflows invoking its scripts directly from source need
+only Node.js.
 
 The `tooling` workspace is also intentionally outside the standard Backstage
 monorepo layout for the runtime code. It does not use the `@backstage/cli`-driven
@@ -1773,19 +1834,13 @@ and audit.
 
 #### Verifying `tooling/` in CI
 
-Any PR that touches `workspaces/tooling/` triggers a job that installs the
-workspace dependencies (`yarn install` inside `workspaces/tooling/`) and runs
-the usual checks — `tsc --noEmit`, `eslint`, tests, and the build — across the
-workspace. These confirm that the TypeScript that in-repo invocations rely on is
-valid, well-typed, and continues to build cleanly.
-
-The repository's other CI jobs that _use_ the tooling never install its
-dependencies; they just `node --experimental-strip-types` the relevant script.
+CI checks `tooling` with the shared install, including `tsc --noEmit`, lint,
+tests and a build. A separate smoke test runs the release scripts in a clean
+checkout before installation to catch accidental runtime dependencies.
 
 #### What this gives us
 
-- A dependency-free root that any contributor can clone and inspect without
-  installing anything.
+- Release automation that can run before installing dependencies.
 - A single shared home for the release automation, with the same source of truth
   feeding both in-repo workflows and the npm-published packages that other
   repositories consume.
@@ -2198,7 +2253,7 @@ resolve them through the normal `@latest` dist-tag.
 #### Base version per package
 
 For each package that is published as `@next`, the base version (the portion
-before `-next.`) is what `yarn changeset version` would produce when given **only
+before `-next.`) is what `pnpm changeset version` would produce when given **only
 the changesets synthesized from every staged change** — regular pending changesets
 in `.changeset/` are deliberately excluded. Those regular
 changesets ship through the Version Packages PR flow and their bumps appear in a
@@ -2210,7 +2265,7 @@ change to the current `master` (so the runtime behavior matches what the next
 coordinated release would actually contain), but the published _version_ is
 derived only from the staged changes.
 
-In practice the base is whatever `yarn changeset version` would pick when fed only
+In practice the base is whatever `pnpm changeset version` would pick when fed only
 the synthesized changesets — i.e. the highest bump declared across the staged set
 for that package, applied to its current `@latest` version. That is typically the
 next semver-major (e.g. `2.3.0` → `3.0.0`, or `0.7.5` → `0.8.0` for `0.x` packages
@@ -2255,7 +2310,7 @@ The registry-derived approach has three useful properties:
   computes a pre-release version, which is the wrong number for our flow. The
   standalone release
   CLI exposes a `next-version` subcommand that performs the registry lookup
-  and rewrites the version strings emitted by `yarn changeset version` to use
+  and rewrites the version strings emitted by `pnpm changeset version` to use
   the workspace-wide `<N>`. This wrapping step sits between the changeset
   version computation and the dispatched `npm publish`, and is the only piece
   of bespoke versioning logic the workflow needs on top of changesets.
@@ -2332,10 +2387,16 @@ The migration is staged so that no single PR has to move the entire repository.
    their current form. Vendor the new `stage create|refresh|apply` subcommands
    behind a flag while the format stabilizes.
 
+   During migration, put the shared pnpm workspace root in `workspaces/` so
+   the existing Yarn project can continue to serve unmigrated packages. Verify
+   package discovery, scoped versioning, declaration builds and packed metadata
+   with two installations pinned to different releases. Check that the demo can
+   link local packages while their registry dependencies stay intact.
+
 2. **Migrate `cli` first.** Move all CLI and developer-tooling packages into
-   `workspaces/cli/`. This is intentionally early so that the rest of the migration
-   can exercise the new release tooling, and because the CLI has no runtime
-   dependencies on `framework`.
+   `workspaces/cli/`. Resolve its framework dependencies from npm while
+   framework is still in the Yarn project. Keep the two package lists disjoint
+   and switch remaining Yarn consumers of moved packages to published versions.
 
 3. **Migrate `ui` and `microsite`.** Both are conceptually independent from the
    framework runtime. `ui` enables BUI to ship breakage on its own schedule. `microsite`
@@ -2357,11 +2418,15 @@ The migration is staged so that no single PR has to move the entire repository.
    Doing it last means it inherits a fully-validated workspace tooling chain.
 
 7. **Fold the demo repository in as `workspaces/demo/`.** Move the contents of the
-   external `backstage/demo` repository into `workspaces/demo/` and wire its Yarn
-   workspace links so it builds from source against every other workspace. Drop the
+   external `backstage/demo` repository into `workspaces/demo/`. Declare the
+   demo's direct local dependencies and enable CI for their changes. Drop the
    legacy `packages/app`, `packages/app-legacy`, `packages/backend`,
    `packages/app-example-plugin`, and `plugins/example-todo-list*` from this
    repository as part of the same step.
+
+   Move the pnpm workspace configuration and lockfile to the repository root
+   once the last Yarn packages have moved. Update the package globs and lockfile
+   paths and verify a frozen install.
 
 8. **Roll out staged changes.** Once `framework` is migrated and stable, enable the
    staged-change flow. The first end-to-end exercise is a real deprecation PR: file
@@ -2382,11 +2447,13 @@ workspace that has not been migrated yet. There is no flag day.
   tooling into the standalone CLI in `workspaces/tooling/`. This BEP assumes their
   consent in principle and proposes that the extraction happens in their repo as
   well, by replacing their duplicated scripts with the published CLI.
-- No new external dependencies are required.
+- The repository migration needs pnpm support in the Backstage CLI and
+  repo-tools, including installation-scoped discovery and packing. Multiple
+  framework pins in one workspace extend the scope of BEP 0016.
 
 ## Alternatives
 
-- **Keep a single workspace, just slow down releases.** Does not solve the
+- **Keep a single release queue, just slow down releases.** Does not solve the
   faster-fixes vs. slower-breaks tension; both audiences are still coupled.
 - **Long-lived `next` branch kept in sync with `master`.** Operationally expensive, breaks down
   at scale, and provides no structured representation of queued breaking changes.
@@ -2401,8 +2468,13 @@ workspace that has not been migrated yet. There is no flag day.
   grounds of cross-workspace refactoring cost, contributor experience, and CI
   duplication. The community-plugins pattern (one repo, many workspaces) gives us
   almost all the benefits without those costs.
-- **Use `npm` workspaces or `pnpm` instead of Yarn.** Out of scope; we already use
-  Yarn workspaces in both this repo and community-plugins.
+- **Give each installation its own lockfile.** This makes CI selection and
+  staged dependency updates simpler, but repeats shared tool upgrades across
+  every area. A shared lockfile trades that duplication for occasional merge
+  conflicts and more work to identify affected installations.
+- **Link every package from source.** This helps with broad refactors but lets
+  a plugin compile against unreleased APIs while claiming an older framework
+  version. Reserve cross-installation links for explicit private integrations.
 - **Add a required-reviewer environment gate for `@latest` publishes as a future
   hardening step.** The publishing workflow could run inside a GitHub Environment
   configured with required reviewers from `@backstage/maintainers`, so that every
