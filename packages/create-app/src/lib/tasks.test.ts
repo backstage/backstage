@@ -360,9 +360,9 @@ describe('tasks', () => {
 
       expect(fs.existsSync('yarnApp/pnpm-workspace.yaml')).toBe(false);
       expect(fs.existsSync('yarnApp/.yarnrc.yml')).toBe(true);
-      expect(fs.existsSync('yarnApp/.yarn/releases/yarn-4.18.1.cjs')).toBe(
-        true,
-      );
+      expect(fs.readdirSync('yarnApp/.yarn/releases')).toEqual([
+        expect.stringMatching(/^yarn-\d+\.\d+\.\d+\.cjs$/),
+      ]);
       expect(fs.existsSync('yarnApp/yarn.lock')).toBe(true);
       await expect(fs.readJson('yarnApp/package.json')).resolves.toEqual(
         expect.objectContaining({
@@ -372,7 +372,7 @@ describe('tasks', () => {
             '@types/react': '^18',
             '@types/react-dom': '^18',
           },
-          packageManager: 'yarn@4.18.1',
+          packageManager: expect.stringMatching(/^yarn@\d+\.\d+\.\d+$/),
           scripts: expect.objectContaining({
             'build:backend': 'yarn workspace backend build',
             'build-image': 'yarn workspace backend build-image',
@@ -461,9 +461,7 @@ describe('tasks', () => {
       expect(workspace).toContain(
         "overrides:\n  '@types/react': ^18\n  '@types/react-dom': ^18\n",
       );
-      expect(workspace).toMatch(
-        /allowBuilds:\n( {2}.*\n)* {2}better-sqlite3: true/,
-      );
+      expect(workspace).toMatch(/allowBuilds:\n( {2}.*: false\n)+$/);
       // The lockfile and the workspace file come from the skeleton
       expect(pnpmFiles['packages/backend/Dockerfile']).toContain(
         'COPY --chown=node:node package.json packages/backend/dist/skeleton.tar.gz ./',

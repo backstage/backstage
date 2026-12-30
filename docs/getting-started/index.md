@@ -73,7 +73,7 @@ This guide also assumes a basic understanding of working on a Linux based operat
   [Windows Subsystem for Linux](https://docs.microsoft.com/en-us/windows/wsl/). The Linux version must support the required Node.js version.
 - A GNU-like build environment available at the command line.
   For example, on Debian/Ubuntu you will want to have the `make` and `build-essential` packages installed.
-  On macOS, you will want to run `xcode-select --install` to get the XCode command line build tooling in place.
+  On macOS, you will want to run `xcode-select --install` to install the command line developer tools.
 - An account with elevated rights to install the dependencies.
 - `curl` or `wget` installed
 - A [supported Node.js release](../overview/versioning-policy.md#nodejs-releases) installed using one of these
@@ -108,7 +108,7 @@ To create the application:
    npx @backstage/create-app@latest
    ```
 
-   By default, the app uses Yarn. To use pnpm instead, add `--package-manager pnpm` to the command. pnpm support is experimental.
+   By default, the app uses Yarn. To use pnpm instead, add `--package-manager pnpm` to the command. This requires pnpm 11.28 or a later 11.x release, or pnpm 12.7 or later. pnpm support is experimental.
 
 2. If this is the first time that you are installing a Backstage application on this device, the following question is displayed. Enter `y` and select `Enter` to proceed with the installation.
 

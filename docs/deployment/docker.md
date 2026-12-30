@@ -148,7 +148,7 @@ An app that uses pnpm is built on the host with `pnpm install --frozen-lockfile`
 `pnpm build:backend`. The `Dockerfile` that `@backstage/create-app` creates for
 a pnpm app installs pnpm and differs in the install step:
 
-```Dockerfile
+```dockerfile
 # Install pnpm. Keep the version in sync with the packageManager field in package.json.
 # Like the dependency install below, this reads the optional npmrc secret, so
 # that pnpm can come from a private registry. This step runs as root.

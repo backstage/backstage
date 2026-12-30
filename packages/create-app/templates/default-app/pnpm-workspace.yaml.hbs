@@ -14,30 +14,29 @@ overrides:
   '@types/react': ^18
   '@types/react-dom': ^18
 
-# pnpm blocks the build scripts of dependencies unless they are listed here.
-# Dependencies with native code are allowed to build, while dependencies whose
-# scripts only print messages or collect telemetry are turned off.
+# pnpm fails the install when a dependency has a build script and isn't listed
+# here. A new app works without all of them. To allow the script of a package
+# that needs it, set it to true.
 allowBuilds:
-  '@embedded-postgres/darwin-arm64': true
-  '@embedded-postgres/darwin-x64': true
-  '@embedded-postgres/linux-arm': true
-  '@embedded-postgres/linux-arm64': true
-  '@embedded-postgres/linux-ia32': true
-  '@embedded-postgres/linux-ppc64': true
-  '@embedded-postgres/linux-x64': true
-  '@embedded-postgres/windows-x64': true
-  '@parcel/watcher': true
+  '@embedded-postgres/darwin-arm64': false
+  '@embedded-postgres/darwin-x64': false
+  '@embedded-postgres/linux-arm': false
+  '@embedded-postgres/linux-arm64': false
+  '@embedded-postgres/linux-ia32': false
+  '@embedded-postgres/linux-ppc64': false
+  '@embedded-postgres/linux-x64': false
+  '@embedded-postgres/windows-x64': false
+  '@parcel/watcher': false
   '@scarf/scarf': false
-  '@swc/core': true
-  '@tree-sitter-grammars/tree-sitter-yaml': true
-  better-sqlite3: true
+  '@swc/core': false
+  '@tree-sitter-grammars/tree-sitter-yaml': false
   core-js: false
   core-js-pure: false
-  cpu-features: true
-  esbuild: true
+  cpu-features: false
+  esbuild: false
   msw: false
   protobufjs: false
-  ssh2: true
-  tree-sitter: true
-  tree-sitter-json: true
-  unrs-resolver: true
+  ssh2: false
+  tree-sitter: false
+  tree-sitter-json: false
+  unrs-resolver: false
