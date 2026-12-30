@@ -1,5 +1,6 @@
 'use client';
 
+import { RiErrorWarningLine } from '@remixicon/react';
 import {
   Accordion,
   AccordionTrigger,
@@ -47,6 +48,20 @@ export const WithSubtitle = () => {
     </Accordion>
   );
 };
+
+export const WithIconAndDivider = () => (
+  <Accordion defaultExpanded>
+    <AccordionTrigger
+      icon={<RiErrorWarningLine />}
+      titleColor="danger"
+      title="Deployment failed"
+      subtitle="Production"
+    />
+    <AccordionPanel divider>
+      <Text>The service did not respond to health checks.</Text>
+    </AccordionPanel>
+  </Accordion>
+);
 
 export const CustomTrigger = () => {
   return (

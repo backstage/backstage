@@ -11,6 +11,7 @@ import {
   accordionUsageSnippet,
   defaultSnippet,
   withSubtitleSnippet,
+  withIconAndDividerSnippet,
   customTriggerSnippet,
   defaultExpandedSnippet,
   groupSingleOpenSnippet,
@@ -19,6 +20,7 @@ import {
 import {
   Default,
   WithSubtitle,
+  WithIconAndDivider,
   CustomTrigger,
   DefaultExpanded,
   GroupSingleOpen,
@@ -89,7 +91,7 @@ Container for managing multiple accordions. Renders a `<div>` element.
 
 ### With Subtitle
 
-Accordions can display a subtitle below the title.
+The subtitle appears next to the title and wraps below it when space is limited.
 
 <Snippet
   align="center"
@@ -97,6 +99,17 @@ Accordions can display a subtitle below the title.
   preview={<WithSubtitle />}
   code={withSubtitleSnippet}
   layout="side-by-side"
+/>
+
+### With Icon and Divider
+
+Use `titleColor` to highlight the title and icon. Include the status in the title because screen readers skip the decorative icon. Set `divider` on the panel to separate its content from the trigger.
+
+<Snippet
+  align="center"
+  py={4}
+  preview={<WithIconAndDivider />}
+  code={withIconAndDividerSnippet}
 />
 
 ### Custom Trigger

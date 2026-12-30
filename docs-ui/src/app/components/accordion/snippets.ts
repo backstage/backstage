@@ -22,6 +22,20 @@ export const withSubtitleSnippet = `<Accordion>
   </AccordionPanel>
 </Accordion>`;
 
+export const withIconAndDividerSnippet = `import { RiErrorWarningLine } from '@remixicon/react';
+
+<Accordion defaultExpanded>
+  <AccordionTrigger
+    icon={<RiErrorWarningLine />}
+    titleColor="danger"
+    title="Deployment failed"
+    subtitle="Production"
+  />
+  <AccordionPanel divider>
+    <Text>The service did not respond to health checks.</Text>
+  </AccordionPanel>
+</Accordion>`;
+
 export const customTriggerSnippet = `<Accordion>
   <AccordionTrigger>
     <Box>

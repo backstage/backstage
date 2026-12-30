@@ -50,12 +50,16 @@ export const AccordionTriggerDefinition =
     classNames: {
       root: 'bui-AccordionTrigger',
       button: 'bui-AccordionTriggerButton',
+      label: 'bui-AccordionTriggerLabel',
+      titleIcon: 'bui-AccordionTriggerTitleIcon',
       title: 'bui-AccordionTriggerTitle',
       subtitle: 'bui-AccordionTriggerSubtitle',
       icon: 'bui-AccordionTriggerIcon',
     },
     propDefs: {
       className: {},
+      icon: {},
+      titleColor: { dataAttribute: true },
       title: {},
       subtitle: {},
       children: {},
@@ -74,6 +78,7 @@ export const AccordionPanelDefinition =
     },
     propDefs: {
       className: {},
+      divider: { dataAttribute: true },
     },
   });
 

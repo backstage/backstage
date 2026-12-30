@@ -99,12 +99,16 @@ export const AccordionPanelDefinition: {
     readonly root: 'bui-AccordionPanel';
   };
   readonly propDefs: {
-    className: {};
+    readonly className: {};
+    readonly divider: {
+      readonly dataAttribute: true;
+    };
   };
 };
 
 // @public
 export type AccordionPanelOwnProps = {
+  divider?: boolean;
   className?: string;
 };
 
@@ -137,21 +141,29 @@ export const AccordionTriggerDefinition: {
   readonly classNames: {
     readonly root: 'bui-AccordionTrigger';
     readonly button: 'bui-AccordionTriggerButton';
+    readonly label: 'bui-AccordionTriggerLabel';
+    readonly titleIcon: 'bui-AccordionTriggerTitleIcon';
     readonly title: 'bui-AccordionTriggerTitle';
     readonly subtitle: 'bui-AccordionTriggerSubtitle';
     readonly icon: 'bui-AccordionTriggerIcon';
   };
   readonly propDefs: {
-    className: {};
-    title: {};
-    subtitle: {};
-    children: {};
+    readonly className: {};
+    readonly icon: {};
+    readonly titleColor: {
+      readonly dataAttribute: true;
+    };
+    readonly title: {};
+    readonly subtitle: {};
+    readonly children: {};
   };
 };
 
 // @public
 export type AccordionTriggerOwnProps = {
   className?: string;
+  icon?: import('react').ReactElement;
+  titleColor?: TextColorStatus;
   title?: string;
   subtitle?: string;
   children?: import('react').ReactNode;

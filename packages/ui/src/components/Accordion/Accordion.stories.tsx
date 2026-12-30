@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { RiErrorWarningLine } from '@remixicon/react';
 import preview from '../../../../../.storybook/preview';
 import {
   Accordion,
@@ -64,6 +65,49 @@ export const WithSubtitle = meta.story({
         <Content />
       </AccordionPanel>
     </Accordion>
+  ),
+});
+
+export const WithIconAndDivider = meta.story({
+  render: () => (
+    <Accordion defaultExpanded>
+      <AccordionTrigger
+        icon={<RiErrorWarningLine />}
+        titleColor="danger"
+        title="Deployment failed"
+        subtitle="Production"
+      />
+      <AccordionPanel divider>
+        <Text>The service did not respond to health checks.</Text>
+      </AccordionPanel>
+    </Accordion>
+  ),
+});
+
+export const NarrowTriggers = meta.story({
+  render: () => (
+    <div style={{ maxWidth: '280px' }}>
+      <AccordionGroup>
+        <Accordion>
+          <AccordionTrigger
+            icon={<RiErrorWarningLine />}
+            titleColor="warning"
+            title="Deployment requires approval"
+            subtitle="payments-production-eu-west-1-replica"
+          />
+          <AccordionPanel>Contact a reviewer.</AccordionPanel>
+        </Accordion>
+        <Accordion isDisabled>
+          <AccordionTrigger
+            icon={<RiErrorWarningLine />}
+            titleColor="danger"
+            title="Deployment failed"
+            subtitle="Logs unavailable"
+          />
+          <AccordionPanel>Logs</AccordionPanel>
+        </Accordion>
+      </AccordionGroup>
+    </div>
   ),
 });
 

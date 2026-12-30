@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type {
   DisclosureProps as RADisclosureProps,
   HeadingProps as RAHeadingProps,
   DisclosurePanelProps as RADisclosurePanelProps,
   DisclosureGroupProps as RADisclosureGroupProps,
 } from 'react-aria-components';
-import type { ProviderBg } from '../../types';
+import type { ProviderBg, TextColorStatus } from '../../types';
 
 /**
  * Own props for the Accordion component.
@@ -47,8 +47,13 @@ export interface AccordionProps
  */
 export type AccordionTriggerOwnProps = {
   className?: string;
+  /** Decorative icon displayed before the title. */
+  icon?: ReactElement;
+  /** Semantic color of the title and its icon. */
+  titleColor?: TextColorStatus;
   title?: string;
   subtitle?: string;
+  /** Custom content that replaces the icon, title, and subtitle. */
   children?: ReactNode;
 };
 
@@ -65,6 +70,8 @@ export interface AccordionTriggerProps
  * @public
  */
 export type AccordionPanelOwnProps = {
+  /** Show a divider between the trigger and the expanded content. */
+  divider?: boolean;
   className?: string;
 };
 

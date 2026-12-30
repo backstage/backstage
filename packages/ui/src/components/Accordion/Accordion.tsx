@@ -36,7 +36,6 @@ import {
   AccordionPanelDefinition,
   AccordionGroupDefinition,
 } from './definition';
-import { Flex } from '../Flex';
 
 /**
  * A collapsible section that reveals or hides its content when the trigger is activated.
@@ -80,7 +79,7 @@ export const AccordionTrigger = forwardRef(
       AccordionTriggerDefinition,
       props,
     );
-    const { classes, title, subtitle, children } = ownProps;
+    const { classes, icon, title, subtitle, children } = ownProps;
 
     return (
       <RAHeading
@@ -93,13 +92,24 @@ export const AccordionTrigger = forwardRef(
           {children ? (
             children
           ) : (
-            <Flex gap="2" align="center">
-              <span className={classes.title}>{title}</span>
+            <span className={classes.label}>
+              <span className={classes.title}>
+                {icon && (
+                  <span className={classes.titleIcon} aria-hidden="true">
+                    {icon}
+                  </span>
+                )}
+                {title}
+              </span>{' '}
               {subtitle && <span className={classes.subtitle}>{subtitle}</span>}
-            </Flex>
+            </span>
           )}
 
-          <RiArrowDownSLine className={classes.icon} size={16} />
+          <RiArrowDownSLine
+            className={classes.icon}
+            size={16}
+            aria-hidden="true"
+          />
         </RAButton>
       </RAHeading>
     );

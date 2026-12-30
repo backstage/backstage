@@ -45,7 +45,8 @@
     align-items: center;
     justify-content: space-between;
     cursor: pointer;
-    text-align: left;
+    min-width: 0;
+    text-align: start;
 
     &[data-focus-visible] {
       outline: none;
@@ -60,16 +61,63 @@
     }
   }
 
+  .bui-AccordionTriggerLabel {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--bui-space-1) var(--bui-space-2);
+    min-width: 0;
+    margin-inline-end: var(--bui-space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .bui-AccordionTriggerTitleIcon {
+    display: flex;
+    flex-shrink: 0;
+
+    svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+
   .bui-AccordionTriggerTitle {
+    display: flex;
+    align-items: center;
+    gap: var(--bui-space-2);
+    min-width: 0;
     font-size: var(--bui-font-size-4);
     font-weight: var(--bui-font-weight-bold);
     line-height: 140%;
+
+    .bui-AccordionTrigger[data-titlecolor='danger'] & {
+      color: var(--bui-fg-danger-on-bg);
+    }
+
+    .bui-AccordionTrigger[data-titlecolor='warning'] & {
+      color: var(--bui-fg-warning-on-bg);
+    }
+
+    .bui-AccordionTrigger[data-titlecolor='success'] & {
+      color: var(--bui-fg-success-on-bg);
+    }
+
+    .bui-AccordionTrigger[data-titlecolor='info'] & {
+      color: var(--bui-fg-info-on-bg);
+    }
   }
 
   .bui-AccordionTriggerSubtitle {
     font-size: var(--bui-font-size-2);
     line-height: 140%;
     color: var(--bui-fg-secondary);
+  }
+
+  .bui-AccordionTriggerButton[data-disabled='true'] {
+    .bui-AccordionTriggerTitle,
+    .bui-AccordionTriggerSubtitle {
+      color: inherit;
+    }
   }
 
   .bui-AccordionTriggerIcon {
@@ -86,6 +134,12 @@
   .bui-AccordionPanel {
     .bui-Accordion[data-expanded='true'] > & {
       padding-top: var(--bui-space-1);
+
+      &[data-divider='true'] {
+        margin-top: var(--bui-space-3);
+        border-top: 1px solid var(--bui-border-1);
+        padding-top: var(--bui-space-3);
+      }
     }
   }
 

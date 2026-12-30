@@ -41,6 +41,16 @@ export const accordionTriggerPropDefs: Record<string, PropDef> = {
     type: 'string',
     description: 'Primary text displayed in the trigger.',
   },
+  icon: {
+    type: 'enum',
+    values: ['ReactElement'],
+    description: 'Decorative icon before the title.',
+  },
+  titleColor: {
+    type: 'enum',
+    values: ['danger', 'warning', 'success', 'info'],
+    description: 'Color of the title and its icon.',
+  },
   subtitle: {
     type: 'string',
     description: 'Secondary text displayed next to the title.',
@@ -48,14 +58,18 @@ export const accordionTriggerPropDefs: Record<string, PropDef> = {
   children: {
     type: 'enum',
     values: ['ReactNode'],
-    description:
-      'Custom trigger content. When provided, title and subtitle are ignored.',
+    description: 'Custom content that replaces the icon, title, and subtitle.',
   },
   ...classNamePropDefs,
   ...stylePropDefs,
 };
 
 export const accordionPanelPropDefs: Record<string, PropDef> = {
+  divider: {
+    type: 'boolean',
+    default: 'false',
+    description: 'Show a divider between the trigger and the expanded content.',
+  },
   children: {
     type: 'enum',
     values: ['ReactNode'],
