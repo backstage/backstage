@@ -67,8 +67,8 @@ export async function runCommand(opts: OptionValues) {
   print('Creating a Backstage Backend Plugin');
   await createPlugin({ appDir, pluginId, select: 'backend-plugin' });
 
-  print(`Running 'yarn test:e2e' in newly created app with new plugin`);
-  await runOutput(['yarn', 'test:e2e'], {
+  print(`Running 'node --run test:e2e' in newly created app with new plugin`);
+  await runOutput([process.execPath, '--run', 'test:e2e'], {
     cwd: appDir,
     env: { ...process.env, CI: undefined },
   });
@@ -179,14 +179,19 @@ async function buildDistWorkspace(workspaceName: string, rootDir: string) {
   appendDeps(require('@backstage/create-app/package.json'));
 
   print(`Preparing workspace`);
-  await runOutput([
-    'yarn',
-    'backstage-cli',
-    'build-workspace',
-    workspaceDir,
-    '@backstage/create-app',
-    ...createAppDeps,
-  ]);
+  await runOutput(
+    [
+      process.execPath,
+      '--run',
+      'backstage-cli',
+      '--',
+      'build-workspace',
+      workspaceDir,
+      '@backstage/create-app',
+      ...createAppDeps,
+    ],
+    { cwd: ownPaths.resolveRoot('.') },
+  );
 
   print('Pinning yarn version in workspace');
   await pinYarnVersion(workspaceDir, { enableScripts: true });
@@ -319,8 +324,8 @@ async function createApp(
       'prettier:check',
       'test:all',
     ]) {
-      print(`Running 'yarn ${cmd}' in newly created app`);
-      await runOutput(['yarn', cmd], { cwd: appDir });
+      print(`Running 'node --run ${cmd}' in newly created app`);
+      await runOutput([process.execPath, '--run', cmd], { cwd: appDir });
     }
 
     return appDir;
@@ -412,7 +417,16 @@ async function createPlugin(options: {
 }) {
   const { appDir, pluginId, select } = options;
   const child = run(
-    ['yarn', 'new', '--select', select, '--option', `pluginId=${pluginId}`],
+    [
+      process.execPath,
+      '--run',
+      'new',
+      '--',
+      '--select',
+      select,
+      '--option',
+      `pluginId=${pluginId}`,
+    ],
     {
       cwd: appDir,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -441,11 +455,11 @@ async function createPlugin(options: {
       select === 'backend-plugin' ? `${pluginId}-backend` : pluginId,
     );
 
-    print(`Running 'yarn tsc' in root for newly created plugin`);
-    await runOutput(['yarn', 'tsc'], { cwd: appDir });
+    print(`Running 'node --run tsc' in root for newly created plugin`);
+    await runOutput([process.execPath, '--run', 'tsc'], { cwd: appDir });
 
-    print(`Running 'yarn lint' in newly created plugin`);
-    await runOutput(['yarn', 'lint'], { cwd: pluginDir });
+    print(`Running 'node --run lint' in newly created plugin`);
+    await runOutput([process.execPath, '--run', 'lint'], { cwd: pluginDir });
 
     if (select === 'frontend-plugin') {
       // The first render can take longer than the default timeouts on slow
@@ -460,8 +474,10 @@ jest.setTimeout(60_000);
       );
     }
 
-    print(`Running 'yarn test --no-watch' in newly created plugin`);
-    await runOutput(['yarn', 'test', '--no-watch'], { cwd: pluginDir });
+    print(`Running 'node --run test -- --no-watch' in newly created plugin`);
+    await runOutput([process.execPath, '--run', 'test', '--', '--no-watch'], {
+      cwd: pluginDir,
+    });
   } finally {
     child.kill();
   }
@@ -518,8 +534,8 @@ async function dropClientDatabases(client: string) {
  * Start serving the newly created backend and make sure that all db migrations works correctly
  */
 async function testBackendStart(appDir: string, ...args: string[]) {
-  const child = run(['yarn', 'workspace', 'backend', 'start', ...args], {
-    cwd: appDir,
+  const child = run([process.execPath, '--run', 'start', '--', ...args], {
+    cwd: resolvePath(appDir, 'packages/backend'),
     // Windows does not like piping stdin here, the child process will hang when requiring the 'process' module
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
