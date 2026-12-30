@@ -118,6 +118,12 @@ describe('AzureIntegration', () => {
       ['./100%.yaml', '/docs/catalog-info.yaml', '/docs/100%.yaml'],
       // Escapes that aren't valid UTF-8 are kept
       ['./50%ca.yaml', '/my docs/catalog-info.yaml', '/my docs/50%ca.yaml'],
+      [
+        './50%ca report.yaml',
+        '/my docs/catalog-info.yaml',
+        '/my docs/50%ca report.yaml',
+      ],
+      ['./%C3%A9%ca%20b.yaml', '/catalog-info.yaml', '/é%ca b.yaml'],
     ])(
       'resolves %s against the path %s without double encoding',
       (url, basePath, expectedPath) => {

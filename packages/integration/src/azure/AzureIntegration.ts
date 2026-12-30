@@ -19,6 +19,22 @@ import { ScmIntegration, ScmIntegrationsFactory } from '../types';
 import { AzureUrl } from './AzureUrl';
 import { AzureIntegrationConfig, readAzureIntegrationConfigs } from './config';
 
+// Matches the escape sequences of a single UTF-8 character, 1 to 4 bytes long
+const ESCAPED_CHARACTER =
+  /%[0-7][0-9a-f]|%[cd][0-9a-f]%[89ab][0-9a-f]|%e[0-9a-f](?:%[89ab][0-9a-f]){2}|%f[0-9a-f](?:%[89ab][0-9a-f]){3}/gi;
+
+// Decodes one character at a time, so that an escape that isn't valid UTF-8 is
+// kept as it is without affecting the ones next to it
+function decodePath(path: string): string {
+  return path.replace(ESCAPED_CHARACTER, escaped => {
+    try {
+      return decodeURIComponent(escaped);
+    } catch {
+      return escaped;
+    }
+  });
+}
+
 /**
  * Microsoft Azure based integration. Repository file URLs resolve directly to
  * the Azure DevOps edit view.
@@ -81,17 +97,7 @@ export class AzureIntegration implements ScmIntegration {
         .join('/');
       const mockBaseUrl = new URL(`https://a.com${basePath}`);
       const updatedPath = new URL(url, mockBaseUrl).pathname;
-      newUrl.searchParams.set(
-        'path',
-        // Percent signs that aren't part of a valid escape are left as they are
-        updatedPath.replace(/(%[0-9a-f]{2})+/gi, escapes => {
-          try {
-            return decodeURIComponent(escapes);
-          } catch {
-            return escapes;
-          }
-        }),
-      );
+      newUrl.searchParams.set('path', decodePath(updatedPath));
 
       if (options.lineNumber) {
         newUrl.searchParams.set('line', String(options.lineNumber));
