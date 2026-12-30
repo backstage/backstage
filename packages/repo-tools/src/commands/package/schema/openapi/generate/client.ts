@@ -21,6 +21,7 @@ import fs from 'fs-extra';
 import { resolve } from 'node:path';
 import {
   OPENAPI_IGNORE_FILES,
+  OPENAPI_NORMALIZER_RULES,
   OUTPUT_PATH,
 } from '../../../../../lib/openapi/constants';
 import { createImportOrganizer } from '../../../../../lib/openapi/organize-imports';
@@ -74,6 +75,7 @@ async function generate(
       ),
       '--generator-key',
       generatorKey,
+      `--openapi-normalizer=${OPENAPI_NORMALIZER_RULES.join(',')}`,
       ...(additionalProperties
         ? [`--additional-properties=${additionalProperties}`]
         : []),
