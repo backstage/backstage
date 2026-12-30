@@ -31,11 +31,11 @@ The following sections show the plugins and search engines currently supported b
 
 ### Plugins integrated with Backstage Search
 
-| Plugin                                                                                                                                                                        | Support Status |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Software Catalog                                                                                                                                                              | ✅             |
-| [TechDocs](./how-to-guides.md#how-to-customize-fields-in-the-software-catalog-or-techdocs-index)                                                                              | ✅             |
-| [Stack Overflow](https://github.com/backstage/backstage/blob/master/plugins/search-backend-module-stack-overflow-collator/README.md#index-stack-overflow-questions-to-search) | ✅             |
+| Plugin                                                                                           | Support Status |
+| ------------------------------------------------------------------------------------------------ | -------------- |
+| Software Catalog                                                                                 | ✅             |
+| [TechDocs](./how-to-guides.md#how-to-customize-fields-in-the-software-catalog-or-techdocs-index) | ✅             |
+| [Stack Overflow](./collators.md#stack-overflow)                                                  | ✅             |
 
 ### Search engines
 
