@@ -137,12 +137,15 @@ export const AccordionTriggerDefinition: {
   readonly classNames: {
     readonly root: 'bui-AccordionTrigger';
     readonly button: 'bui-AccordionTriggerButton';
+    readonly label: 'bui-AccordionTriggerLabel';
+    readonly titleIcon: 'bui-AccordionTriggerTitleIcon';
     readonly title: 'bui-AccordionTriggerTitle';
     readonly subtitle: 'bui-AccordionTriggerSubtitle';
     readonly icon: 'bui-AccordionTriggerIcon';
   };
   readonly propDefs: {
     className: {};
+    icon: {};
     title: {};
     subtitle: {};
     children: {};
@@ -152,6 +155,7 @@ export const AccordionTriggerDefinition: {
 // @public
 export type AccordionTriggerOwnProps = {
   className?: string;
+  icon?: import('react').ReactElement;
   title?: string;
   subtitle?: string;
   children?: import('react').ReactNode;
