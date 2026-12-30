@@ -85,7 +85,7 @@ function buildInternalImportPattern(options: BuildOptions) {
 // It does it be filtering out the unwanted output files that don't match the
 // input file format, allowing the rollup configuration to have overlapping
 // output configurations for different formats.
-function multiOutputFormat(): OutputPlugin {
+function multiOutputFormat(onModuleFile: () => void): OutputPlugin {
   return {
     name: 'backstage-multi-output-format',
     generateBundle(opts, bundle) {
@@ -96,6 +96,9 @@ function multiOutputFormat(): OutputPlugin {
       // Delete any files that don't match the current output format
       for (const name in bundle) {
         if (isModule(name) === (opts.format === 'cjs')) {
+          if (isModule(name)) {
+            onModuleFile();
+          }
           delete bundle[name];
         }
       }
@@ -112,10 +115,15 @@ function multiOutputFormat(): OutputPlugin {
   };
 }
 
+export interface BuildConfig extends RollupOptions {
+  /** Whether an output has any files, called when the ones before it are done */
+  isOutputNeeded?(output: OutputOptions): boolean;
+}
+
 export async function makeRollupConfigs(
   options: BuildOptions,
-): Promise<RollupOptions[]> {
-  const configs = new Array<RollupOptions>();
+): Promise<BuildConfig[]> {
+  const configs = new Array<BuildConfig>();
   const targetDir = options.targetDir ?? targetPaths.dir;
 
   let targetPkg = options.packageJson;
@@ -174,6 +182,9 @@ export async function makeRollupConfigs(
     // will overlap, but we trim away files where the format doesn't match the
     // file extensions. That way we are left with a combination of .cjs and .mjs
     // files where the module format in the file matches the file extension.
+    // Most packages have no .mjs files, and then only need the CommonJS output.
+    let moduleOutput: OutputOptions | undefined;
+    let hasModuleFiles = false;
     if (options.outputs.has(Output.cjs)) {
       const defaultExt = targetPkg.type === 'module' ? MOD_EXT : CJS_JS_EXT;
       const outputOpts: OutputOptions = {
@@ -200,17 +211,15 @@ export async function makeRollupConfigs(
         preserveModulesRoot: `${targetDir}/src`,
         interop: 'compat',
         exports: 'named',
-        plugins: [multiOutputFormat()],
+        plugins: [
+          multiOutputFormat(() => {
+            hasModuleFiles = true;
+          }),
+        ],
       };
 
-      output.push({
-        ...outputOpts,
-        format: 'cjs',
-      });
-      output.push({
-        ...outputOpts,
-        format: 'module',
-      });
+      moduleOutput = { ...outputOpts, format: 'module' };
+      output.push({ ...outputOpts, format: 'cjs' }, moduleOutput);
     }
     if (options.outputs.has(Output.esm)) {
       output.push({
@@ -232,6 +241,7 @@ export async function makeRollupConfigs(
         scriptEntryPoints.map(e => [e.name, resolvePath(targetDir, e.path)]),
       ),
       output,
+      isOutputNeeded: candidate => candidate !== moduleOutput || hasModuleFiles,
       onwarn,
       makeAbsoluteExternalsRelative: false,
       preserveEntrySignatures: 'strict',

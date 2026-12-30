@@ -32,7 +32,7 @@ describeNonRoot('embeddedPostgresProcess', () => {
   const mockDir = createMockDirectory();
 
   async function compileSource(minify: boolean) {
-    const [config] = await makeRollupConfigs({
+    const [{ isOutputNeeded: _, ...config }] = await makeRollupConfigs({
       targetDir: targetPaths.resolveWorkspaceRoot('packages/cli-module-build'),
       outputs: new Set([Output.cjs]),
       minify,

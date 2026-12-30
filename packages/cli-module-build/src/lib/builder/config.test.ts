@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 
-import { ExternalOption } from 'rollup';
+import { createMockDirectory } from '@backstage/backend-test-utils';
+import { BackstagePackageJson } from '@backstage/cli-node';
+import { ExternalOption, OutputOptions, rollup } from 'rollup';
 import { makeRollupConfigs } from './config';
 import { Output } from './types';
 
 describe('makeRollupConfigs', () => {
+  const mockDir = createMockDirectory();
+
   it('should mark external modules correctly', async () => {
     const importerPath = '/some/path.ts'; // when specified we don't care about the path
 
@@ -64,5 +68,46 @@ describe('makeRollupConfigs', () => {
 
     // Node.js built-ins remain external after resolution
     expect(external('node:stream', importerPath, true)).toBe(true);
+  });
+
+  it.each([
+    { name: '.ts files', index: 'export const a = 1;', needed: false },
+    {
+      name: 'an .mts file',
+      index: `export * from './module.mts';`,
+      needed: true,
+    },
+    {
+      name: 'a package of type module',
+      index: 'export const a = 1;',
+      type: 'module' as const,
+      needed: true,
+    },
+  ])('knows if ES module output is needed for $name', async t => {
+    mockDir.setContent({
+      'src/index.ts': t.index,
+      'src/module.mts': 'export const b = 1;',
+    });
+    const [{ isOutputNeeded, ...config }] = await makeRollupConfigs({
+      targetDir: mockDir.path,
+      outputs: new Set([Output.cjs]),
+      packageJson: {
+        name: 'test',
+        version: '0.0.0',
+        type: t.type,
+        main: './src/index.ts',
+      } as BackstagePackageJson,
+      workspacePackages: [],
+    });
+    const [commonJs, esModule] = config.output as OutputOptions[];
+
+    const bundle = await rollup(config);
+    expect(isOutputNeeded!(commonJs)).toBe(true);
+    await bundle.generate(commonJs);
+    expect(isOutputNeeded!(esModule)).toBe(t.needed);
+
+    const { output } = await bundle.generate(esModule);
+    expect(output.length > 0).toBe(t.needed);
+    await bundle.close();
   });
 });

@@ -15,12 +15,12 @@
  */
 
 import fs from 'fs-extra';
-import { rollup, RollupOptions } from 'rollup';
+import { rollup } from 'rollup';
 import chalk from 'chalk';
 import { relative as relativePath, resolve as resolvePath } from 'node:path';
 import { targetPaths } from '@backstage/cli-common';
 
-import { makeRollupConfigs } from './config';
+import { BuildConfig, makeRollupConfigs } from './config';
 import { BuildOptions, Output } from './types';
 import { PackageRoles, runConcurrentTasks } from '@backstage/cli-node';
 import { detectPackageManager } from '@backstage/cli-node/alpha';
@@ -74,13 +74,15 @@ export function formatErrorMessage(error: any) {
   return msg;
 }
 
-async function rollupBuild(config: RollupOptions) {
+async function rollupBuild({ isOutputNeeded, ...config }: BuildConfig) {
   try {
     const bundle = await rollup(config);
     try {
       if (config.output) {
         for (const output of [config.output].flat()) {
-          await bundle.write(output);
+          if (!isOutputNeeded || isOutputNeeded(output)) {
+            await bundle.write(output);
+          }
         }
       }
     } finally {
