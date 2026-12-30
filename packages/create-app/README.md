@@ -1,6 +1,6 @@
 # @backstage/create-app
 
-This CLI creates a Backstage app using the new frontend system by default. To use a custom template, pass `--template-path <directory>`.
+This CLI creates a Backstage app. To use a custom template, pass `--template-path <directory>`.
 
 You can use the flag `--skip-install` to skip the install.
 
