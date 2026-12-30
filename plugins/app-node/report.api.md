@@ -19,6 +19,12 @@ export function loadCompiledConfigSchema(
 ): Promise<import('@backstage/config-loader').ConfigSchema | undefined>;
 
 // @public
+export function resolveAppPackagePath(
+  appPackageName: string,
+  ...paths: string[]
+): string;
+
+// @public
 export const staticFallbackHandlerExtensionPoint: import('@backstage/backend-plugin-api').ExtensionPoint<StaticFallbackHandlerExtensionPoint>;
 
 // @public
