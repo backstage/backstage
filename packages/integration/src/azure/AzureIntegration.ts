@@ -80,10 +80,18 @@ export class AzureIntegration implements ScmIntegration {
         .map(encodeURIComponent)
         .join('/');
       const mockBaseUrl = new URL(`https://a.com${basePath}`);
-      // Leave percent signs that aren't part of an escape sequence as they are
-      const escapedUrl = url.replace(/%(?![0-9a-f]{2})/gi, '%25');
-      const updatedPath = new URL(escapedUrl, mockBaseUrl).pathname;
-      newUrl.searchParams.set('path', decodeURIComponent(updatedPath));
+      const updatedPath = new URL(url, mockBaseUrl).pathname;
+      newUrl.searchParams.set(
+        'path',
+        // Percent signs that aren't part of a valid escape are left as they are
+        updatedPath.replace(/(%[0-9a-f]{2})+/gi, escapes => {
+          try {
+            return decodeURIComponent(escapes);
+          } catch {
+            return escapes;
+          }
+        }),
+      );
 
       if (options.lineNumber) {
         newUrl.searchParams.set('line', String(options.lineNumber));
