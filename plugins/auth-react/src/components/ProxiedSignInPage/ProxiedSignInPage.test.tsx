@@ -28,6 +28,7 @@ import { ProxiedSignInPage, ProxiedSignInPageProps } from './ProxiedSignInPage';
 import { coreApis } from '@backstage/frontend-plugin-api';
 
 describe('ProxiedSignInPage', () => {
+  const lastSeenKey = '@backstage/autologout:lastSeenOnline';
   const worker = setupServer();
   registerMswTestHooks(worker);
 
@@ -140,7 +141,8 @@ describe('ProxiedSignInPage', () => {
     expect(latest).toHaveBeenCalledTimes(1);
   });
 
-  it('should sign in a user', async () => {
+  it('preserves activity on restore and clears it on sign-out', async () => {
+    localStorage.setItem(lastSeenKey, 'active');
     worker.use(
       http.get('http://example.com/api/auth/test/refresh', ({ request }) => {
         expect(request.headers.get('X-Provider')).toBe('example');
@@ -154,9 +156,13 @@ describe('ProxiedSignInPage', () => {
     await expect(
       onSignInSuccess.mock.calls[0][0].getCredentials(),
     ).resolves.toEqual({ token: 'a.e30.c' });
+    expect(localStorage.getItem(lastSeenKey)).toBe('active');
+    await onSignInSuccess.mock.calls[0][0].signOut();
+    expect(localStorage.getItem(lastSeenKey)).toBeNull();
   });
 
   it('aborts pending sign-in when the page unmounts', async () => {
+    localStorage.setItem(lastSeenKey, 'active');
     let signal: AbortSignal | undefined;
     worker.use(
       http.get(
@@ -175,6 +181,8 @@ describe('ProxiedSignInPage', () => {
     await waitFor(() => expect(signal?.aborted).toBe(false));
     unmount();
     expect(signal?.aborted).toBe(true);
+    expect(localStorage.getItem(lastSeenKey)).toBe('active');
+    localStorage.removeItem(lastSeenKey);
     expect(onSignInSuccess).not.toHaveBeenCalled();
   });
 

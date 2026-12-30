@@ -28,10 +28,10 @@ export type AppIconProps = IconComponentProps & {
   Fallback?: import('@backstage/core-plugin-api').IconComponent;
 };
 
-// @public
+// @public @deprecated
 export const AutoLogout: (props: AutoLogoutProps) => JSX.Element | null;
 
-// @public
+// @public @deprecated
 export type AutoLogoutProps = {
   enabled?: boolean;
   idleTimeoutMinutes?: number;
