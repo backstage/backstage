@@ -41,7 +41,7 @@ describe('waitFor', () => {
 });
 
 describe('findExitingChildren', () => {
-  it('returns the children that taskkill was denied access to', () => {
+  it('returns the children that taskkill could not terminate', () => {
     const exited =
       'ERROR: The process with PID 1124 (child process of PID 5764) could not be terminated.\r\n' +
       'Reason: There is no running instance of the task.\r\n';
@@ -51,8 +51,15 @@ describe('findExitingChildren', () => {
         'There is no running instance of the task.',
         'Access is denied.',
       );
+    const unsupported = denied
+      .replace('3024', '2308')
+      .replace(
+        'Access is denied.',
+        'The operation attempted is not supported.',
+      );
     expect(findExitingChildren(exited + exited)).toEqual([]);
     expect(findExitingChildren(exited + denied + exited)).toEqual([3024]);
+    expect(findExitingChildren(exited + unsupported)).toEqual([2308]);
     expect(findExitingChildren(`${exited}Unexpected diagnostic`)).toBe(
       undefined,
     );
