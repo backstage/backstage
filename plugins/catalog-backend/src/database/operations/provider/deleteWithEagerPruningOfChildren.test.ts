@@ -210,6 +210,38 @@ describe.each(databases.eachSupportedId())(
               : { source_entity_ref: 'other', target_entity_ref: 'child' },
           );
 
+          // The transferred subtree alone must span multiple candidate batches,
+          // regardless of the order returned by the recursive query.
+          if (acquired === 'child') {
+            const leaves = Array.from({ length: 1_000 }, (_, i) => `leaf-${i}`);
+            await knex.batchInsert(
+              'refresh_state',
+              leaves.map(entity_ref => ({
+                entity_id: uuid(),
+                entity_ref,
+                unprocessed_entity: '{}',
+                errors: '[]',
+                next_update_at: knex.fn.now(),
+                last_discovery_at: knex.fn.now(),
+              })),
+              100,
+            );
+            await knex.batchInsert(
+              'refresh_state_references',
+              leaves.map(target_entity_ref => ({
+                source_entity_ref: 'child',
+                target_entity_ref,
+              })),
+              100,
+            );
+          }
+          const survivors = () =>
+            knex('refresh_state')
+              .whereNot('entity_ref', 'root')
+              .orderBy('entity_ref')
+              .select('entity_ref', 'entity_id');
+          const before = await survivors();
+
           const transfer = async (tx: Knex.Transaction) => {
             await tx('refresh_state')
               .where('entity_ref', acquired === 'child' ? 'child' : 'other')
@@ -278,11 +310,12 @@ describe.each(databases.eachSupportedId())(
             }
           });
           expect(removed).toBe(1);
-          await expect(remainingEntities(knex)).resolves.toEqual([
-            'child',
-            'leaf',
-            'other',
-          ]);
+          await expect(survivors()).resolves.toEqual(before);
+          await expect(
+            knex('refresh_state_references')
+              .where('target_entity_ref', 'child')
+              .pluck('source_entity_ref'),
+          ).resolves.toEqual(['other']);
           await expect(entitiesMarkedForStitching(knex)).resolves.toEqual([
             'root',
           ]);
