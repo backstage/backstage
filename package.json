@@ -103,8 +103,6 @@
     ]
   },
   "resolutions": {
-    "@inquirer/type@npm:^4.0.5": "4.0.7",
-    "@inquirer/type@npm:^4.0.7": "4.0.7",
     "@remixicon/react": ">=4.6.0 <4.9.0",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
@@ -189,8 +187,6 @@
     "node": "^24.15.0 || ^26.13.0"
   },
   "resolutionsComments": {
-    "@inquirer/type@npm:^4.0.5": "inquirer 13.4.3 declarations fail with TS2344 against @inquirer/type 4.1.1 when declaration files are checked. Keep its 4.0.x requests on 4.0.7 until Yeoman moves to Inquirer 14; see https://github.com/SBoudrias/Inquirer.js/issues/2244.",
-    "@inquirer/type@npm:^4.0.7": "inquirer 13.4.3 declarations fail with TS2344 against @inquirer/type 4.1.1 when declaration files are checked. Keep its 4.0.x requests on 4.0.7 until Yeoman moves to Inquirer 14; see https://github.com/SBoudrias/Inquirer.js/issues/2244.",
     "csstype@npm:^3.0.2": "Material UI v4 types typography font weights through React CSS types while its styling API uses csstype 2.x. csstype 3.0.10 widened numeric CSS properties to include arbitrary strings, making those types incompatible."
   }
 }
