@@ -19,6 +19,7 @@ import { makeStyles } from '@material-ui/core/styles';
 
 import { TechDocsShadowDom } from '@backstage/plugin-techdocs-react';
 import { CompoundEntityRef } from '@backstage/catalog-model';
+import { useEntityPresentation } from '@backstage/plugin-catalog-react';
 import { Content, Progress } from '@backstage/core-components';
 
 import { TechDocsSearch } from '../../../search';
@@ -87,7 +88,6 @@ export const TechDocsReaderPageContent = withTechDocsReaderProvider(
 
     const {
       entityRef,
-      entityMetadata,
       dom,
       handleAppend,
       isNotFound,
@@ -99,6 +99,7 @@ export const TechDocsReaderPageContent = withTechDocsReaderProvider(
       onReady: props.onReady,
       withFeedbackLink: props.withFeedbackLink,
     });
+    const { primaryTitle } = useEntityPresentation(entityRef);
 
     if (isNotFound) return <NotFoundErrorPage />;
 
@@ -124,7 +125,7 @@ export const TechDocsReaderPageContent = withTechDocsReaderProvider(
             <Grid className={classes.search} xs="auto" item>
               <TechDocsSearch
                 entityId={entityRef}
-                entityTitle={entityMetadata?.metadata?.title}
+                entityTitle={primaryTitle}
                 searchResultUrlMapper={searchResultUrlMapper}
               />
             </Grid>
