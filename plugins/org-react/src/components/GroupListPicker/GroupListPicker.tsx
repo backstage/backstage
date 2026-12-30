@@ -22,9 +22,8 @@ import {
 } from '@backstage/plugin-catalog-react';
 import useAsync from 'react-use/esm/useAsync';
 import { useApi, useApiHolder } from '@backstage/core-plugin-api';
-import { ResponseErrorPanel } from '@backstage/core-components';
 import { GroupEntity, stringifyEntityRef } from '@backstage/catalog-model';
-import { Combobox, DialogTrigger, Popover } from '@backstage/ui';
+import { Alert, Combobox, DialogTrigger, Popover } from '@backstage/ui';
 import type { Key } from 'react-aria-components';
 import { GroupListPickerButton } from './GroupListPickerButton';
 
@@ -101,7 +100,15 @@ export const GroupListPicker = (props: GroupListPickerProps) => {
   };
 
   if (error) {
-    return <ResponseErrorPanel error={error} />;
+    return (
+      <Alert
+        status="danger"
+        icon
+        role="alert"
+        title="Failed to load groups"
+        description={`${error.name}: ${error.message}`}
+      />
+    );
   }
 
   return (

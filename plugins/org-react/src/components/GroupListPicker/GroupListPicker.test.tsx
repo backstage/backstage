@@ -106,4 +106,20 @@ describe('<GroupListPicker />', () => {
     await expect(findByText('department')).resolves.toBeInTheDocument();
     await expect(findByText('org')).resolves.toBeInTheDocument();
   });
+
+  it('shows an error when the groups fail to load', async () => {
+    const failingApi = catalogApiMock.mock({
+      getEntities: jest.fn(() => Promise.reject(new Error('catalog is down'))),
+    });
+
+    const { findByRole } = await renderInTestApp(
+      <ApiProvider apis={TestApiRegistry.from([catalogApiRef, failingApi])}>
+        <GroupListPicker groupTypes={['org']} onChange={() => {}} />
+      </ApiProvider>,
+    );
+
+    const alert = await findByRole('alert');
+    expect(alert).toHaveTextContent('Failed to load groups');
+    expect(alert).toHaveTextContent('Error: catalog is down');
+  });
 });
