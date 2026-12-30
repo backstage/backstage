@@ -1,0 +1,11 @@
+---
+title: Automatio Scaffolder Actions
+author: Automatio
+authorUrl: https://github.com/automatio-co
+category: Scaffolder
+description: Save a public web page as Markdown for TechDocs, take screenshots, search the web, or run an AI agent task from a software template.
+documentation: https://github.com/automatio-co/backstage-automatio#readme
+iconUrl: /img/automatio.svg
+npmPackageName: '@automatio-ai/backstage-plugin-scaffolder-backend-module-automatio'
+addedDate: '2026-12-30'
+status: active
