@@ -78,7 +78,8 @@ async function validate(directoryPath: string) {
     schemaPath = join(directoryPath, OLD_SCHEMA_PATH);
   }
 
-  const { default: schema } = await import(resolvePath(schemaPath));
+  const mod = await import(resolvePath(schemaPath));
+  const schema = mod.default ?? mod;
 
   if (!schema.spec) {
     throw new Error(`\`${TS_SCHEMA_PATH}\` needs to have a 'spec' export.`);
