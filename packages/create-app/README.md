@@ -1,6 +1,6 @@
 # @backstage/create-app
 
-This package provides a CLI for creating a copy of the Backstage app.
+This CLI creates a Backstage app. To use a custom template, pass `--template-path <directory>`.
 
 You can use the flag `--skip-install` to skip the install.
 
