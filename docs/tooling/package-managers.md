@@ -71,7 +71,7 @@ Pass `--package-manager pnpm` to `@backstage/create-app`:
 npx @backstage/create-app@latest --package-manager pnpm
 ```
 
-When the command runs through pnpm, pnpm is selected without the option, except for a custom template from `--template-path`, which only uses pnpm with the option, and for `--legacy`, which only supports Yarn:
+When the command runs through pnpm, pnpm is selected without the option, except for a custom template from `--template-path`, which only uses pnpm with the option:
 
 ```shell
 pnpm create @backstage/app
