@@ -101,9 +101,11 @@ means that the source must be valid ES modules as Node.js sees them:
 
 If you have a CLI module created before these requirements were added, and it
 fails with an error such as `ERR_IMPORT_ATTRIBUTE_MISSING`,
-`ERR_MODULE_NOT_FOUND` or `ERR_UNSUPPORTED_DIR_IMPORT`, run
-`yarn backstage-cli repo fix` to update it automatically, or apply the two
-changes above by hand.
+`ERR_MODULE_NOT_FOUND` or `ERR_UNSUPPORTED_DIR_IMPORT`, apply the two changes
+above to your module source by hand. A
+[codemod](https://github.com/backstage/codemods) that applies them
+automatically is in progress, and its name will be added here once it is
+published.
 
 ## The `createCliModule` API
 

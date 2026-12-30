@@ -536,110 +536,6 @@ export async function fixEslintrcFactoryPath(
   }
 }
 
-const RELATIVE_SPECIFIER_PATTERN =
-  /(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}(?:\/[^'"]*)?)\2/g;
-
-const CLI_MODULE_PACKAGE_JSON_IMPORT =
-  /^import (\w+) from '((?:\.\.\/)+package\.json)';\n/m;
-
-function resolveSourceSpecifier(fileDir: string, specifier: string) {
-  const target = resolvePath(fileDir, specifier);
-  if (SCRIPT_EXTS.includes(extname(target)) || specifier.endsWith('/')) {
-    return undefined;
-  }
-  for (const ext of ['.ts', '.tsx']) {
-    if (fs.pathExistsSync(`${target}${ext}`)) {
-      return `${specifier}${ext}`;
-    }
-  }
-  for (const ext of ['.ts', '.tsx']) {
-    if (fs.pathExistsSync(resolvePath(target, `index${ext}`))) {
-      return `${specifier}/index${ext}`;
-    }
-  }
-  return undefined;
-}
-
-async function listSourceFiles(dir: string): Promise<string[]> {
-  const files = new Array<string>();
-  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-    const path = resolvePath(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...(await listSourceFiles(path)));
-    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
-      files.push(path);
-    }
-  }
-  return files;
-}
-
-/**
- * Rewrites the source of workspace CLI modules so that they can be loaded by
- * Node.js with native type stripping, which is how the Backstage CLI loads
- * them. Relative imports get an explicit file extension, and the `package.json`
- * import that the CLI module template used to generate is replaced by a
- * `createRequire` based load. Imports that don't match these shapes are left untouched.
- */
-export async function fixCliModuleNativeTypeScript(
-  packages: FixablePackage[],
-  { check }: { check: boolean },
-): Promise<void> {
-  for (const pkg of packages) {
-    if (
-      pkg.packageJson.backstage?.role !== 'cli-module' ||
-      // CLI modules in the Backstage repo are loaded through the transform
-      pkg.packageJson.name.startsWith('@backstage/') ||
-      !pkg.packageJson.main?.endsWith('.ts')
-    ) {
-      continue;
-    }
-    const srcDir = resolvePath(pkg.dir, 'src');
-    if (!(await fs.pathExists(srcDir))) {
-      continue;
-    }
-
-    for (const file of await listSourceFiles(srcDir)) {
-      const content = await fs.readFile(file, 'utf8');
-      let fixed = content.replace(
-        RELATIVE_SPECIFIER_PATTERN,
-        (match, prefix: string, quote: string, specifier: string) => {
-          const resolved = resolveSourceSpecifier(
-            resolvePath(file, '..'),
-            specifier,
-          );
-          return resolved ? `${prefix}${quote}${resolved}${quote}` : match;
-        },
-      );
-
-      const jsonImport = fixed.match(CLI_MODULE_PACKAGE_JSON_IMPORT);
-      if (jsonImport) {
-        const [, name, jsonPath] = jsonImport;
-        const withoutImport = fixed
-          .replace(CLI_MODULE_PACKAGE_JSON_IMPORT, '')
-          .replace(
-            /^import /m,
-            "import { createRequire } from 'node:module';\nimport ",
-          );
-        const usages = withoutImport.match(new RegExp(`\\b${name}\\b`, 'g'));
-        const shorthand = new RegExp(`^(\\s*)${name},$`, 'm');
-        if (usages?.length === 1 && shorthand.test(withoutImport)) {
-          fixed = withoutImport.replace(
-            shorthand,
-            `$1${name}: createRequire(import.meta.url)('${jsonPath}') as {\n$1  name: string;\n$1},`,
-          );
-        }
-      }
-
-      if (fixed !== content) {
-        pkg.changed = true;
-        if (!check) {
-          await fs.writeFile(file, fixed);
-        }
-      }
-    }
-  }
-}
-
 export default async ({
   args,
   info,
@@ -688,7 +584,6 @@ export default async ({
   }
 
   await fixEslintrcFactoryPath(packages, { check: Boolean(check) });
-  await fixCliModuleNativeTypeScript(packages, { check: Boolean(check) });
 
   if (check) {
     if (await printPackageFixHint(packages)) {

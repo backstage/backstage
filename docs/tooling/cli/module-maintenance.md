@@ -13,11 +13,7 @@ Automatically fix packages in the project. This command scans all packages and
 applies automated fixes for common issues such as missing or incorrect
 configuration. Among other things it rewrites `.eslintrc.js` files that still
 load the ESLint config factory through the deprecated `@backstage/cli` path,
-moving them to `@backstage/cli-module-eslint/config/factory`. It also updates
-the source of CLI modules in your workspace so that Node.js can load it directly:
-relative imports get explicit `.ts` extensions, and the generated
-`import packageJson from '../package.json'` is replaced with a `createRequire`
-based read. See [Building CLI modules](./building-cli-modules.md) for details.
+moving them to `@backstage/cli-module-eslint/config/factory`.
 
 ```text
 Usage: backstage-cli repo fix [options]
