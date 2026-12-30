@@ -2378,7 +2378,7 @@ export interface TranslationRefOptions<
 export interface TranslationRefTuple<TOptions = unknown> {
   readonly ref: TranslationRef;
   readonly key: string;
-  readonly defaultMessage?: string;
+  readonly defaultLanguageOverride?: string;
   readonly T: TOptions;
 }
 

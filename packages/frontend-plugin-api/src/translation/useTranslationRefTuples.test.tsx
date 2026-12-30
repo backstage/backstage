@@ -135,12 +135,12 @@ it('publishes complete title groups, batches notifications, and preserves titles
   rerender({ titles: [secondaryRef('title'), ref('other')] });
   expect(result.current).toEqual(['Secondary', 'Other']);
   const first = { ...ref('main'), configuredTitle: 'First' };
-  const second = { ...first, defaultMessage: 'Second' };
+  const second = { ...first, defaultLanguageOverride: 'Second' };
   rerender({ titles: [first, second, ref('main')] });
   expect(result.current).toEqual(['First', 'Second', 'Main']);
   rerender({ titles: [second, first, ref('main')] });
   expect(result.current).toEqual(['Second', 'First', 'Main']);
-  const empty = { ...first, defaultMessage: '' };
+  const empty = { ...first, defaultLanguageOverride: '' };
   const legacy = { ...first, configuredTitle: 'Legacy' };
   rerender({ titles: [empty, legacy, ref('main')] });
   expect(result.current).toEqual(['', 'Legacy', 'Main']);

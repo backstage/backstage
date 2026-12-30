@@ -70,7 +70,8 @@ describe('PageBlueprint', () => {
     });
     expect(configured.get(coreExtensionData.title)).toBe('Configured');
     expect(
-      configured.get(coreExtensionData.titleTranslation)?.defaultMessage,
+      configured.get(coreExtensionData.titleTranslation)
+        ?.defaultLanguageOverride,
     ).toBe('Configured');
     expect(api.getTranslation).toHaveBeenCalledTimes(1);
     expect(() =>

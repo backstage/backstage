@@ -59,7 +59,7 @@ export interface TranslationRefTuple<TOptions = unknown> {
    * Overrides the message when English (`en`) is selected. Other languages
    * use their usual fallbacks, even when falling back to English.
    */
-  readonly defaultMessage?: string;
+  readonly defaultLanguageOverride?: string;
   /** For type inference only; undefined when no formatting values are required. Must not be accessed at runtime. */
   readonly T: TOptions;
 }

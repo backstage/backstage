@@ -419,14 +419,14 @@ return items.map((item, index) => (
 ));
 ```
 
-To override a message for one use, set `defaultMessage` on the tuple.
+To override a message for one use, set `defaultLanguageOverride` on the tuple.
 The override applies only when English (`en`) is selected. Other languages
 still fall back to the original message.
 
 ```ts
 const label = {
   ...myPluginTranslationRef('indexPage.title'),
-  defaultMessage: 'My services',
+  defaultLanguageOverride: 'My services',
 };
 ```
 

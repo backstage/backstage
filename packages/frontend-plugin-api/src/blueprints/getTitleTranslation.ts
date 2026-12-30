@@ -25,5 +25,5 @@ export function getTitleTranslation(
   }
   return configuredTitle === undefined
     ? title
-    : { ...title, defaultMessage: configuredTitle };
+    : { ...title, defaultLanguageOverride: configuredTitle };
 }

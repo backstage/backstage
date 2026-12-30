@@ -21,10 +21,10 @@ const reportedErrors = new WeakSet<Error>();
 
 // Backstage 1.58 blueprints stored the English override as configuredTitle.
 // Plugins using those blueprints can still be installed in newer apps.
-function getDefaultMessage(
+function getDefaultLanguageOverride(
   tuple?: TranslationRefTuple<undefined> & { configuredTitle?: string },
 ) {
-  return tuple?.defaultMessage ?? tuple?.configuredTitle;
+  return tuple?.defaultLanguageOverride ?? tuple?.configuredTitle;
 }
 
 function sameSelection(
@@ -34,7 +34,7 @@ function sameSelection(
   return (
     a?.ref === b?.ref &&
     a?.key === b?.key &&
-    getDefaultMessage(a) === getDefaultMessage(b)
+    getDefaultLanguageOverride(a) === getDefaultLanguageOverride(b)
   );
 }
 
@@ -87,9 +87,9 @@ export function createTranslatedMessagesSource(
       if (!selection) {
         return undefined;
       }
-      const defaultMessage = getDefaultMessage(selection);
-      if (language === 'en' && defaultMessage !== undefined) {
-        return defaultMessage;
+      const defaultLanguageOverride = getDefaultLanguageOverride(selection);
+      if (language === 'en' && defaultLanguageOverride !== undefined) {
+        return defaultLanguageOverride;
       }
       return (
         retained?.values.find(value =>
