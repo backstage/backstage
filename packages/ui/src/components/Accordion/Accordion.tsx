@@ -89,7 +89,7 @@ export const AccordionTrigger = forwardRef(
         {...restProps}
       >
         <RAButton slot="trigger" className={classes.button}>
-          {children ? (
+          {children || children === 0 ? (
             children
           ) : (
             <span className={classes.label}>

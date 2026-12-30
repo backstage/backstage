@@ -58,4 +58,27 @@ describe('Accordion', () => {
     expect(screen.getByRole('button', { name: 'Custom label' })).toBeDisabled();
     expect(screen.queryByText('!')).not.toBeInTheDocument();
   });
+
+  it('renders zero as custom content but falls back to the standard label for false', () => {
+    const trigger = (children: number | boolean) => (
+      <Accordion>
+        <AccordionTrigger
+          icon={<span>!</span>}
+          title="Title"
+          subtitle="Subtitle"
+        >
+          {children}
+        </AccordionTrigger>
+        <AccordionPanel>Details</AccordionPanel>
+      </Accordion>
+    );
+
+    const { rerender } = render(trigger(0));
+    expect(screen.getByRole('button')).toHaveAccessibleName('0');
+    expect(screen.queryByText('!')).not.toBeInTheDocument();
+
+    rerender(trigger(false));
+    expect(screen.getByRole('button')).toHaveAccessibleName('Title Subtitle');
+    expect(screen.getByText('!')).toBeInTheDocument();
+  });
 });
