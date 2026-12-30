@@ -321,15 +321,14 @@ missing key.
 
 For example, if you emit the same reference with no key, then `a`, `b`, and
 `a`, the catalog uses the last `a` definition even if the stored key is `b`.
-The catalog applies the usual ownership checks to that definition alone. If
-the change is rejected, the catalog doesn't fall back to `b` to keep the
-provider's reference. In a delta, an addition takes precedence over a removal
-of the same reference.
+The catalog checks ownership only for that definition. If it rejects the key
+change, it drops the provider's reference rather than falling back to `b`.
 
-In a delta mutation, a provider can
-change or clear the location key of an entity it exclusively owns. Include the
-entity in `added` with the same reference and omit it from `removed`. The
-catalog keeps the existing entity available while it processes the update.
+In a delta mutation, a provider can change or clear the location key of an
+entity it exclusively owns. Include the entity in `added` with the same
+reference and omit it from `removed`. The catalog keeps the existing entity
+available while it processes the update. If the same reference appears in
+both `added` and `removed`, the addition takes precedence.
 
 A parent entity can also change or clear the location key of a child it
 exclusively owns. For example, if a registered location is the only source
