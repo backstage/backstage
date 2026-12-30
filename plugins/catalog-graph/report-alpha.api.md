@@ -345,7 +345,7 @@ const _default: OverridableFrontendPlugin<
             id: 'page:catalog-graph';
           };
         };
-        paramKeys: 'path' | 'routeRef' | 'loader';
+        paramKeys: 'path' | 'loader' | 'routeRef';
         paramsCallback: undefined;
         attachTo: undefined;
         disabled: undefined;
@@ -357,8 +357,8 @@ const _default: OverridableFrontendPlugin<
             | 'zoom'
             | 'showArrowHeads'
             | 'relations'
-            | 'maxDepth'
             | 'rootEntityRefs'
+            | 'maxDepth'
             | 'kinds'
             | 'mergeRelations'
             | 'relationPairs'

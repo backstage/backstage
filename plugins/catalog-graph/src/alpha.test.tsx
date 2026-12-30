@@ -190,10 +190,7 @@ describe('catalog-graph alpha plugin', () => {
         },
         apis: [
           catalogApiMock({ entities: [entity] }),
-          [
-            catalogGraphApiRef,
-            Promise.resolve(new DefaultCatalogGraphApi()) as any,
-          ],
+          [catalogGraphApiRef, Promise.resolve(new DefaultCatalogGraphApi())],
         ],
       });
 

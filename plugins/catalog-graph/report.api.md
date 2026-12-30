@@ -31,7 +31,12 @@ export interface CatalogGraphApi {
 }
 
 // @public
-export const catalogGraphApiRef: ApiRef<CatalogGraphApi>;
+export const catalogGraphApiRef: ApiRef<
+  CatalogGraphApi | Promise<CatalogGraphApi>,
+  'plugin.catalog-graph.service'
+> & {
+  readonly $$type: '@backstage/ApiRef';
+};
 
 // @public
 export const CatalogGraphPage: (

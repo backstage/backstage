@@ -35,7 +35,16 @@ import { catalogGraphRouteRef } from '../../routes';
 import { CatalogGraphCard } from './CatalogGraphCard';
 import Button from '@material-ui/core/Button';
 import { translationApiRef } from '@backstage/core-plugin-api/alpha';
-import { catalogGraphApiRef, DefaultCatalogGraphApi } from '../../api';
+import { ApiRef } from '@backstage/core-plugin-api';
+import {
+  CatalogGraphApi,
+  catalogGraphApiRef,
+  DefaultCatalogGraphApi,
+} from '../../api';
+
+// The registry can't infer the API type of a ref to an API that may be a
+// promise, so the test provides the API as a plain value
+const testCatalogGraphApiRef = catalogGraphApiRef as ApiRef<CatalogGraphApi>;
 
 jest.setTimeout(30_000);
 
@@ -59,7 +68,7 @@ describe('<CatalogGraphCard/>', () => {
     apis = TestApiRegistry.from(
       [catalogApiRef, catalog],
       [translationApiRef, mockApis.translation()],
-      [catalogGraphApiRef, new DefaultCatalogGraphApi()],
+      [testCatalogGraphApiRef, new DefaultCatalogGraphApi()],
     );
 
     wrapper = (
