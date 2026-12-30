@@ -97,16 +97,6 @@ export class AnsiLine {
   lastChunk(): AnsiChunk | undefined {
     return this.chunks[this.chunks.length - 1];
   }
-
-  replaceLastChunk(newChunks?: AnsiChunk[]) {
-    if (newChunks) {
-      this.chunks.splice(this.chunks.length - 1, 1, ...newChunks);
-      this.text = this.chunks
-        .map(c => c.text)
-        .join('')
-        .toLowerCase();
-    }
-  }
 }
 
 export class AnsiProcessor {
@@ -132,10 +122,16 @@ export class AnsiProcessor {
         lastChunk?.modifiers,
         lastLine?.lineNumber,
       );
-      lastLine.replaceLastChunk(newLines[0]?.chunks);
 
-      this.lines[lastLineIndex] = lastLine;
-      this.lines = this.lines.concat(newLines.slice(1));
+      this.lines = [
+        ...this.lines.slice(0, lastLineIndex),
+        // A new line object, since the rendered lines are memoized by identity
+        new AnsiLine(lastLine.lineNumber, [
+          ...lastLine.chunks.slice(0, -1),
+          ...newLines[0].chunks,
+        ]),
+        ...newLines.slice(1),
+      ];
     } else {
       this.lines = this.processLines(text);
     }
