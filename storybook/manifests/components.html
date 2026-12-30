@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><span class="filter-pill ok" aria-disabled="true">57 components ok</span><a class="filter-pill info" data-k="infos" href="#filter-infos">2/57 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">7/57 without API description</a><span class="filter-pill ok" aria-disabled="true">571 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><span class="filter-pill ok" aria-disabled="true">58 components ok</span><a class="filter-pill info" data-k="infos" href="#filter-infos">3/58 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">7/58 without API description</a><span class="filter-pill ok" aria-disabled="true">577 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note info" style="margin-bottom: 16px;">
-            <strong>Tip:</strong> You are using <code>react-docgen</code> (the default). Generation took <strong>6.0s</strong>. For higher quality prop types, consider switching to <code>react-docgen-typescript</code> in your <code>main.ts</code>:
+            <strong>Tip:</strong> You are using <code>react-docgen</code> (the default). Generation took <strong>5.0s</strong>. For higher quality prop types, consider switching to <code>react-docgen-typescript</code> in your <code>main.ts</code>:
             <pre><code>typescript: {
   reactDocgen: 'react-docgen-typescript',
 }</code></pre>
@@ -3877,10 +3877,10 @@ import {
               
               <pre><code>const Default = () =&gt; (
   &lt;Container pt=&quot;6&quot;&gt;
-    &lt;Grid.Root columns=&quot;2&quot; gap=&quot;4&quot;&gt;
+    &lt;Grid columns=&quot;2&quot; gap=&quot;4&quot;&gt;
       &lt;ServiceListCard title=&quot;Frontend services&quot; items={frontendServices} /&gt;
       &lt;ServiceListCard title=&quot;Backend services&quot; items={backendServices} /&gt;
-    &lt;/Grid.Root&gt;
+    &lt;/Grid&gt;
   &lt;/Container&gt;
 );</code></pre>
               
@@ -3893,7 +3893,7 @@ import {
               
               
               <pre><code>const WithNoIcons = () =&gt; &lt;Container pt=&quot;6&quot;&gt;
-    &lt;Grid.Root columns=&quot;2&quot; gap=&quot;4&quot;&gt;
+    &lt;Grid columns=&quot;2&quot; gap=&quot;4&quot;&gt;
         &lt;ServiceListCard
             title=&quot;Frontend services&quot;
             items={frontendServices}
@@ -3904,7 +3904,7 @@ import {
             items={backendServices}
             description
             icons={false} /&gt;
-    &lt;/Grid.Root&gt;
+    &lt;/Grid&gt;
 &lt;/Container&gt;;</code></pre>
               
             </div>
@@ -3916,10 +3916,10 @@ import {
               
               
               <pre><code>const WithDescription = () =&gt; &lt;Container pt=&quot;4&quot;&gt;
-    &lt;Grid.Root columns=&quot;2&quot; gap=&quot;4&quot;&gt;
+    &lt;Grid columns=&quot;2&quot; gap=&quot;4&quot;&gt;
         &lt;ServiceListCard title=&quot;Frontend services&quot; items={frontendServices} description /&gt;
         &lt;ServiceListCard title=&quot;Backend services&quot; items={backendServices} description /&gt;
-    &lt;/Grid.Root&gt;
+    &lt;/Grid&gt;
 &lt;/Container&gt;;</code></pre>
               
             </div>
@@ -7915,7 +7915,7 @@ style?: CSSProperties</code></pre>
                 <div class="row">
                   <span class="ex-name">Imports</span>
                 </div>
-                <pre><code>import { Box, Card, CardBody, CardFooter, CardHeader, Flex, Grid, Text } from "@backstage/ui";</code></pre>
+                <pre><code>import { Box, Card, CardBody, CardFooter, CardHeader, Flex, Grid, GridItem, Text } from "@backstage/ui";</code></pre>
               </div>
           
           
@@ -8338,6 +8338,298 @@ style?: CSSProperties</code></pre>
   </div>
 </article>
 <article
+  id="backstage-ui-grid"
+  class="card 
+  no-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Grid">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Grid</h2>
+      <div class="badges">
+        <label for="c-24-backstage-ui-grid-props" class="badge ok as-toggle">23 prop types</label>
+        <label for="c-24-backstage-ui-grid-info" class="badge info as-toggle">1 info</label>
+        <label for="c-24-backstage-ui-grid-stories" class="badge ok as-toggle">6 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./packages/ui/src/components/Grid/Grid.stories.tsx">backstage-ui-grid · ./packages/ui/src/components/Grid/Grid.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  <input id="c-24-backstage-ui-grid-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-24-backstage-ui-grid-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-24-backstage-ui-grid-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-docgen)</small></span>
+              <span class="badge ok">23 prop types</span>
+            </div>
+            <pre><code>Component: packages/ui/src/components/Grid/Grid.tsx</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * Controls the flex-basis property.
+ */
+basis?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+bg?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+children: ReactNode
+
+className?: string
+
+columns?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+gap?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+/**
+ * Controls the flex-grow property. Values of `true` or `false` are converted to `1` or `0` respectively.
+ */
+grow?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+m?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+mb?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+ml?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+mr?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+mt?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+mx?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+my?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+p?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+pb?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+pl?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+pr?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+pt?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+px?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+py?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+/**
+ * Controls the flex-shrink property. Values of `true` or `false` are converted to `1` or `0` respectively.
+ */
+shrink?: T | Partial&lt;Record&lt;Breakpoint, T&gt;&gt;
+
+style?: CSSProperties</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Box, Flex, Grid, GridItem } from "@backstage/ui";</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Default</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Default = () =&gt; &lt;Grid&gt;(&lt;&gt;
+      &lt;FakeBox /&gt;
+      &lt;FakeBox /&gt;
+      &lt;FakeBox /&gt;
+    &lt;/&gt;)&lt;/Grid&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Large Gap</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LargeGap = () =&gt; &lt;Grid gap=&quot;64px&quot;&gt;{null}&lt;/Grid&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Column Sizes</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ColumnSizes = args =&gt; (
+  &lt;Flex gap=&quot;4&quot; direction=&quot;column&quot;&gt;
+    {Array.from({ length: 11 }, (_, i) =&gt; (
+      &lt;Grid {...args} key={i}&gt;
+        &lt;GridItem colSpan={String(i + 1) as GridItemProps[&#39;colSpan&#39;]}&gt;
+          &lt;FakeBox /&gt;
+        &lt;/GridItem&gt;
+        &lt;GridItem colSpan={String(11 - i) as GridItemProps[&#39;colSpan&#39;]}&gt;
+          &lt;FakeBox /&gt;
+        &lt;/GridItem&gt;
+      &lt;/Grid&gt;
+    ))}
+  &lt;/Flex&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Row And Columns</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const RowAndColumns = () =&gt; &lt;Grid columns=&quot;3&quot;&gt;
+    &lt;GridItem colSpan=&quot;1&quot; rowSpan=&quot;2&quot;&gt;
+        &lt;Box
+            style={{
+              height: &#39;100%&#39;,
+              background: &#39;#eaf2fd&#39;,
+              borderRadius: &#39;4px&#39;,
+              boxShadow: &#39;0 0 0 1px #2563eb&#39;,
+              backgroundImage:
+                &#39;url(&quot;data:image/svg+xml,%3Csvg%20width%3D%226%22%20height%3D%226%22%20viewBox%3D%220%200%206%206%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cg%20fill%3D%22%232563eb%22%20fill-opacity%3D%220.3%22%20fill-rule%3D%22evenodd%22%3E%3Cpath%20d%3D%22M5%200h1L0%206V5zM6%205v1H5z%22/%3E%3C/g%3E%3C/svg%3E&quot;)&#39;,
+            }}
+            children={null} /&gt;
+    &lt;/GridItem&gt;
+    &lt;GridItem colSpan=&quot;2&quot;&gt;
+        &lt;FakeBox /&gt;
+    &lt;/GridItem&gt;
+    &lt;GridItem colSpan=&quot;2&quot;&gt;
+        &lt;FakeBox /&gt;
+    &lt;/GridItem&gt;
+&lt;/Grid&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Backgrounds</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Backgrounds = () =&gt; &lt;Flex direction=&quot;column&quot;&gt;
+    &lt;Flex style={{ flexWrap: &#39;wrap&#39; }}&gt;
+        &lt;Grid px=&quot;6&quot; py=&quot;4&quot; bg=&quot;neutral&quot;&gt;Neutral (level 1)
+                    &lt;/Grid&gt;
+        &lt;Box bg=&quot;neutral&quot;&gt;
+            &lt;Grid px=&quot;6&quot; py=&quot;4&quot; bg=&quot;neutral&quot;&gt;Neutral (level 2)
+                          &lt;/Grid&gt;
+        &lt;/Box&gt;
+        &lt;Box bg=&quot;neutral&quot;&gt;
+            &lt;Box bg=&quot;neutral&quot;&gt;
+                &lt;Grid px=&quot;6&quot; py=&quot;4&quot; bg=&quot;neutral&quot;&gt;Neutral (level 3)
+                                &lt;/Grid&gt;
+            &lt;/Box&gt;
+        &lt;/Box&gt;
+        &lt;Grid px=&quot;6&quot; py=&quot;4&quot; bg=&quot;danger&quot;&gt;Danger
+                    &lt;/Grid&gt;
+        &lt;Grid px=&quot;6&quot; py=&quot;4&quot; bg=&quot;warning&quot;&gt;Warning
+                    &lt;/Grid&gt;
+        &lt;Grid px=&quot;6&quot; py=&quot;4&quot; bg=&quot;success&quot;&gt;Success
+                    &lt;/Grid&gt;
+    &lt;/Flex&gt;
+    &lt;Flex style={{ flexWrap: &#39;wrap&#39; }}&gt;
+        &lt;Grid px=&quot;6&quot; py=&quot;4&quot;&gt;
+            &lt;GridItem bg=&quot;neutral&quot; style={{ padding: &#39;4px&#39; }}&gt;Neutral (level 1)
+                          &lt;/GridItem&gt;
+        &lt;/Grid&gt;
+        &lt;Box bg=&quot;neutral&quot;&gt;
+            &lt;Grid px=&quot;6&quot; py=&quot;4&quot;&gt;
+                &lt;GridItem bg=&quot;neutral&quot; style={{ padding: &#39;4px&#39; }}&gt;Neutral (level 2)
+                                &lt;/GridItem&gt;
+            &lt;/Grid&gt;
+        &lt;/Box&gt;
+        &lt;Box bg=&quot;neutral&quot;&gt;
+            &lt;Box bg=&quot;neutral&quot;&gt;
+                &lt;Grid px=&quot;6&quot; py=&quot;4&quot;&gt;
+                    &lt;GridItem bg=&quot;neutral&quot; style={{ padding: &#39;4px&#39; }}&gt;Neutral (level 3)
+                                      &lt;/GridItem&gt;
+                &lt;/Grid&gt;
+            &lt;/Box&gt;
+        &lt;/Box&gt;
+        &lt;Grid px=&quot;6&quot; py=&quot;4&quot;&gt;
+            &lt;GridItem bg=&quot;danger&quot; style={{ padding: &#39;4px&#39; }}&gt;Danger
+                          &lt;/GridItem&gt;
+        &lt;/Grid&gt;
+        &lt;Grid px=&quot;6&quot; py=&quot;4&quot;&gt;
+            &lt;GridItem bg=&quot;warning&quot; style={{ padding: &#39;4px&#39; }}&gt;Warning
+                          &lt;/GridItem&gt;
+        &lt;/Grid&gt;
+        &lt;Grid px=&quot;6&quot; py=&quot;4&quot;&gt;
+            &lt;GridItem bg=&quot;success&quot; style={{ padding: &#39;4px&#39; }}&gt;Success
+                          &lt;/GridItem&gt;
+        &lt;/Grid&gt;
+    &lt;/Flex&gt;
+&lt;/Flex&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Bg Neutral</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BgNeutral = () =&gt; &lt;Flex direction=&quot;column&quot;&gt;
+    &lt;div style={{ maxWidth: &#39;600px&#39;, marginBottom: &#39;16px&#39; }}&gt;Grid is a layout primitive and is transparent to the bg system by
+                default. Only an explicit bg prop establishes a new bg level. Nested
+                grids without a bg prop inherit the parent context unchanged.
+              &lt;/div&gt;
+    &lt;Grid px=&quot;6&quot; py=&quot;4&quot; columns=&quot;2&quot; gap=&quot;4&quot; bg=&quot;neutral&quot;&gt;
+        &lt;GridItem&gt;Neutral 1 (Grid)&lt;/GridItem&gt;
+        &lt;GridItem&gt;
+            &lt;Grid px=&quot;6&quot; py=&quot;4&quot; columns=&quot;2&quot; gap=&quot;4&quot; bg=&quot;neutral&quot;&gt;
+                &lt;GridItem&gt;Nested: neutral-2 (auto-incremented)&lt;/GridItem&gt;
+                &lt;GridItem&gt;Nested: neutral-2 (auto-incremented)&lt;/GridItem&gt;
+            &lt;/Grid&gt;
+        &lt;/GridItem&gt;
+    &lt;/Grid&gt;
+&lt;/Flex&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
   id="backstage-ui-header"
   class="card 
   no-error
@@ -8352,9 +8644,9 @@ style?: CSSProperties</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Header</h2>
       <div class="badges">
-        <label for="c-24-backstage-ui-header-props" class="badge ok as-toggle">10 prop types</label>
+        <label for="c-25-backstage-ui-header-props" class="badge ok as-toggle">10 prop types</label>
         
-        <label for="c-24-backstage-ui-header-stories" class="badge ok as-toggle">20 stories</label>
+        <label for="c-25-backstage-ui-header-stories" class="badge ok as-toggle">20 stories</label>
         
         
       </div>
@@ -8368,10 +8660,10 @@ style?: CSSProperties</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-24-backstage-ui-header-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-25-backstage-ui-header-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-24-backstage-ui-header-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-25-backstage-ui-header-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -8952,9 +9244,9 @@ import { RiMore2Line } from "@remixicon/react";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Link</h2>
       <div class="badges">
-        <label for="c-25-backstage-ui-link-props" class="badge ok as-toggle">10 prop types</label>
+        <label for="c-26-backstage-ui-link-props" class="badge ok as-toggle">10 prop types</label>
         
-        <label for="c-25-backstage-ui-link-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-26-backstage-ui-link-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -8968,10 +9260,10 @@ import { RiMore2Line } from "@remixicon/react";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-25-backstage-ui-link-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-26-backstage-ui-link-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-25-backstage-ui-link-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-26-backstage-ui-link-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -9313,9 +9605,9 @@ weight?: TextWeights | Partial&lt;Record&lt;Breakpoint, TextWeights&gt;&gt;</cod
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> List</h2>
       <div class="badges">
-        <label for="c-26-backstage-ui-list-props" class="badge ok as-toggle">4 prop types</label>
+        <label for="c-27-backstage-ui-list-props" class="badge ok as-toggle">4 prop types</label>
         
-        <label for="c-26-backstage-ui-list-stories" class="badge ok as-toggle">11 stories</label>
+        <label for="c-27-backstage-ui-list-stories" class="badge ok as-toggle">11 stories</label>
         
         
       </div>
@@ -9329,10 +9621,10 @@ weight?: TextWeights | Partial&lt;Record&lt;Breakpoint, TextWeights&gt;&gt;</cod
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-26-backstage-ui-list-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-27-backstage-ui-list-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-26-backstage-ui-list-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-27-backstage-ui-list-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -9637,7 +9929,7 @@ import {
       <div class="badges">
         <span class="badge">no API description</span>
         
-        <label for="c-27-backstage-ui-menu-stories" class="badge ok as-toggle">16 stories</label>
+        <label for="c-28-backstage-ui-menu-stories" class="badge ok as-toggle">16 stories</label>
         
         
       </div>
@@ -9651,7 +9943,7 @@ import {
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-27-backstage-ui-menu-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-28-backstage-ui-menu-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -10140,7 +10432,7 @@ import {
       <div class="badges">
         <span class="badge">no API description</span>
         
-        <label for="c-28-backstage-ui-menuautocomplete-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-29-backstage-ui-menuautocomplete-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -10154,7 +10446,7 @@ import {
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-28-backstage-ui-menuautocomplete-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-29-backstage-ui-menuautocomplete-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -10368,7 +10660,7 @@ import {
       <div class="badges">
         <span class="badge">no API description</span>
         
-        <label for="c-29-backstage-ui-menuautocompletelistbox-stories" class="badge ok as-toggle">6 stories</label>
+        <label for="c-30-backstage-ui-menuautocompletelistbox-stories" class="badge ok as-toggle">6 stories</label>
         
         
       </div>
@@ -10382,7 +10674,7 @@ import {
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-29-backstage-ui-menuautocompletelistbox-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-30-backstage-ui-menuautocompletelistbox-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -10664,7 +10956,7 @@ import {
       <div class="badges">
         <span class="badge">no API description</span>
         
-        <label for="c-30-backstage-ui-menulistbox-stories" class="badge ok as-toggle">4 stories</label>
+        <label for="c-31-backstage-ui-menulistbox-stories" class="badge ok as-toggle">4 stories</label>
         
         
       </div>
@@ -10678,7 +10970,7 @@ import {
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-30-backstage-ui-menulistbox-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-31-backstage-ui-menulistbox-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -10863,9 +11155,9 @@ import {
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> NumberField</h2>
       <div class="badges">
-        <label for="c-31-backstage-ui-numberfield-props" class="badge ok as-toggle">7 prop types</label>
+        <label for="c-32-backstage-ui-numberfield-props" class="badge ok as-toggle">7 prop types</label>
         
-        <label for="c-31-backstage-ui-numberfield-stories" class="badge ok as-toggle">15 stories</label>
+        <label for="c-32-backstage-ui-numberfield-stories" class="badge ok as-toggle">15 stories</label>
         
         
       </div>
@@ -10879,10 +11171,10 @@ import {
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-31-backstage-ui-numberfield-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-32-backstage-ui-numberfield-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-31-backstage-ui-numberfield-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-32-backstage-ui-numberfield-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -11185,9 +11477,9 @@ import { RiSparklingLine, RiTimeLine } from "@remixicon/react";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> PasswordField</h2>
       <div class="badges">
-        <label for="c-32-backstage-ui-passwordfield-props" class="badge ok as-toggle">7 prop types</label>
+        <label for="c-33-backstage-ui-passwordfield-props" class="badge ok as-toggle">7 prop types</label>
         
-        <label for="c-32-backstage-ui-passwordfield-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-33-backstage-ui-passwordfield-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -11201,10 +11493,10 @@ import { RiSparklingLine, RiTimeLine } from "@remixicon/react";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-32-backstage-ui-passwordfield-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-33-backstage-ui-passwordfield-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-32-backstage-ui-passwordfield-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-33-backstage-ui-passwordfield-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -11422,9 +11714,9 @@ import { RiSparklingLine } from "@remixicon/react";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> PluginHeader</h2>
       <div class="badges">
-        <label for="c-33-backstage-ui-pluginheader-props" class="badge ok as-toggle">8 prop types</label>
+        <label for="c-34-backstage-ui-pluginheader-props" class="badge ok as-toggle">8 prop types</label>
         
-        <label for="c-33-backstage-ui-pluginheader-stories" class="badge ok as-toggle">16 stories</label>
+        <label for="c-34-backstage-ui-pluginheader-stories" class="badge ok as-toggle">16 stories</label>
         
         
       </div>
@@ -11438,10 +11730,10 @@ import { RiSparklingLine } from "@remixicon/react";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-33-backstage-ui-pluginheader-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-34-backstage-ui-pluginheader-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-33-backstage-ui-pluginheader-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-34-backstage-ui-pluginheader-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -11939,9 +12231,9 @@ import { RiCloudy2Line, RiEmotionHappyLine, RiHeartLine, RiMore2Line } from "@re
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> PluginHeaderandHeader</h2>
       <div class="badges">
-        <label for="c-34-recipes-pluginheader-and-header-props" class="badge ok as-toggle">10 prop types</label>
+        <label for="c-35-recipes-pluginheader-and-header-props" class="badge ok as-toggle">10 prop types</label>
         
-        <label for="c-34-recipes-pluginheader-and-header-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-35-recipes-pluginheader-and-header-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -11955,10 +12247,10 @@ import { RiCloudy2Line, RiEmotionHappyLine, RiHeartLine, RiMore2Line } from "@re
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-34-recipes-pluginheader-and-header-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-35-recipes-pluginheader-and-header-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-34-recipes-pluginheader-and-header-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-35-recipes-pluginheader-and-header-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -12388,9 +12680,9 @@ import {
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Popover</h2>
       <div class="badges">
-        <label for="c-35-backstage-ui-popover-props" class="badge ok as-toggle">3 prop types</label>
+        <label for="c-36-backstage-ui-popover-props" class="badge ok as-toggle">3 prop types</label>
         
-        <label for="c-35-backstage-ui-popover-stories" class="badge ok as-toggle">14 stories</label>
+        <label for="c-36-backstage-ui-popover-stories" class="badge ok as-toggle">14 stories</label>
         
         
       </div>
@@ -12404,10 +12696,10 @@ import {
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-35-backstage-ui-popover-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-36-backstage-ui-popover-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-35-backstage-ui-popover-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-36-backstage-ui-popover-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -12829,9 +13121,9 @@ hideArrow?: boolean</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> RadioGroup</h2>
       <div class="badges">
-        <label for="c-36-backstage-ui-radiogroup-props" class="badge ok as-toggle">6 prop types</label>
+        <label for="c-37-backstage-ui-radiogroup-props" class="badge ok as-toggle">6 prop types</label>
         
-        <label for="c-36-backstage-ui-radiogroup-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-37-backstage-ui-radiogroup-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -12845,10 +13137,10 @@ hideArrow?: boolean</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-36-backstage-ui-radiogroup-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-37-backstage-ui-radiogroup-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-36-backstage-ui-radiogroup-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-37-backstage-ui-radiogroup-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -13041,9 +13333,9 @@ secondaryLabel?: FieldLabelProps[&#39;secondaryLabel&#39;]</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> SearchAutocomplete</h2>
       <div class="badges">
-        <label for="c-37-backstage-ui-searchautocomplete-props" class="badge ok as-toggle">13 prop types</label>
+        <label for="c-38-backstage-ui-searchautocomplete-props" class="badge ok as-toggle">13 prop types</label>
         
-        <label for="c-37-backstage-ui-searchautocomplete-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-38-backstage-ui-searchautocomplete-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -13057,10 +13349,10 @@ secondaryLabel?: FieldLabelProps[&#39;secondaryLabel&#39;]</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-37-backstage-ui-searchautocomplete-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-38-backstage-ui-searchautocomplete-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-37-backstage-ui-searchautocomplete-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-38-backstage-ui-searchautocomplete-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -13572,9 +13864,9 @@ import { RiCactusLine } from "@remixicon/react";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> SearchField</h2>
       <div class="badges">
-        <label for="c-38-backstage-ui-searchfield-props" class="badge ok as-toggle">8 prop types</label>
+        <label for="c-39-backstage-ui-searchfield-props" class="badge ok as-toggle">8 prop types</label>
         
-        <label for="c-38-backstage-ui-searchfield-stories" class="badge ok as-toggle">21 stories</label>
+        <label for="c-39-backstage-ui-searchfield-stories" class="badge ok as-toggle">21 stories</label>
         
         
       </div>
@@ -13588,10 +13880,10 @@ import { RiCactusLine } from "@remixicon/react";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-38-backstage-ui-searchfield-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-39-backstage-ui-searchfield-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-38-backstage-ui-searchfield-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-39-backstage-ui-searchfield-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -14042,8 +14334,8 @@ import { RiCactusLine, RiEBike2Line } from "@remixicon/react";</code></pre>
       <h2><span class="status-dot dot-ok"></span> Select</h2>
       <div class="badges">
         <span class="badge">no API description</span>
-        <label for="c-39-backstage-ui-select-info" class="badge info as-toggle">1 info</label>
-        <label for="c-39-backstage-ui-select-stories" class="badge ok as-toggle">29 stories</label>
+        <label for="c-40-backstage-ui-select-info" class="badge info as-toggle">1 info</label>
+        <label for="c-40-backstage-ui-select-stories" class="badge ok as-toggle">29 stories</label>
         
         
       </div>
@@ -14056,8 +14348,8 @@ import { RiCactusLine, RiEBike2Line } from "@remixicon/react";</code></pre>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
-  <input id="c-39-backstage-ui-select-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-39-backstage-ui-select-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-40-backstage-ui-select-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-40-backstage-ui-select-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -14532,9 +14824,9 @@ import { RiCheckLine, RiCloudLine } from "@remixicon/react";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Separator</h2>
       <div class="badges">
-        <label for="c-40-backstage-ui-separator-props" class="badge ok as-toggle">10 prop types</label>
+        <label for="c-41-backstage-ui-separator-props" class="badge ok as-toggle">10 prop types</label>
         
-        <label for="c-40-backstage-ui-separator-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-41-backstage-ui-separator-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -14548,10 +14840,10 @@ import { RiCheckLine, RiCloudLine } from "@remixicon/react";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-40-backstage-ui-separator-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-41-backstage-ui-separator-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-40-backstage-ui-separator-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-41-backstage-ui-separator-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -14719,9 +15011,9 @@ style?: CSSProperties</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Skeleton</h2>
       <div class="badges">
-        <label for="c-41-backstage-ui-skeleton-props" class="badge ok as-toggle">5 prop types</label>
+        <label for="c-42-backstage-ui-skeleton-props" class="badge ok as-toggle">5 prop types</label>
         
-        <label for="c-41-backstage-ui-skeleton-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-42-backstage-ui-skeleton-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -14735,10 +15027,10 @@ style?: CSSProperties</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-41-backstage-ui-skeleton-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-42-backstage-ui-skeleton-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-41-backstage-ui-skeleton-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-42-backstage-ui-skeleton-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -14892,9 +15184,9 @@ width?: number | string</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Slider</h2>
       <div class="badges">
-        <label for="c-42-backstage-ui-slider-props" class="badge ok as-toggle">5 prop types</label>
+        <label for="c-43-backstage-ui-slider-props" class="badge ok as-toggle">5 prop types</label>
         
-        <label for="c-42-backstage-ui-slider-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-43-backstage-ui-slider-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -14908,10 +15200,10 @@ width?: number | string</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-42-backstage-ui-slider-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-43-backstage-ui-slider-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-42-backstage-ui-slider-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-43-backstage-ui-slider-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -15099,9 +15391,9 @@ secondaryLabel?: FieldLabelProps[&#39;secondaryLabel&#39;]</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Status</h2>
       <div class="badges">
-        <label for="c-43-backstage-ui-devx-status-props" class="badge ok as-toggle">2 prop types</label>
+        <label for="c-44-backstage-ui-devx-status-props" class="badge ok as-toggle">2 prop types</label>
         
-        <label for="c-43-backstage-ui-devx-status-stories" class="badge ok as-toggle">3 stories</label>
+        <label for="c-44-backstage-ui-devx-status-stories" class="badge ok as-toggle">3 stories</label>
         
         
       </div>
@@ -15115,10 +15407,10 @@ secondaryLabel?: FieldLabelProps[&#39;secondaryLabel&#39;]</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-43-backstage-ui-devx-status-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-44-backstage-ui-devx-status-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-43-backstage-ui-devx-status-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-44-backstage-ui-devx-status-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -15221,9 +15513,9 @@ import { Status } from "@backstage/ui-devx";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Switch</h2>
       <div class="badges">
-        <label for="c-44-backstage-ui-switch-props" class="badge ok as-toggle">2 prop types</label>
+        <label for="c-45-backstage-ui-switch-props" class="badge ok as-toggle">2 prop types</label>
         
-        <label for="c-44-backstage-ui-switch-stories" class="badge ok as-toggle">4 stories</label>
+        <label for="c-45-backstage-ui-switch-stories" class="badge ok as-toggle">4 stories</label>
         
         
       </div>
@@ -15237,10 +15529,10 @@ import { Status } from "@backstage/ui-devx";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-44-backstage-ui-switch-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-45-backstage-ui-switch-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-44-backstage-ui-switch-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-45-backstage-ui-switch-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -15361,9 +15653,9 @@ label?: string</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> TablePagination</h2>
       <div class="badges">
-        <label for="c-45-backstage-ui-tablepagination-props" class="badge ok as-toggle">15 prop types</label>
+        <label for="c-46-backstage-ui-tablepagination-props" class="badge ok as-toggle">15 prop types</label>
         
-        <label for="c-45-backstage-ui-tablepagination-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-46-backstage-ui-tablepagination-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -15377,10 +15669,10 @@ label?: string</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-45-backstage-ui-tablepagination-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-46-backstage-ui-tablepagination-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-45-backstage-ui-tablepagination-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-46-backstage-ui-tablepagination-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -15579,9 +15871,9 @@ totalCount?: number</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Tabs</h2>
       <div class="badges">
-        <label for="c-46-backstage-ui-tabs-props" class="badge ok as-toggle">2 prop types</label>
+        <label for="c-47-backstage-ui-tabs-props" class="badge ok as-toggle">2 prop types</label>
         
-        <label for="c-46-backstage-ui-tabs-stories" class="badge ok as-toggle">15 stories</label>
+        <label for="c-47-backstage-ui-tabs-stories" class="badge ok as-toggle">15 stories</label>
         
         
       </div>
@@ -15595,10 +15887,10 @@ totalCount?: number</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-46-backstage-ui-tabs-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-47-backstage-ui-tabs-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-46-backstage-ui-tabs-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-47-backstage-ui-tabs-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -16273,9 +16565,9 @@ className?: string</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> TagGroup</h2>
       <div class="badges">
-        <label for="c-47-backstage-ui-taggroup-props" class="badge ok as-toggle">4 prop types</label>
+        <label for="c-48-backstage-ui-taggroup-props" class="badge ok as-toggle">4 prop types</label>
         
-        <label for="c-47-backstage-ui-taggroup-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-48-backstage-ui-taggroup-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -16289,10 +16581,10 @@ className?: string</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-47-backstage-ui-taggroup-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-48-backstage-ui-taggroup-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-47-backstage-ui-taggroup-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-48-backstage-ui-taggroup-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -16538,9 +16830,9 @@ import { RiAccountCircleLine, RiBugLine, RiEyeLine, RiHeartLine } from "@remixic
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> Text</h2>
       <div class="badges">
-        <label for="c-48-backstage-ui-text-props" class="badge ok as-toggle">6 prop types</label>
+        <label for="c-49-backstage-ui-text-props" class="badge ok as-toggle">6 prop types</label>
         
-        <label for="c-48-backstage-ui-text-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-49-backstage-ui-text-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -16554,10 +16846,10 @@ import { RiAccountCircleLine, RiBugLine, RiEyeLine, RiHeartLine } from "@remixic
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-48-backstage-ui-text-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-49-backstage-ui-text-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-48-backstage-ui-text-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-49-backstage-ui-text-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -16804,9 +17096,9 @@ weight?: TextWeights | Partial&lt;Record&lt;Breakpoint, TextWeights&gt;&gt;</cod
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> TextAreaField</h2>
       <div class="badges">
-        <label for="c-49-backstage-ui-textareafield-props" class="badge ok as-toggle">7 prop types</label>
+        <label for="c-50-backstage-ui-textareafield-props" class="badge ok as-toggle">7 prop types</label>
         
-        <label for="c-49-backstage-ui-textareafield-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-50-backstage-ui-textareafield-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -16820,10 +17112,10 @@ weight?: TextWeights | Partial&lt;Record&lt;Breakpoint, TextWeights&gt;&gt;</cod
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-49-backstage-ui-textareafield-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-50-backstage-ui-textareafield-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-49-backstage-ui-textareafield-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-50-backstage-ui-textareafield-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -16992,9 +17284,9 @@ import { Form } from "react-aria-components";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> TextField</h2>
       <div class="badges">
-        <label for="c-50-backstage-ui-textfield-props" class="badge ok as-toggle">8 prop types</label>
+        <label for="c-51-backstage-ui-textfield-props" class="badge ok as-toggle">8 prop types</label>
         
-        <label for="c-50-backstage-ui-textfield-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-51-backstage-ui-textfield-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -17008,10 +17300,10 @@ import { Form } from "react-aria-components";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-50-backstage-ui-textfield-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-51-backstage-ui-textfield-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-50-backstage-ui-textfield-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-51-backstage-ui-textfield-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -17287,9 +17579,9 @@ import { RiEyeLine, RiSparklingLine } from "@remixicon/react";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> ToastContainer</h2>
       <div class="badges">
-        <label for="c-51-app-toast-props" class="badge ok as-toggle">2 prop types</label>
+        <label for="c-52-app-toast-props" class="badge ok as-toggle">2 prop types</label>
         
-        <label for="c-51-app-toast-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-52-app-toast-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -17303,10 +17595,10 @@ import { RiEyeLine, RiSparklingLine } from "@remixicon/react";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-51-app-toast-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-52-app-toast-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-51-app-toast-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-52-app-toast-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -17854,9 +18146,9 @@ import { MemoryRouter } from "react-router-dom";</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> ToggleButton</h2>
       <div class="badges">
-        <label for="c-52-backstage-ui-togglebutton-props" class="badge ok as-toggle">5 prop types</label>
+        <label for="c-53-backstage-ui-togglebutton-props" class="badge ok as-toggle">5 prop types</label>
         
-        <label for="c-52-backstage-ui-togglebutton-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-53-backstage-ui-togglebutton-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -17870,10 +18162,10 @@ import { MemoryRouter } from "react-router-dom";</code></pre>
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-52-backstage-ui-togglebutton-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-53-backstage-ui-togglebutton-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-52-backstage-ui-togglebutton-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-53-backstage-ui-togglebutton-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -18231,9 +18523,9 @@ import { RiArrowRightSLine, RiCheckLine, RiCloudLine, RiStarFill, RiStarLine } f
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> ToggleButtonGroup</h2>
       <div class="badges">
-        <label for="c-53-backstage-ui-togglebuttongroup-props" class="badge ok as-toggle">2 prop types</label>
+        <label for="c-54-backstage-ui-togglebuttongroup-props" class="badge ok as-toggle">2 prop types</label>
         
-        <label for="c-53-backstage-ui-togglebuttongroup-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-54-backstage-ui-togglebuttongroup-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -18247,10 +18539,10 @@ import { RiArrowRightSLine, RiCheckLine, RiCloudLine, RiStarFill, RiStarLine } f
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-53-backstage-ui-togglebuttongroup-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-54-backstage-ui-togglebuttongroup-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-53-backstage-ui-togglebuttongroup-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-54-backstage-ui-togglebuttongroup-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -18537,7 +18829,7 @@ import { RiArrowRightSLine, RiCloudLine, RiStarFill, RiStarLine } from "@remixic
       <div class="badges">
         <span class="badge">no API description</span>
         
-        <label for="c-54-backstage-ui-tooltip-stories" class="badge ok as-toggle">6 stories</label>
+        <label for="c-55-backstage-ui-tooltip-stories" class="badge ok as-toggle">6 stories</label>
         
         
       </div>
@@ -18551,7 +18843,7 @@ import { RiArrowRightSLine, RiCloudLine, RiStarFill, RiStarLine } from "@remixic
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-54-backstage-ui-tooltip-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-55-backstage-ui-tooltip-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -18713,9 +19005,9 @@ import { RiArrowRightSLine, RiCloudLine, RiStarFill, RiStarLine } from "@remixic
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> visual</h2>
       <div class="badges">
-        <label for="c-55-backstage-ui-table-visual-props" class="badge ok as-toggle">14 prop types</label>
+        <label for="c-56-backstage-ui-table-visual-props" class="badge ok as-toggle">14 prop types</label>
         
-        <label for="c-55-backstage-ui-table-visual-stories" class="badge ok as-toggle">11 stories</label>
+        <label for="c-56-backstage-ui-table-visual-stories" class="badge ok as-toggle">11 stories</label>
         
         
       </div>
@@ -18729,10 +19021,10 @@ import { RiArrowRightSLine, RiCloudLine, RiStarFill, RiStarLine } from "@remixic
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-55-backstage-ui-table-visual-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-56-backstage-ui-table-visual-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-55-backstage-ui-table-visual-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-56-backstage-ui-table-visual-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     
@@ -19372,9 +19664,9 @@ virtualized?: | boolean
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> VisuallyHidden</h2>
       <div class="badges">
-        <label for="c-56-backstage-ui-visuallyhidden-props" class="badge ok as-toggle">1 prop type</label>
+        <label for="c-57-backstage-ui-visuallyhidden-props" class="badge ok as-toggle">1 prop type</label>
         
-        <label for="c-56-backstage-ui-visuallyhidden-stories" class="badge ok as-toggle">2 stories</label>
+        <label for="c-57-backstage-ui-visuallyhidden-stories" class="badge ok as-toggle">2 stories</label>
         
         
       </div>
@@ -19388,10 +19680,10 @@ virtualized?: | boolean
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
   
   
-  <input id="c-56-backstage-ui-visuallyhidden-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-57-backstage-ui-visuallyhidden-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
-  <input id="c-56-backstage-ui-visuallyhidden-props" class="tg tg-props" type="checkbox" hidden />
+  <input id="c-57-backstage-ui-visuallyhidden-props" class="tg tg-props" type="checkbox" hidden />
 
   <div class="panels">
     

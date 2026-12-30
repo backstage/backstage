@@ -8265,7 +8265,7 @@
           "snippet": "const BgNeutral = () => <Flex direction=\"column\">\n    <div style={{ maxWidth: '600px', marginBottom: '16px' }}>Using bg=\"neutral\" on Flex auto-increments from the parent context. The\n                first Flex defaults to neutral-1 (no parent), then each nested Flex\n                increments by one, capping at neutral-3.\n              </div>\n    <Flex px=\"6\" py=\"4\" gap=\"4\" bg=\"neutral\" direction=\"column\">\n        <div>Neutral 1 (no parent)</div>\n        <Flex px=\"6\" py=\"4\" gap=\"4\" bg=\"neutral\" direction=\"column\">\n            <div>Neutral 2 (auto-incremented)</div>\n            <Flex px=\"6\" py=\"4\" gap=\"4\" bg=\"neutral\" direction=\"column\">\n                <div>Neutral 3 (auto-incremented, capped)</div>\n            </Flex>\n        </Flex>\n    </Flex>\n</Flex>;"
         }
       ],
-      "import": "import { Box, Card, CardBody, CardFooter, CardHeader, Flex, Grid, Text } from \"@backstage/ui\";",
+      "import": "import { Box, Card, CardBody, CardFooter, CardHeader, Flex, Grid, GridItem, Text } from \"@backstage/ui\";",
       "jsDocTags": {
         "public": [
           " "
@@ -11921,6 +11921,3524 @@
             "required": false,
             "tsType": {
               "name": "string"
+            },
+            "description": ""
+          }
+        },
+        "composes": [
+          "Omit"
+        ]
+      }
+    },
+    "backstage-ui-grid": {
+      "id": "backstage-ui-grid",
+      "name": "Grid",
+      "path": "./packages/ui/src/components/Grid/Grid.stories.tsx",
+      "stories": [
+        {
+          "id": "backstage-ui-grid--default",
+          "name": "Default",
+          "snippet": "const Default = () => <Grid>(<>\n      <FakeBox />\n      <FakeBox />\n      <FakeBox />\n    </>)</Grid>;"
+        },
+        {
+          "id": "backstage-ui-grid--large-gap",
+          "name": "Large Gap",
+          "snippet": "const LargeGap = () => <Grid gap=\"64px\">{null}</Grid>;"
+        },
+        {
+          "id": "backstage-ui-grid--column-sizes",
+          "name": "Column Sizes",
+          "snippet": "const ColumnSizes = args => (\n  <Flex gap=\"4\" direction=\"column\">\n    {Array.from({ length: 11 }, (_, i) => (\n      <Grid {...args} key={i}>\n        <GridItem colSpan={String(i + 1) as GridItemProps['colSpan']}>\n          <FakeBox />\n        </GridItem>\n        <GridItem colSpan={String(11 - i) as GridItemProps['colSpan']}>\n          <FakeBox />\n        </GridItem>\n      </Grid>\n    ))}\n  </Flex>\n);"
+        },
+        {
+          "id": "backstage-ui-grid--row-and-columns",
+          "name": "Row And Columns",
+          "snippet": "const RowAndColumns = () => <Grid columns=\"3\">\n    <GridItem colSpan=\"1\" rowSpan=\"2\">\n        <Box\n            style={{\n              height: '100%',\n              background: '#eaf2fd',\n              borderRadius: '4px',\n              boxShadow: '0 0 0 1px #2563eb',\n              backgroundImage:\n                'url(\"data:image/svg+xml,%3Csvg%20width%3D%226%22%20height%3D%226%22%20viewBox%3D%220%200%206%206%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cg%20fill%3D%22%232563eb%22%20fill-opacity%3D%220.3%22%20fill-rule%3D%22evenodd%22%3E%3Cpath%20d%3D%22M5%200h1L0%206V5zM6%205v1H5z%22/%3E%3C/g%3E%3C/svg%3E\")',\n            }}\n            children={null} />\n    </GridItem>\n    <GridItem colSpan=\"2\">\n        <FakeBox />\n    </GridItem>\n    <GridItem colSpan=\"2\">\n        <FakeBox />\n    </GridItem>\n</Grid>;"
+        },
+        {
+          "id": "backstage-ui-grid--backgrounds",
+          "name": "Backgrounds",
+          "snippet": "const Backgrounds = () => <Flex direction=\"column\">\n    <Flex style={{ flexWrap: 'wrap' }}>\n        <Grid px=\"6\" py=\"4\" bg=\"neutral\">Neutral (level 1)\n                    </Grid>\n        <Box bg=\"neutral\">\n            <Grid px=\"6\" py=\"4\" bg=\"neutral\">Neutral (level 2)\n                          </Grid>\n        </Box>\n        <Box bg=\"neutral\">\n            <Box bg=\"neutral\">\n                <Grid px=\"6\" py=\"4\" bg=\"neutral\">Neutral (level 3)\n                                </Grid>\n            </Box>\n        </Box>\n        <Grid px=\"6\" py=\"4\" bg=\"danger\">Danger\n                    </Grid>\n        <Grid px=\"6\" py=\"4\" bg=\"warning\">Warning\n                    </Grid>\n        <Grid px=\"6\" py=\"4\" bg=\"success\">Success\n                    </Grid>\n    </Flex>\n    <Flex style={{ flexWrap: 'wrap' }}>\n        <Grid px=\"6\" py=\"4\">\n            <GridItem bg=\"neutral\" style={{ padding: '4px' }}>Neutral (level 1)\n                          </GridItem>\n        </Grid>\n        <Box bg=\"neutral\">\n            <Grid px=\"6\" py=\"4\">\n                <GridItem bg=\"neutral\" style={{ padding: '4px' }}>Neutral (level 2)\n                                </GridItem>\n            </Grid>\n        </Box>\n        <Box bg=\"neutral\">\n            <Box bg=\"neutral\">\n                <Grid px=\"6\" py=\"4\">\n                    <GridItem bg=\"neutral\" style={{ padding: '4px' }}>Neutral (level 3)\n                                      </GridItem>\n                </Grid>\n            </Box>\n        </Box>\n        <Grid px=\"6\" py=\"4\">\n            <GridItem bg=\"danger\" style={{ padding: '4px' }}>Danger\n                          </GridItem>\n        </Grid>\n        <Grid px=\"6\" py=\"4\">\n            <GridItem bg=\"warning\" style={{ padding: '4px' }}>Warning\n                          </GridItem>\n        </Grid>\n        <Grid px=\"6\" py=\"4\">\n            <GridItem bg=\"success\" style={{ padding: '4px' }}>Success\n                          </GridItem>\n        </Grid>\n    </Flex>\n</Flex>;"
+        },
+        {
+          "id": "backstage-ui-grid--bg-neutral",
+          "name": "Bg Neutral",
+          "snippet": "const BgNeutral = () => <Flex direction=\"column\">\n    <div style={{ maxWidth: '600px', marginBottom: '16px' }}>Grid is a layout primitive and is transparent to the bg system by\n                default. Only an explicit bg prop establishes a new bg level. Nested\n                grids without a bg prop inherit the parent context unchanged.\n              </div>\n    <Grid px=\"6\" py=\"4\" columns=\"2\" gap=\"4\" bg=\"neutral\">\n        <GridItem>Neutral 1 (Grid)</GridItem>\n        <GridItem>\n            <Grid px=\"6\" py=\"4\" columns=\"2\" gap=\"4\" bg=\"neutral\">\n                <GridItem>Nested: neutral-2 (auto-incremented)</GridItem>\n                <GridItem>Nested: neutral-2 (auto-incremented)</GridItem>\n            </Grid>\n        </GridItem>\n    </Grid>\n</Flex>;"
+        }
+      ],
+      "import": "import { Box, Flex, Grid, GridItem } from \"@backstage/ui\";",
+      "jsDocTags": {},
+      "reactDocgen": {
+        "description": "",
+        "methods": [],
+        "displayName": "Grid",
+        "definedInFile": "/home/runner/work/backstage/backstage/packages/ui/src/components/Grid/Grid.tsx",
+        "actualName": "GridRoot",
+        "props": {
+          "m": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "mb": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "ml": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "mr": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "mt": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "mx": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "my": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "p": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "pb": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "pl": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "pr": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "pt": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "px": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "py": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "grow": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "number | boolean",
+                  "elements": [
+                    {
+                      "name": "number"
+                    },
+                    {
+                      "name": "boolean"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "number | boolean",
+                          "elements": [
+                            {
+                              "name": "number"
+                            },
+                            {
+                              "name": "boolean"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": "Controls the flex-grow property. Values of `true` or `false` are converted to `1` or `0` respectively."
+          },
+          "shrink": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "number | boolean",
+                  "elements": [
+                    {
+                      "name": "number"
+                    },
+                    {
+                      "name": "boolean"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "number | boolean",
+                          "elements": [
+                            {
+                              "name": "number"
+                            },
+                            {
+                              "name": "boolean"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": "Controls the flex-shrink property. Values of `true` or `false` are converted to `1` or `0` respectively."
+          },
+          "basis": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "CSSProperties['flexBasis']",
+                  "raw": "CSSProperties['flexBasis']"
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "CSSProperties['flexBasis']",
+                          "raw": "CSSProperties['flexBasis']"
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": "Controls the flex-basis property."
+          },
+          "children": {
+            "required": true,
+            "tsType": {
+              "name": "ReactNode"
+            },
+            "description": ""
+          },
+          "className": {
+            "required": false,
+            "tsType": {
+              "name": "string"
+            },
+            "description": ""
+          },
+          "style": {
+            "required": false,
+            "tsType": {
+              "name": "CSSProperties"
+            },
+            "description": ""
+          },
+          "bg": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "'neutral' | 'danger' | 'warning' | 'success'",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'neutral'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'danger'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'warning'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'success'"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "'neutral' | 'danger' | 'warning' | 'success'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'neutral'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'danger'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'warning'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'success'"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "columns": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '1'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| 'auto'",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'auto'"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '1'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| 'auto'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'auto'"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "gap": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "T | Partial<Record<Breakpoint, T>>",
+              "elements": [
+                {
+                  "name": "union",
+                  "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                  "elements": [
+                    {
+                      "name": "literal",
+                      "value": "'0.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'1.5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'2'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'3'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'4'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'5'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'6'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'7'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'8'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'9'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'10'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'11'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'12'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'13'"
+                    },
+                    {
+                      "name": "literal",
+                      "value": "'14'"
+                    },
+                    {
+                      "name": "string"
+                    }
+                  ]
+                },
+                {
+                  "name": "Partial",
+                  "elements": [
+                    {
+                      "name": "Record",
+                      "elements": [
+                        {
+                          "name": "union",
+                          "raw": "'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'initial'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xs'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'sm'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'md'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'lg'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'xl'"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "union",
+                          "raw": "| '0.5'\n| '1'\n| '1.5'\n| '2'\n| '3'\n| '4'\n| '5'\n| '6'\n| '7'\n| '8'\n| '9'\n| '10'\n| '11'\n| '12'\n| '13'\n| '14'\n| string",
+                          "elements": [
+                            {
+                              "name": "literal",
+                              "value": "'0.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'1.5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'2'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'3'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'4'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'5'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'6'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'7'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'8'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'9'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'10'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'11'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'12'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'13'"
+                            },
+                            {
+                              "name": "literal",
+                              "value": "'14'"
+                            },
+                            {
+                              "name": "string"
+                            }
+                          ]
+                        }
+                      ],
+                      "raw": "Record<Breakpoint, T>"
+                    }
+                  ],
+                  "raw": "Partial<Record<Breakpoint, T>>"
+                }
+              ]
             },
             "description": ""
           }
@@ -20320,17 +23838,17 @@
         {
           "id": "recipes-cards-with-list--default",
           "name": "Default",
-          "snippet": "const Default = () => (\n  <Container pt=\"6\">\n    <Grid.Root columns=\"2\" gap=\"4\">\n      <ServiceListCard title=\"Frontend services\" items={frontendServices} />\n      <ServiceListCard title=\"Backend services\" items={backendServices} />\n    </Grid.Root>\n  </Container>\n);"
+          "snippet": "const Default = () => (\n  <Container pt=\"6\">\n    <Grid columns=\"2\" gap=\"4\">\n      <ServiceListCard title=\"Frontend services\" items={frontendServices} />\n      <ServiceListCard title=\"Backend services\" items={backendServices} />\n    </Grid>\n  </Container>\n);"
         },
         {
           "id": "recipes-cards-with-list--with-no-icons",
           "name": "With No Icons",
-          "snippet": "const WithNoIcons = () => <Container pt=\"6\">\n    <Grid.Root columns=\"2\" gap=\"4\">\n        <ServiceListCard\n            title=\"Frontend services\"\n            items={frontendServices}\n            description\n            icons={false} />\n        <ServiceListCard\n            title=\"Backend services\"\n            items={backendServices}\n            description\n            icons={false} />\n    </Grid.Root>\n</Container>;"
+          "snippet": "const WithNoIcons = () => <Container pt=\"6\">\n    <Grid columns=\"2\" gap=\"4\">\n        <ServiceListCard\n            title=\"Frontend services\"\n            items={frontendServices}\n            description\n            icons={false} />\n        <ServiceListCard\n            title=\"Backend services\"\n            items={backendServices}\n            description\n            icons={false} />\n    </Grid>\n</Container>;"
         },
         {
           "id": "recipes-cards-with-list--with-description",
           "name": "With Description",
-          "snippet": "const WithDescription = () => <Container pt=\"4\">\n    <Grid.Root columns=\"2\" gap=\"4\">\n        <ServiceListCard title=\"Frontend services\" items={frontendServices} description />\n        <ServiceListCard title=\"Backend services\" items={backendServices} description />\n    </Grid.Root>\n</Container>;"
+          "snippet": "const WithDescription = () => <Container pt=\"4\">\n    <Grid columns=\"2\" gap=\"4\">\n        <ServiceListCard title=\"Frontend services\" items={frontendServices} description />\n        <ServiceListCard title=\"Backend services\" items={backendServices} description />\n    </Grid>\n</Container>;"
         }
       ],
       "import": "import {\n    Card,\n    CardBody,\n    CardHeader,\n    Container,\n    Flex,\n    Grid,\n    List,\n    ListRow,\n    MenuItem,\n    Tag,\n    TagGroup,\n    TestRouter,\n    Text,\n} from \"@backstage/ui\";\nimport {\n    RiAccountCircleLine,\n    RiCloudLine,\n    RiCodeLine,\n    RiDeleteBinLine,\n    RiEdit2Line,\n    RiGitBranchLine,\n    RiJavascriptLine,\n    RiReactjsLine,\n    RiServerLine,\n    RiShareBoxLine,\n    RiShieldLine,\n    RiTerminalLine,\n} from \"@remixicon/react\";",
@@ -21143,6 +24661,6 @@
   },
   "meta": {
     "docgen": "react-docgen",
-    "durationMs": 5984
+    "durationMs": 4996
   }
 }

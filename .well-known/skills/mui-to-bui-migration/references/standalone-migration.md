@@ -40,7 +40,7 @@ Done when: the target has the required dependencies and the app loads BUI styles
 - `Container` - Centered content container with max-width
 - `Flex` - Flex layout component
 - `FullPage` - Full-page layout wrapper
-- `Grid` - CSS Grid-based layout (`Grid.Root`, `Grid.Item`)
+- `Grid` - CSS Grid-based layout (`Grid`, `GridItem`)
 
 ### UI components
 
@@ -260,11 +260,12 @@ Note: BUI `Flex` uses `justify="between"` not `justify="space-between"`.
 **After (BUI Grid):**
 
 ```tsx
+import { Grid, GridItem } from '@backstage/ui';
 import styles from './MyComponent.module.css';
 
-<Grid.Root columns="12" gap="6">
-  <Grid.Item className={styles.column}>{content}</Grid.Item>
-</Grid.Root>;
+<Grid columns="12" gap="6">
+  <GridItem className={styles.column}>{content}</GridItem>
+</Grid>;
 ```
 
 ```css
@@ -476,7 +477,7 @@ import { Tabs, TabList, Tab, TabPanel } from '@backstage/ui';
 ```
 
 Preserve any additional side effects from the original change handler when
-adapting it to BUI's key-based callback.
+adapting it to the key-based callback in BUI.
 
 ### 11. Menu pattern
 
