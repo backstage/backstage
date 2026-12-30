@@ -44,6 +44,7 @@
     "yaml": "^2.0.0"
   },
   "devDependencies": {
+    "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
     "@types/json-schema": "^7.0.6"
   }
