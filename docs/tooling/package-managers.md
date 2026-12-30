@@ -19,13 +19,13 @@ pnpm support is experimental. The CLI, the app template, and this page may chang
 
 The CLI tells two directories apart:
 
-- The **workspace root** is the closest parent directory that holds a `pnpm-workspace.yaml` file with a `packages` field, or whose `package.json` has a `workspaces` field. The lockfile, the package manager settings, and pnpm catalogs live here. These rules decide which directory that is:
+- The _workspace root_ is the closest parent directory that holds a `pnpm-workspace.yaml` file with a `packages` field, or whose `package.json` has a `workspaces` field. The lockfile, the package manager settings, and pnpm catalogs live here. These rules decide which directory that is:
   - A `pnpm-workspace.yaml` file with only settings belongs to a single package and doesn't start a workspace. One that can't be parsed counts as a workspace, and pnpm reports the error when it runs.
   - pnpm reads its workspace packages from `pnpm-workspace.yaml`, so below a `pnpm-workspace.yaml` file with a `packages` field, a `workspaces` field doesn't start a workspace of its own.
   - A Yarn project is never part of a pnpm workspace, and a `pnpm-workspace.yaml` file in it isn't read. One with a `workspaces` field is always a workspace of its own, even when the patterns of a pnpm workspace above it match it, and in and above one without that field only the `workspaces` field counts.
   - A Yarn project is one whose `packageManager` field names Yarn, or, without that field, whose `devEngines.packageManager` names Yarn before pnpm. When neither names Yarn or pnpm, it is one with a `yarn.lock` and no `pnpm-lock.yaml`.
   - Nothing above a directory with a `workspaces` field fails the lookup or moves the root. A `package.json` or `pnpm-workspace.yaml` file up there that can't be read or parsed is ignored.
-- The **installation root** is the Backstage installation that commands such as `repo start`, `versions:bump`, `info`, and `new` work on. Its `backstage.json` file records the Backstage version, and the default configuration files, such as `app-config.yaml`, are loaded from it. In a pnpm workspace it is the closest parent directory, up to the workspace root, that holds a `backstage.json` file, and otherwise the workspace root. The `repo` commands, such as `repo test`, `repo lint`, and `repo build`, work on the workspace packages inside it. They read the packages of a pnpm workspace from `pnpm-workspace.yaml`, also when the root `package.json` still has a `workspaces` field. In a Yarn workspace it is always the workspace root.
+- The _installation root_ is the Backstage installation that commands such as `repo start`, `versions:bump`, `info`, and `new` work on. Its `backstage.json` file records the Backstage version, and the default configuration files, such as `app-config.yaml`, are loaded from it. In a pnpm workspace it is the closest parent directory, up to the workspace root, that holds a `backstage.json` file, and otherwise the workspace root. The `repo` commands, such as `repo test`, `repo lint`, and `repo build`, work on the workspace packages inside it. They read the packages of a pnpm workspace from `pnpm-workspace.yaml`, also when the root `package.json` still has a `workspaces` field. In a Yarn workspace it is always the workspace root.
 
 When neither root is found, both are the working directory, so the configuration files are loaded from there.
 
@@ -208,7 +208,7 @@ If you set `hoistWorkspacePackages: false`, the backend no longer finds the app 
 
 ### Undeclared third-party dependencies
 
-Frontend builds of a new app fail when a package can only see its own dependencies, as with `hoist: false`, since two third-party packages import packages that they don't declare. Add the missing dependencies to `pnpm-workspace.yaml`:
+With `hoist: false` or the global virtual store, a package can only see its own dependencies when the frontend is built. The build of a new app then fails, since two third-party packages import packages that they don't declare. Add the missing dependencies to `pnpm-workspace.yaml`:
 
 ```yaml
 packageExtensions:
@@ -228,14 +228,15 @@ pnpm can link dependencies from a global virtual store in its store, instead of 
 
 Under `isolated`, set `virtualStoreType: project` in `pnpm-workspace.yaml`, unless you have checked these points. All supported pnpm versions accept the setting.
 
-- The `Dockerfile` of the backend installs with the pnpm store on a build cache mount, which isn't part of the image. With the global virtual store, `node_modules` in the image links to packages in that mount, so the backend can't find its dependencies.
-- The backend can't find the app package when it's started with plain `node`. See [Known gaps](#known-gaps).
+- The `Dockerfile` of the backend installs with the pnpm store on a build cache mount, which isn't part of the image. With the global virtual store, `node_modules` in the image would link to packages in that mount. The `Dockerfile` of the template sets `PNPM_CONFIG_VIRTUAL_STORE_TYPE=project` for the install to avoid that, so set it in yours too if it was created before.
+- When the backend is started with plain `node`, it only finds the app package if the root `package.json` depends on it, as described under [Node linkers](#node-linkers), and the backend is started from within the project.
+- Frontend builds need the [undeclared third-party dependencies](#undeclared-third-party-dependencies).
 - Packages in the store can't see the `@types/react` of the root `package.json`. When `tsc` checks the type definitions of libraries, for example with `--skipLibCheck false`, it reports missing React types in some of them.
 
 ## Known gaps
 
-- Layouts where a package can only see its own dependencies are not supported: `hoist: false`, and the global virtual store when the backend is started with plain `node` rather than through `pnpm`. The backend plugins of the Backstage repository pass their module URL to `resolvePackagePath` from `@backstage/backend-plugin-api`, so they find their own files there, but a plugin that passes its package name instead fails to start. Under the global virtual store, the app backend can't find the app package either, even with the root dependency on it, since the lookup starts in the store. Start the backend through `pnpm` there, which puts the hidden `node_modules/.pnpm/node_modules` directory on `NODE_PATH`, or set `virtualStoreType: project`. The `local` TechDocs publisher looks up `@backstage/plugin-techdocs-backend` by name too, and in these layouts it publishes into the temporary directory of the system instead, unless `techdocs.publisher.local.publishDirectory` is set.
-- Some third-party packages import packages that they don't declare, which breaks frontend builds in the same layouts. See [Undeclared third-party dependencies](#undeclared-third-party-dependencies).
+- Layouts where a package can only see its own dependencies are not supported: `hoist: false`, and the global virtual store when the backend is started with plain `node` rather than through `pnpm`. The backend plugins of the Backstage repository find their own files there, but a plugin that passes its package name to `resolvePackagePath` from `@backstage/backend-plugin-api`, instead of its module URL, fails to start. The backend also needs the app package in the `dependencies` of the root `package.json`, see [Node linkers](#node-linkers). The `local` TechDocs publisher looks up `@backstage/plugin-techdocs-backend` by name too, and in these layouts it publishes into the temporary directory of the system instead, unless `techdocs.publisher.local.publishDirectory` is set.
+- Some third-party packages import packages that they don't declare, which breaks frontend builds with `hoist: false` and the global virtual store. See [Undeclared third-party dependencies](#undeclared-third-party-dependencies).
 - Windows is not supported for pnpm projects.
 - The `backstage:^` version protocol needs the Backstage Yarn plugin.
 - These `@backstage/repo-tools` commands resolve binaries from the root `node_modules/.bin`, run `yarn`, or read `yarn.lock`, and do not work in pnpm projects: `package-docs`, the OpenAPI schema commands, and `api-reports`. `generate-patch` works with Yarn patches only.
