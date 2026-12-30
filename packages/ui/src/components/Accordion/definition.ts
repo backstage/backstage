@@ -77,7 +77,6 @@ export const AccordionPanelDefinition =
     },
     propDefs: {
       className: {},
-      divider: { dataAttribute: true },
     },
   });
 

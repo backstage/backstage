@@ -18,7 +18,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Accordion, AccordionPanel, AccordionTrigger } from './Accordion';
 
 describe('Accordion', () => {
-  it('keeps the icon decorative and reveals the divided panel on activation', () => {
+  it('keeps the icon decorative and reveals the panel on activation', () => {
     render(
       <Accordion>
         <AccordionTrigger
@@ -26,7 +26,7 @@ describe('Accordion', () => {
           title="Deployment failed"
           subtitle="Production"
         />
-        <AccordionPanel divider>Build timed out</AccordionPanel>
+        <AccordionPanel>Build timed out</AccordionPanel>
       </Accordion>,
     );
 
@@ -38,13 +38,10 @@ describe('Accordion', () => {
 
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Build timed out')).toHaveAttribute(
-      'data-divider',
-      'true',
-    );
+    expect(screen.getByText('Build timed out')).toBeVisible();
   });
 
-  it('uses custom trigger content in place of the standard label and omits the divider by default', () => {
+  it('uses custom trigger content in place of the standard label', () => {
     render(
       <Accordion defaultExpanded isDisabled>
         <AccordionTrigger
@@ -60,6 +57,5 @@ describe('Accordion', () => {
 
     expect(screen.getByRole('button', { name: 'Custom label' })).toBeDisabled();
     expect(screen.queryByText('!')).not.toBeInTheDocument();
-    expect(screen.getByText('Details')).not.toHaveAttribute('data-divider');
   });
 });

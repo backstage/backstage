@@ -68,8 +68,6 @@ export interface AccordionTriggerProps
  * @public
  */
 export type AccordionPanelOwnProps = {
-  /** Show a divider between the trigger and the expanded content. */
-  divider?: boolean;
   className?: string;
 };
 

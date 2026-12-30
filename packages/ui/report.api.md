@@ -99,16 +99,12 @@ export const AccordionPanelDefinition: {
     readonly root: 'bui-AccordionPanel';
   };
   readonly propDefs: {
-    readonly className: {};
-    readonly divider: {
-      readonly dataAttribute: true;
-    };
+    className: {};
   };
 };
 
 // @public
 export type AccordionPanelOwnProps = {
-  divider?: boolean;
   className?: string;
 };
 

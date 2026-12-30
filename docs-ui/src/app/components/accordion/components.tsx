@@ -49,14 +49,14 @@ export const WithSubtitle = () => {
   );
 };
 
-export const WithIconAndDivider = () => (
+export const WithIcon = () => (
   <Accordion defaultExpanded>
     <AccordionTrigger
       icon={<RiErrorWarningLine color="var(--bui-fg-negative)" />}
       title="Deployment failed"
       subtitle="Production"
     />
-    <AccordionPanel divider>
+    <AccordionPanel>
       <Text>The service did not respond to health checks.</Text>
     </AccordionPanel>
   </Accordion>

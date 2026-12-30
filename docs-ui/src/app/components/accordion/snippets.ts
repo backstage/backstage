@@ -22,7 +22,7 @@ export const withSubtitleSnippet = `<Accordion>
   </AccordionPanel>
 </Accordion>`;
 
-export const withIconAndDividerSnippet = `import { RiErrorWarningLine } from '@remixicon/react';
+export const withIconSnippet = `import { RiErrorWarningLine } from '@remixicon/react';
 
 <Accordion defaultExpanded>
   <AccordionTrigger
@@ -30,7 +30,7 @@ export const withIconAndDividerSnippet = `import { RiErrorWarningLine } from '@r
     title="Deployment failed"
     subtitle="Production"
   />
-  <AccordionPanel divider>
+  <AccordionPanel>
     <Text>The service did not respond to health checks.</Text>
   </AccordionPanel>
 </Accordion>`;

@@ -117,12 +117,6 @@
   .bui-AccordionPanel {
     .bui-Accordion[data-expanded='true'] > & {
       padding-top: var(--bui-space-1);
-
-      &[data-divider='true'] {
-        margin-top: var(--bui-space-3);
-        border-top: 1px solid var(--bui-border-1);
-        padding-top: var(--bui-space-3);
-      }
     }
   }
 

@@ -60,11 +60,6 @@ export const accordionTriggerPropDefs: Record<string, PropDef> = {
 };
 
 export const accordionPanelPropDefs: Record<string, PropDef> = {
-  divider: {
-    type: 'boolean',
-    default: 'false',
-    description: 'Show a divider between the trigger and the expanded content.',
-  },
   children: {
     type: 'enum',
     values: ['ReactNode'],

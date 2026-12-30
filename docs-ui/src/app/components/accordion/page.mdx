@@ -11,7 +11,7 @@ import {
   accordionUsageSnippet,
   defaultSnippet,
   withSubtitleSnippet,
-  withIconAndDividerSnippet,
+  withIconSnippet,
   customTriggerSnippet,
   defaultExpandedSnippet,
   groupSingleOpenSnippet,
@@ -20,7 +20,7 @@ import {
 import {
   Default,
   WithSubtitle,
-  WithIconAndDivider,
+  WithIcon,
   CustomTrigger,
   DefaultExpanded,
   GroupSingleOpen,
@@ -101,16 +101,11 @@ The subtitle appears next to the title and wraps below it when space is limited.
   layout="side-by-side"
 />
 
-### With Icon and Divider
+### With Icon
 
-Pass a color directly to the icon to highlight a status. Include the status in the title because screen readers skip the decorative icon. Set `divider` on the panel to separate its content from the trigger.
+Pass a color directly to the icon to highlight a status. Include the status in the title because screen readers skip the decorative icon.
 
-<Snippet
-  align="center"
-  py={4}
-  preview={<WithIconAndDivider />}
-  code={withIconAndDividerSnippet}
-/>
+<Snippet align="center" py={4} preview={<WithIcon />} code={withIconSnippet} />
 
 ### Custom Trigger
 

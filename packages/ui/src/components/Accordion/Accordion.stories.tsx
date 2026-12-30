@@ -68,7 +68,7 @@ export const WithSubtitle = meta.story({
   ),
 });
 
-export const WithIconAndDivider = meta.story({
+export const WithIcon = meta.story({
   render: () => (
     <Accordion defaultExpanded>
       <AccordionTrigger
@@ -76,7 +76,7 @@ export const WithIconAndDivider = meta.story({
         title="Deployment failed"
         subtitle="Production"
       />
-      <AccordionPanel divider>
+      <AccordionPanel>
         <Text>The service did not respond to health checks.</Text>
       </AccordionPanel>
     </Accordion>
