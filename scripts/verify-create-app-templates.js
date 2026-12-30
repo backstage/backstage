@@ -22,7 +22,7 @@ const { basename, join, resolve } = require('node:path');
 /**
  * This script checks that the create-app templates follow this repository,
  * which Renovate can't do for them: Renovate doesn't update Yarn here, and it
- * doesn't read the `.hbs` templates.
+ * doesn't read the `package.json.hbs` templates.
  *
  * - The templates bundle the Yarn release of this repository, and their
  *   `yarnPath` and `packageManager` point at it. Run it with `--fix` to copy

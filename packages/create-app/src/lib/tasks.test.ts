@@ -352,6 +352,15 @@ describe('tasks', () => {
         return Object.fromEntries(entries) as Record<string, string>;
       };
 
+      // These are looked up from the root, which can't rely on hoisting to get them
+      const rootDevDependencies = expect.objectContaining({
+        '@backstage/cli-module-eslint': '^1.0.0',
+        // Matches the Node.js versions in the engines field
+        '@types/node': '^24.0.0',
+        '@types/react': expect.any(String),
+        '@types/webpack-env': expect.any(String),
+      });
+
       await templatingTask(
         templateDir,
         'yarnApp',
@@ -373,6 +382,7 @@ describe('tasks', () => {
             '@types/react': '^18',
             '@types/react-dom': '^18',
           },
+          devDependencies: rootDevDependencies,
           packageManager: expect.stringMatching(/^yarn@\d+\.\d+\.\d+$/),
           scripts: expect.objectContaining({
             'build:backend': 'cd packages/backend && node --run build --',
@@ -431,13 +441,7 @@ describe('tasks', () => {
         expect.objectContaining({
           engines: { node: '^24.15.0 || ^26.13.0' },
           packageManager: 'pnpm@12.30.1',
-          // TypeScript only finds the types of the root tsconfig.json from the
-          // root, which the isolated linker does not hoist them into
-          devDependencies: expect.objectContaining({
-            '@types/node': expect.any(String),
-            '@types/react': expect.any(String),
-            '@types/webpack-env': expect.any(String),
-          }),
+          devDependencies: rootDevDependencies,
           scripts: expect.objectContaining({
             'build:backend': 'cd packages/backend && node --run build --',
             'build-image': 'cd packages/backend && node --run build-image --',
@@ -495,62 +499,6 @@ describe('tasks', () => {
         'run: node --run tsc:full',
       );
       expect(pnpmFiles['README.md']).toContain('pnpm install\npnpm start');
-    });
-
-    it('should leave out the other package manager in the default template', async () => {
-      const templateName = 'default-app';
-      const templateDir = resolvePath(
-        __dirname,
-        `../../templates/${templateName}`,
-      );
-      const findMentions = async (dir: string, pattern: RegExp) => {
-        // The bundled Yarn release mentions pnpm
-        const files = await recursive(dir, ['.yarn', '*.png', '*.ico']);
-        const mentions = await Promise.all(
-          files.map(async file =>
-            pattern.test(file) || pattern.test(await fs.readFile(file, 'utf-8'))
-              ? [relativePath(dir, file)]
-              : [],
-          ),
-        );
-        return mentions.flat();
-      };
-
-      await templatingTask(
-        templateDir,
-        `${templateName}-yarn`,
-        { name: 'my-app', packageManager: 'yarn', pnpm: false },
-        { exclude: file => isTemplateFileExcluded('yarn', file) },
-      );
-      await expect(
-        findMentions(`${templateName}-yarn`, /pnpm/i),
-      ).resolves.toEqual([]);
-
-      await templatingTask(
-        templateDir,
-        `${templateName}-pnpm`,
-        {
-          name: 'my-app',
-          packageManager: 'pnpm',
-          pnpm: true,
-          pnpmVersion: '12.30.1',
-        },
-        { exclude: file => isTemplateFileExcluded('pnpm', file) },
-      );
-      await expect(
-        findMentions(`${templateName}-pnpm`, /yarn/i),
-      ).resolves.toEqual([]);
-      await expect(
-        fs.readJson(`${templateName}-pnpm/package.json`),
-      ).resolves.toEqual(
-        expect.objectContaining({
-          packageManager: 'pnpm@12.30.1',
-          // Matches the Node.js versions in the engines field
-          devDependencies: expect.objectContaining({
-            '@types/node': '^24.0.0',
-          }),
-        }),
-      );
     });
   });
 

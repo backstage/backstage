@@ -159,7 +159,7 @@ export default async (opts: OptionValues): Promise<void> => {
   if (pkgManager.error) {
     Task.error(
       packageManager === 'pnpm'
-        ? `pnpm is not available. Please install ${SUPPORTED_PNPM_VERSIONS} before creating a Backstage app.`
+        ? `pnpm is not available. Please install ${SUPPORTED_PNPM_VERSIONS} before creating a Backstage app, or use --package-manager yarn.`
         : 'Yarn is not available. Please install Yarn before creating a Backstage app.',
     );
     hasPrerequisiteError = true;
@@ -168,7 +168,7 @@ export default async (opts: OptionValues): Promise<void> => {
     !isSupportedPnpmVersion(pkgManager.version)
   ) {
     Task.error(
-      `${SUPPORTED_PNPM_VERSIONS} is required, found ${pkgManager.version}. Please upgrade pnpm before creating a Backstage app.`,
+      `${SUPPORTED_PNPM_VERSIONS} is required, found ${pkgManager.version}. Please upgrade pnpm before creating a Backstage app, or use --package-manager yarn.`,
     );
     hasPrerequisiteError = true;
   }
@@ -260,8 +260,12 @@ export default async (opts: OptionValues): Promise<void> => {
       pnpm: packageManager === 'pnpm',
       pnpmVersion: PNPM_VERSION,
     };
+    // A custom template may be made for a single package manager, so all of its
+    // files are kept unless a package manager is selected
     const templatingOptions = {
-      exclude: (file: string) => isTemplateFileExcluded(packageManager, file),
+      exclude: (file: string) =>
+        (!opts.templatePath || opts.packageManager !== undefined) &&
+        isTemplateFileExcluded(packageManager, file),
     };
 
     if (opts.path) {

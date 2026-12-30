@@ -234,14 +234,15 @@ pnpm records the resolved catalog entries in `pnpm-lock.yaml`, so a catalog chan
 
 The pnpm variant of the template differs in these files:
 
-- `package.json`: `packageManager` is set to pnpm. There is no `workspaces` field and no `resolutions` field. Scripts use `pnpm --filter backend` instead of `yarn workspace backend`. The root also depends on `@types/node`, `@types/react`, and `@types/webpack-env`. TypeScript looks for the types that the CLI's `tsconfig.json` names in the `node_modules` of the root `tsconfig.json`, where the `isolated` linker does not put them.
+- `package.json`: `packageManager` is set to pnpm. There is no `workspaces` field and no `resolutions` field.
 - `pnpm-workspace.yaml`: package globs, `nodeLinker: hoisted`, `minimumReleaseAge` with an exclusion for `@backstage/*`, `overrides` for the React type packages, and `allowBuilds`. See [pnpm Settings in the Template](#pnpm-settings-in-the-template).
 - `.yarnrc.yml`, `.yarn/`, and `yarn.lock` are not written. `pnpm-workspace.yaml` is not written for Yarn apps.
 - `packages/backend/Dockerfile` installs pnpm with `npm install -g pnpm@<version>`, where the version is the one in the `packageManager` field. It copies `package.json`, `backstage.json`, and the skeleton archive, which holds `pnpm-lock.yaml`, `pnpm-workspace.yaml`, and the patch files that the install needs. It installs with `pnpm install --frozen-lockfile --prod`, with the cache mount pointed at the pnpm store.
 - `.github/workflows/ci.yml` sets up pnpm with `pnpm/action-setup` and runs `pnpm install --frozen-lockfile`.
 - `.prettierignore` ignores `pnpm-lock.yaml`. pnpm writes the file in its own format, and `prettier:check` would fail on it.
-- `playwright.config.ts` starts the app and the backend with the selected package manager, `pnpm start app` instead of `yarn start app`. Without this the `test:e2e` script of a pnpm app would still call Yarn.
 - `.dockerignore`, `.gitignore`, `packages/app/public/index.html`, the READMEs, and the plugin README use pnpm paths and commands.
+
+The rest is the same for both package managers. The root scripts, the CI steps after the install, and `playwright.config.ts` run scripts with `node --run`. The root also depends on `@backstage/cli-module-eslint`, `@types/node`, `@types/react`, and `@types/webpack-env`, which are looked up from there. The ESLint configuration of each package loads `@backstage/cli-module-eslint`, which the packages don't declare. TypeScript looks for the types that the CLI's `tsconfig.json` names in the `node_modules` of the root `tsconfig.json`, where the `isolated` linker does not put them on its own.
 
 `create-app` downloads a seed `yarn.lock` today. It holds a few pins for dependency versions known to break new apps, added with a repo script. pnpm apps do not get a seed lockfile. If a pin is ever needed for pnpm, it goes into `overrides` in the template.
 

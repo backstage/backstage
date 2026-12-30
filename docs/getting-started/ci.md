@@ -133,9 +133,13 @@ The workflow installs Node.js 24.x and caches both `node_modules` and the
 global Yarn cache. On subsequent runs, `yarn install --immutable` finishes
 in seconds when the lockfile hasn't changed.
 
+In a pnpm app, the workflow installs pnpm with `pnpm/action-setup`, caches the
+pnpm store, and runs `pnpm install --frozen-lockfile` instead.
+
 ### CI steps
 
-The pipeline runs these steps in order:
+The pipeline runs these steps in order, with `node --run`, which runs the
+scripts in `package.json` without starting the package manager:
 
 1. **Lint** -- checks code quality across all packages
 2. **Type checking** -- full TypeScript compilation

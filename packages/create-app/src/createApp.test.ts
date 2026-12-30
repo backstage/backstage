@@ -249,6 +249,10 @@ describe('command entrypoint', () => {
     expect(templatingMock.mock.lastCall?.[2]).toEqual(
       expect.objectContaining({ packageManager: 'yarn' }),
     );
+    // All of its files are kept, since it may be made for pnpm
+    const excludeByDefault = templatingMock.mock.lastCall?.[3]?.exclude!;
+    expect(excludeByDefault('pnpm-workspace.yaml')).toBe(false);
+    expect(excludeByDefault('.yarnrc.yml')).toBe(false);
     await createApp({
       templatePath: 'templateDirectory',
       packageManager: 'pnpm',
@@ -256,6 +260,9 @@ describe('command entrypoint', () => {
     expect(templatingMock.mock.lastCall?.[2]).toEqual(
       expect.objectContaining({ packageManager: 'pnpm' }),
     );
+    const excludeForPnpm = templatingMock.mock.lastCall?.[3]?.exclude!;
+    expect(excludeForPnpm('pnpm-workspace.yaml')).toBe(false);
+    expect(excludeForPnpm('.yarnrc.yml')).toBe(true);
 
     process.env.npm_config_user_agent =
       'yarn/4.13.0 npm/? node/v22.12.0 linux x64';
@@ -303,7 +310,7 @@ describe('command entrypoint', () => {
     });
     await expect(createApp(cmd)).rejects.toThrow('exit');
     expect(errorMock).toHaveBeenCalledWith(
-      'pnpm is not available. Please install pnpm 11.28 or a later 11.x release, or pnpm 12.7 or later before creating a Backstage app.',
+      'pnpm is not available. Please install pnpm 11.28 or a later 11.x release, or pnpm 12.7 or later before creating a Backstage app, or use --package-manager yarn.',
     );
 
     for (const version of [
@@ -321,7 +328,7 @@ describe('command entrypoint', () => {
       });
       await expect(createApp(cmd)).rejects.toThrow('exit');
       expect(errorMock).toHaveBeenCalledWith(
-        `pnpm 11.28 or a later 11.x release, or pnpm 12.7 or later is required, found ${version}. Please upgrade pnpm before creating a Backstage app.`,
+        `pnpm 11.28 or a later 11.x release, or pnpm 12.7 or later is required, found ${version}. Please upgrade pnpm before creating a Backstage app, or use --package-manager yarn.`,
       );
     }
     expect(templatingMock).not.toHaveBeenCalled();
