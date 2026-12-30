@@ -80,6 +80,8 @@ export const AccordionTrigger = forwardRef(
       props,
     );
     const { classes, icon, title, subtitle, children } = ownProps;
+    const hasCustomLabel =
+      children != null && typeof children !== 'boolean' && children !== '';
 
     return (
       <RAHeading
@@ -89,7 +91,7 @@ export const AccordionTrigger = forwardRef(
         {...restProps}
       >
         <RAButton slot="trigger" className={classes.button}>
-          {children || children === 0 ? (
+          {hasCustomLabel ? (
             children
           ) : (
             <span className={classes.label}>

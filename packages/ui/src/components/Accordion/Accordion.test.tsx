@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import type { ReactNode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Accordion, AccordionPanel, AccordionTrigger } from './Accordion';
 
@@ -59,8 +60,8 @@ describe('Accordion', () => {
     expect(screen.queryByText('!')).not.toBeInTheDocument();
   });
 
-  it('renders zero as custom content but falls back to the standard label for false', () => {
-    const trigger = (children: number | boolean) => (
+  it('renders zero as custom content and falls back for empty or boolean children', () => {
+    const trigger = (children: ReactNode) => (
       <Accordion>
         <AccordionTrigger
           icon={<span>!</span>}
@@ -77,8 +78,10 @@ describe('Accordion', () => {
     expect(screen.getByRole('button')).toHaveAccessibleName('0');
     expect(screen.queryByText('!')).not.toBeInTheDocument();
 
-    rerender(trigger(false));
-    expect(screen.getByRole('button')).toHaveAccessibleName('Title Subtitle');
-    expect(screen.getByText('!')).toBeInTheDocument();
+    for (const child of [false, true, '', null, undefined]) {
+      rerender(trigger(child));
+      expect(screen.getByRole('button')).toHaveAccessibleName('Title Subtitle');
+      expect(screen.getByText('!')).toBeInTheDocument();
+    }
   });
 });
