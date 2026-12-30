@@ -285,6 +285,156 @@ describe.each(databases.eachSupportedId())(
         },
       );
 
+      it('keeps an in-flight child claim when its parent repeats the same input', async () => {
+        const { knex, db } = await createDatabase();
+        const future = '2037-04-01 13:37:00';
+        await insertRefreshStateRow(knex, {
+          entity_id: id,
+          entity_ref: stringifyEntityRef(processedEntity),
+          unprocessed_entity: JSON.stringify(processedEntity),
+          errors: '[]',
+          next_update_at: future,
+          last_discovery_at: '2021-04-01 13:37:00',
+        });
+        const child = { ...processedEntity, metadata: { name: 'child' } };
+        const sibling = { ...processedEntity, metadata: { name: 'sibling' } };
+        const emit = (title: string, ...entities: Entity[]) =>
+          db.transaction(tx =>
+            db.updateProcessedEntity(tx, {
+              id,
+              processingRevision: '0',
+              processedEntity: {
+                ...processedEntity,
+                metadata: { ...processedEntity.metadata, title },
+              },
+              resultHash: title,
+              errors: '[]',
+              relations: [],
+              refreshKeys: [],
+              deferredEntities: entities.map(entity => ({
+                entity,
+                locationKey: 'A',
+              })),
+            }),
+          );
+        await emit('first', child, sibling);
+        const row = () =>
+          knex('refresh_state').where('entity_ref', stringifyEntityRef(child));
+        await row().update({ next_update_at: '2021-04-01 13:37:00' });
+        const {
+          items: [claim],
+        } = await db.transaction(tx =>
+          db.getProcessableEntities(tx, { processBatchSize: 1 }),
+        );
+        const before = await row().first();
+        await emit('second', child);
+        expect(await row().first()).toEqual(before);
+        expect(
+          await knex('refresh_state_references').pluck('target_entity_ref'),
+        ).toEqual([stringifyEntityRef(child)]);
+        await db.transaction(tx =>
+          db.updateProcessedEntity(tx, {
+            id: claim.id,
+            processingRevision: claim.processingRevision,
+            locationKey: 'A',
+            processedEntity: child,
+            resultHash: 'child',
+            errors: '[]',
+            relations: [],
+            refreshKeys: [],
+            deferredEntities: [],
+          }),
+        );
+        await emit('third', {
+          ...child,
+          metadata: { name: 'child', title: 'changed' },
+        });
+        expect(String((await row().first()).processing_revision)).toBe('1');
+      });
+
+      it.each(['orphan', 'different parent', 'shared with a provider'])(
+        'reschedules an identical child when taking ownership from: %s',
+        async scenario => {
+          const { knex, db } = await createDatabase();
+          const parentRef = stringifyEntityRef(processedEntity);
+          const child = { ...processedEntity, metadata: { name: 'child' } };
+          const childRef = stringifyEntityRef(child);
+          const otherRef = 'location:default/other';
+          const claim = {
+            id: uuid(),
+            processingRevision: '0',
+            locationKey: 'A',
+          };
+          const scheduled = {
+            errors: '[]',
+            next_update_at: '2037-04-01 13:37:00',
+            last_discovery_at: '2021-04-01 13:37:00',
+          };
+          await insertRefreshStateRow(knex, {
+            ...scheduled,
+            entity_id: id,
+            entity_ref: parentRef,
+            unprocessed_entity: JSON.stringify(processedEntity),
+          });
+          await insertRefreshStateRow(knex, {
+            ...scheduled,
+            entity_id: claim.id,
+            entity_ref: childRef,
+            location_key: claim.locationKey,
+            unprocessed_entity: JSON.stringify(child),
+            unprocessed_hash: generateStableHash(child),
+          });
+          if (scenario === 'different parent') {
+            await insertRefreshStateRow(knex, {
+              ...scheduled,
+              entity_id: uuid(),
+              entity_ref: otherRef,
+              unprocessed_entity: '{}',
+            });
+            await insertRefRow(knex, {
+              source_entity_ref: otherRef,
+              target_entity_ref: childRef,
+            });
+          } else if (scenario === 'shared with a provider') {
+            await insertRefRow(knex, {
+              source_entity_ref: parentRef,
+              target_entity_ref: childRef,
+            });
+            await insertRefRow(knex, {
+              source_key: 'provider',
+              target_entity_ref: childRef,
+            });
+          }
+          await db.assertProcessingClaim(claim);
+          await db.transaction(tx =>
+            db.updateProcessedEntity(tx, {
+              id,
+              processingRevision: '0',
+              processedEntity,
+              resultHash: 'parent',
+              errors: '[]',
+              relations: [],
+              refreshKeys: [],
+              deferredEntities: [
+                { entity: child, locationKey: claim.locationKey },
+              ],
+            }),
+          );
+          await expect(db.assertProcessingClaim(claim)).rejects.toBeInstanceOf(
+            StaleProcessingError,
+          );
+          expect(
+            await knex('refresh_state_references')
+              .where('target_entity_ref', childRef)
+              .select('source_entity_ref', 'source_key'),
+          ).toEqual([{ source_entity_ref: parentRef, source_key: null }]);
+          const { items } = await db.transaction(tx =>
+            db.getProcessableEntities(tx, { processBatchSize: 1 }),
+          );
+          expect(items).toMatchObject([{ ...claim, processingRevision: '1' }]);
+        },
+      );
+
       it('allows a slow worker to commit after another periodic claim of the same input', async () => {
         const { knex, db } = await createDatabase();
         const due = '2021-04-01 13:37:00';
