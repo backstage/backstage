@@ -14,27 +14,27 @@
  * limitations under the License.
  */
 
-import type {
-  AppLanguageApi,
-  ErrorApi,
-  TranslationApi,
-  TranslationRef,
-  TranslationRefTuple,
-} from '@backstage/frontend-plugin-api';
+import type { AppLanguageApi, ErrorApi, TranslationApi } from '../apis';
+import type { TranslationRef, TranslationRefTuple } from './TranslationRef';
 
 const reportedErrors = new WeakSet<Error>();
 
-// Blueprints attach the override to the selection so each extension can
-// configure its own title even when multiple extensions share a message.
-export type TitleSelection = TranslationRefTuple<undefined> & {
-  readonly configuredTitle?: string;
-};
+// Backstage 1.58 blueprints stored the English override as configuredTitle.
+// Plugins using those blueprints can still be installed in newer apps.
+function getDefaultLanguageOverride(
+  tuple?: TranslationRefTuple<undefined> & { configuredTitle?: string },
+) {
+  return tuple?.defaultLanguageOverride ?? tuple?.configuredTitle;
+}
 
-function sameSelection(a?: TitleSelection, b?: TitleSelection) {
+function sameSelection(
+  a?: TranslationRefTuple<undefined>,
+  b?: TranslationRefTuple<undefined>,
+) {
   return (
     a?.ref === b?.ref &&
     a?.key === b?.key &&
-    a?.configuredTitle === b?.configuredTitle
+    getDefaultLanguageOverride(a) === getDefaultLanguageOverride(b)
   );
 }
 
@@ -44,7 +44,7 @@ interface RetainedTranslations {
   language: string;
   refs: ReadonlySet<TranslationRef>;
   values: readonly {
-    selection: TitleSelection;
+    selection: TranslationRefTuple<undefined>;
     value: string;
   }[];
 }
@@ -55,7 +55,7 @@ export function createTranslatedMessagesSource(
     translationApi: TranslationApi;
     languageApi: AppLanguageApi;
     errorApi: ErrorApi;
-    selections: readonly (TitleSelection | undefined)[];
+    selections: readonly (TranslationRefTuple<undefined> | undefined)[];
   },
   previousState?: RetainedTranslations,
 ) {
@@ -87,8 +87,9 @@ export function createTranslatedMessagesSource(
       if (!selection) {
         return undefined;
       }
-      if (language === 'en' && selection.configuredTitle !== undefined) {
-        return selection.configuredTitle;
+      const defaultLanguageOverride = getDefaultLanguageOverride(selection);
+      if (language === 'en' && defaultLanguageOverride !== undefined) {
+        return defaultLanguageOverride;
       }
       return (
         retained?.values.find(value =>

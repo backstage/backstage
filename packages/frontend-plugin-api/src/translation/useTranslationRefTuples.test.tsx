@@ -14,21 +14,41 @@
  * limitations under the License.
  */
 
+import { ReactNode } from 'react';
+import { TestApiProvider } from '@backstage/test-utils';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { mockApis } from '@backstage/frontend-test-utils';
 import { createTranslatedMessagesSource } from './createTranslatedMessagesSource';
+import { createTranslationRef, createTranslationResource } from './index';
+import { useTranslationRefTuples } from './useTranslationRefTuples';
 import {
-  createTranslationRef,
-  createTranslationResource,
-} from '@backstage/frontend-plugin-api';
-import {
-  getTitleTranslation,
-  useTranslatedTitles,
-} from './useTranslatedTitles';
+  coreApis,
+  type AppLanguageApi,
+  type TranslationApi,
+  type ErrorApi,
+} from '../apis';
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import { AppLanguageSelector } from '../../../core-app-api/src/apis/implementations/AppLanguageApi';
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import { I18nextTranslationApi } from '../../../core-app-api/src/apis/implementations/TranslationApi';
+
+function makeWrapper(
+  translationApi: TranslationApi,
+  languageApi: AppLanguageApi,
+  errorApi: ErrorApi,
+) {
+  return ({ children }: { children: ReactNode }) => (
+    <TestApiProvider
+      apis={[
+        [coreApis.translation, translationApi],
+        [coreApis.appLanguage, languageApi],
+        [coreApis.error, errorApi],
+      ]}
+    >
+      {children}
+    </TestApiProvider>
+  );
+}
 
 it('publishes complete title groups, batches notifications, and preserves titles while loading', async () => {
   const ref = createTranslationRef({
@@ -46,7 +66,7 @@ it('publishes complete title groups, batches notifications, and preserves titles
     secondaryRef('title'),
   ];
   const languageApi = AppLanguageSelector.create({
-    availableLanguages: ['en', 'sv'],
+    availableLanguages: ['en', 'sv', 'de'],
   });
   let resolve!: (value: { default: { main: string; other: string } }) => void;
   const pending = new Promise<{ default: { main: string; other: string } }>(
@@ -74,17 +94,13 @@ it('publishes complete title groups, batches notifications, and preserves titles
   const renders: Array<readonly (string | undefined)[] | undefined> = [];
   const { result, rerender, unmount } = renderHook(
     ({ titles }) => {
-      const values = useTranslatedTitles({
-        translationApi: api,
-        languageApi,
-        errorApi,
-        selections: titles,
-      });
+      const values = useTranslationRefTuples(titles);
       renders.push(values);
       return values;
     },
     {
       initialProps: { titles: selections },
+      wrapper: makeWrapper(api, languageApi, errorApi),
     },
   );
   expect(result.current).toEqual(['Main', undefined, 'Other', 'Secondary']);
@@ -118,12 +134,20 @@ it('publishes complete title groups, batches notifications, and preserves titles
   expect(result.current).toEqual(['Other', undefined, 'Main', 'Secondary']);
   rerender({ titles: [secondaryRef('title'), ref('other')] });
   expect(result.current).toEqual(['Secondary', 'Other']);
-  const first = getTitleTranslation(ref('main'), 'First');
-  const second = getTitleTranslation(ref('main'), 'Second');
+  const first = { ...ref('main'), configuredTitle: 'First' };
+  const second = { ...first, defaultLanguageOverride: 'Second' };
   rerender({ titles: [first, second, ref('main')] });
   expect(result.current).toEqual(['First', 'Second', 'Main']);
   rerender({ titles: [second, first, ref('main')] });
   expect(result.current).toEqual(['Second', 'First', 'Main']);
+  const empty = { ...first, defaultLanguageOverride: '' };
+  const legacy = { ...first, configuredTitle: 'Legacy' };
+  rerender({ titles: [empty, legacy, ref('main')] });
+  expect(result.current).toEqual(['', 'Legacy', 'Main']);
+  await act(async () => languageApi.setLanguage('sv'));
+  expect(result.current).toEqual(['', '', '']);
+  await act(async () => languageApi.setLanguage('de'));
+  expect(result.current).toEqual(['Main', 'Main', 'Main']);
   rerender({ titles: [] });
   expect(result.current).toEqual([]);
   unmount();
@@ -246,16 +270,14 @@ it('waits for the initial selected-language group without publishing default mes
   });
   const selections = [ref('title'), undefined, otherRef('title')];
   const published: Array<readonly (string | undefined)[] | undefined> = [];
-  const { result } = renderHook(() => {
-    const values = useTranslatedTitles({
-      translationApi: api,
-      languageApi,
-      errorApi,
-      selections,
-    });
-    published.push(values);
-    return values;
-  });
+  const { result } = renderHook(
+    () => {
+      const values = useTranslationRefTuples(selections);
+      published.push(values);
+      return values;
+    },
+    { wrapper: makeWrapper(api, languageApi, errorApi) },
+  );
   expect(result.current).toBeUndefined();
   await act(async () => {});
   expect(api.getTranslation(otherRef).ready).toBe(true);
@@ -288,13 +310,9 @@ it.each([null, 'offline'])(
       ],
     });
     const errorApi = mockApis.error.mock();
-    const { result } = renderHook(() =>
-      useTranslatedTitles({
-        translationApi,
-        languageApi,
-        errorApi,
-        selections: [ref('title')],
-      }),
+    const { result } = renderHook(
+      () => useTranslationRefTuples([ref('title')]),
+      { wrapper: makeWrapper(translationApi, languageApi, errorApi) },
     );
     await waitFor(() => expect(result.current).toEqual(['Fallback title']));
     expect(errorApi.post).toHaveBeenCalledWith(
@@ -351,14 +369,11 @@ it.each(['before', 'after'])(
       ],
     });
     const { result, rerender } = renderHook(
-      ({ selections }) =>
-        useTranslatedTitles({
-          translationApi,
-          languageApi,
-          errorApi,
-          selections,
-        }),
-      { initialProps: { selections: [ref('main'), ref('other')] } },
+      ({ selections }) => useTranslationRefTuples(selections),
+      {
+        initialProps: { selections: [ref('main'), ref('other')] },
+        wrapper: makeWrapper(translationApi, languageApi, errorApi),
+      },
     );
     await waitFor(() => expect(result.current).toEqual(['Huvud', 'Andra']));
     await act(async () => languageApi.setLanguage('de'));

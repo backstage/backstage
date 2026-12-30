@@ -15,30 +15,26 @@
  */
 
 import { useState, useSyncExternalStore } from 'react';
-import {
-  createTranslatedMessagesSource,
-  type TitleSelection,
-} from './createTranslatedMessagesSource';
-
-/** @internal */
-export function getTitleTranslation(
-  title: string | TitleSelection | undefined,
-  configuredTitle: string | undefined,
-): TitleSelection | undefined {
-  if (typeof title !== 'object') {
-    return undefined;
-  }
-  return configuredTitle === undefined ? title : { ...title, configuredTitle };
-}
+import { coreApis, useApi } from '../apis';
+import { TranslationRefTuple } from './TranslationRef';
+import { createTranslatedMessagesSource } from './createTranslatedMessagesSource';
 
 /**
- * Waits for an initial title group, retaining resolved titles during language changes.
- * APIs are supplied by the caller to avoid an inlined-package import cycle.
- * @internal
+ * Resolves messages that need no formatting values as a group. Returns
+ * undefined until the initial group is ready, then retains the previous
+ * messages while switching languages. Undefined entries keep their positions.
+ *
+ * @public
  */
-export function useTranslatedTitles(
-  options: Parameters<typeof createTranslatedMessagesSource>[0],
+export function useTranslationRefTuples(
+  tuples: readonly (TranslationRefTuple<undefined> | undefined)[],
 ): readonly (string | undefined)[] | undefined {
+  const options = {
+    translationApi: useApi(coreApis.translation),
+    languageApi: useApi(coreApis.appLanguage),
+    errorApi: useApi(coreApis.error),
+    selections: tuples,
+  };
   const [previousSource, setSource] = useState(() =>
     createTranslatedMessagesSource(options),
   );
