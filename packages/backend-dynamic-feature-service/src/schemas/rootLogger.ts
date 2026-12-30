@@ -25,6 +25,7 @@ import {
 import { createConfigSecretEnumerator } from '@backstage/backend-defaults/rootConfig';
 import { loadConfigSchema } from '@backstage/config-loader';
 import { getPackages } from '@manypkg/get-packages';
+import { resolve as resolvePath } from 'node:path';
 import { dynamicPluginsSchemasServiceRef } from './schemas';
 
 /**
@@ -54,9 +55,13 @@ const dynamicPluginsRootLoggerServiceFactoryWithOptions = (
       });
 
       const configSchema = await loadConfigSchema({
-        dependencies: (
+        // The packages are read from their own directories, since strict package
+        // manager layouts don't make them resolvable by name. Without the schema
+        // of a package, its secrets would not be redacted.
+        dependencies: [],
+        packagePaths: (
           await getPackages(process.cwd())
-        ).packages.map(p => p.packageJson.name),
+        ).packages.map(p => resolvePath(p.dir, 'package.json')),
         onSchemaError: error => logger.warn(error.message),
       });
 
