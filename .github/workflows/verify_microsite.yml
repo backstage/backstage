@@ -15,249 +15,17 @@ permissions:
   contents: read
 
 jobs:
-  stable:
-    runs-on: ubuntu-latest
-    concurrency:
-      group: stable-reference-${{ github.workflow }}-${{ github.ref }}
-      cancel-in-progress: true
-
-    env:
-      CI: true
-      NODE_OPTIONS: --max-old-space-size=8192
-
-    outputs:
-      release: ${{ steps.find-release.outputs.result }}
-
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@v2
-        with:
-          egress-policy: audit
-
-      - name: find latest release ref
-        uses: actions/github-script@v9
-        id: find-release
-        with:
-          script: |
-            const versionValue = version =>
-              version
-                .split('.')
-                .reduce((val, part) => val * 1000 + Number(part), 0)
-
-            const tags = await octokit.paginate(github.rest.repos.listTags, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              per_page: 100,
-            })
-
-            const [latest] = tags
-              .map(tag => tag.name)
-              .filter(tag => tag.match(/^v\d+\.\d+\.\d+$/))
-              .map(tag => ({ tag, val: versionValue(tag.slice(1)) }))
-              .sort((a, b) => b.val - a.val)
-
-            if (!latest) {
-              throw new Error('Unable to find a main line release to build stable docs from')
-            }
-
-            // Each release line has a single patch branch, named after its first
-            // release, that collects any patch releases made from it. We prefer
-            // that branch over the release tag, as it allows the stable docs to be
-            // edited after the release.
-            const [major, minor] = latest.tag.slice(1).split('.')
-            const branch = `patch/v${major}.${minor}.0`
-
-            try {
-              await github.rest.repos.getBranch({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                branch,
-              })
-
-              core.info(`Building stable docs from branch ${branch}`)
-              return `refs/heads/${branch}`
-            } catch (error) {
-              if (error.status !== 404) {
-                throw error
-              }
-            }
-
-            // The patch branch has not been created yet, which is the case in the
-            // window right after a main line release. Use the release tag until it
-            // shows up, rather than the previous release line.
-            core.info(`Found no ${branch} branch, building stable docs from tag ${latest.tag}`)
-            return `refs/tags/${latest.tag}`
-          result-encoding: string
-
-      - name: checkout latest release
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ steps.find-release.outputs.result }}
-
-      - name: Checkout node version pin
-        uses: actions/checkout@v7
-        with:
-          path: .node-pin
-          persist-credentials: false
-
-      - name: Use node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-pin/.node-version
-
-      - name: Read node pin
-        id: node-pin
-        run: |-
-          pin=.node-version
-          [ -f .node-pin/.node-version ] && pin=.node-pin/.node-version
-          version=$(tr -d '[:space:]' < "$pin")
-          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
-      - name: yarn install
-        uses: backstage/actions/yarn-install@v0.8.1
-        with:
-          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
-
-      # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
-      - name: restore package-docs cache
-        uses: actions/cache/restore@v6
-        with:
-          path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-
-
-      - name: build API reference
-        run: yarn backstage-repo-tools package-docs
-
-      - name: upload API reference
-        uses: actions/upload-artifact@v7
-        with:
-          name: stable-reference
-          path: type-docs/
-
-      # Always save success cache even if there were failures, that way it can be used in re-triggered builds
-      - name: save package-docs cache
-        uses: actions/cache/save@v6
-        if: always()
-        with:
-          path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-${{ github.run_id }}
-
-      - name: microsite yarn install
-        run: yarn install --immutable
-        working-directory: microsite
-
-      - name: build OpenAPI API docs
-        working-directory: microsite
-        run: node --run docusaurus -- gen-api-docs all
-
-      - name: upload OpenAPI API docs
-        uses: actions/upload-artifact@v7
-        with:
-          name: stable-openapi-docs
-          path: docs/**/api/**/*
-          if-no-files-found: error
-          retention-days: 1
-  next:
-    runs-on: ubuntu-latest
-    concurrency:
-      group: next-reference-${{ github.workflow }}-${{ github.ref }}
-      cancel-in-progress: true
-    env:
-      CI: true
-      NODE_OPTIONS: --max-old-space-size=8192
-
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@v2
-        with:
-          egress-policy: audit
-
-      - name: checkout master
-        uses: actions/checkout@v7
-
-      - name: Use node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-
-      - name: Read node pin
-        id: node-pin
-        run: |-
-          pin=.node-version
-          [ -f .node-pin/.node-version ] && pin=.node-pin/.node-version
-          version=$(tr -d '[:space:]' < "$pin")
-          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
-      - name: yarn install
-        uses: backstage/actions/yarn-install@v0.8.1
-        with:
-          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
-
-      # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
-      - name: restore package-docs cache
-        uses: actions/cache/restore@v6
-        with:
-          path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-
-
-      - name: build API reference
-        run: node --run backstage-repo-tools -- package-docs
-
-      - name: upload API reference
-        uses: actions/upload-artifact@v7
-        with:
-          name: next-reference
-          path: type-docs/
-
-      # Always save success cache even if there were failures, that way it can be used in re-triggered builds
-      - name: save package-docs cache
-        uses: actions/cache/save@v6
-        if: always()
-        with:
-          path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-${{ github.run_id }}
-
-      - name: Build Storybook
-        run: node --run build-storybook
-
-      - name: Upload Storybook
-        uses: actions/upload-artifact@v7
-        with:
-          name: storybook
-          path: dist-storybook
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: microsite yarn install
-        run: yarn install --immutable
-        working-directory: microsite
-
-      - name: build OpenAPI API docs
-        working-directory: microsite
-        run: node --run docusaurus -- gen-api-docs all
-
-      - name: upload OpenAPI API docs
-        uses: actions/upload-artifact@v7
-        with:
-          name: next-openapi-docs
-          path: docs/**/api/**/*
-          if-no-files-found: error
-          retention-days: 1
-
   build-microsite:
     # Python 3.9 is not available on Ubuntu 26.04.
     runs-on: ubuntu-24.04
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
 
     env:
       CI: true
       NODE_OPTIONS: --max-old-space-size=16384
       DOCUSAURUS_SSR_CONCURRENCY: 5
-
-    needs:
-      - stable
-      - next
 
     name: Microsite
     steps:
@@ -279,11 +47,9 @@ jobs:
       - name: Install MkDocs dependencies
         run: pip install mkdocs mkdocs-techdocs-core
 
-        # Skip caching of microsite dependencies, it keeps the global cache size
-        # smaller, which make Windows builds a lot faster for the rest of the project.
-      - name: top-level install
-        run: yarn install --immutable
-
+      # The checks below only need the dependencies of the microsite, which has a
+      # lockfile of its own. They aren't cached, to keep the global cache size
+      # smaller, which makes Windows builds a lot faster for the rest of the project.
       - name: yarn install
         run: yarn install --immutable
         working-directory: microsite
@@ -299,51 +65,19 @@ jobs:
       - name: verify yarn dependency duplicates
         run: node scripts/verify-lockfile-duplicates.js
 
-      - name: download stable OpenAPI API docs
-        uses: actions/download-artifact@v8
-        with:
-          name: stable-openapi-docs
-          path: docs
-
-      - name: grab latest releases docs
-        run: |
-          git fetch origin master --depth 1
-          git checkout FETCH_HEAD -- docs/releases
-
-      - name: create missing generated file
-        run: |
-          mkdir -p docs/reference
-          cat > docs/reference/index.md <<EOF
-          ---
-          id: 'index'
-          title: 'Package Index'
-          description: 'Index of all Backstage Packages'
-          ---
-
-          Please use [the new API documentation](https://backstage.io/api/stable) for more information.
-
-          EOF
-
-      - name: generate stable docs
-        run: node --run docusaurus -- docs:version stable
-        working-directory: microsite
-
-      - name: clear generated docs
-        run: git clean -fdx docs/
-
-      - name: checkout master
-        uses: actions/checkout@v7
-        with:
-          clean: false
-
+      # Before the API docs are generated, since they are not part of TechDocs
       - name: Build MkDocs for TechDocs
         run: mkdocs build --strict --config-file mkdocs-ci.yml
 
-      - name: download next OpenAPI API docs
-        uses: actions/download-artifact@v8
-        with:
-          name: next-openapi-docs
-          path: docs
+      - name: build OpenAPI API docs
+        run: node --run docusaurus -- gen-api-docs all
+        working-directory: microsite
+
+      # The deployed microsite has both stable and next docs. Use the docs of this
+      # change for both, to verify the setup without building the latest release.
+      - name: generate stable docs
+        run: node --run docusaurus -- docs:version stable
+        working-directory: microsite
 
       - name: build microsite
         run: node --run build
