@@ -62,6 +62,7 @@ jest.mock('./versions', () => ({
     '@backstage/core-components': '1.0.0',
     '@backstage/core-plugin-api': '1.0.0',
     '@backstage/e2e-test-utils': '1.0.0',
+    '@backstage/monorepolint-rules': '1.0.0',
     '@backstage/frontend-defaults': '1.0.0',
     '@backstage/frontend-plugin-api': '1.0.0',
     '@backstage/frontend-test-utils': '1.0.0',
@@ -296,6 +297,9 @@ describe('tasks', () => {
       await templatingTask(templateDir, destinationDir, context);
       expect(fs.existsSync('templatedApp/package.json')).toBe(true);
       expect(fs.existsSync('templatedApp/.dockerignore')).toBe(true);
+      await expect(
+        fs.readFile('templatedApp/.monorepolint.config.mjs', 'utf8'),
+      ).resolves.toContain('recommended({ publish: false })');
       await expect(fs.readJson('templatedApp/backstage.json')).resolves.toEqual(
         {
           version: '1.2.3',

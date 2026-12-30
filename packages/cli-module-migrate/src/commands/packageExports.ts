@@ -20,6 +20,6 @@ import type { CliCommandContext } from '@backstage/cli-node';
 export default async ({ args, info }: CliCommandContext) => {
   cli({ name: info.usage, booleanFlagNegation: true }, undefined, args);
   throw new Error(
-    'The `migrate package-exports` command has been removed, use `repo fix` instead.',
+    'The `migrate package-exports` command has been removed, use the packageExports rule from @backstage/monorepolint-rules.',
   );
 };

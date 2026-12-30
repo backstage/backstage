@@ -14,22 +14,8 @@
  * limitations under the License.
  */
 
-import {
-  packageExports,
-  sideEffects,
-  repository,
-  pluginMetadata,
-  peerModules,
-  eslintFactoryPath,
-} from '@internal/monorepolint';
+import { recommended } from '@backstage/monorepolint-rules';
 
 export default {
-  rules: [
-    packageExports,
-    sideEffects,
-    repository,
-    pluginMetadata,
-    peerModules,
-    eslintFactoryPath,
-  ],
+  rules: recommended({ publish: true }),
 };

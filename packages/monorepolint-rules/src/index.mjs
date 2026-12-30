@@ -15,16 +15,16 @@
  */
 
 import { extname, join, posix, relative } from 'node:path';
+import { createRuleFactory } from '@monorepolint/rules';
 
-export { pluginMetadata } from './pluginMetadata.mjs';
+import { pluginMetadata } from './pluginMetadata.mjs';
+
+export { pluginMetadata };
 
 const scriptExtensions = new Set(['.js', '.jsx', '.ts', '.tsx', '.json']);
 
-/** @type {import('@monorepolint/config').RuleModule} */
-export const packageExports = {
-  id: 'packageExports',
+export const packageExports = createRuleFactory({
   name: 'packageExports',
-  ruleEntry: {},
   validateOptions() {},
   check(ctx) {
     const pkg = ctx.getPackageJson();
@@ -97,13 +97,10 @@ export const packageExports = {
       },
     });
   },
-};
+});
 
-/** @type {import('@monorepolint/config').RuleModule} */
-export const sideEffects = {
-  id: 'sideEffects',
+export const sideEffects = createRuleFactory({
   name: 'sideEffects',
-  ruleEntry: {},
   validateOptions() {},
   check(ctx) {
     const pkg = ctx.getPackageJson();
@@ -132,13 +129,10 @@ export const sideEffects = {
       },
     });
   },
-};
+});
 
-/** @type {import('@monorepolint/config').RuleModule} */
-export const repository = {
-  id: 'repository',
+export const repository = createRuleFactory({
   name: 'repository',
-  ruleEntry: {},
   validateOptions() {},
   check(ctx) {
     const root = ctx.getWorkspaceContext();
@@ -182,13 +176,10 @@ export const repository = {
       },
     });
   },
-};
+});
 
-/** @type {import('@monorepolint/config').RuleModule} */
-export const peerModules = {
-  id: 'peerModules',
+export const peerModules = createRuleFactory({
   name: 'peerModules',
-  ruleEntry: {},
   validateOptions() {},
   check(ctx) {
     const { role, peerModules: peers } = ctx.getPackageJson().backstage ?? {};
@@ -211,13 +202,10 @@ export const peerModules = {
       });
     }
   },
-};
+});
 
-/** @type {import('@monorepolint/config').RuleModule} */
-export const eslintFactoryPath = {
-  id: 'eslintFactoryPath',
+export const eslintFactoryPath = createRuleFactory({
   name: 'eslintFactoryPath',
-  ruleEntry: {},
   validateOptions() {},
   check(ctx) {
     const file = join(ctx.packageDir, '.eslintrc.js');
@@ -236,4 +224,22 @@ export const eslintFactoryPath = {
       });
     }
   },
-};
+});
+
+export function recommended(options) {
+  if (typeof options?.publish !== 'boolean') {
+    throw new TypeError(
+      'Set publish to true or false in recommended({ publish })',
+    );
+  }
+
+  const rules = [packageExports({}), sideEffects({}), eslintFactoryPath({})];
+  if (options.publish) {
+    rules.push(
+      repository({}),
+      pluginMetadata({ includeWorkspaceRoot: true }),
+      peerModules({}),
+    );
+  }
+  return rules;
+}

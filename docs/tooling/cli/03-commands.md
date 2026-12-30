@@ -139,10 +139,10 @@ help [command]                                 display help for command
 
 ### [Maintenance Module](./module-maintenance.md)
 
-| Command                  | Description                               |
-| ------------------------ | ----------------------------------------- |
-| `repo fix`               | Automatically fix packages in the project |
-| `repo list-deprecations` | List deprecations                         |
+| Command                  | Description                                     |
+| ------------------------ | ----------------------------------------------- |
+| `repo fix`               | Deprecated. Use `@backstage/monorepolint-rules` |
+| `repo list-deprecations` | List deprecations                               |
 
 ### [Migrate Module](./module-migrate.md)
 

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { createRuleFactory } from '@monorepolint/rules';
+
 const patterns = new Map([
   ['frontend-plugin', /plugin-(.*)/],
   ['frontend-plugin-module', /plugin-(.*)-module-/],
@@ -24,11 +26,27 @@ const patterns = new Map([
   ['node-library', /plugin-(.*)-(?:node|backend)-?/],
 ]);
 
-/** @type {import('@monorepolint/config').RuleModule} */
-export const pluginMetadata = {
-  id: 'pluginMetadata',
+// Modules may target a core plugin installed from npm outside the workspace.
+const frontendPlugins = new Set([
+  'app',
+  'auth',
+  'catalog',
+  'kubernetes',
+  'notifications',
+  'scaffolder',
+  'search',
+  'signals',
+  'techdocs',
+]);
+const backendPlugins = new Set([
+  ...frontendPlugins,
+  'events',
+  'permission',
+  'proxy',
+]);
+
+export const pluginMetadata = createRuleFactory({
   name: 'pluginMetadata',
-  ruleEntry: { includeWorkspaceRoot: true },
   validateOptions() {},
   async check(ctx) {
     const workspace = ctx.getWorkspaceContext();
@@ -95,6 +113,10 @@ export const pluginMetadata = {
         const plugin = members.find(member => member.backstage.role === target);
         if (plugin) {
           expected.pluginPackage = plugin.name;
+        } else if (target === 'backend-plugin' && backendPlugins.has(id)) {
+          expected.pluginPackage = `@backstage/plugin-${id}-backend`;
+        } else if (target === 'frontend-plugin' && frontendPlugins.has(id)) {
+          expected.pluginPackage = `@backstage/plugin-${id}`;
         } else if (!backstage.pluginPackage) {
           ctx.addError({
             file,
@@ -122,4 +144,4 @@ export const pluginMetadata = {
       }
     }
   },
-};
+});

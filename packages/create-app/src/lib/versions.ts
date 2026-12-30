@@ -50,6 +50,7 @@ import { version as errors } from '../../../errors/package.json';
 import { version as integrationReact } from '../../../integration-react/package.json';
 import { version as testUtils } from '../../../test-utils/package.json';
 import { version as theme } from '../../../theme/package.json';
+import { version as monorepolintRules } from '../../../monorepolint-rules/package.json';
 import { version as repoTools } from '../../../repo-tools/package.json';
 import { version as ui } from '../../../ui/package.json';
 
@@ -125,6 +126,7 @@ export const packageVersions = {
   '@backstage/e2e-test-utils': e2eTestUtils,
   '@backstage/errors': errors,
   '@backstage/integration-react': integrationReact,
+  '@backstage/monorepolint-rules': monorepolintRules,
   '@backstage/repo-tools': repoTools,
   '@backstage/plugin-api-docs': pluginApiDocs,
   '@backstage/plugin-app-backend': pluginAppBackend,

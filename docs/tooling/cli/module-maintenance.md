@@ -9,6 +9,10 @@ package issues and tracks deprecations across the project.
 
 ## repo fix
 
+Deprecated. [Set up Monorepolint](../package-metadata.md#metadata-for-published-packages)
+and use `mrl check --fix` to apply fixes or `mrl check` to check without writing.
+Set `publish` to `true` if you previously passed `--publish` and to `false` otherwise.
+
 Automatically fix packages in the project. This command scans all packages and
 applies automated fixes for common issues such as missing or incorrect
 configuration. Among other things it rewrites `.eslintrc.js` files that still

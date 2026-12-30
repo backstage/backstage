@@ -14,74 +14,67 @@
  * limitations under the License.
  */
 
-import { fixEslintrcFactoryPath, type FixablePackage } from './fix';
+import { spawnSync } from 'node:child_process';
 import fs from 'fs-extra';
 import os from 'node:os';
 import { resolve as resolvePath } from 'node:path';
 
-async function createPackage(content?: string): Promise<FixablePackage> {
-  const dir = await fs.mkdtemp(resolvePath(os.tmpdir(), 'fix-test-'));
-  if (content !== undefined) {
-    await fs.writeFile(resolvePath(dir, '.eslintrc.js'), content);
-  }
-  return {
-    dir,
-    changed: false,
-    packageJson: { name: `test-package-${Math.random()}` },
-  } as unknown as FixablePackage;
-}
+describe('repo fix', () => {
+  const bin = resolvePath(
+    __dirname,
+    '../../../bin/backstage-cli-module-maintenance',
+  );
+  let cwd: string;
 
-describe('fixEslintrcFactoryPath', () => {
-  it('rewrites the deprecated factory path, and only marks those packages as changed', async () => {
-    const legacy = await createPackage(
-      "module.exports = require('@backstage/cli/config/eslint-factory')(__dirname);\n",
-    );
-    const spread = await createPackage(
-      "const factory = require('@backstage/cli/config/eslint-factory');\nmodule.exports = factory(__dirname, { rules: {} });\n",
-    );
-    const current = await createPackage(
-      "module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname);\n",
-    );
-    const noConfig = await createPackage();
-
-    await fixEslintrcFactoryPath([legacy, spread, current, noConfig], {
-      check: false,
-    });
-
-    expect(legacy.changed).toBe(true);
-    expect(spread.changed).toBe(true);
-    expect(current.changed).toBe(false);
-    expect(noConfig.changed).toBe(false);
-
-    expect(
-      await fs.readFile(resolvePath(legacy.dir, '.eslintrc.js'), 'utf8'),
-    ).toBe(
-      "module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname);\n",
-    );
-    expect(
-      await fs.readFile(resolvePath(spread.dir, '.eslintrc.js'), 'utf8'),
-    ).toBe(
-      "const factory = require('@backstage/cli-module-eslint/config/factory');\nmodule.exports = factory(__dirname, { rules: {} });\n",
-    );
-    expect(
-      await fs.readFile(resolvePath(current.dir, '.eslintrc.js'), 'utf8'),
-    ).toBe(
-      "module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname);\n",
-    );
+  beforeEach(async () => {
+    cwd = await fs.mkdtemp(resolvePath(os.tmpdir(), 'fix-test-'));
   });
 
-  it('detects without rewriting in check mode', async () => {
-    const legacy = await createPackage(
-      "module.exports = require('@backstage/cli/config/eslint-factory')(__dirname);\n",
-    );
+  afterEach(async () => {
+    await fs.remove(cwd);
+  });
 
-    await fixEslintrcFactoryPath([legacy], { check: true });
+  function run(...args: string[]) {
+    return spawnSync(process.execPath, [bin, 'repo', 'fix', ...args], {
+      cwd,
+      encoding: 'utf8',
+    });
+  }
 
-    expect(legacy.changed).toBe(true);
-    expect(
-      await fs.readFile(resolvePath(legacy.dir, '.eslintrc.js'), 'utf8'),
-    ).toBe(
-      "module.exports = require('@backstage/cli/config/eslint-factory')(__dirname);\n",
+  it('checks a standalone package without writing and opts into publishing fixes', async () => {
+    const file = resolvePath(cwd, 'package.json');
+    const config = resolvePath(cwd, '.eslintrc.js');
+    const legacy =
+      "const factory = require('@backstage/cli/config/eslint-factory');\nmodule.exports = factory(__dirname, { rules: {} });\n";
+    const pkg = {
+      name: '@test/plugin-catalog-backend-module-example',
+      version: '1.0.0',
+      backstage: { role: 'backend-plugin-module' },
+      exports: './src/index.ts',
+    };
+    await fs.writeJson(file, pkg);
+    await fs.writeFile(config, legacy);
+
+    const check = run('--check');
+    expect(check.stderr).toContain('deprecated');
+    expect(check.status).toBe(1);
+    expect(await fs.readJson(file)).toEqual(pkg);
+    expect(await fs.readFile(config, 'utf8')).toBe(legacy);
+
+    expect(run().status).toBe(0);
+    expect(await fs.readFile(config, 'utf8')).toBe(
+      legacy.replace(
+        '@backstage/cli/config/eslint-factory',
+        '@backstage/cli-module-eslint/config/factory',
+      ),
     );
+    expect((await fs.readJson(file)).backstage).toEqual(pkg.backstage);
+    expect(run('--check').status).toBe(0);
+    expect(run('--publish').status).toBe(0);
+    expect((await fs.readJson(file)).backstage).toEqual({
+      ...pkg.backstage,
+      pluginId: 'catalog',
+      pluginPackage: '@backstage/plugin-catalog-backend',
+    });
   });
 });

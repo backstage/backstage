@@ -98,3 +98,20 @@ test('fix links workspace plugins and updates package files only in fix mode', t
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.output, /peerModules/);
 });
+
+test('recommended requires an explicit publishing policy', async () => {
+  const { recommended } = await import('@backstage/monorepolint-rules');
+  assert.throws(() => recommended(), /publish/);
+  assert.throws(() => recommended({ publish: 'false' }), /publish/);
+  const local = recommended({ publish: false });
+  assert.deepEqual(
+    local.map(rule => rule.name),
+    ['packageExports', 'sideEffects', 'eslintFactoryPath'],
+  );
+  assert.deepEqual(
+    recommended({ publish: true })
+      .slice(local.length)
+      .map(rule => rule.name),
+    ['repository', 'pluginMetadata', 'peerModules'],
+  );
+});
