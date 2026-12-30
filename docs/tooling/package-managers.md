@@ -206,6 +206,22 @@ pnpm 11.28 and later 11.x releases, and pnpm 12.7 and later, link workspace pack
 
 If you set `hoistWorkspacePackages: false`, the backend no longer finds the app package that it serves. Add the app package to the `dependencies` of the root `package.json` with the `workspace:` protocol, as in `"app": "workspace:*"`, which links it into the root `node_modules`. Without that protocol, pnpm looks the package up in the registry. Use `dependencies` rather than `devDependencies`, so that production installs keep it.
 
+### Undeclared third-party dependencies
+
+Frontend builds of a new app fail when a package can only see its own dependencies, as with `hoist: false`, since two third-party packages import packages that they don't declare. Add the missing dependencies to `pnpm-workspace.yaml`:
+
+```yaml
+packageExtensions:
+  swagger-ui-react:
+    dependencies:
+      to-buffer: ^1.2.0
+  '@swaggerexpert/json-pointer':
+    dependencies:
+      '@swagger-api/apidom-core': ^1.0.0
+```
+
+The type definitions of a few other packages, such as `octokit`, have the same problem, which `tsc` only reports with `--skipLibCheck false`.
+
 ### Global virtual store
 
 pnpm can link dependencies from a global virtual store in its store, instead of from `node_modules/.pnpm` in the project. pnpm 11 and 12 use it with `enableGlobalVirtualStore: true`, and pnpm 12.30 and later with `virtualStoreType: global`. pnpm 13 uses it by default and ignores `enableGlobalVirtualStore`. The `hoisted` linker never uses it, so the template isn't affected.
@@ -219,6 +235,7 @@ Under `isolated`, set `virtualStoreType: project` in `pnpm-workspace.yaml`, unle
 ## Known gaps
 
 - Layouts where a package can only see its own dependencies are not supported: `hoist: false`, and the global virtual store when the backend is started with plain `node` rather than through `pnpm`. The backend plugins of the Backstage repository pass their module URL to `resolvePackagePath` from `@backstage/backend-plugin-api`, so they find their own files there, but a plugin that passes its package name instead fails to start. Under the global virtual store, the app backend can't find the app package either, even with the root dependency on it, since the lookup starts in the store. Start the backend through `pnpm` there, which puts the hidden `node_modules/.pnpm/node_modules` directory on `NODE_PATH`, or set `virtualStoreType: project`. The `local` TechDocs publisher looks up `@backstage/plugin-techdocs-backend` by name too, and in these layouts it publishes into the temporary directory of the system instead, unless `techdocs.publisher.local.publishDirectory` is set.
+- Some third-party packages import packages that they don't declare, which breaks frontend builds in the same layouts. See [Undeclared third-party dependencies](#undeclared-third-party-dependencies).
 - Windows is not supported for pnpm projects.
 - The `backstage:^` version protocol needs the Backstage Yarn plugin.
 - These `@backstage/repo-tools` commands resolve binaries from the root `node_modules/.bin`, run `yarn`, or read `yarn.lock`, and do not work in pnpm projects: `package-docs`, the OpenAPI schema commands, and `api-reports`. `generate-patch` works with Yarn patches only.
