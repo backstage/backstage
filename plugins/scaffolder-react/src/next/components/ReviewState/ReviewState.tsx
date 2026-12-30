@@ -18,7 +18,16 @@ import { StructuredMetadataTable } from '@backstage/core-components';
 import { JsonObject, JsonValue } from '@backstage/types';
 import { Draft07 as JSONSchema, JsonSchema } from 'json-schema-library';
 import { ParsedTemplateSchema } from '../../hooks/useTemplateSchema';
-import { isJsonObject, formatKey, findSchemaForKey } from './util';
+import {
+  isJsonObject,
+  formatKey,
+  findSchemaForKey,
+  escapeJsonPointerSegment,
+} from './util';
+
+function toJsonPointer(path: string[]): string {
+  return `#/${path.map(escapeJsonPointerSegment).join('/')}`;
+}
 
 /**
  * The props for the {@link ReviewState} component.
@@ -72,13 +81,14 @@ function getReviewOverride(
  * mask or hide it, and any other step can mask it.
  */
 function findOverride(
-  pointer: string,
+  path: string[],
   ownStep: CompiledStep | undefined,
   steps: CompiledStep[],
   formState: JsonObject,
 ): ReviewOverride | undefined {
+  const pointer = toJsonPointer(path);
   const ownOverride = getReviewOverride(
-    ownStep?.parsed.getSchema({ pointer: `#/${pointer}`, data: formState }),
+    ownStep?.parsed.getSchema({ pointer, data: formState }),
   );
   if (ownOverride) {
     return ownOverride;
@@ -90,7 +100,7 @@ function findOverride(
     // Only masks apply across steps, another step can't hide a field. Hiding
     // is skipped here so that a secret that is also hidden is still masked.
     const override = getReviewOverride(
-      step.parsed.getSchema({ pointer: `#/${pointer}`, data: formState }),
+      step.parsed.getSchema({ pointer, data: formState }),
       false,
     );
     if (override) {
@@ -105,29 +115,29 @@ function findOverride(
  * an array or unexploded object, as these are rendered as a single value.
  */
 function maskNestedValue(
-  key: string,
+  path: string[],
   value: JsonValue,
   ownStep: CompiledStep | undefined,
   steps: CompiledStep[],
   formState: JsonObject,
 ): JsonValue {
   const maskChild = (
-    pointer: string,
+    childPath: string[],
     child: JsonValue,
   ): JsonValue | undefined => {
-    const override = findOverride(pointer, ownStep, steps, formState);
+    const override = findOverride(childPath, ownStep, steps, formState);
     if (override?.kind === 'hide') {
       return undefined;
     }
     if (override?.kind === 'mask') {
       return override.value;
     }
-    return maskNestedValue(pointer, child, ownStep, steps, formState);
+    return maskNestedValue(childPath, child, ownStep, steps, formState);
   };
 
   if (Array.isArray(value)) {
     return value.flatMap((item, index) => {
-      const masked = maskChild(`${key}/${index}`, item);
+      const masked = maskChild([...path, String(index)], item);
       return masked === undefined ? [] : [masked];
     });
   }
@@ -141,7 +151,7 @@ function maskNestedValue(
     if (nestedValue === undefined) {
       continue;
     }
-    const masked = maskChild(`${key}/${nestedKey}`, nestedValue);
+    const masked = maskChild([...path, nestedKey], nestedValue);
     if (masked !== undefined) {
       result[nestedKey] = masked;
     }
@@ -150,23 +160,23 @@ function maskNestedValue(
 }
 
 function processSchema(
-  key: string,
+  path: string[],
   value: JsonValue | undefined,
   ownStep: CompiledStep,
   steps: CompiledStep[],
   formState: JsonObject,
 ): [string, JsonValue | undefined][] {
   const definitionInSchema = ownStep.parsed.getSchema({
-    pointer: `#/${key}`,
+    pointer: toJsonPointer(path),
     data: formState,
   });
 
   const name =
     definitionInSchema?.['ui:backstage']?.review?.name ??
     definitionInSchema?.title ??
-    formatKey(key);
+    formatKey(path.join('/'));
 
-  const override = findOverride(key, ownStep, steps, formState);
+  const override = findOverride(path, ownStep, steps, formState);
   if (override?.kind === 'mask') {
     return [[name, override.value]];
   }
@@ -192,7 +202,7 @@ function processSchema(
       // Recurse nested objects
       return Object.entries(value).flatMap(([nestedKey, nestedValue]) =>
         processSchema(
-          `${key}/${nestedKey}`,
+          [...path, nestedKey],
           nestedValue,
           ownStep,
           steps,
@@ -203,7 +213,7 @@ function processSchema(
   }
 
   if (Array.isArray(value) || isJsonObject(value)) {
-    return [[name, maskNestedValue(key, value, ownStep, steps, formState)]];
+    return [[name, maskNestedValue(path, value, ownStep, steps, formState)]];
   }
 
   return [[name, value]];
@@ -233,9 +243,9 @@ export const ReviewState = (props: ReviewStateProps) => {
             source: schema,
             parsed: new JSONSchema(schema.mergedSchema),
           };
-          return processSchema(key, value, ownStep, steps, schemaFormState);
+          return processSchema([key], value, ownStep, steps, schemaFormState);
         }
-        const override = findOverride(key, undefined, steps, schemaFormState);
+        const override = findOverride([key], undefined, steps, schemaFormState);
         if (override?.kind === 'mask') {
           return [[formatKey(key), override.value]];
         }
@@ -244,7 +254,13 @@ export const ReviewState = (props: ReviewStateProps) => {
             formatKey(key),
             value === undefined
               ? value
-              : maskNestedValue(key, value, undefined, steps, schemaFormState),
+              : maskNestedValue(
+                  [key],
+                  value,
+                  undefined,
+                  steps,
+                  schemaFormState,
+                ),
           ],
         ];
       })
