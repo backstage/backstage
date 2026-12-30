@@ -16,6 +16,7 @@
 
 import packageManagerPatch from '@backstage/cli-module-package-manager-patch';
 import reportApi from '@backstage/cli-module-report-api';
+import schemaOpenapi from '@backstage/cli-module-schema-openapi';
 import type { CliModule } from '@backstage/cli-node';
 
 /**
@@ -23,4 +24,4 @@ import type { CliModule } from '@backstage/cli-node';
  *
  * @public
  */
-export default [reportApi, packageManagerPatch] as CliModule[];
+export default [reportApi, packageManagerPatch, schemaOpenapi] as CliModule[];

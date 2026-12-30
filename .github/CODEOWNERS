@@ -41,6 +41,7 @@
 /packages/eslint-plugin                           @backstage/tooling-maintainers
 /packages/release-manifests                       @backstage/operations-maintainers
 /packages/cli-module-package-manager-patch        @backstage/tooling-maintainers
+/packages/cli-module-schema-openapi               @backstage/tooling-maintainers
 /packages/repo-tools                              @backstage/tooling-maintainers
 /packages/cli-module-report-api                   @backstage/tooling-maintainers
 /packages/repo-tools-defaults                     @backstage/tooling-maintainers

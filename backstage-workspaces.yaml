@@ -93,6 +93,7 @@ groups:
       - packages/cli-module-plugin-analyzer
       - packages/cli-module-report-api
       - packages/cli-module-scaffolder
+      - packages/cli-module-schema-openapi
       - packages/cli-module-search
       - packages/cli-module-test-jest
       - packages/cli-module-translations

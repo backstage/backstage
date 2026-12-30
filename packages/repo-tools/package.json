@@ -24,9 +24,7 @@
   },
   "files": [
     "bin",
-    "dist/**/*.js",
-    "templates",
-    "openapitools.json"
+    "dist/**/*.js"
   ],
   "scripts": {
     "build": "backstage-cli package build",
@@ -43,28 +41,14 @@
     "watch": "./src"
   },
   "dependencies": {
-    "@apidevtools/swagger-parser": "^10.1.0",
-    "@apisyouwonthate/style-guide": "^1.4.0",
-    "@backstage/backend-plugin-api": "workspace:^",
     "@backstage/catalog-model": "workspace:^",
     "@backstage/cli-common": "workspace:^",
     "@backstage/cli-node": "workspace:^",
-    "@backstage/config-loader": "workspace:^",
     "@backstage/errors": "workspace:^",
     "@backstage/repo-tools-defaults": "workspace:^",
     "@manypkg/get-packages": "^1.1.3",
-    "@openapitools/openapi-generator-cli": "^2.41.0",
-    "@stoplight/spectral-core": "^1.18.0",
-    "@stoplight/spectral-formatters": "^1.1.0",
-    "@stoplight/spectral-functions": "^1.7.2",
-    "@stoplight/spectral-parsers": "^1.0.2",
-    "@stoplight/spectral-rulesets": "^1.18.0",
-    "@stoplight/spectral-runtime": "^1.1.2",
-    "@stoplight/types": "^14.0.0",
     "chalk": "^4.0.0",
-    "chokidar": "^3.5.3",
     "codeowners-utils": "^1.0.2",
-    "command-exists": "^1.2.9",
     "commander": "^14.0.3",
     "diff": "^9.0.0",
     "fs-extra": "^11.2.0",
@@ -72,9 +56,7 @@
     "globby": "^11.0.0",
     "js-yaml": "^5.0.0",
     "knip": "^5.42.0",
-    "lodash": "^4.17.21",
     "minimatch": "^11.0.1",
-    "openapi-types": "^12.0.0",
     "p-limit": "^3.0.2",
     "semver": "^7.5.3",
     "ts-morph": "^24.0.0",
@@ -86,7 +68,6 @@
     "@backstage/cli": "workspace:^",
     "@backstage/types": "workspace:^",
     "@types/node": "^24.0.0",
-    "@types/prettier": "^2.0.0",
     "@types/semver": "^7",
     "typedoc": "^0.28.0"
   },

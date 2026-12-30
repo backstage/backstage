@@ -84,17 +84,15 @@ describe('legacyCommandsModule', () => {
       });
 
     try {
-      await expect(
-        runLegacy(['package', 'schema', 'openapi', 'generate', '--help']),
-      ).rejects.toThrow('exit 0');
+      await expect(runLegacy(['peer-deps', '--help'])).rejects.toThrow(
+        'exit 0',
+      );
     } finally {
       writeSpy.mockRestore();
       exitSpy.mockRestore();
     }
 
-    expect(output).toContain(
-      'Usage: backstage-repo-tools package schema openapi generate [options]',
-    );
-    expect(output).toContain('--client-package [package]');
+    expect(output).toContain('Usage: backstage-repo-tools peer-deps [options]');
+    expect(output).toContain('--fix');
   });
 });

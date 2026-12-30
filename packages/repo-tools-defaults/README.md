@@ -4,9 +4,10 @@ The default set of CLI modules for the Backstage repo tools CLI. Installing this
 
 ## Included Modules
 
-| Module                                                                               | Description                             |
-| :----------------------------------------------------------------------------------- | :-------------------------------------- |
-| [`@backstage/cli-module-package-manager-patch`](../cli-module-package-manager-patch) | Patch generation for other repositories |
+| Module                                                                               | Description                                       |
+| :----------------------------------------------------------------------------------- | :------------------------------------------------ |
+| [`@backstage/cli-module-package-manager-patch`](../cli-module-package-manager-patch) | Patch generation for other repositories           |
+| [`@backstage/cli-module-schema-openapi`](../cli-module-schema-openapi)               | OpenAPI schema generation, validation and diffing |
 
 The remaining commands of `@backstage/repo-tools` are moving into separate CLI module packages, and each module is added here as its commands move.
 
