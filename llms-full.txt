@@ -25155,12 +25155,12 @@ underlying HTTP connection.
 
 ### What is it?
 
-Backstage Search lets you find the right information you are looking for in the Backstage ecosystem.
+[Backstage Search](https://backstage.io/docs/references/glossary.md#search) lets you find the right information you are looking for in the Backstage ecosystem.
 
 ### Features
 
-- A search that lets you bring your own search engine.
-- A search that lets you extend it by creating collators for easily indexing content from plugins and other sources.
+- A search that lets you bring your own [search engine](https://backstage.io/docs/references/glossary.md#search-engine-backstage-search).
+- A search that lets you extend it by creating [collators](https://backstage.io/docs/references/glossary.md#collator-search-plugin) for easily indexing content from [plugins](https://backstage.io/docs/references/glossary.md#plugin) and other sources.
 - A search that lets you create composable search page experiences.
 - A search that lets you customize the look and feel of each search result.
 
@@ -25179,7 +25179,7 @@ The following sections show the plugins and search engines currently supported b
 
 | Plugin                                                                                                                                                                        | Support Status |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Software Catalog                                                                                                                                                              | ✅             |
+| [Software Catalog](https://backstage.io/docs/references/glossary.md#software-catalog)                                                                                                             | ✅             |
 | [TechDocs](https://backstage.io/docs/features/search/how-to-guides.md#how-to-customize-fields-in-the-software-catalog-or-techdocs-index)                                                                              | ✅             |
 | [Stack Overflow](https://github.com/backstage/backstage/blob/master/plugins/search-backend-module-stack-overflow-collator/README.md#index-stack-overflow-questions-to-search) | ✅             |
 
@@ -25266,8 +25266,8 @@ The Backstage backend plugin that provides search functionality.
 ## Search Architecture
 
 Below you can explore the Search Architecture. Our aim with this architecture is
-to support a wide variety of search engines, while providing a simple developer
-experience for plugin developers, and a good out-of-the-box experience for
+to support a wide variety of [search engines](https://backstage.io/docs/references/glossary.md#search-engine-backstage-search), while providing a simple developer
+experience for [plugin](https://backstage.io/docs/references/glossary.md#plugin) developers, and a good out-of-the-box experience for
 Backstage end-users.
 
 ![Search Architecture](../../assets/search/architecture.drawio.svg)
@@ -25275,12 +25275,12 @@ Backstage end-users.
 At a base-level, we want to support the following:
 
 - We aim to enable the capability to search across the entire Backstage
-  ecosystem including, but not limited to, entities in the software catalog.
+  ecosystem including, but not limited to, [entities](https://backstage.io/docs/references/glossary.md#entity) in the [software catalog](https://backstage.io/docs/references/glossary.md#software-catalog).
   Searchable content won't be required to relate directly to the software
   catalog, but by convention, we may encourage loose relationships using
   well-known field names or attributes.
 - We aim to enable the capability to deploy Backstage using any search engine,
-  by providing an integration and translation layer between the core search
+  by providing an integration and translation layer between the core [search](https://backstage.io/docs/references/glossary.md#search)
   plugin and search engine specific logic that can be extended for different
   search engines. We may also introduce the ability to replace the backend API
   endpoint with a custom endpoint for simpler customization.
@@ -25288,7 +25288,7 @@ At a base-level, we want to support the following:
 More advanced use-cases we hope to support with this architecture include:
 
 - It should be possible for any plugin to expose new content to search. (e.g.
-  entity metadata, documentation from TechDocs)
+  entity metadata, documentation from [TechDocs](https://backstage.io/docs/references/glossary.md#techdocs))
 - It should be possible for any plugin to append relevant metadata to existing
   content in search. (e.g. location (path) for TechDocs page)
 - It should be possible to refine search queries (e.g. ranking, scoring, etc.)
@@ -25299,7 +25299,7 @@ More advanced use-cases we hope to support with this architecture include:
 Architecture non-goals:
 
 - At this time, we do not intend to directly support event-driven or incremental
-  index management. Instead, we'll be focused on scheduled, bulk index
+  [index](https://backstage.io/docs/references/glossary.md#index-search-plugin) management. Instead, we'll be focused on scheduled, bulk index
   management.
 
 ### Tech Stack
@@ -25322,9 +25322,9 @@ Backstage includes 2 [collators](https://backstage.io/docs/features/search/conce
 
 ### Catalog
 
-The Catalog collator will index all the Entities in your Catalog. It is installed by default but if you need to add it manually here's how.
+The [Catalog](https://backstage.io/docs/references/glossary.md#software-catalog) collator will index all the [Entities](https://backstage.io/docs/references/glossary.md#entity) in your Catalog. It is installed by default but if you need to add it manually here's how.
 
-First we add the plugin into your backend app:
+First we add the [plugin](https://backstage.io/docs/references/glossary.md#plugin) into your backend [app](https://backstage.io/docs/references/glossary.md#app):
 
 ```bash title="From your Backstage root directory"
 yarn --cwd packages/backend add @backstage/plugin-search-backend-module-catalog
@@ -25406,7 +25406,7 @@ The filter configuration is implemented using the `EntityFilterQuery` syntax. Th
 
 ### TechDocs
 
-The TechDocs collator will index all the TechDocs in your Catalog. It is installed by default but if you need to add it manually here's how.
+The [TechDocs](https://backstage.io/docs/references/glossary.md#techdocs) collator will index all the TechDocs in your Catalog. It is installed by default but if you need to add it manually here's how.
 
 First we add the plugin into your backend app:
 
@@ -25503,7 +25503,7 @@ To learn how to create your own collator, see the [Writing Custom Collators](htt
 
 ## Search Concepts
 
-Backstage Search lets you find the right information you are looking for in the
+[Backstage Search](https://backstage.io/docs/references/glossary.md#search) lets you find the right information you are looking for in the
 Backstage ecosystem.
 
 To get started, you should get familiar with these core concepts:
@@ -25520,7 +25520,7 @@ To get started, you should get familiar with these core concepts:
 #### Search Engines
 
 Backstage Search isn't a search engine itself, rather, it provides an interface
-between your Backstage instance and a Search Engine of your choice. More
+between your Backstage instance and a [Search Engine](https://backstage.io/docs/references/glossary.md#search-engine-backstage-search) of your choice. More
 concretely, a `SearchEngine` is an interface whose concrete implementations
 facilitate communication with different search engines (like Elasticsearch,
 Lunr, Solr, etc). This abstraction exists in order to support your
@@ -25537,39 +25537,39 @@ translation layer between an abstract search query (containing search terms,
 filters, and document types) into a concrete search query that is specific to a
 search engine.
 
-Search Engines come pre-packaged with simple translators that do rudimentary
+Search Engines come pre-packaged with simple [translators](https://backstage.io/docs/references/glossary.md#query-translators-search-plugin) that do rudimentary
 transformations of search terms and filters, but you may want to provide your
 own to help tune search results in the context of your organization.
 
 #### Documents and Indices
 
-"Document" is an abstract concept representing something that can be found by
-searching for it. A document can represent a software entity, a TechDocs page,
+"[Document](https://backstage.io/docs/references/glossary.md#document-search-plugin)" is an abstract concept representing something that can be found by
+searching for it. A document can represent a software [entity](https://backstage.io/docs/references/glossary.md#entity), a [TechDocs](https://backstage.io/docs/references/glossary.md#techdocs) page,
 etc. Documents are made up of metadata fields, at a minimum including a title,
 text, and location (as in a URL).
 
-An index is a collection of such documents of a given type.
+An [index](https://backstage.io/docs/references/glossary.md#index-search-plugin) is a collection of such documents of a given type.
 
 #### Collators
 
-You need to be able to search something! Collators are the way to define what
+You need to be able to search something! [Collators](https://backstage.io/docs/references/glossary.md#collator-search-plugin) are the way to define what
 can be searched. Specifically, they're readable object streams of documents that
 conform to a minimum set of fields (including a document title, location, and
 text), but which can contain any other fields as defined by the collator itself.
 One collator is responsible for defining and collecting documents of a type.
 
-Some plugins, like the Catalog Backend, provide so-called "default" collator
+Some [plugins](https://backstage.io/docs/references/glossary.md#plugin), like the Catalog Backend, provide so-called "default" collator
 factories which you can use out-of-the-box to start searching across Backstage
 quickly.
 
 #### Decorators
 
 Sometimes you want to add extra information to a set of documents in your search
-index that the collator may not be aware of. For example, the Software Catalog
+index that the collator may not be aware of. For example, the [Software Catalog](https://backstage.io/docs/references/glossary.md#software-catalog)
 knows about software entities, but it may not know about their usage or quality.
 
-Decorators are transform streams which sit between a collator (read stream) and
-an indexer (write stream) during the indexing process. It can be used to add
+[Decorators](https://backstage.io/docs/references/glossary.md#decorator-search-plugin) are transform streams which sit between a collator (read stream) and
+an [indexer](https://backstage.io/docs/references/glossary.md#indexer-search-plugin) (write stream) during the indexing process. It can be used to add
 extra fields to documents as they are being collated and indexed. This extra
 metadata could then be used to bias search results or otherwise improve the
 search experience in your Backstage instance.
@@ -25593,7 +25593,7 @@ Search pages are very custom things. Not every Backstage instance will want the
 same interface! In order to allow you to customize your search experience to
 your heart's content, the Search Plugin takes care of state management and other
 search logic for you, but most of the layout of a search page lives in a search
-page component defined in your Backstage App.
+page component defined in your Backstage [App](https://backstage.io/docs/references/glossary.md#app).
 
 For an example of a simple search page, check
 [getting started](https://backstage.io/docs/features/search/getting-started.md#adding-search-to-the-frontend)
@@ -25621,7 +25621,7 @@ other React context to create custom search components of your own.
 
 ## Writing Custom Collators
 
-You can create your own collator to index any data source and make it
+You can create your own [collator](https://backstage.io/docs/references/glossary.md#collator-search-plugin) to index any data source and make it
 searchable in Backstage. The recommended approach is to use the built-in
 template to scaffold a collator module, then implement your data fetching
 logic.
@@ -25634,7 +25634,7 @@ Run the following command from your Backstage root directory:
 yarn new --select search-collator-module
 ```
 
-You are prompted for a module ID, which is used to name the package and the
+You are prompted for a module ID, which is used to name the [package](https://backstage.io/docs/references/glossary.md#package) and the
 generated collator class. For this example, enter `blog-posts`.
 
 The template creates a new package at
@@ -25662,13 +25662,13 @@ plugins/search-backend-module-blog-posts/
 ### Understanding the generated code
 
 The template generates two files worth noting: the backend module that wires the
-collator into the search system, and the collator factory that fetches and
-yields documents.
+collator into the [search](https://backstage.io/docs/references/glossary.md#search) system, and the collator factory that fetches and
+yields [documents](https://backstage.io/docs/references/glossary.md#document-search-plugin).
 
 #### The backend module
 
 The `src/module.ts` file creates a backend module that registers the collator
-with the search index. It reads an optional schedule from configuration and
+with the search [index](https://backstage.io/docs/references/glossary.md#index-search-plugin). It reads an optional schedule from configuration and
 falls back to a default schedule of every 10 minutes:
 
 ```ts title="plugins/search-backend-module-blog-posts/src/module.ts"
@@ -25959,7 +25959,7 @@ search:
 
 Search results from a custom collator appear automatically using the default
 result list item. To customize how results are presented, create a frontend
-module that extends the search plugin with a custom result list item.
+module that extends the search [plugin](https://backstage.io/docs/references/glossary.md#plugin) with a custom result list item.
 
 #### Scaffolding a frontend module
 
@@ -26559,7 +26559,7 @@ read the [old frontend system version of this guide](https://backstage.io/docs/f
 instead.
 ::::
 
-Search functions as a plugin to Backstage, so you will need to use Backstage to
+[Search](https://backstage.io/docs/references/glossary.md#search) functions as a [plugin](https://backstage.io/docs/references/glossary.md#plugin) to Backstage, so you will need to use Backstage to
 use Search.
 
 If you haven't setup Backstage already, start
@@ -26571,7 +26571,7 @@ If you haven't setup Backstage already, start
 yarn --cwd packages/app add @backstage/plugin-search @backstage/plugin-search-react
 ```
 
-Once installed, the search plugin is automatically available in your app through
+Once installed, the search plugin is automatically available in your [app](https://backstage.io/docs/references/glossary.md#app) through
 the default feature discovery. It provides a search page at `/search`, a search
 navigation item in the sidebar, and a search modal accessible from the sidebar.
 For more details and alternative installation methods, see
@@ -26593,8 +26593,8 @@ app:
 #### Search result list items
 
 The search page automatically discovers and uses search result list item
-extensions provided by installed plugins. For example, the catalog plugin
-provides a `CatalogSearchResultListItem` and the TechDocs plugin provides a
+extensions provided by installed plugins. For example, the [catalog](https://backstage.io/docs/references/glossary.md#software-catalog) plugin
+provides a `CatalogSearchResultListItem` and the [TechDocs](https://backstage.io/docs/references/glossary.md#techdocs) plugin provides a
 `TechDocsSearchResultListItem`. These are automatically registered when the
 respective plugins are installed.
 
@@ -26638,9 +26638,9 @@ backend.add(import('@backstage/plugin-search-backend-module-techdocs'));
 backend.start();
 ```
 
-With the above setup Search will use the [Lunr](https://github.com/olivernn/lunr.js) in-memory Search Engine but if your have Postgres setup as your database then it will use Postgres as your Search Engine. Learn more in the [Search Engines](https://backstage.io/docs/features/search/search-engines.md) documentation.
+With the above setup Search will use the [Lunr](https://github.com/olivernn/lunr.js) in-memory [Search Engine](https://backstage.io/docs/references/glossary.md#search-engine-backstage-search) but if your have Postgres setup as your database then it will use Postgres as your Search Engine. Learn more in the [Search Engines](https://backstage.io/docs/features/search/search-engines.md) documentation.
 
-The above also sets up two Collators for you - Catalog and TechDocs - which will index content from these two locations so that you can easily search them. Learn more in the [Collators documentation](https://backstage.io/docs/features/search/collators.md).
+The above also sets up two [Collators](https://backstage.io/docs/references/glossary.md#collator-search-plugin) for you - Catalog and TechDocs - which will index content from these two locations so that you can easily search them. Learn more in the [Collators documentation](https://backstage.io/docs/features/search/collators.md).
 
 ### Customizing Search
 
@@ -26705,7 +26705,7 @@ to configure these in your Backstage instance.
 Backstage Search can be used to power search of anything! Plugins like the
 Catalog offer default [collators](https://backstage.io/docs/features/search/concepts.md#collators) (e.g.
 [DefaultCatalogCollator](https://github.com/backstage/backstage/blob/df12cc25aa4934a98bc42ed03c07f64a1a0a9d72/plugins/catalog-backend/src/search/DefaultCatalogCollator.ts))
-which are responsible for providing documents
+which are responsible for providing [documents](https://backstage.io/docs/references/glossary.md#document-search-plugin)
 [to be indexed](https://backstage.io/docs/features/search/concepts.md#documents-and-indices). You can register any
 number of collators with the `IndexBuilder` like this:
 
@@ -26738,7 +26738,7 @@ indexBuilder.addCollator({
 });
 ```
 
-Backstage Search builds and maintains its index
+Backstage Search builds and maintains its [index](https://backstage.io/docs/references/glossary.md#index-search-plugin)
 [on a schedule](https://backstage.io/docs/features/search/concepts.md#the-scheduler). You can change how often the
 indexes are rebuilt for a given type of document. You may want to do this if
 your documents are updated more or less frequently. You can do so by configuring
@@ -27182,7 +27182,7 @@ instead.
 
 ### How to implement your own Search API
 
-The Search plugin provides implementation of one primary API by default: the
+The [Search](https://backstage.io/docs/references/glossary.md#search) [plugin](https://backstage.io/docs/references/glossary.md#plugin) provides implementation of one primary [API](https://backstage.io/docs/references/glossary.md#api) by default: the
 [SearchApi](https://github.com/backstage/backstage/blob/db2666b980853c281b8fe77905d7639c5d255f13/plugins/search/src/apis.ts#L35),
 which is responsible for talking to the search-backend to query search results.
 
@@ -27203,15 +27203,15 @@ to do that in two steps.
 
 2. Override the default API extension by creating a custom API extension using
    `createApiExtension` from `@backstage/frontend-plugin-api`, and install it
-   in your app. See the [Utility APIs](https://backstage.io/docs/frontend-system/utility-apis/index.md) documentation for details on how to create and install custom API extensions.
+   in your [app](https://backstage.io/docs/references/glossary.md#app). See the [Utility APIs](https://backstage.io/docs/frontend-system/utility-apis/index.md) documentation for details on how to create and install custom API extensions.
 
 ### How to customize fields in the Software Catalog or TechDocs index
 
-Sometimes, you might want to have the ability to control which data passes into the search index
-in the catalog collator or customize data for a specific kind. You can easily achieve this
+Sometimes, you might want to have the ability to control which data passes into the search [index](https://backstage.io/docs/references/glossary.md#index-search-plugin)
+in the [catalog](https://backstage.io/docs/references/glossary.md#software-catalog) [collator](https://backstage.io/docs/references/glossary.md#collator-search-plugin) or customize data for a specific [kind](https://backstage.io/docs/references/glossary.md#kind). You can easily achieve this
 by passing an `entityTransformer` callback to the `DefaultCatalogCollatorFactory`. This behavior
 is also possible for the `DefaultTechDocsCollatorFactory`. You can either simply amend the default behavior
-or even write an entirely new document (which should still follow some required basic structure).
+or even write an entirely new [document](https://backstage.io/docs/references/glossary.md#document-search-plugin) (which should still follow some required basic structure).
 
 > `authorization` and `location` cannot be modified via a `entityTransformer`, `location` can be modified only through `locationTemplate`.
 
@@ -27382,14 +27382,14 @@ There are other more specific search results layout components that also accept 
 
 ## Search Engines
 
-Backstage supports 3 search engines by default, an in-memory engine called [Lunr](#lunr), [Postgres](#postgres)
+Backstage supports 3 [search engines](https://backstage.io/docs/references/glossary.md#search-engine-backstage-search) by default, an in-memory engine called [Lunr](#lunr), [Postgres](#postgres)
 and [Elasticsearch/OpenSearch](#elasticsearch-and-opensearch).
 
 ### Lunr
 
 Lunr search engine is enabled by default for your Backstage instance if you have not done additional changes to the scaffolded app.
 
-As Lunr is built into the Search backend plugin it can be added like this:
+As Lunr is built into the [Search](https://backstage.io/docs/references/glossary.md#search) backend [plugin](https://backstage.io/docs/references/glossary.md#plugin) it can be added like this:
 
 ```bash title="From your Backstage root directory"
 yarn --cwd packages/backend add @backstage/plugin-search-backend
@@ -27424,7 +27424,7 @@ The Postgres based search engine only requires that Postgres being configured as
 the database engine for Backstage. Therefore it targets setups that want to
 avoid maintaining another external service like Elasticsearch. The search
 provides decent results and performs well with ten thousands of indexed
-documents. The connection to Postgres is established via the database manager
+[documents](https://backstage.io/docs/references/glossary.md#document-search-plugin). The connection to Postgres is established via the database manager
 also used by other plugins.
 
 > **Important**: The search plugin requires at least Postgres 12!
@@ -27582,10 +27582,10 @@ search:
 ##### Others
 
 Other Elasticsearch instances can be connected to by using standard
-Elasticsearch authentication methods and exposed URL, provided that the cluster
+Elasticsearch [authentication](https://backstage.io/docs/references/glossary.md#authentication) methods and exposed URL, provided that the cluster
 supports that. The configuration options needed are the URL to the node and
 authentication information. Authentication can be handled by either providing
-username/password or an API key. For more information how to create an API key,
+username/password or an [API](https://backstage.io/docs/references/glossary.md#api) key. For more information how to create an API key,
 see
 [Elastic documentation on API keys](https://www.elastic.co/guide/en/elasticsearch/reference/current/security-api-create-api-key.html).
 
@@ -27630,7 +27630,7 @@ search:
 
 #### Elasticsearch batch key field
 
-By default, during bulk uploads with the Elasticsearch indexer, each document is assigned an auto-generated `_id` unless a `batchKeyField` is explicitly set. This configuration is optional and most users won’t need to customize it. However, if your use case involves frequent lookups or updates to existing documents, setting `batchKeyField` can be beneficial. It allows you to define a consistent identifier for each document, helping to streamline updates and prevent duplicate entries. Be aware that if the value provided for `batchKeyField` is not unique across documents, Elasticsearch will overwrite any existing document with the same `_id`.
+By default, during bulk uploads with the Elasticsearch [indexer](https://backstage.io/docs/references/glossary.md#indexer-search-plugin), each document is assigned an auto-generated `_id` unless a `batchKeyField` is explicitly set. This configuration is optional and most users won’t need to customize it. However, if your use case involves frequent lookups or updates to existing documents, setting `batchKeyField` can be beneficial. It allows you to define a consistent identifier for each document, helping to streamline updates and prevent duplicate entries. Be aware that if the value provided for `batchKeyField` is not unique across documents, Elasticsearch will overwrite any existing document with the same `_id`.
 
 **Using `batchKeyField` (Custom `_id`)**
 
@@ -27667,7 +27667,7 @@ After applying this setting, an index name would look like this: `custom-prefix-
 
 #### Elasticsearch index retention
 
-Each indexing run writes documents to a fresh index and then moves the search
+Each indexing run writes documents to a fresh [index](https://backstage.io/docs/references/glossary.md#index-search-plugin) and then moves the search
 alias for that document type to it. To make sure searches that are already
 running can finish, the indexer keeps the previous index around for one more
 run:
@@ -27698,9 +27698,9 @@ search:
 
 #### Custom Authentication Extension Point
 
-For enterprise environments that require dynamic authentication mechanisms such as bearer tokens with automatic rotation, the Elasticsearch module provides an authentication extension point. This is useful when:
+For enterprise environments that require dynamic authentication mechanisms such as bearer [tokens](https://backstage.io/docs/references/glossary.md#token) with automatic rotation, the Elasticsearch module provides an authentication extension point. This is useful when:
 
-- Using OAuth2/OIDC identity providers for service authentication
+- Using [OAuth2](https://backstage.io/docs/references/glossary.md#oauth)/[OIDC](https://backstage.io/docs/references/glossary.md#openid-connect-aka-oidc) identity providers for service authentication
 - Tokens need to be refreshed automatically (e.g., tokens that expire hourly)
 - Integrating with internal identity services
 - Running Elasticsearch/OpenSearch clusters secured by token-based authentication
