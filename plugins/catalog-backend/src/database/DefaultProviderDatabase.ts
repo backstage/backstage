@@ -15,13 +15,15 @@
  */
 
 import { stringifyEntityRef } from '@backstage/catalog-model';
-import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
 import lodash from 'lodash';
 import { randomUUID as uuid } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { setImmediate } from 'node:timers/promises';
-import { addEmission } from '../util/addEmission';
+import {
+  normalizeEmissions,
+  PREPARATION_TIME_SLICE_MS,
+} from '../util/normalizeEmissions';
 import { rethrowError } from './conversion';
 import { deleteWithEagerPruningOfChildren } from './operations/provider/deleteWithEagerPruningOfChildren';
 import { refreshByRefreshKeys } from './operations/provider/refreshByRefreshKeys';
@@ -56,7 +58,6 @@ import {
 // errors in the underlying engine due to exceeding query limits, but large
 // enough to get the speed benefits.
 const BATCH_SIZE = 50;
-const PREPARATION_TIME_SLICE_MS = 3;
 
 export class DefaultProviderDatabase implements ProviderDatabase {
   private readonly options: {
@@ -72,18 +73,13 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     options: PrepareUnprocessedEntitiesOptions,
   ): Promise<ReplaceUnprocessedEntitiesOptions> {
     const { type, sourceKey } = options;
-    const items = options.type === 'full' ? options.entities : options.added;
-    const emissions = new Map<string, DeferredEntity>();
-    const source = `applying mutation from ${sourceKey}`;
-    let start = performance.now();
-    for (const item of items) {
-      addEmission(emissions, item, source, this.options.logger);
-      if (performance.now() - start >= PREPARATION_TIME_SLICE_MS) {
-        await setImmediate();
-        start = performance.now();
-      }
-    }
+    const emissions = await normalizeEmissions(
+      type === 'full' ? options.entities : options.added,
+      `applying mutation from ${sourceKey}`,
+      this.options.logger,
+    );
 
+    let start = performance.now();
     const prepared: PreparedDeferredEntity[] = [];
     for (const [entityRef, item] of emissions) {
       prepared.push(prepareDeferredEntity(entityRef, item));

@@ -18,20 +18,33 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { stringifyEntityRef } from '@backstage/catalog-model';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
 
+import { performance } from 'node:perf_hooks';
+import { setImmediate } from 'node:timers/promises';
+
+export const PREPARATION_TIME_SLICE_MS = 3;
+
 /** Keep the last definition with the first non-empty key, or the last keyless one. */
-export function addEmission(
-  emissions: Map<string, DeferredEntity>,
-  item: DeferredEntity,
+export async function normalizeEmissions(
+  items: readonly DeferredEntity[],
   source: string,
   logger: LoggerService,
-): void {
-  const ref = stringifyEntityRef(item.entity);
-  const key = emissions.get(ref)?.locationKey;
-  if (key && key !== item.locationKey) {
-    logger.warn(
-      `Ignoring conflicting emission of ${ref} while ${source}; keeping the first location key ${key}`,
-    );
-    return;
+): Promise<ReadonlyMap<string, DeferredEntity>> {
+  const emissions = new Map<string, DeferredEntity>();
+  let start = performance.now();
+  for (const item of items) {
+    const ref = stringifyEntityRef(item.entity);
+    const key = emissions.get(ref)?.locationKey;
+    if (key && key !== item.locationKey) {
+      logger.warn(
+        `Ignoring conflicting emission of ${ref} while ${source}; keeping the first location key ${key}`,
+      );
+    } else {
+      emissions.set(ref, item);
+    }
+    if (performance.now() - start >= PREPARATION_TIME_SLICE_MS) {
+      await setImmediate();
+      start = performance.now();
+    }
   }
-  emissions.set(ref, item);
+  return emissions;
 }

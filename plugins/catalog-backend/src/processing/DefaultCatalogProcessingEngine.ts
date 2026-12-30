@@ -29,7 +29,7 @@ import {
   RefreshStateItem,
   StaleProcessingError,
 } from '../database/types';
-import { addEmission } from '../util/addEmission';
+import { normalizeEmissions } from '../util/normalizeEmissions';
 import { createCounterMetric, createSummaryMetric } from '../util/metrics';
 import { CatalogProcessingOrchestrator, EntityProcessingResult } from './types';
 import { startTaskPipeline } from './TaskPipeline';
@@ -43,7 +43,6 @@ import { deleteOrphanedEntities } from '../database/operations/util/deleteOrphan
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
 import { createMissingStitchRepair } from '../database/operations/stitcher/repairMissingStitches';
 import { EventsService } from '@backstage/plugin-events-node';
-import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { CATALOG_ERRORS_TOPIC } from '../constants';
 import { retryOnDeadlock } from '../database/util';
 import { LoggerService, SchedulerService } from '@backstage/backend-plugin-api';
@@ -238,14 +237,14 @@ export class DefaultCatalogProcessingEngine {
 
             let hashBuilder = this.createHash().update(errorsString);
             let unreferencedChildren: Set<string> | undefined;
-            const children = new Map<string, DeferredEntity>();
+            // Keep raw emissions for dry runs, which reject duplicate nested entities.
+            const children = await normalizeEmissions(
+              result.ok ? result.deferredEntities : [],
+              `processing ${entityRef}`,
+              this.logger,
+            );
 
             if (result.ok) {
-              // Keep raw emissions for dry runs, which reject duplicate nested entities.
-              const source = `processing ${entityRef}`;
-              for (const child of result.deferredEntities) {
-                addEmission(children, child, source, this.logger);
-              }
               const { entityRefs: parents, unreferencedRefs } =
                 await this.processingDatabase.listParents({
                   entityRefs: [entityRef, ...children.keys()],
