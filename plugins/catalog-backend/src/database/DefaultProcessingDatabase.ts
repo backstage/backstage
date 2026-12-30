@@ -48,8 +48,8 @@ import {
   updateUnprocessedEntity,
 } from './operations/refreshState/updateUnprocessedEntity';
 import {
-  generateStableHash,
   generateTargetKey,
+  prepareDeferredEntity,
   processingSchedule,
   whereInArray,
 } from './util';
@@ -369,11 +369,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
     const children = new Map<string, PreparedDeferredEntity>();
     for (const [entityRef, deferred] of options.entities) {
-      children.set(entityRef, {
-        ...deferred,
-        entityRef,
-        hash: generateStableHash(deferred.entity),
-      });
+      children.set(entityRef, prepareDeferredEntity(entityRef, deferred));
     }
 
     // Lock inputs before checking ownership, just as for location key moves.
@@ -472,7 +468,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     for (const item of children.values()) {
       const { entity, entityRef, locationKey } = item;
       if (
-        moved.has(item) ||
+        moved.has(entityRef) ||
         (await insertUnprocessedEntity(tx, item, this.options.logger))
       ) {
         targetRefs.push(entityRef);

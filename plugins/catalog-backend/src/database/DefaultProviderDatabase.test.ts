@@ -897,10 +897,13 @@ describe.each(databases.eachSupportedId())(
             );
           const keyless = item('a', 'last', '');
           await emit([item('a', 'first'), keyless]);
-          expect(await knex('refresh_state').first()).toMatchObject({
-            location_key: null,
+          const initial = await knex('refresh_state').first();
+          expect(initial).toMatchObject({
+            location_key: '',
             unprocessed_entity: JSON.stringify(keyless.entity),
           });
+          await emit([keyless]);
+          expect(await knex('refresh_state').first()).toEqual(initial);
           const winner = item('a', 'last', 'A');
           await emit([item('a', 'original', 'B')]);
           const items = [

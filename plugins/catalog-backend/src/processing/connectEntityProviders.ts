@@ -14,10 +14,15 @@
  * limitations under the License.
  */
 
-import { entityEnvelopeSchemaValidator } from '@backstage/catalog-model';
-import { ProviderDatabase } from '../database/types';
 import {
-  DeferredEntity,
+  Entity,
+  entityEnvelopeSchemaValidator,
+} from '@backstage/catalog-model';
+import {
+  PrepareUnprocessedEntitiesOptions,
+  ProviderDatabase,
+} from '../database/types';
+import {
   EntityProvider,
   EntityProviderConnection,
   EntityProviderRefreshOptions,
@@ -43,18 +48,29 @@ class Connection implements EntityProviderConnection {
   }
 
   async applyMutation(mutation: EntityProviderMutation): Promise<void> {
-    const db = this.config.providerDatabase;
-
+    const { providerDatabase: db, id: sourceKey } = this.config;
+    let input: PrepareUnprocessedEntitiesOptions;
     if (mutation.type === 'full') {
-      this.check(mutation.entities);
+      const { entities } = mutation;
+      for (const item of entities) {
+        this.check(item.entity);
+      }
+      input = { type: 'full', sourceKey, entities };
+    } else if (mutation.type === 'delta') {
+      const { added, removed } = mutation;
+      for (const item of added) {
+        this.check(item.entity);
+      }
+      for (const item of removed) {
+        if ('entity' in item && item.entity) {
+          this.check(item.entity);
+        }
+      }
+      input = { type: 'delta', sourceKey, added, removed };
     } else {
-      this.check(mutation.added);
-      this.check(mutation.removed);
+      throw new TypeError('Unknown entity provider mutation type');
     }
-    const options = await db.prepareUnprocessedEntities({
-      ...mutation,
-      sourceKey: this.config.id,
-    });
+    const options = await db.prepareUnprocessedEntities(input);
     await db.transaction(tx => db.replaceUnprocessedEntities(tx, options));
   }
 
@@ -68,16 +84,11 @@ class Connection implements EntityProviderConnection {
     });
   }
 
-  private check(items: (DeferredEntity | { entityRef: string })[]) {
-    for (const item of items) {
-      if (!('entity' in item)) {
-        continue;
-      }
-      try {
-        this.validateEntityEnvelope(item.entity);
-      } catch (e) {
-        throw new TypeError(`Malformed entity envelope, ${e}`);
-      }
+  private check(entity: Entity) {
+    try {
+      this.validateEntityEnvelope(entity);
+    } catch (e) {
+      throw new TypeError(`Malformed entity envelope, ${e}`);
     }
   }
 }

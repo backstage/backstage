@@ -68,8 +68,8 @@ export async function moveOwnedEntities(
   tx: Knex,
   source: { sourceKey: string } | { sourceEntityRef: string },
   moves: ReadonlyMap<string, PreparedDeferredEntity>,
-): Promise<Set<PreparedDeferredEntity>> {
-  const moved = new Set<PreparedDeferredEntity>();
+): Promise<Set<string>> {
+  const moved = new Set<string>();
   const revisionType = tx.client.config.client.includes('mysql')
     ? 'char'
     : 'text';
@@ -131,7 +131,7 @@ export async function moveOwnedEntities(
         next_update_at: tx.fn.now(),
         last_discovery_at: tx.fn.now(),
       });
-      moved.add(item);
+      moved.add(ref);
     }
     // Both unique keys identify the same locked row, including on MySQL
     // which ignores the conflict target. Preserve its processing state.

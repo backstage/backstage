@@ -33,5 +33,5 @@ export function addEmission(
     );
     return;
   }
-  emissions.set(ref, item.locationKey === '' ? { entity: item.entity } : item);
+  emissions.set(ref, item);
 }

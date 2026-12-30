@@ -41,8 +41,8 @@ import {
   Transaction,
 } from './types';
 import {
-  generateStableHash,
   isDeadlockError,
+  prepareDeferredEntity,
   retryOnDeadlock,
   whereInArray,
 } from './util';
@@ -85,13 +85,8 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     }
 
     const prepared: PreparedDeferredEntity[] = [];
-    for (const [entityRef, { entity, locationKey }] of emissions) {
-      prepared.push({
-        entityRef,
-        entity,
-        locationKey,
-        hash: generateStableHash(entity),
-      });
+    for (const [entityRef, item] of emissions) {
+      prepared.push(prepareDeferredEntity(entityRef, item));
       if (
         prepared.length < emissions.size &&
         performance.now() - start >= PREPARATION_TIME_SLICE_MS
@@ -209,10 +204,10 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         moves,
       );
       for (const item of toUpsert) {
-        if (moved.has(item)) {
+        const { entityRef, locationKey } = item;
+        if (moved.has(entityRef)) {
           continue;
         }
-        const { entityRef, locationKey } = item;
         const changingKey = moves.has(entityRef);
         try {
           const ok =
