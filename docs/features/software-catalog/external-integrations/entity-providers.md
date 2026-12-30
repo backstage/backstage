@@ -312,8 +312,21 @@ conflict resolution key — an opaque string that should be unique for each
 location where an entity could originate. Set it to a string that distinctly
 identifies the provider and its instance properties.
 
-A conflict happens when two entity definitions share the same entity
-reference (kind, namespace, and name). In a delta mutation, a provider can
+Emit each entity reference (kind, namespace, and name) only once in a full
+mutation or in the `added` list of a delta. If you emit duplicates, the catalog
+uses the **first non-empty location key and the last definition with that key**.
+If no definition has a key, the last definition wins. Once the catalog sees a
+non-empty key, it logs a warning for each later definition with a different or
+missing key.
+
+For example, if you emit the same reference with no key, then `a`, `b`, and
+`a`, the catalog uses the last `a` definition even if the stored key is `b`.
+The catalog applies the usual ownership checks to that definition alone. If
+the change is rejected, the catalog doesn't fall back to `b` to keep the
+provider's reference. In a delta, an addition takes precedence over a removal
+of the same reference.
+
+In a delta mutation, a provider can
 change or clear the location key of an entity it exclusively owns. Include the
 entity in `added` with the same reference and omit it from `removed`. The
 catalog keeps the existing entity available while it processes the update.

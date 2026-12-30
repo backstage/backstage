@@ -29,6 +29,7 @@ import {
   RefreshStateItem,
   StaleProcessingError,
 } from '../database/types';
+import { addEmission } from '../util/addEmission';
 import { createCounterMetric, createSummaryMetric } from '../util/metrics';
 import { CatalogProcessingOrchestrator, EntityProcessingResult } from './types';
 import { startTaskPipeline } from './TaskPipeline';
@@ -54,8 +55,8 @@ const tracer = trace.getTracer(TRACER_ID);
 
 export type ProgressTracker = ReturnType<typeof progressTracker>;
 
-const stableStringifyArray = (arr: any[]) => {
-  const sorted = arr.map(stableStringify).sort();
+const stableStringifyArray = (items: Iterable<unknown>) => {
+  const sorted = Array.from(items, item => stableStringify(item)).sort();
   return `[${sorted.join(',')}]`;
 };
 
@@ -145,23 +146,6 @@ export class DefaultCatalogProcessingEngine {
       this.stopFunc();
       this.stopFunc = undefined;
     }
-  }
-
-  // Keep raw emissions for dry runs, which reject duplicate nested entities.
-  private normalizeChildren(parent: string, emitted: DeferredEntity[]) {
-    const children = new Map<string, DeferredEntity>();
-    for (const child of emitted) {
-      const ref = stringifyEntityRef(child.entity);
-      const key = children.get(ref)?.locationKey;
-      if (key && key !== child.locationKey) {
-        this.logger.warn(
-          `Ignoring conflicting emission of ${ref} while processing ${parent}; keeping the first location key ${key}`,
-        );
-        continue;
-      }
-      children.set(ref, child);
-    }
-    return children;
   }
 
   private startPipeline(): () => void {
@@ -254,14 +238,14 @@ export class DefaultCatalogProcessingEngine {
 
             let hashBuilder = this.createHash().update(errorsString);
             let unreferencedChildren: Set<string> | undefined;
-            let deferredEntities: DeferredEntity[] = [];
+            const children = new Map<string, DeferredEntity>();
 
             if (result.ok) {
-              const children = this.normalizeChildren(
-                entityRef,
-                result.deferredEntities,
-              );
-              deferredEntities = [...children.values()];
+              // Keep raw emissions for dry runs, which reject duplicate nested entities.
+              const source = `processing ${entityRef}`;
+              for (const child of result.deferredEntities) {
+                addEmission(children, child, source, this.logger);
+              }
               const { entityRefs: parents, unreferencedRefs } =
                 await this.processingDatabase.listParents({
                   entityRefs: [entityRef, ...children.keys()],
@@ -271,10 +255,10 @@ export class DefaultCatalogProcessingEngine {
 
               hashBuilder = hashBuilder
                 .update(stableStringify({ ...result.completedEntity }))
-                .update(stableStringifyArray(deferredEntities))
-                .update(stableStringifyArray([...result.relations]))
-                .update(stableStringifyArray([...result.refreshKeys]))
-                .update(stableStringifyArray([...parents]));
+                .update(stableStringifyArray(children.values()))
+                .update(stableStringifyArray(result.relations))
+                .update(stableStringifyArray(result.refreshKeys))
+                .update(stableStringifyArray(parents));
             }
 
             const resultHash = hashBuilder.digest('hex');
@@ -357,7 +341,7 @@ export class DefaultCatalogProcessingEngine {
                       resultHash,
                       errors: errorsString,
                       relations: result.relations,
-                      deferredEntities,
+                      deferredEntities: children,
                       refreshKeys: result.refreshKeys,
                     });
 

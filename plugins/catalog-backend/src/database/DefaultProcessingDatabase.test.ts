@@ -16,6 +16,7 @@
 
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
+import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import { Logger } from 'winston';
@@ -43,6 +44,10 @@ import { getDeferredStitchableEntities } from './operations/stitcher/getDeferred
 jest.setTimeout(60_000);
 
 const databases = TestDatabases.create();
+
+function byRef(items: DeferredEntity[]) {
+  return new Map(items.map(item => [stringifyEntityRef(item.entity), item]));
+}
 
 describe.each(databases.eachSupportedId())(
   'DefaultProcessingDatabase, %p',
@@ -129,7 +134,7 @@ describe.each(databases.eachSupportedId())(
               processedEntity,
               resultHash: '',
               relations: [],
-              deferredEntities: [],
+              deferredEntities: new Map(),
               refreshKeys: [],
             }),
           ).rejects.toThrow(
@@ -147,7 +152,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: '',
             relations: [],
-            deferredEntities: [],
+            deferredEntities: new Map(),
             locationKey: 'key',
             refreshKeys: [],
             errors: "['something broke']",
@@ -219,13 +224,16 @@ describe.each(databases.eachSupportedId())(
           });
           for (const locationKey of moves) {
             const added = [{ entity: processedEntity, locationKey }];
-            await provider.transaction(tx =>
-              provider.replaceUnprocessedEntities(tx, {
-                type: 'delta',
-                sourceKey: 'provider',
-                added,
-                removed: [],
-              }),
+            await provider.transaction(async tx =>
+              provider.replaceUnprocessedEntities(
+                tx,
+                await provider.prepareUnprocessedEntities({
+                  type: 'delta',
+                  sourceKey: 'provider',
+                  added,
+                  removed: [],
+                }),
+              ),
             );
             expect((await parent().first())?.location_key).toBe(locationKey);
           }
@@ -246,9 +254,9 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             relations: [],
             refreshKeys: [],
-            deferredEntities: [
+            deferredEntities: byRef([
               { entity: { ...processedEntity, metadata: { name: 'child' } } },
-            ],
+            ]),
           };
           const before = await parent().first();
           expect(before?.location_key).toBe('A');
@@ -311,10 +319,12 @@ describe.each(databases.eachSupportedId())(
               errors: '[]',
               relations: [],
               refreshKeys: [],
-              deferredEntities: entities.map(entity => ({
-                entity,
-                locationKey: 'A',
-              })),
+              deferredEntities: byRef(
+                entities.map(entity => ({
+                  entity,
+                  locationKey: 'A',
+                })),
+              ),
             }),
           );
         await emit('first', child, sibling);
@@ -342,7 +352,7 @@ describe.each(databases.eachSupportedId())(
             errors: '[]',
             relations: [],
             refreshKeys: [],
-            deferredEntities: [],
+            deferredEntities: new Map(),
           }),
         );
         await emit('third', {
@@ -415,9 +425,9 @@ describe.each(databases.eachSupportedId())(
               errors: '[]',
               relations: [],
               refreshKeys: [],
-              deferredEntities: [
+              deferredEntities: byRef([
                 { entity: child, locationKey: claim.locationKey },
-              ],
+              ]),
             }),
           );
           await expect(db.assertProcessingClaim(claim)).rejects.toBeInstanceOf(
@@ -497,7 +507,7 @@ describe.each(databases.eachSupportedId())(
               errors: '[]',
               relations: [],
               refreshKeys: [],
-              deferredEntities: changed,
+              deferredEntities: byRef(changed),
             });
           });
           // One parent update and two batches of changed children.
@@ -566,7 +576,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: 'slow',
             relations: [],
-            deferredEntities: [],
+            deferredEntities: new Map(),
             refreshKeys: [],
           }),
         );
@@ -597,7 +607,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: '',
             relations: [],
-            deferredEntities: [],
+            deferredEntities: new Map(),
             locationKey: 'key',
             refreshKeys: [],
             errors: "['something broke']",
@@ -634,7 +644,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: 'new-result-hash',
             relations: [],
-            deferredEntities: [],
+            deferredEntities: new Map(),
             refreshKeys: [],
           });
           await markForStitching({
@@ -678,7 +688,7 @@ describe.each(databases.eachSupportedId())(
               processedEntity,
               resultHash: 'new-result-hash',
               relations: [],
-              deferredEntities: [],
+              deferredEntities: new Map(),
               refreshKeys: [],
             });
             await markForStitching({
@@ -739,7 +749,7 @@ describe.each(databases.eachSupportedId())(
                 processedEntity,
                 resultHash: 'new-result-hash',
                 relations: [],
-                deferredEntities: [],
+                deferredEntities: new Map(),
                 refreshKeys: [],
               });
               await markForStitching({
@@ -810,12 +820,15 @@ describe.each(databases.eachSupportedId())(
             kind: 'Component',
             metadata: { name },
           }));
-          await provider.transaction(tx =>
-            provider.replaceUnprocessedEntities(tx, {
-              type: 'full',
-              sourceKey: 'provider',
-              items: entities.map(entity => ({ entity })),
-            }),
+          await provider.transaction(async tx =>
+            provider.replaceUnprocessedEntities(
+              tx,
+              await provider.prepareUnprocessedEntities({
+                type: 'full',
+                sourceKey: 'provider',
+                entities: entities.map(entity => ({ entity })),
+              }),
+            ),
           );
           // Deleting a cascades to its relation and queues the source b.
           const a = await knex<DbRefreshStateRow>('refresh_state')
@@ -855,22 +868,28 @@ describe.each(databases.eachSupportedId())(
               try {
                 // A mixed provider mutation removes first, then upserts. Split
                 // those phases only to coordinate the real database operations.
-                await provider.replaceUnprocessedEntities(tx, {
-                  type: 'delta',
-                  sourceKey: 'provider',
-                  removed: [{ entityRef: 'component:default/a' }],
-                  added: [],
-                });
+                await provider.replaceUnprocessedEntities(
+                  tx,
+                  await provider.prepareUnprocessedEntities({
+                    type: 'delta',
+                    sourceKey: 'provider',
+                    removed: [{ entityRef: 'component:default/a' }],
+                    added: [],
+                  }),
+                );
                 providerReady();
                 if (attempts.provider === 1) {
                   await processingLockedRefresh;
                 }
-                await provider.replaceUnprocessedEntities(tx, {
-                  type: 'delta',
-                  sourceKey: 'provider',
-                  removed: [],
-                  added: [{ entity: input }],
-                });
+                await provider.replaceUnprocessedEntities(
+                  tx,
+                  await provider.prepareUnprocessedEntities({
+                    type: 'delta',
+                    sourceKey: 'provider',
+                    removed: [],
+                    added: [{ entity: input }],
+                  }),
+                );
               } finally {
                 providerReady();
               }
@@ -903,7 +922,7 @@ describe.each(databases.eachSupportedId())(
                             type: 'dependsOn',
                           },
                         ],
-                        deferredEntities: [],
+                        deferredEntities: new Map(),
                         refreshKeys: [],
                       },
                     );
@@ -1004,7 +1023,7 @@ describe.each(databases.eachSupportedId())(
                   resultHash: 'new-result-hash',
                   errors: '["processing error"]',
                   relations: [],
-                  deferredEntities: [],
+                  deferredEntities: new Map(),
                   refreshKeys: [],
                 });
               } else {
@@ -1098,7 +1117,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: '',
             relations: relations,
-            deferredEntities: [],
+            deferredEntities: new Map(),
             refreshKeys: [],
           }),
         );
@@ -1131,7 +1150,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: '',
             relations: relations,
-            deferredEntities: [],
+            deferredEntities: new Map(),
             refreshKeys: [],
           }),
         );
@@ -1185,7 +1204,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: '',
             relations: [],
-            deferredEntities,
+            deferredEntities: byRef(deferredEntities),
             refreshKeys: [],
           }),
         );
@@ -1306,9 +1325,9 @@ describe.each(databases.eachSupportedId())(
               resultHash: '',
               relations: [],
               refreshKeys: [],
-              deferredEntities: [
+              deferredEntities: byRef([
                 { entity: child, locationKey: step.locationKey },
-              ],
+              ]),
             });
 
             if (step.expectConflict) {
@@ -1404,7 +1423,7 @@ describe.each(databases.eachSupportedId())(
                 resultHash: '',
                 relations: [],
                 refreshKeys: [],
-                deferredEntities: [{ entity, locationKey: key }],
+                deferredEntities: byRef([{ entity, locationKey: key }]),
               }),
             );
           };
@@ -1467,7 +1486,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: '',
             relations: [],
-            deferredEntities,
+            deferredEntities: byRef(deferredEntities),
             refreshKeys: [{ key: 'protocol:foo-bar.com' }],
           }),
         );
@@ -1521,7 +1540,7 @@ describe.each(databases.eachSupportedId())(
             processedEntity,
             resultHash: '',
             relations: [],
-            deferredEntities,
+            deferredEntities: byRef(deferredEntities),
             refreshKeys: [
               {
                 key: `url:https://example.com/foo-bar-test-group/very-long-group-name-that-exceeds-255-characters-just-to-test-the-limits-of-url-length-in-the-catalog-info-yaml-file-and-see-how-the-backstage-system-handles-it-making/test-this-alright-1/-/blob/main/catalog-info.yaml`,
