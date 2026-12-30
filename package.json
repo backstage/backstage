@@ -159,7 +159,7 @@
     "cross-env": "^10.0.0",
     "dependency-cruiser": "^18.8.0",
     "e2e-test": "workspace:*",
-    "embedded-postgres": "18.3.0-beta.17",
+    "embedded-postgres": "18.6.0-beta.19",
     "eslint": "^8.57.1",
     "eslint-plugin-node-import": "^1.0.5",
     "eslint-plugin-react": "^7.28.0",
