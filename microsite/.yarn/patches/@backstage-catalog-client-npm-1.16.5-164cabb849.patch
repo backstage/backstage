@@ -1,0 +1,40 @@
+diff --git a/dist/testUtils/InMemoryCatalogClient.cjs.js b/dist/testUtils/InMemoryCatalogClient.cjs.js
+index 8313b229f0682cbc10d8e26da57e164898be5944..407fd796e8338d33286739c42b9ae3414b31a37f 100644
+--- a/dist/testUtils/InMemoryCatalogClient.cjs.js
++++ b/dist/testUtils/InMemoryCatalogClient.cjs.js
+@@ -72,9 +72,13 @@ function createFilter(filterOrFilters) {
+           continue;
+         }
+         if (Array.isArray(expectedValue)) {
+-          return expectedValue.some(
+-            (value) => searchValues?.includes(String(value).toLowerCase())
++          const matches = expectedValue.some(
++            (value) => value === catalogClient.CATALOG_FILTER_EXISTS || searchValues?.includes(String(value).toLowerCase())
+           );
++          if (!matches) {
++            return false;
++          }
++          continue;
+         }
+         if (!searchValues?.includes(String(expectedValue).toLowerCase())) {
+           return false;
+diff --git a/dist/testUtils/InMemoryCatalogClient.esm.js b/dist/testUtils/InMemoryCatalogClient.esm.js
+index 9e6b1c2d28f1b8a1de954871c76a472801ca60f0..ffcc9848583cf216d886011da80d4edef2d25230 100644
+--- a/dist/testUtils/InMemoryCatalogClient.esm.js
++++ b/dist/testUtils/InMemoryCatalogClient.esm.js
+@@ -66,9 +66,13 @@ function createFilter(filterOrFilters) {
+           continue;
+         }
+         if (Array.isArray(expectedValue)) {
+-          return expectedValue.some(
+-            (value) => searchValues?.includes(String(value).toLowerCase())
++          const matches = expectedValue.some(
++            (value) => value === CATALOG_FILTER_EXISTS || searchValues?.includes(String(value).toLowerCase())
+           );
++          if (!matches) {
++            return false;
++          }
++          continue;
+         }
+         if (!searchValues?.includes(String(expectedValue).toLowerCase())) {
+           return false;

@@ -1,16 +1,18 @@
 {
   "name": "@backstage-microsite/embedded-backstage",
   "version": "0.0.0",
+  "description": "Backstage apps that are embedded in the documentation. Bundled with their own copy of React 18 and loaded by the microsite at runtime.",
   "private": true,
   "license": "Apache-2.0",
-  "description": "Backstage apps that are embedded in the documentation. Bundled with their own copy of React 18 and loaded by the microsite at runtime.",
   "type": "module",
+  "exports": {
+    "./features": "./src/handles.ts"
+  },
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@backstage/catalog-client": "^1.16.4",
     "@backstage/catalog-model": "^1.10.3",
     "@backstage/config": "^1.3.11",
     "@backstage/frontend-defaults": "^0.5.8",
@@ -33,8 +35,5 @@
     "@vitejs/plugin-react": "^4.7.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.0"
-  },
-  "exports": {
-    "./features": "./src/handles.ts"
   }
 }

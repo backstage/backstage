@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "build": "yarn build:embeds && docusaurus build && node scripts/post-build-llms.mts",
+    "build:embeds": "yarn workspace @backstage-microsite/embedded-backstage build",
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "docusaurus": "docusaurus",
@@ -23,11 +24,11 @@
     "verify:sidebars": "node ./scripts/verify-sidebars",
     "version": "docusaurus-version",
     "write-heading-ids": "docusaurus write-heading-ids",
-    "write-translations": "docusaurus write-translations",
-    "build:embeds": "yarn workspace @backstage-microsite/embedded-backstage build"
+    "write-translations": "docusaurus write-translations"
   },
   "prettier": "@backstage/cli/config/prettier",
   "resolutions": {
+    "@backstage/catalog-client@npm:^1.16.5": "patch:@backstage/catalog-client@npm%3A1.16.5#~/.yarn/patches/@backstage-catalog-client-npm-1.16.5-164cabb849.patch",
     "@swc/core": "1.16.31",
     "@swc/html": "1.16.31",
     "node-polyfill-webpack-plugin": "^4.1.0"
