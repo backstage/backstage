@@ -2,11 +2,77 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://backstage.io/blog</id>
     <title>Backstage Software Catalog and Developer Platform Blog</title>
-    <updated>2026-12-15T00:00:00.000Z</updated>
+    <updated>2026-12-30T00:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://backstage.io/blog"/>
     <subtitle>Backstage Software Catalog and Developer Platform Blog</subtitle>
     <icon>https://backstage.io/img/favicon.ico</icon>
+    <entry>
+        <title type="html"><![CDATA[Backstage Wrapped 2026: Frontend 1.0, AI skills, and a world premiere]]></title>
+        <id>https://backstage.io/blog/2026/12/30/backstage-wrapped-2026</id>
+        <link href="https://backstage.io/blog/2026/12/30/backstage-wrapped-2026"/>
+        <updated>2026-12-30T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Backstage Wrapped 2026: the Backstage beaver peeks out from behind a big 2026 surrounded by fireworks]]></summary>
+        <content type="html"><![CDATA[<p><img decoding="async" loading="lazy" alt="Backstage Wrapped 2026: the Backstage beaver peeks out from behind a big 2026 surrounded by fireworks" src="https://backstage.io/assets/images/wrapped2026-20bdbe826def962ebe2c5f3c9e2c8ff9.png" width="1800" height="945" class="img_ev3q"></p>
+<p>What a year. The New Frontend System hit 1.0, Backstage UI spread across the catalog and plugin pages, and AI kept turning up in new places, all the way to skills you can install straight from the catalog. We also met up in Amsterdam and Salt Lake City and premiered a documentary. Here's a quick look back before we ring in 2027.</p>
+<!-- -->
+<hr>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="busy-beavers-here-there-and-everywhere">Busy beavers here, there, and everywhere<a href="https://backstage.io/blog/2026/12/30/backstage-wrapped-2026#busy-beavers-here-there-and-everywhere" class="hash-link" aria-label="Direct link to Busy beavers here, there, and everywhere" title="Direct link to Busy beavers here, there, and everywhere" translate="no">​</a></h2>
+<p>Every year we turn the commit history into a video, and here are this year's. Can you spot your name?</p>
+<iframe title="Visualization of all commits to backstage/backstage from v1.47.0 to v1.58.0" src="https://www.youtube.com/embed/hC2x_2zgsFw" width="100%" height="440" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen=""></iframe>
+<p><em>All 7.2k commits to <code>backstage/backstage</code> from v1.47.0 to v1.58.0</em></p>
+<iframe title="Visualization of all commits to backstage/community-plugins in 2026" src="https://www.youtube.com/embed/TfT44fHQQ9I" width="100%" height="440" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen=""></iframe>
+<p><em>All 4.3k commits to <code>backstage/community-plugins</code> in 2026</em></p>
+<p>Still can't find yourself? Here's everyone who contributed to Backstage (from v1.47.0 to v1.58.0) and to Community Plugins in 2026. Click either picture to zoom in.</p>
+<div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-start"><figure style="flex:1 1 280px;margin:0"><img src="https://backstage.io/assets/images/contributors-backstage-2026-0f99bfbb451171cce1c5d4c9f2b1b649.jpg" alt="A grid of avatars of everyone who contributed to backstage/backstage from v1.47.0 to v1.58.0" data-zoomable="true"><figcaption><em><code>backstage/backstage</code></em></figcaption></figure><figure style="flex:1 1 280px;margin:0"><img src="https://backstage.io/assets/images/contributors-community-plugins-2026-00c838ec886d9d0edd06370b61408bdf.jpg" alt="A grid of avatars of everyone who contributed to backstage/community-plugins in 2026" data-zoomable="true"><figcaption><em><code>backstage/community-plugins</code></em></figcaption></figure></div>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="six-years-old-and-now-on-the-big-screen">Six years old and now on the big screen<a href="https://backstage.io/blog/2026/12/30/backstage-wrapped-2026#six-years-old-and-now-on-the-big-screen" class="hash-link" aria-label="Direct link to Six years old and now on the big screen" title="Direct link to Six years old and now on the big screen" translate="no">​</a></h2>
+<p>Backstage turned six this year. It was open sourced in March 2020, and this March, the <a href="https://www.youtube.com/watch?v=gJHYTlO0VwA&amp;list=PLf1KFlSkDLIClkq80u8EBijuxHklONfo0" target="_blank" rel="noopener noreferrer" class="">Backstage Documentary</a> had its world premiere at KubeCon + CloudNativeCon Europe in Amsterdam. It follows Backstage from an internal tool at Spotify to one of the most active projects in the cloud native ecosystem, with a few stories even long-time contributors hadn't heard. Haven't seen it yet? Grab a snack and watch it right here.</p>
+<iframe title="The Backstage Documentary" src="https://www.youtube.com/embed/gJHYTlO0VwA" width="100%" height="440" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen=""></iframe>
+<p><em>The Backstage Documentary, which premiered at KubeCon + CloudNativeCon Europe 2026 in Amsterdam</em></p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-twelve-releases-of-backstage">The twelve releases of Backstage<a href="https://backstage.io/blog/2026/12/30/backstage-wrapped-2026#the-twelve-releases-of-backstage" class="hash-link" aria-label="Direct link to The twelve releases of Backstage" title="Direct link to The twelve releases of Backstage" translate="no">​</a></h2>
+<p>We shipped twelve minor releases in 2026, one for every day of a very nerdy Christmas carol. Sing along:</p>
+<p><em>On the twelfth release of Backstage, the maintainers gave to me...</em></p>
+<ol>
+<li class=""><span aria-hidden="true">🎯</span> <strong><a href="https://backstage.io/docs/releases/v1.47.0" target="_blank" rel="noopener noreferrer" class="">v1.47.0</a>:</strong>
+Action filtering, so you choose which actions are exposed to MCP and other consumers</li>
+<li class=""><span aria-hidden="true">🧪</span> <strong><a href="https://backstage.io/docs/releases/v1.48.0" target="_blank" rel="noopener noreferrer" class="">v1.48.0</a>:</strong>
+Testing utilities for the New Frontend System</li>
+<li class=""><span aria-hidden="true">🚀</span> <strong><a href="https://backstage.io/docs/releases/v1.49.0" target="_blank" rel="noopener noreferrer" class="">v1.49.0</a>:</strong>
+The New Frontend System 1.0 release candidate</li>
+<li class=""><span aria-hidden="true">🎨</span> <strong><a href="https://backstage.io/docs/releases/v1.50.0" target="_blank" rel="noopener noreferrer" class="">v1.50.0</a>:</strong>
+TechDocs, Notifications, and more plugin pages moved to <a href="https://ui.backstage.io/" target="_blank" rel="noopener noreferrer" class="">Backstage UI</a></li>
+<li class=""><span aria-hidden="true">🤖</span> <strong><a href="https://backstage.io/docs/releases/v1.51.0" target="_blank" rel="noopener noreferrer" class="">v1.51.0</a>:</strong>
+The <code>AiResource</code> catalog entity kind</li>
+<li class=""><span aria-hidden="true">🔌</span> <strong><a href="https://backstage.io/docs/releases/v1.52.0" target="_blank" rel="noopener noreferrer" class="">v1.52.0</a>:</strong>
+Connections, an experimental new way to configure external hosts and their credentials</li>
+<li class=""><span aria-hidden="true">💾</span> <strong><a href="https://backstage.io/docs/releases/v1.53.0" target="_blank" rel="noopener noreferrer" class="">v1.53.0</a>:</strong>
+User settings that follow you across devices</li>
+<li class=""><span aria-hidden="true">📜</span> <strong><a href="https://backstage.io/docs/releases/v1.54.0" target="_blank" rel="noopener noreferrer" class="">v1.54.0</a>:</strong>
+Audit logging for Kubernetes and MCP actions</li>
+<li class=""><span aria-hidden="true">🩹</span> <strong><a href="https://backstage.io/docs/releases/v1.55.0" target="_blank" rel="noopener noreferrer" class="">v1.55.0</a>:</strong>
+Scaffolder task recovery</li>
+<li class=""><span aria-hidden="true">🔍</span> <strong><a href="https://backstage.io/docs/releases/v1.56.0" target="_blank" rel="noopener noreferrer" class="">v1.56.0</a>:</strong>
+Catalog filters with predicate queries</li>
+<li class=""><span aria-hidden="true">🎉</span> <strong><a href="https://backstage.io/docs/releases/v1.57.0" target="_blank" rel="noopener noreferrer" class="">v1.57.0</a>:</strong>
+The New Frontend System 1.0!</li>
+<li class=""><span aria-hidden="true">🎁</span> <strong><a href="https://backstage.io/docs/releases/v1.58.0" target="_blank" rel="noopener noreferrer" class="">v1.58.0</a>:</strong>
+AI skills installed from your catalog into Claude Code, Codex, or Cursor</li>
+</ol>
+<p><em>...and a partridge in a pear tree.</em> <span aria-hidden="true">🌲</span></p>
+<p>The biggest gift of all is the New Frontend System reaching 1.0. If you've been waiting for the right moment to migrate, this is it: start with the <a href="https://backstage.io/docs/frontend-system/" target="_blank" rel="noopener noreferrer" class="">frontend system docs</a>.</p>
+<p>A few more stocking stuffers: Backstage now publishes <a href="https://backstage.io/blog/2026/10/02/automating-backstage-upgrades-with-codemods" target="_blank" rel="noopener noreferrer" class="">official codemods</a> to automate the cleanup in your plugins at upgrade time, and since June, an <a href="https://backstage.io/blog/2026/12/15/ai-assistant-backstage-support" target="_blank" rel="noopener noreferrer" class="">AI assistant</a> has answered over 15,000 questions on backstage.io.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="around-the-world-with-the-community">Around the world with the community<a href="https://backstage.io/blog/2026/12/30/backstage-wrapped-2026#around-the-world-with-the-community" class="hash-link" aria-label="Direct link to Around the world with the community" title="Direct link to Around the world with the community" translate="no">​</a></h2>
+<p>We got together twice at BackstageCon and KubeCon + CloudNativeCon this year. In <a href="https://backstage.io/blog/2026/04/20/backstagecon-kubecon-26-amsterdam" target="_blank" rel="noopener noreferrer" class="">Amsterdam</a>, the State of Backstage talk drew over 600 people, with more turned away at the door, and we launched the <a href="https://backstage.io/blog/2026/02/25/get-a-jump-on-contribfest" target="_blank" rel="noopener noreferrer" class="">ContribFest web app</a>. In <a href="https://backstage.io/blog/2026/12/01/backstagecon-kubecon-na-26-salt-lake-city" target="_blank" rel="noopener noreferrer" class="">Salt Lake City</a>, AI was on almost every agenda, alongside talks on migrating decade-old codebases and automating catalog ownership. Missed a talk? Catch every BackstageCon talk and the maintainers' talk in the <a href="https://www.youtube.com/watch?v=93M6jStFEf4&amp;list=PL8iP9yIjU0Q0eZv3LncHLG3g5itFec995" target="_blank" rel="noopener noreferrer" class="">Amsterdam playlist</a> and the <a href="https://www.youtube.com/watch?v=luQugrv4NUI&amp;list=PLFQuv3EmE-eo" target="_blank" rel="noopener noreferrer" class="">Salt Lake City playlist</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="already-cooking-for-2027">Already cooking for 2027<a href="https://backstage.io/blog/2026/12/30/backstage-wrapped-2026#already-cooking-for-2027" class="hash-link" aria-label="Direct link to Already cooking for 2027" title="Direct link to Already cooking for 2027" translate="no">​</a></h2>
+<p>The maintainers already have plenty in the oven for 2027.</p>
+<p>Our next chance to get together is <a href="https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/" target="_blank" rel="noopener noreferrer" class="">KubeCon + CloudNativeCon Europe 2027</a> in Barcelona, March 15–18. Keep an eye on the <a href="https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/co-located-events/cncf-hosted-co-located-schedule/?all-sessions=backstagecon" target="_blank" rel="noopener noreferrer" class="">BackstageCon schedule</a> for a full day of community talks, and join us at the <a href="https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id=1358804" target="_blank" rel="noopener noreferrer" class="">maintainers' talk</a> and <a href="https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id=1356966" target="_blank" rel="noopener noreferrer" class="">ContribFest</a>, where you can work alongside maintainers to land your next contribution.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="see-you-in-2027">See you in 2027!<a href="https://backstage.io/blog/2026/12/30/backstage-wrapped-2026#see-you-in-2027" class="hash-link" aria-label="Direct link to See you in 2027!" title="Direct link to See you in 2027!" translate="no">​</a></h2>
+<p>Happy New Year, Backstage Community! See you in the repos!</p>]]></content>
+        <author>
+            <name>André Wanlin, Spotify</name>
+            <uri>https://github.com/awanlin</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[How an AI assistant is taking the first pass at Backstage support questions]]></title>
         <id>https://backstage.io/blog/2026/12/15/ai-assistant-backstage-support</id>
@@ -1542,58 +1608,6 @@ If you are building backend plugins for Backstage and do any local file operatio
 <p>For more information you can check out the <a href="https://github.com/backstage/backstage/security/advisories/GHSA-2fc9-xpp8-2g9h" target="_blank" rel="noopener noreferrer" class="">security advisory</a>.</p>]]></content>
         <author>
             <name>Ben Lambert, Spotify &amp; Sam Nixon, Roadie</name>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Wrap up: BackstageCon ‘23, KubeCon + Cloud Native NA]]></title>
-        <id>https://backstage.io/blog/2023/11/15/backstagecon-kubecon-23</id>
-        <link href="https://backstage.io/blog/2023/11/15/backstagecon-kubecon-23"/>
-        <updated>2023-11-15T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[BackstageCon ‘23, KubeCon + Cloud Native NA]]></summary>
-        <content type="html"><![CDATA[<p><img decoding="async" loading="lazy" alt="BackstageCon ‘23, KubeCon + Cloud Native NA" src="https://backstage.io/assets/images/00-cover-af1761cb266264d9f6b4ce6b66fa359f.png" width="1667" height="875" class="img_ev3q"></p>
-<p>tl;dr BackstageCon North America is officially in the books! We had a blast in Chicago talking about Backstage non-stop throughout the week at both BackstageCon and KubeCon. If you weren't able to join us, the <a href="https://www.youtube.com/playlist?list=PLj6h78yzYM2PxiInfZi2OKu1KluNfbLtc" target="_blank" rel="noopener noreferrer" class="">BackstageCon talks are available</a> for replay on the CNCF YouTube channel.</p>
-<!-- -->
-<p>Obviously we're biased, but Backstage was definitely one of the big topics at <a href="https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/" target="_blank" rel="noopener noreferrer" class="">KubeCon + CloudNativeCon North America</a> this year. Recently, the CNCF announced that Backstage was the <a href="https://www.cncf.io/blog/2023/10/27/october-2023-where-we-are-with-velocity-of-cncf-lf-and-top-30-open-source-projects/" target="_blank" rel="noopener noreferrer" class="">third fastest-growing project</a> of the year (up from the fifth last year). And you could confirm it with your own eyes during BackstageCon and KubeCon: hundreds of people flocked through the event, talks, and the project booth sharing their enthusiasm and asking more questions about the project.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="backstagecon-a-growing-community">BackstageCon: A growing community<a href="https://backstage.io/blog/2023/11/15/backstagecon-kubecon-23#backstagecon-a-growing-community" class="hash-link" aria-label="Direct link to BackstageCon: A growing community" title="Direct link to BackstageCon: A growing community" translate="no">​</a></h3>
-<p>With a whopping peak attendance of 400+ people, the crowd nearly doubled from last year, <a href="https://www.forbes.com/sites/janakirammsv/2023/11/14/backstage-project-takes-center-stage-at-kubecon-north-america-2023/?sh=1972303a6539" target="_blank" rel="noopener noreferrer" class="">taking the center stage of the conference</a>, as reported by Forbes. For some, BackstageCon was their first entry point into the community, but the event also boasted lots of&nbsp; familiar faces, mostly from some of the most mature adopters such as Dynatrace, Lunar, and US Bank. We also got to hear from new voices in the community like Comcast and Grafana Labs.</p>
-<p>We hear a lot of great questions such as:</p>
-<ul>
-<li class="">
-<p>How do I make more developers use my developer portal?</p>
-</li>
-<li class="">
-<p>Will generative AI take my Backstage instance to the next level?</p>
-</li>
-<li class="">
-<p>What's all the fuss around the upcoming Declarative Integration in Backstage?</p>
-</li>
-</ul>
-<p>The community got together to discuss these and more questions with exciting talks and debates. The talks were all recorded and are <a href="https://www.youtube.com/playlist?list=PLj6h78yzYM2PxiInfZi2OKu1KluNfbLtc" target="_blank" rel="noopener noreferrer" class="">up on YouTube</a>, so make sure to check them out.</p>
-<p><strong>Driving Backstage adoption</strong></p>
-<p>Growing adoption was top of mind during BackstageCon. David Tuite, CEO of Roadie, shared the lessons learned from interviewing 20 adopters, which revealed that the Scaffolder was a prime place to get started when adopting Backstage, as it lets stakeholders get an easily measurable ROI.</p>
-<p><img decoding="async" loading="lazy" alt="Panel of Backstage adopters" src="https://backstage.io/assets/images/10-panel-f55c9936ee6e6d1d976be82574658f0e.jpg" width="1999" height="1500" class="img_ev3q"></p>
-<p>Helen Greul, Head of Engineering for Backstage at Spotify, hosted <a href="https://www.youtube.com/watch?v=Iti5glzYOG8&amp;list=PLj6h78yzYM2PxiInfZi2OKu1KluNfbLtc&amp;index=10" target="_blank" rel="noopener noreferrer" class="">a panel discussion</a> with four adopters that are using Backstage at scale: Twilio, Lunar Bank, US Bank, and Expedia. The crucial role of Backstage in fostering inner sourcing and simplifying new hires onboarding were a few of the subjects covered in the panel.</p>
-<p>How adopters are using Backstage was also a highlight of the day. B3, Brazil's Stock Exchange, shared <a href="https://www.youtube.com/watch?v=FyWCKIVYO7g&amp;list=PLj6h78yzYM2PxiInfZi2OKu1KluNfbLtc&amp;index=14" target="_blank" rel="noopener noreferrer" class="">how they're building their developer portal</a>. And from Grafana Labs, we heard how they're using <a href="https://www.youtube.com/watch?v=q-JUWob69Hw&amp;list=PLj6h78yzYM2PxiInfZi2OKu1KluNfbLtc&amp;index=10" target="_blank" rel="noopener noreferrer" class="">Backstage along Crossplane to drive GitOps</a>.</p>
-<p><strong>What's next with Backstage?</strong></p>
-<p>The discussion on how Backstage is evolving was featured in a few talks, through live demos that — remarkably — did not go wrong even once! Ben (<a href="https://github.com/benjdlambert" target="_blank" rel="noopener noreferrer" class="">benjdlambert</a>) and Patrik (<a href="https://github.com/Rugvip" target="_blank" rel="noopener noreferrer" class="">Rugvip</a>), core maintainers, presented an introduction to the plans around <a href="https://www.youtube.com/watch?v=8hVMNMXXN44&amp;list=PLj6h78yzYM2PxiInfZi2OKu1KluNfbLtc&amp;index=8" target="_blank" rel="noopener noreferrer" class="">Declarative Integration</a>, which will allow people to install plugins without dealing with TypeScript or React. On the other hand, Djamaile and Mitch, from Spotify, <a href="https://www.youtube.com/watch?v=bUdaO9NKXJY&amp;list=PLj6h78yzYM2PxiInfZi2OKu1KluNfbLtc&amp;index=12" target="_blank" rel="noopener noreferrer" class="">introduced the upcoming Quickstart</a>, a tool from Spotify in private-beta that will allow anyone to get started with Backstage through a GUI in a few steps.</p>
-<p><strong>A thriving community</strong></p>
-<p>People gathered outside the conference room where BackstageCon was happening to catch up with each other and learn from the event sponsors. It was great to connect with everyone and talk about how everyone is using Backstage.</p>
-<p><img decoding="async" loading="lazy" alt="KubeCon Attendees" src="https://backstage.io/assets/images/20-booth-b2a4d9d8d1f03a675222faa335f443d4.jpg" width="1999" height="1500" class="img_ev3q"></p>
-<p><img decoding="async" loading="lazy" alt="Spotify at BackstageCon" src="https://backstage.io/assets/images/30-spotify-kubecon-b01e6914b1a0e96a0f025b9ad8591f7f.jpg" width="1999" height="1500" class="img_ev3q"></p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="mom-backstage-is-not-a-phase">Mom, Backstage is not a phase<a href="https://backstage.io/blog/2023/11/15/backstagecon-kubecon-23#mom-backstage-is-not-a-phase" class="hash-link" aria-label="Direct link to Mom, Backstage is not a phase" title="Direct link to Mom, Backstage is not a phase" translate="no">​</a></h3>
-<p>The interest from the cloud-native community in Backstage did not waver this year. Instead, the Backstage booth in the KubeCon Project Pavilion saw a nonstop flux of visitors asking more about the project. There were three talks featuring Backstage during KubeCon.</p>
-<p><strong>Backstage talks during KubeCon NA '23</strong></p>
-<p>The first talk touching on Backstage of the schedule was Tim Hansen's (<a href="https://github.com/timbonicus" target="_blank" rel="noopener noreferrer" class="">timbonicus</a>) "Everything Is Code: Embracing GitOps at Spotify," who achieved rockstar status thanks to his phenomenal insights. The queue to ask questions after the talk's questions was surreal!</p>
-<p><img decoding="async" loading="lazy" alt="KubeCon Attendees" src="https://backstage.io/assets/images/40-tim-talk-ba14abf3c76daf3c15ae23361eb2e6e9.jpg" width="1999" height="1500" class="img_ev3q"></p>
-<p>Backstage maintainers Ben and Patrik addressed a full-room during their talk “Simplifying Backstage - Breaking the Code Barrier” in which they explained Declarative Integration, how it works and the expected migration path. Declarative Integration will enable adopters to install the plugins they use—and even customize them—without dealing with TypeScript or React.</p>
-<p><img decoding="async" loading="lazy" alt="KubeCon Attendees" src="https://backstage.io/assets/images/50-patrik-ben-full-16bb2a4ab471ae541d6f3891da9bef94.jpg" width="1999" height="1500" class="img_ev3q"></p>
-<p>And to close the event, Ritesh Patel, Nirmata and David Murphy, Upbound, introduced the BACK Stack, which stands for Backstage, Argo, Crossplane, and Kyverno. These four tools make up a powerful combo that can enable self-service workflows secure and scalable. After a great demo, the speakers presented a reference architecture that can help guide an approach to using Backstage to build your platform.</p>
-<p><img decoding="async" loading="lazy" alt="KubeCon Attendees" src="https://backstage.io/assets/images/60-back-stack-a3d4e7f46aafd58b674887d1a3c9aa52.jpg" width="1999" height="1500" class="img_ev3q"></p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="see-you-next-year">See you next year!<a href="https://backstage.io/blog/2023/11/15/backstagecon-kubecon-23#see-you-next-year" class="hash-link" aria-label="Direct link to See you next year!" title="Direct link to See you next year!" translate="no">​</a></h3>
-<p>The next KubeCon Europe is scheduled for March 18-22 in Paris. We're looking forward to meeting you all there! <a href="https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/cfp/" target="_blank" rel="noopener noreferrer" class="">KubeCon EU</a> and <a href="https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/co-located-events/backstagecon/" target="_blank" rel="noopener noreferrer" class="">BackstageCon EU</a> are accepting CFPs, submit your proposal now!</p>]]></content>
-        <author>
-            <name>Jorge Lainfiesta, Spotify</name>
-            <uri>https://www.linkedin.com/in/jrlainfiesta/</uri>
         </author>
     </entry>
 </feed>
