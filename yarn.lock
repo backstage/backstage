@@ -31035,7 +31035,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ignore@npm:^5.1.4, ignore@npm:^5.2.0":
+"ignore@npm:^5.1.4, ignore@npm:^5.2.0, ignore@npm:^5.3.2":
   version: 5.3.2
   resolution: "ignore@npm:5.3.2"
   checksum: 10/cceb6a457000f8f6a50e1196429750d782afce5680dd878aa4221bd79972d68b3a55b4b1458fc682be978f4d3c6a249046aa0880637367216444ab7b014cfc98
@@ -32147,21 +32147,21 @@ __metadata:
   linkType: hard
 
 "isomorphic-git@npm:^1.23.0":
-  version: 1.45.12
-  resolution: "isomorphic-git@npm:1.45.12"
+  version: 1.47.2
+  resolution: "isomorphic-git@npm:1.47.2"
   dependencies:
     async-lock: "npm:^1.4.1"
     clean-git-ref: "npm:^2.0.1"
     crc-32: "npm:^1.2.0"
     diff3: "npm:0.0.3"
-    ignore: "npm:^5.1.4"
+    ignore: "npm:^5.3.2"
     minimisted: "npm:^2.0.0"
     pako: "npm:^1.0.10"
     pify: "npm:^4.0.1"
     simple-get: "npm:^4.0.1"
   bin:
     isogit: cli.cjs
-  checksum: 10/ccb7fad795f89d3bf7ec756ea270a602e06423860de3be299121baeffef9c999c46dbc166359ad5499e5d183202bb805b06f0ca3168206653d50465c23247f2a
+  checksum: 10/28db51f3e7e3c97038c4f2256791c0bfe671d81f05dd170c253b4febd526a8d0ee098189d011bc873c8b963b8d9b4439182658b9fc197ad2c5f27822b837c49d
   languageName: node
   linkType: hard
 
