@@ -23,6 +23,13 @@ import { join } from 'node:path';
 // Matches ANSI SGR escape sequences (e.g. bold, color, reset)
 const ansiPattern = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, 'g');
 
+export function cliHelpEnv() {
+  // Node warns on stderr if FORCE_COLOR and NO_COLOR are both set.
+  const { FORCE_COLOR: _, ...env } = process.env;
+  // The help parser expects English headings, including for localized CLIs.
+  return { ...env, NO_COLOR: '1', LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' };
+}
+
 /**
  * Redirect stdout to a temp file so that output is captured reliably even when
  * child processes call process.exit() before async buffers have been flushed.
@@ -37,12 +44,9 @@ export function createBinRunner(cwd: string, path: string) {
       const outPath = join(tmpdir(), `backstage-cli-out-${randomUUID()}.txt`);
       const outFd = openSync(outPath, 'w');
 
-      // FORCE_COLOR is removed since Node.js warns on stderr when it's set
-      // together with NO_COLOR, which would be treated as a failure below
-      const { FORCE_COLOR: _, ...env } = process.env;
       const child = spawn('node', args, {
         cwd,
-        env: { ...env, NO_COLOR: '1' },
+        env: cliHelpEnv(),
         stdio: ['ignore', outFd, 'pipe'],
       });
 
