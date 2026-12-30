@@ -617,6 +617,7 @@ export default {
           'integrations/gitlab/locations',
           'integrations/gitlab/discovery',
           'integrations/gitlab/org',
+          'integrations/gitlab/scaffolder',
         ]),
         sidebarElementWithIndex({ label: 'Gitea' }, [
           'integrations/gitea/locations',
