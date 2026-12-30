@@ -310,7 +310,7 @@ export async function makeRollupConfigs(
         format: 'es',
       },
       external: (source, importer, isResolved) =>
-        /\.css|scss|sass|svg|eot|woff|woff2|ttf$/.test(source) ||
+        /\.(?:css|scss|sass|svg|eot|woff|woff2|ttf)$/.test(source) ||
         external(source, importer, isResolved),
       onwarn,
       plugins: [dts({ respectExternal: true })],
