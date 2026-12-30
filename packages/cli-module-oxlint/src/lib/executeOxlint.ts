@@ -16,7 +16,11 @@
 
 import { spawn } from 'node:child_process';
 import { ExitCodeError } from '@backstage/cli-common';
-import { resolveOxlintBin, resolveOxlintConfig } from './oxlint';
+import {
+  resolveOxlintBin,
+  resolveOxlintConfig,
+  resolveTsgolintBin,
+} from './oxlint';
 
 export interface OxlintTarget {
   configDir: string;
@@ -110,12 +114,17 @@ async function runOxlint(
   options: OxlintExecutionOptions,
   oxlintBin: string,
 ): Promise<number> {
+  const tsgolintBin = process.env.OXLINT_TSGOLINT_PATH ?? resolveTsgolintBin();
   return new Promise((resolvePromise, reject) => {
     const child = spawn(
       process.execPath,
       [oxlintBin, ...makeArgs(resolved, options)],
       {
         cwd: options.cwd,
+        env: {
+          ...process.env,
+          ...(tsgolintBin && { OXLINT_TSGOLINT_PATH: tsgolintBin }),
+        },
         // Oxlint formats its own output and parallelizes work itself, so
         // it only needs its streams passed through. Merging reports is
         // not possible in this module, so each package streams its own.

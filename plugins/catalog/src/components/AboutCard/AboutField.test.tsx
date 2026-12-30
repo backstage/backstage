@@ -29,7 +29,7 @@ function marginBottomDeclaredByOwnClass(element: Element): string | undefined {
     .flatMap(sheet => Array.from(sheet.cssRules))
     .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
     .filter(rule => ownClasses.includes(rule.selectorText))
-    .map(rule => rule.style.marginBottom)
+    .map(rule => rule.style.getPropertyValue('margin-bottom'))
     .find(Boolean);
 }
 

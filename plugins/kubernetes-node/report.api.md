@@ -54,10 +54,7 @@ export const kubernetesAuthStrategyExtensionPoint: import('@backstage/backend-pl
 
 // @public
 export interface KubernetesAuthStrategyExtensionPoint {
-  addAuthStrategy(
-    key: string,
-    strategy: import('@backstage/plugin-kubernetes-node').AuthenticationStrategy,
-  ): void;
+  addAuthStrategy(key: string, strategy: AuthenticationStrategy): void;
 }
 
 // @public
@@ -74,19 +71,15 @@ export const kubernetesClusterSupplierExtensionPoint: import('@backstage/backend
 export interface KubernetesClusterSupplierExtensionPoint {
   addClusterSupplier(
     clusterSupplier:
-      | import('@backstage/plugin-kubernetes-node').KubernetesClustersSupplier
+      | KubernetesClustersSupplier
       | KubernetesClusterSupplierFactory,
   ): void;
 }
 
 // @public
 export type KubernetesClusterSupplierFactory = (opts: {
-  getDefault: () => Promise<
-    import('@backstage/plugin-kubernetes-node').KubernetesClustersSupplier
-  >;
-}) => Promise<
-  import('@backstage/plugin-kubernetes-node').KubernetesClustersSupplier
->;
+  getDefault: () => Promise<KubernetesClustersSupplier>;
+}) => Promise<KubernetesClustersSupplier>;
 
 // @public
 export type KubernetesCredential =
@@ -121,19 +114,13 @@ export const kubernetesFetcherExtensionPoint: import('@backstage/backend-plugin-
 
 // @public
 export interface KubernetesFetcherExtensionPoint {
-  addFetcher(
-    fetcher:
-      | import('@backstage/plugin-kubernetes-node').KubernetesFetcher
-      | KubernetesFetcherFactory,
-  ): void;
+  addFetcher(fetcher: KubernetesFetcher | KubernetesFetcherFactory): void;
 }
 
 // @public
 export type KubernetesFetcherFactory = (opts: {
-  getDefault: () => Promise<
-    import('@backstage/plugin-kubernetes-node').KubernetesFetcher
-  >;
-}) => Promise<import('@backstage/plugin-kubernetes-node').KubernetesFetcher>;
+  getDefault: () => Promise<KubernetesFetcher>;
+}) => Promise<KubernetesFetcher>;
 
 // @public
 export interface KubernetesObjectsByEntity {
@@ -167,26 +154,20 @@ export const kubernetesObjectsProviderExtensionPoint: import('@backstage/backend
 // @public
 export interface KubernetesObjectsProviderExtensionPoint {
   addObjectsProvider(
-    provider:
-      | import('@backstage/plugin-kubernetes-node').KubernetesObjectsProvider
-      | KubernetesObjectsProviderFactory,
+    provider: KubernetesObjectsProvider | KubernetesObjectsProviderFactory,
   ): void;
 }
 
 // @public
 export type KubernetesObjectsProviderFactory = (opts: {
-  getDefault: () => Promise<
-    import('@backstage/plugin-kubernetes-node').KubernetesObjectsProvider
-  >;
-  clusterSupplier: import('@backstage/plugin-kubernetes-node').KubernetesClustersSupplier;
-  serviceLocator: import('@backstage/plugin-kubernetes-node').KubernetesServiceLocator;
-  fetcher: import('@backstage/plugin-kubernetes-node').KubernetesFetcher;
-  customResources: import('@backstage/plugin-kubernetes-node').CustomResource[];
-  objectTypesToFetch?: import('@backstage/plugin-kubernetes-node').ObjectToFetch[];
-  authStrategy: import('@backstage/plugin-kubernetes-node').AuthenticationStrategy;
-}) => Promise<
-  import('@backstage/plugin-kubernetes-node').KubernetesObjectsProvider
->;
+  getDefault: () => Promise<KubernetesObjectsProvider>;
+  clusterSupplier: KubernetesClustersSupplier;
+  serviceLocator: KubernetesServiceLocator;
+  fetcher: KubernetesFetcher;
+  customResources: CustomResource[];
+  objectTypesToFetch?: ObjectToFetch[];
+  authStrategy: AuthenticationStrategy;
+}) => Promise<KubernetesObjectsProvider>;
 
 // @public
 export type KubernetesObjectTypes =
@@ -219,12 +200,10 @@ export interface KubernetesRouterExtensionPoint {
 // @public
 export type KubernetesRouterFactory = (opts: {
   getDefault: () => import('express').default.Router;
-  objectsProvider: import('@backstage/plugin-kubernetes-node').KubernetesObjectsProvider;
-  clusterSupplier: import('@backstage/plugin-kubernetes-node').KubernetesClustersSupplier;
+  objectsProvider: KubernetesObjectsProvider;
+  clusterSupplier: KubernetesClustersSupplier;
   authStrategyMap: {
-    [
-      key: string
-    ]: import('@backstage/plugin-kubernetes-node').AuthenticationStrategy;
+    [key: string]: AuthenticationStrategy;
   };
 }) => import('express').default.Router;
 
@@ -244,21 +223,15 @@ export const kubernetesServiceLocatorExtensionPoint: import('@backstage/backend-
 // @public
 export interface KubernetesServiceLocatorExtensionPoint {
   addServiceLocator(
-    serviceLocator:
-      | import('@backstage/plugin-kubernetes-node').KubernetesServiceLocator
-      | KubernetesServiceLocatorFactory,
+    serviceLocator: KubernetesServiceLocator | KubernetesServiceLocatorFactory,
   ): void;
 }
 
 // @public
 export type KubernetesServiceLocatorFactory = (opts: {
-  getDefault: () => Promise<
-    import('@backstage/plugin-kubernetes-node').KubernetesServiceLocator
-  >;
-  clusterSupplier: import('@backstage/plugin-kubernetes-node').KubernetesClustersSupplier;
-}) => Promise<
-  import('@backstage/plugin-kubernetes-node').KubernetesServiceLocator
->;
+  getDefault: () => Promise<KubernetesServiceLocator>;
+  clusterSupplier: KubernetesClustersSupplier;
+}) => Promise<KubernetesServiceLocator>;
 
 // @public
 export interface KubernetesWatcher {

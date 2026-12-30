@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import {
+  ComponentType,
   ReactNode,
   forwardRef,
   useState,
@@ -30,6 +31,7 @@ import { TabProps, TabClassKey } from '@material-ui/core/Tab';
 import { capitalize } from '@material-ui/core/utils';
 import {
   createStyles,
+  StyledComponentProps,
   StyleRules,
   Theme,
   withStyles,
@@ -334,4 +336,9 @@ const Tab = forwardRef(function EntityTabsGroupTab(
 });
 
 // @ts-ignore
-export const EntityTabsGroup = withStyles(styles, { name: 'MuiTab' })(Tab);
+const StyledTab = withStyles(styles, { name: 'MuiTab' })(Tab);
+
+export const EntityTabsGroup: ComponentType<
+  Omit<EntityTabsGroupProps, 'classes'> &
+    StyledComponentProps<keyof ReturnType<typeof styles>>
+> = StyledTab as ComponentType<any>;

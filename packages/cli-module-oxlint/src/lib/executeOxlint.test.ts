@@ -16,6 +16,7 @@
 
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -108,6 +109,20 @@ function runDispatcher(
 }
 
 describe('Oxlint through runCli subprocess', () => {
+  it('tells Oxlint where to find the executable for type-aware rules', () => {
+    const workspace = createWorkspace();
+    const launcher = join(workspace.dir, 'print-tsgolint.cjs');
+    writeFileSync(launcher, 'console.log(process.env.OXLINT_TSGOLINT_PATH)');
+    try {
+      const result = runDispatcher(workspace, { launcher });
+
+      expect(result.stdout.trim()).toMatch(/tsgolint(\.exe)?$/);
+      expect(existsSync(result.stdout.trim())).toBe(true);
+    } finally {
+      rmSync(workspace.dir, { force: true, recursive: true });
+    }
+  });
+
   it('passes config, directories, fix and max-warnings to Oxlint and streams output', () => {
     const workspace = createWorkspace();
     const target = mkdtempSync(join(tmpdir(), 'oxlint-target-'));

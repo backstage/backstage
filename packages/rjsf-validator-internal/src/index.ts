@@ -17,10 +17,11 @@
 // Adapted from @rjsf/validator-cfworker 6.11.0 (Apache-2.0) for use with RJSF 5.
 // See the package README for details.
 
+import type { ValidatorType } from '@rjsf/utils';
 import customizeValidator from './customizeValidator';
 
 export { customizeValidator };
 export type { CustomValidatorOptionsType } from './types';
 
 /** A cfworker-backed RJSF validator with the default options. */
-export const validator = customizeValidator();
+export const validator: ValidatorType = customizeValidator();
