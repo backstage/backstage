@@ -43,20 +43,21 @@ export function print(msg: string) {
 }
 
 // taskkill reports children that exited before it could terminate them, and
-// denies access to those that are just exiting. Returns the PIDs of the latter,
-// or undefined if there is any other diagnostic, since that is a real failure.
+// refuses to terminate those that are just exiting, for one of two reasons.
+// Returns the PIDs of the latter, or undefined if there is any other diagnostic,
+// since that is a real failure.
 export function findExitingChildren(stderr: string): number[] | undefined {
   const exiting = new Array<number>();
   for (const report of stderr.trim().split(/(?=ERROR: )/)) {
     const match = report
       .trim()
       .match(
-        /^ERROR: The process with PID (\d+) \(child process of PID \d+\) could not be terminated\.\s+Reason: (There is no running instance of the task|Access is denied)\.$/,
+        /^ERROR: The process with PID (\d+) \(child process of PID \d+\) could not be terminated\.\s+Reason: (There is no running instance of the task|Access is denied|The operation attempted is not supported)\.$/,
       );
     if (!match) {
       return undefined;
     }
-    if (match[2] === 'Access is denied') {
+    if (match[2] !== 'There is no running instance of the task') {
       exiting.push(Number(match[1]));
     }
   }
