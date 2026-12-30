@@ -34801,7 +34801,11 @@ await connection.applyMutation({
 
 _Delta mutation_ — creates or updates the entities in `added` and deletes
 those in `removed`. If the same reference appears in both lists, the catalog
-applies the addition without first removing the entity.
+applies the addition without first removing the entity. If removing a parent
+deletes a child listed in `added`, the catalog recreates the child as a
+provider root, even if its definition is unchanged. The child may get a new
+`metadata.uid`. If another parent keeps the child alive, adding the unchanged
+child does not create a separate provider reference.
 This is a better fit for event-based providers where you receive individual
 change notifications rather than full snapshots.
 
@@ -36281,6 +36285,11 @@ an entity, it discards any remaining output from the earlier run. Frequent
 refresh requests, for example from a burst of source control events, can
 delay updates until a run finishes without interruption. The last published
 version remains available in the meantime.
+
+When a parent emits a child again with unchanged content and location key,
+the child keeps its processing schedule only if that parent is already its
+sole owner. Reclaiming an orphan or taking over a child from another parent
+or provider still schedules the child for immediate processing.
 
 Each catalog deployment has a number of _processors_ installed. They are
 responsible for receiving unprocessed entities that the catalog decided are due
