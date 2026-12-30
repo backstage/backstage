@@ -6,14 +6,14 @@ description: Documentation on Plugin Development
 
 :::caution[Legacy Documentation]
 
-This page covers plugin development patterns for the **old frontend system**, including `createPlugin`, `createRoutableExtension`, and `RouteRef` from `@backstage/core-plugin-api`. For the new frontend system equivalents, see [Building Frontend Plugins](../frontend-system/building-plugins/01-index.md) and [Routes](../frontend-system/architecture/36-routes.md).
+This page covers [plugin](../references/glossary.md#plugin) development patterns for the **old frontend system**, including `createPlugin`, `createRoutableExtension`, and `RouteRef` from `@backstage/core-plugin-api`. For the new frontend system equivalents, see [Building Frontend Plugins](../frontend-system/building-plugins/01-index.md) and [Routes](../frontend-system/architecture/36-routes.md).
 
 :::
 
-Backstage plugins provide features to a Backstage App.
+Backstage plugins provide features to a Backstage [App](../references/glossary.md#app).
 
 Each plugin is treated as a self-contained web app and can include almost any
-type of content. Plugins all use a common set of platform APIs and reusable UI
+type of content. Plugins all use a common set of platform [APIs](../references/glossary.md#api) and reusable UI
 components. Plugins can fetch data from external sources using the regular
 browser APIs or by depending on external modules to do the work.
 

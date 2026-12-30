@@ -6,11 +6,11 @@ description: How to integrate Search into a Backstage plugin
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. The backend search collator patterns described here use the new backend system and are still current. The frontend search experience examples use the old frontend system APIs.
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. The backend search [collator](../references/glossary.md#collator-search-plugin) patterns described here use the new backend system and are still current. The frontend search experience examples use the old frontend system [APIs](../references/glossary.md#api).
 
 :::
 
-The Backstage Search Platform was designed to give plugin developers the APIs
+The [Backstage Search](../references/glossary.md#search) Platform was designed to give plugin developers the APIs
 and interfaces needed to offer search experiences within their plugins, while
 abstracting away (and instead empowering application integrators to choose) the
 specific underlying search technologies.
@@ -26,13 +26,13 @@ Search Platform in your plugin.
 
 Imagine you have a plugin that is responsible for storing FAQ snippets in a database. You want other engineers to be able to easily find your questions and answers. So that means you want them to be indexed by the search platform. Lets say the FAQ snippets can be viewed at a URL like `backstage.example.biz/faq-snippets`.
 
-The search platform provides an interface (`DocumentCollatorFactory` from package `@backstage/plugin-search-common`) that allows you to do exactly that. It works by registering each of your entries as a "document" that later represents one search result each.
+The search platform provides an interface (`DocumentCollatorFactory` from [package](../references/glossary.md#package) `@backstage/plugin-search-common`) that allows you to do exactly that. It works by registering each of your entries as a "[document](../references/glossary.md#document-search-plugin)" that later represents one search result each.
 
 > You can always look at a working example, e.g. [StackOverflowQuestionsCollatorFactory](https://github.com/backstage/backstage/blob/master/plugins/search-backend-module-stack-overflow-collator/src/collators/StackOverflowQuestionsCollatorFactory.ts), if you are unsure or want to follow best practices.
 
 #### 1. Create a collator module package
 
-In order to add an FAQ collator to the Backstage index registry we have to create a [plugin module](https://backstage.io/docs/backend-system/building-plugins-and-modules/index#modules), and the best way to do this is to create it in a separate package, e.g., `plugins/search-backend-module-faq-snippets-collator`, using the `yarn new` command:
+In order to add an FAQ collator to the Backstage [index](../references/glossary.md#index-search-plugin) registry we have to create a [plugin module](https://backstage.io/docs/backend-system/building-plugins-and-modules/index#modules), and the best way to do this is to create it in a separate package, e.g., `plugins/search-backend-module-faq-snippets-collator`, using the `yarn new` command:
 
 1. Access your Backstage project root directory and run `yarn new`;
 2. When asked about what do you want to create, please select `backend-module` and hit enter;
@@ -266,7 +266,7 @@ If you want to make your collator discoverable for other adopters, add it to the
 
 ## Building a search experience into your plugin
 
-While the core Search plugin offers components and extensions that empower app
+While the core Search plugin offers components and extensions that empower [app](../references/glossary.md#app)
 integrators to compose a global search experience, you may find that you want a
 narrower search experience just within your plugin. This could be as literal as
 an autocomplete-style search bar focused on documents provided by your plugin

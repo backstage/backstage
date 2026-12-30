@@ -13,15 +13,15 @@ This page describes the composability system for the **old frontend system**, in
 ## Summary
 
 This page describes the composability system that helps bring together content
-from a multitude of plugins into one Backstage application.
+from a multitude of [plugins](../references/glossary.md#plugin) into one Backstage application.
 
 The core principle of the composability system is that plugins should have clear
 boundaries and connections. It should isolate crashes within a plugin, but allow
 navigation between them. It should allow for plugins to be loaded only when
 needed, and enable plugins to provide extension points for other plugins to
 build upon. The composability system is also built with an app-first mindset,
-prioritizing simplicity and clarity in the app over that in the plugins and core
-APIs.
+prioritizing simplicity and clarity in the [app](../references/glossary.md#app) over that in the plugins and core
+[APIs](../references/glossary.md#api).
 
 The composability system isn't a single API surface. It is a collection of
 patterns, primitives, and APIs. At the core is the concept of **extensions**,
@@ -92,7 +92,7 @@ usage of the extension.
 The Backstage core API currently provides two different types of extension
 creators, `createComponentExtension`, and `createRoutableExtension`. Component
 extensions are plain React component with no particular requirements, for
-example a card for an entity overview page. The component will be exported more
+example a card for an [entity](../references/glossary.md#entity) overview page. The component will be exported more
 or less as is, but is wrapped to provide things like an error boundary, lazy
 loading, and a plugin context.
 
@@ -296,7 +296,7 @@ Note that we are not importing and using the `RouteRef`s directly in the app,
 and instead rely on the plugin instance to access routes of the plugins. This is
 a new convention that was introduced to provide better namespacing and
 discoverability of routes, as well as reduce the number of separate exports from
-each plugin package. The route references would be supplied to `createPlugin`
+each plugin [package](../references/glossary.md#package). The route references would be supplied to `createPlugin`
 like this:
 
 ```ts
@@ -470,7 +470,7 @@ const MyPage = () => (
 
 ### Catalog Components
 
-To help structure the catalog entity pages in your app and choose what content
+To help structure the [catalog](../references/glossary.md#software-catalog) entity pages in your app and choose what content
 to render in different scenarios, the `@backstage/catalog` plugin provides an
 `EntitySwitch` component. It works by selecting at most one element to render
 using a list of `EntitySwitch.Case` children.

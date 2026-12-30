@@ -6,7 +6,7 @@ description: Documentation on How to do unit testing with Jest
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. The general testing principles described here still apply, but for system-specific testing guides, see [Testing Frontend Plugins](../frontend-system/building-plugins/02-testing.md) and [Testing Backend Plugins and Modules](../backend-system/building-plugins-and-modules/02-testing.md).
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. The general testing principles described here still apply, but for system-specific testing guides, see [Testing Frontend Plugins](../frontend-system/building-plugins/02-testing.md) and [Testing Backend Plugins and Modules](../backend-system/building-plugins-and-modules/02-testing.md).
 
 :::
 
@@ -271,7 +271,7 @@ the same principles as testing objects in other languages.
 
 #### API Testing Principles
 
-Testing an API involves verifying four things:
+Testing an [API](../references/glossary.md#api) involves verifying four things:
 
 1. Invalid inputs are caught before being sent to the server.
 2. Valid inputs translate into a valid browser request.

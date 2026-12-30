@@ -6,7 +6,7 @@ description: Creating and Developing Backend plugins
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. While this page already describes the new backend system patterns, the canonical documentation for building backend plugins has moved to [Building Backend Plugins and Modules](../backend-system/building-plugins-and-modules/01-index.md).
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. While this page already describes the new backend system patterns, the canonical documentation for building backend plugins has moved to [Building Backend Plugins and Modules](../backend-system/building-plugins-and-modules/01-index.md).
 
 :::
 
@@ -15,7 +15,7 @@ Backstage repository.
 
 ## Creating a Backend Plugin
 
-A new, bare-bones backend plugin package can be created by issuing the following
+A new, bare-bones backend plugin [package](../references/glossary.md#package) can be created by issuing the following
 command in your Backstage repository root and selecting `backend-plugin`:
 
 ```sh
@@ -68,7 +68,7 @@ The route shown here matches the default in the current backend plugin template.
 ## Developing your Backend Plugin
 
 A freshly created backend plugin does basically nothing, in terms of the overall
-app. It has a small set of basic dependencies and exposes an Express router in
+[app](../references/glossary.md#app). It has a small set of basic dependencies and exposes an Express router in
 `src/service/router.ts`. This is where you will start adding routes and
 connecting those to actual underlying functionality. But nothing in your
 Backstage application / backend exposes it.
@@ -129,7 +129,7 @@ export async function createRouter(
 }
 ```
 
-You'll notice that there is no authentication mechanism defined here, just the route name and response data. That's because the authentication is handled in your plugin definition,
+You'll notice that there is no [authentication](../references/glossary.md#authentication) mechanism defined here, just the route name and response data. That's because the authentication is handled in your plugin definition,
 
 ```ts title="plugins/carmen-backend/src/plugin.ts"
 httpRouter.use(

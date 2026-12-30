@@ -6,7 +6,7 @@ description: Legacy documentation for integrating various infrastructure and sof
 
 :::caution[Legacy Documentation]
 
-This section covers plugin development using the **old frontend system**. For new development, please refer to the [new frontend system](../frontend-system/index.md) and [new backend system](../backend-system/index.md) documentation. The content here is kept for reference and for maintaining existing plugins that have not yet been migrated.
+This section covers [plugin](../references/glossary.md#plugin) development using the **old frontend system**. For new development, please refer to the [new frontend system](../frontend-system/index.md) and [new backend system](../backend-system/index.md) documentation. The content here is kept for reference and for maintaining existing plugins that have not yet been migrated.
 
 :::
 
@@ -24,11 +24,11 @@ Embark on your plugin development journey by following the detailed steps provid
 
 If you're developing an open-source plugin, we encourage you to create a [new issue in the community plugins repository](https://github.com/backstage/community-plugins/issues/new/choose). This informs the community about upcoming plugins and invites collaboration and feedback.
 
-This approach is equally beneficial if you conceive an idea for a potentially impactful plugin but prefer if another contributor undertakes its development.
+This approach is equally beneficial if you conceive an idea for a potentially impactful plugin but prefer if another [contributor](../references/glossary.md#contributor) undertakes its development.
 
 ## Integration with the Software Catalog
 
-Should your plugin complement the Software Catalog rather than exist as a standalone feature (for instance, as an additional tab or a card within an "Overview" tab), you'll find comprehensive guidance on achieving this integration in the [Integrating Plugin into Software Catalog guide](integrating-plugin-into-software-catalog.md).
+Should your plugin complement the [Software Catalog](../references/glossary.md#software-catalog) rather than exist as a standalone feature (for instance, as an additional tab or a card within an "Overview" tab), you'll find comprehensive guidance on achieving this integration in the [Integrating Plugin into Software Catalog guide](integrating-plugin-into-software-catalog.md).
 
 ## Existing Plugins
 

@@ -6,7 +6,7 @@ description: Documentation on Adding Plugin to Plugin Directory
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. The process for adding plugins to the directory described here is still current.
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. The process for adding plugins to the directory described here is still current.
 
 :::
 
@@ -45,7 +45,7 @@ If there are any errors they will be listed and you will need to correct them. W
 Here are a few tips to help speed up the review process when you submit your plugin:
 
 - For any icon that you use make sure you have the proper rights to use it. If you don't have an icon then it will default to `iconUrl: '/img/logo-gradient-on-dark.svg'`.
-- Make sure that your package had been published on the NPM registry and that it's public.
+- Make sure that your [package](../references/glossary.md#package) had been published on the NPM registry and that it's public.
 - Make sure your package on NPM has a link back to your code repo, this helps provide confidence that it's the right package.
 - Where possible, please use an [NPM scope](https://docs.npmjs.com/about-scopes) that matches either your Organization name or user name, this provides trust in the plugin.
 - If your plugin has both a frontend and backend link the documentation to the frontend package but make sure it mentioned needing to install the backend package.

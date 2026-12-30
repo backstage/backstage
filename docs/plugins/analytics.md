@@ -6,13 +6,13 @@ description: Measuring usage of your Backstage instance.
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. For the new frontend system version, see [Plugin Analytics](../frontend-system/building-plugins/08-analytics.md). The concepts and events described here apply to both the old and new frontend systems.
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. For the new frontend system version, see [Plugin Analytics](../frontend-system/building-plugins/08-analytics.md). The concepts and events described here apply to both the old and new frontend systems.
 
 :::
 
 Setting up, maintaining, and iterating on an instance of Backstage can be a
 large investment. To help measure return on this investment, Backstage comes
-with an event-based Analytics API that grants app integrators the flexibility to
+with an event-based Analytics [API](../references/glossary.md#api) that grants [app](../references/glossary.md#app) integrators the flexibility to
 collect and analyze Backstage usage in the analytics tool of their choice, while
 providing plugin developers a standard interface for instrumenting key user
 interactions.
@@ -66,14 +66,14 @@ learn how to contribute the integration yourself!
 The following table summarizes events that, depending on the plugins you have
 installed, may be captured.
 
-| Action      | Subject                                                                                                                                                            | Other Notes                                                                                                                                                                                                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `navigate`  | The URL of the page that was navigated to.                                                                                                                         | Fired immediately when route location changes (unless associated plugin/route data is ambiguous, in which case the event is fired after plugin/route data becomes known, immediately before the next event or document unload). The parameters of the current route will be included as attributes. |
-| `click`     | The text of the link that was clicked on.                                                                                                                          | The `to` attribute represents the URL clicked to.                                                                                                                                                                                                                                                   |
-| `create`    | The `name` of the software being created; if no `name` property is requested by the given Software Template, then the string `new {templateName}` is used instead. | The context holds an `entityRef`, set to the template's ref (e.g. `template:default/template-name`). The `value` represents the number of minutes saved by running the template (based on the template's `backstage.io/time-saved` annotation, if available).                                       |
-| `search`    | The search term entered in any search bar component.                                                                                                               | The context holds `searchTypes`, representing `types` constraining the search. The `value` represents the total number of search results for the query. This may not be visible if the permission framework is being used.                                                                          |
-| `discover`  | The title of the search result that was clicked on                                                                                                                 | The `value` is the result rank. A `to` attribute is also provided.                                                                                                                                                                                                                                  |
-| `not-found` | The path of the resource that resulted in a not found page                                                                                                         | Fired by at least TechDocs.                                                                                                                                                                                                                                                                         |
+| Action      | Subject                                                                                                                                                                                                            | Other Notes                                                                                                                                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `navigate`  | The URL of the page that was navigated to.                                                                                                                                                                         | Fired immediately when route location changes (unless associated plugin/route data is ambiguous, in which case the event is fired after plugin/route data becomes known, immediately before the next event or document unload). The parameters of the current route will be included as attributes. |
+| `click`     | The text of the link that was clicked on.                                                                                                                                                                          | The `to` attribute represents the URL clicked to.                                                                                                                                                                                                                                                   |
+| `create`    | The `name` of the software being created; if no `name` property is requested by the given [Software Template](../references/glossary.md#software-templates), then the string `new {templateName}` is used instead. | The context holds an `entityRef`, set to the template's ref (e.g. `template:default/template-name`). The `value` represents the number of minutes saved by running the template (based on the template's `backstage.io/time-saved` annotation, if available).                                       |
+| `search`    | The search term entered in any search bar component.                                                                                                                                                               | The context holds `searchTypes`, representing `types` constraining the search. The `value` represents the total number of search results for the query. This may not be visible if the [permission framework](../references/glossary.md#permission-permission-plugin) is being used.                |
+| `discover`  | The title of the search result that was clicked on                                                                                                                                                                 | The `value` is the result rank. A `to` attribute is also provided.                                                                                                                                                                                                                                  |
+| `not-found` | The path of the resource that resulted in a not found page                                                                                                                                                         | Fired by at least [TechDocs](../references/glossary.md#techdocs).                                                                                                                                                                                                                                   |
 
 If there is an event you'd like to see captured, please [open an issue](https://github.com/backstage/backstage/issues/new?assignees=&labels=enhancement&template=feature_template.md&title=[Analytics%20Event]:%20THE+EVENT+TO+CAPTURE) describing the event you want to see and the questions it
 would help you answer. Or jump to [Capturing Events](#capturing-events) to learn how
@@ -84,7 +84,7 @@ _OSS plugin maintainers: feel free to document your events in the table above._
 ## Writing Integrations
 
 Analytics event forwarding is implemented as a Backstage utility API. Just as
-you might provide a custom API implementation for errors or SCM Authentication,
+you might provide a custom API implementation for errors or SCM [Authentication](../references/glossary.md#authentication),
 you can provide one for analytics.
 
 The provided API need only provide a single method `captureEvent`, which takes
@@ -181,7 +181,7 @@ export const acmeAnalyticsImplementation =
 If you are integrating with an analytics service (as opposed to an internal
 tool), consider contributing your API implementation as a plugin!
 
-By convention, such packages should be named
+By convention, such [packages](../references/glossary.md#package) should be named
 `@backstage/analytics-module-[name]`, and any configuration should be keyed
 under `app.analytics.[name]`.
 
@@ -347,7 +347,7 @@ it's important to keep each of these levels of detail disaggregated.
 - On the flip side, when adding `attributes` to or `context` around an event,
   look at existing events and see if the data you are capturing matches the
   intention, type, or even the content of _their_ `attributes` or `context`.
-  For instance, it's common for events that involve the Catalog to include an
+  For instance, it's common for events that involve the [Catalog](../references/glossary.md#software-catalog) to include an
   `entityRef` contextual key. Using the same keys and values in your event will
   ensure that events instrumented across plugins can easily be aggregated.
 
