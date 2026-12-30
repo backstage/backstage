@@ -68,8 +68,6 @@
     "commander": "^14.0.3",
     "diff": "^9.0.0",
     "fs-extra": "^11.2.0",
-    "glob": "^14.0.0",
-    "globby": "^11.0.0",
     "js-yaml": "^5.0.0",
     "knip": "^5.42.0",
     "lodash": "^4.17.21",
@@ -78,8 +76,7 @@
     "p-limit": "^3.0.2",
     "semver": "^7.5.3",
     "ts-morph": "^24.0.0",
-    "yaml-diff-patch": "^2.0.0",
-    "zod": "^3.25.76 || ^4.0.0"
+    "yaml-diff-patch": "^2.0.0"
   },
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
