@@ -26,6 +26,7 @@ The following files contain guidelines for the project:
 - `/REVIEWING.md`: guidelines for pull requests and writing changesets.
 - `/SECURITY.md`: guidelines for security.
 - `/docs/architecture-decisions/`: contains the architecture decisions for the project.
+- When assessing API compatibility, consult the [versioning policy](./docs/overview/versioning-policy.md), particularly the supported version skew between packages.
 
 All new source files (`.ts`, `.tsx`, `.js`, `.jsx`) must include an Apache 2.0 copyright header with the current year. This does not apply to generated files, configuration files (JSON, YAML), or documentation files. Do NOT update the copyright year on existing files — leave the original year as-is.
 
