@@ -17,6 +17,16 @@
           "snippet": "const WithSubtitle = () => (\n  <Accordion>\n    <AccordionTrigger\n      title=\"Advanced Settings\"\n      subtitle=\"Configure additional options\"\n    />\n    <AccordionPanel>\n      <Content />\n    </AccordionPanel>\n  </Accordion>\n);"
         },
         {
+          "id": "backstage-ui-accordion--with-icon",
+          "name": "With Icon",
+          "snippet": "const WithIcon = () => (\n  <Accordion defaultExpanded>\n    <AccordionTrigger\n      icon={<RiErrorWarningLine color=\"var(--bui-fg-negative)\" />}\n      title=\"Deployment failed\"\n      subtitle=\"Production\"\n    />\n    <AccordionPanel>\n      <Text>The service did not respond to health checks.</Text>\n    </AccordionPanel>\n  </Accordion>\n);"
+        },
+        {
+          "id": "backstage-ui-accordion--narrow-triggers",
+          "name": "Narrow Triggers",
+          "snippet": "const NarrowTriggers = () => (\n  <div style={{ maxWidth: '280px' }}>\n    <AccordionGroup>\n      <Accordion>\n        <AccordionTrigger\n          icon={<RiErrorWarningLine color=\"var(--bui-fg-warning)\" />}\n          title=\"Deployment requires approval\"\n          subtitle=\"payments-production-eu-west-1-replica\"\n        />\n        <AccordionPanel>Contact a reviewer.</AccordionPanel>\n      </Accordion>\n      <Accordion isDisabled>\n        <AccordionTrigger\n          icon={<RiErrorWarningLine />}\n          title=\"Deployment failed\"\n          subtitle=\"Logs unavailable\"\n        />\n        <AccordionPanel>Logs</AccordionPanel>\n      </Accordion>\n    </AccordionGroup>\n  </div>\n);"
+        },
+        {
           "id": "backstage-ui-accordion--custom-trigger",
           "name": "Custom Trigger",
           "snippet": "const CustomTrigger = () => (\n  <Accordion>\n    <AccordionTrigger>\n      <Box>\n        <Text as=\"div\" variant=\"body-large\" weight=\"bold\">\n          Custom Multi-line Trigger\n        </Text>\n        <Text as=\"div\" variant=\"body-medium\" color=\"secondary\">\n          Click to expand additional details and configuration options\n        </Text>\n      </Box>\n    </AccordionTrigger>\n    <AccordionPanel>\n      <Content />\n    </AccordionPanel>\n  </Accordion>\n);"
@@ -42,7 +52,7 @@
           "snippet": "const AutoBg = () => (\n  <Flex direction=\"column\" gap=\"4\">\n    <div style={{ maxWidth: '600px' }}>\n      Accordions automatically detect their parent bg context and increment\n      the neutral level by 1. No prop is needed on the accordion -- it's fully\n      automatic.\n    </div>\n    <Flex direction=\"column\" gap=\"4\">\n      <Text>Default (no container)</Text>\n      <Accordion defaultExpanded>\n        <AccordionTrigger title=\"Toggle Panel\" />\n        <AccordionPanel>\n          <Content />\n          <Flex mt=\"3\" gap=\"2\">\n            <Button>Action</Button>\n            <Button variant=\"secondary\">Cancel</Button>\n          </Flex>\n        </AccordionPanel>\n      </Accordion>\n    </Flex>\n    <Box bg=\"neutral\" p=\"4\">\n      <Text>Neutral 1 container</Text>\n      <Flex mt=\"2\">\n        <Accordion defaultExpanded>\n          <AccordionTrigger title=\"Auto (neutral-2)\" />\n          <AccordionPanel>\n            <Content />\n            <Flex mt=\"3\" gap=\"2\">\n              <Button>Action</Button>\n              <Button variant=\"secondary\">Cancel</Button>\n            </Flex>\n          </AccordionPanel>\n        </Accordion>\n      </Flex>\n    </Box>\n    <Box bg=\"neutral\">\n      <Box bg=\"neutral\" p=\"4\">\n        <Text>Neutral 2 container</Text>\n        <Flex mt=\"2\">\n          <Accordion defaultExpanded>\n            <AccordionTrigger title=\"Auto (neutral-3)\" />\n            <AccordionPanel>\n              <Content />\n              <Flex mt=\"3\" gap=\"2\">\n                <Button>Action</Button>\n                <Button variant=\"secondary\">Cancel</Button>\n              </Flex>\n            </AccordionPanel>\n          </Accordion>\n        </Flex>\n      </Box>\n    </Box>\n    <Box bg=\"neutral\">\n      <Box bg=\"neutral\">\n        <Box bg=\"neutral\" p=\"4\">\n          <Text>Neutral 3 container</Text>\n          <Flex mt=\"2\">\n            <Accordion defaultExpanded>\n              <AccordionTrigger title=\"Auto (neutral-3)\" />\n              <AccordionPanel>\n                <Content />\n                <Flex mt=\"3\" gap=\"2\">\n                  <Button>Action</Button>\n                  <Button variant=\"secondary\">Cancel</Button>\n                </Flex>\n              </AccordionPanel>\n            </Accordion>\n          </Flex>\n        </Box>\n      </Box>\n    </Box>\n  </Flex>\n);"
         }
       ],
-      "import": "import {\n    Accordion,\n    AccordionGroup,\n    AccordionPanel,\n    AccordionTrigger,\n    Box,\n    Button,\n    Flex,\n    Text,\n} from \"@backstage/ui\";",
+      "import": "import {\n    Accordion,\n    AccordionGroup,\n    AccordionPanel,\n    AccordionTrigger,\n    Box,\n    Button,\n    Flex,\n    Text,\n} from \"@backstage/ui\";\nimport { RiErrorWarningLine } from \"@remixicon/react\";",
       "jsDocTags": {
         "public": [
           " "
@@ -24661,6 +24671,6 @@
   },
   "meta": {
     "docgen": "react-docgen",
-    "durationMs": 4128
+    "durationMs": 6076
   }
 }
