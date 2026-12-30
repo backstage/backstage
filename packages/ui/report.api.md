@@ -2101,13 +2101,15 @@ export function getNodeText(
 ): string | undefined;
 
 // @public
-export const Grid: {
+export const Grid: import('react').ForwardRefExoticComponent<
+  GridProps & import('react').RefAttributes<HTMLDivElement>
+> & {
+  /** @deprecated */
   Root: import('react').ForwardRefExoticComponent<
     GridProps & import('react').RefAttributes<HTMLDivElement>
   >;
-  Item: import('react').ForwardRefExoticComponent<
-    GridItemProps & import('react').RefAttributes<HTMLDivElement>
-  >;
+  /** @deprecated */
+  Item: typeof GridItem;
 };
 
 // @public
@@ -2149,6 +2151,11 @@ export const GridDefinition: {
     'basis',
   ];
 };
+
+// @public
+export const GridItem: import('react').ForwardRefExoticComponent<
+  GridItemProps & import('react').RefAttributes<HTMLDivElement>
+>;
 
 // @public
 export const GridItemDefinition: {

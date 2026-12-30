@@ -16,7 +16,7 @@
 
 import { ReactNode } from 'react';
 import { Entity } from '@backstage/catalog-model';
-import { Flex, Grid, Text } from '@backstage/ui';
+import { Flex, Grid, GridItem, Text } from '@backstage/ui';
 import {
   ErrorPanel,
   ErrorReporting,
@@ -91,8 +91,8 @@ export const KubernetesContent = ({
               {t('kubernetesContentPage.title')}
             </Text>
             {kubernetesObjects?.items.length <= 0 && (
-              <Grid.Root columns="12">
-                <Grid.Item colStart="3" colSpan="8">
+              <Grid columns="12">
+                <GridItem colStart="3" colSpan="8">
                   <EmptyState
                     missing="data"
                     title={t('kubernetesContentPage.emptyState.title')}
@@ -101,8 +101,8 @@ export const KubernetesContent = ({
                       { entityName: entity.metadata.name },
                     )}
                   />
-                </Grid.Item>
-              </Grid.Root>
+                </GridItem>
+              </Grid>
             )}
             {kubernetesObjects?.items.length > 0 && (
               <Flex direction="column" gap="4">

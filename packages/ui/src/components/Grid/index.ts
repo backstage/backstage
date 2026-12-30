@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-export { Grid } from './Grid';
+export { Grid, GridItem } from './Grid';
 export { GridDefinition, GridItemDefinition } from './definition';
 export type {
   GridProps,
