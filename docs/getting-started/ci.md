@@ -145,7 +145,7 @@ scripts in `package.json` without starting the package manager:
 2. **Type checking** -- full TypeScript compilation
 3. **Deprecations** -- flags deprecated API usage
 4. **Tests** -- runs the full test suite
-5. **Build** -- builds all packages (`yarn build:all`)
+5. **Build** -- builds all packages (`build:all`)
 6. **Config check** -- validates default and production configuration together
 7. **Docker build** -- verifies the container image builds
 

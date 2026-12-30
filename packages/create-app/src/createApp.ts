@@ -67,7 +67,7 @@ const PNPM_ONLY_FILES = ['pnpm-workspace.yaml'];
  * option, falling back to pnpm when the command runs through pnpm, for
  * example with `pnpm create @backstage/app`, and to Yarn otherwise. A custom
  * template from `--template-path` may not support pnpm, so it only gets pnpm
- * through the option. The legacy template only supports Yarn.
+ * through the option.
  */
 export function resolvePackageManager(opts: OptionValues): PackageManagerName {
   if (opts.packageManager !== undefined) {
@@ -76,14 +76,9 @@ export function resolvePackageManager(opts: OptionValues): PackageManagerName {
         `Unsupported package manager '${opts.packageManager}', expected 'yarn' or 'pnpm'`,
       );
     }
-    if (opts.packageManager === 'pnpm' && opts.legacy && !opts.templatePath) {
-      throw new Error(
-        "The legacy app template doesn't support pnpm. Leave out --legacy, or use --package-manager yarn.",
-      );
-    }
     return opts.packageManager;
   }
-  if (opts.templatePath || opts.legacy) {
+  if (opts.templatePath) {
     return 'yarn';
   }
   return process.env.npm_config_user_agent?.startsWith('pnpm/')
