@@ -230,6 +230,43 @@ export class DatabaseTaskStore implements TaskStore {
 
     if (this.isTaskFilter(filter)) {
       const values: string[] = compact(filter.values) ?? [];
+      if (
+        filter.key === 'suspension_principal' ||
+        filter.key === 'suspension_reason'
+      ) {
+        // Suspension rules filter on the live suspension of the task's
+        // current attempt, matching what their apply functions evaluate.
+        const exists = (subQuery: Knex.QueryBuilder) => {
+          subQuery
+            .select(db.raw('1'))
+            .from('task_suspensions as s')
+            .whereRaw('s.task_id = tasks.id')
+            .whereRaw('s.attempt = tasks.attempt')
+            .whereNull('s.consumed_at');
+          if (!values.length) {
+            subQuery.whereRaw('1 = 0');
+          } else if (filter.key === 'suspension_reason') {
+            subQuery.whereIn('s.reason', values);
+          } else {
+            subQuery
+              .join(
+                'task_suspension_principals as p',
+                'p.suspension_id',
+                's.id',
+              )
+              .whereRaw(
+                `lower(p.entity_ref) in (${values.map(() => '?').join(', ')})`,
+                values.map(value => value.trim().toLowerCase()),
+              );
+          }
+        };
+        if (negate) {
+          query.whereNotExists(exists);
+        } else {
+          query.whereExists(exists);
+        }
+        return query;
+      }
       if (negate) {
         query.whereNotIn(filter.key, values);
       } else {
@@ -814,6 +851,29 @@ export class DatabaseTaskStore implements TaskStore {
         body,
       },
     });
+  }
+
+  async getSuspension(options: {
+    taskId: string;
+    attempt: number;
+    key: string;
+  }) {
+    return this.suspensions.get(options);
+  }
+
+  async getLiveSuspension(options: { taskId: string }) {
+    return this.suspensions.getLive(options);
+  }
+
+  async resumeTask(options: {
+    taskId: string;
+    attempt: number;
+    key: string;
+    triggerId: string;
+    payload: JsonObject;
+    resumedBy: string;
+  }): Promise<void> {
+    await this.suspensions.resume(options);
   }
 
   async retryTask(options: {

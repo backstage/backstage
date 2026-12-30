@@ -22,6 +22,8 @@ import {
   hasStringProperty,
   hasTag,
   isTaskOwner,
+  suspensionHasPrincipal,
+  suspensionHasReason,
 } from './rules';
 import { SerializedTask } from '@backstage/plugin-scaffolder-node';
 import { TaskSpec } from '@backstage/plugin-scaffolder-common';
@@ -721,6 +723,83 @@ describe('isTaskOwner', () => {
     ).toEqual({
       key: 'created_by',
       values: ['user:default/user-1', 'user:default/user-2'],
+    });
+  });
+});
+
+describe('suspension rules', () => {
+  const task: SerializedTask = {
+    id: 'a-random-id',
+    spec: {} as TaskSpec,
+    status: 'waiting',
+    createdAt: '',
+    createdBy: 'user:default/user-1',
+  };
+  const suspended = {
+    ...task,
+    suspension: {
+      taskId: 'a-random-id',
+      attempt: 1,
+      key: 'approval',
+      stepId: 'review',
+      reason: 'approval-required',
+      resumeOn: [
+        {
+          id: 'decision',
+          type: 'manual' as const,
+          principals: ['group:default/platform'],
+        },
+      ],
+      expiresAt: Date.now() + 60_000,
+      outcome: null,
+      triggerId: null,
+      resumedBy: null,
+    },
+  };
+
+  it('matches principals and reasons on the live suspension only', () => {
+    expect(
+      suspensionHasPrincipal.apply(suspended, {
+        principals: ['Group:default/Platform'],
+      }),
+    ).toEqual(true);
+    expect(
+      suspensionHasPrincipal.apply(suspended, {
+        principals: ['user:default/other'],
+      }),
+    ).toEqual(false);
+    expect(
+      suspensionHasPrincipal.apply(task, {
+        principals: ['group:default/platform'],
+      }),
+    ).toEqual(false);
+    expect(
+      suspensionHasReason.apply(suspended, {
+        reasons: ['approval-required'],
+      }),
+    ).toEqual(true);
+    expect(
+      suspensionHasReason.apply(suspended, { reasons: ['other'] }),
+    ).toEqual(false);
+    expect(
+      suspensionHasReason.apply(task, { reasons: ['approval-required'] }),
+    ).toEqual(false);
+  });
+
+  it('converts to suspension query filters', () => {
+    expect(
+      suspensionHasPrincipal.toQuery({
+        principals: ['group:default/platform'],
+      }),
+    ).toEqual({
+      key: 'suspension_principal',
+      values: ['group:default/platform'],
+    });
+    expect(
+      suspensionHasReason.toQuery({ reasons: ['approval-required'] }),
+    ).toEqual({
+      key: 'suspension_reason',
+      values: ['approval-required'],
     });
   });
 });

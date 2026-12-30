@@ -81,11 +81,27 @@ export const scaffolderActionConditions: import('@backstage/plugin-permission-no
 // @alpha
 export const scaffolderTaskConditions: import('@backstage/plugin-permission-node').Conditions<{
   isTaskOwner: import('@backstage/plugin-permission-node').PermissionRule<
-    import('@backstage/plugin-scaffolder-node').SerializedTask,
+    TaskPermissionResource,
     import('@backstage/plugin-scaffolder-node').TaskFilter,
     'scaffolder-task',
     {
       createdBy: string[];
+    }
+  >;
+  suspensionHasPrincipal: import('@backstage/plugin-permission-node').PermissionRule<
+    TaskPermissionResource,
+    import('@backstage/plugin-scaffolder-node').TaskFilter,
+    'scaffolder-task',
+    {
+      principals: string[];
+    }
+  >;
+  suspensionHasReason: import('@backstage/plugin-permission-node').PermissionRule<
+    TaskPermissionResource,
+    import('@backstage/plugin-scaffolder-node').TaskFilter,
+    'scaffolder-task',
+    {
+      reasons: string[];
     }
   >;
 }>;
@@ -102,4 +118,10 @@ export const scaffolderTemplateConditions: import('@backstage/plugin-permission-
     }
   >;
 }>;
+
+// @alpha
+export type TaskPermissionResource =
+  import('@backstage/plugin-scaffolder-node').SerializedTask & {
+    suspension?: import('@backstage/plugin-scaffolder-node').TaskSuspension;
+  };
 ```

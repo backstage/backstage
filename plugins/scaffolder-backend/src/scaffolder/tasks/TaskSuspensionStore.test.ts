@@ -118,6 +118,17 @@ describe.each(databases.eachSupportedId())(
         payload: response.payload,
         resumedBy: response.resumedBy,
       });
+      expect(await store.getLiveSuspension({ taskId })).toBeUndefined();
+      expect(
+        await store.getSuspension({ taskId, attempt: 1, key: 'approval' }),
+      ).toMatchObject({ outcome: 'resumed' });
+      expect(
+        await store.getSuspension({
+          taskId,
+          attempt: 1,
+          key: 'never-existed',
+        }),
+      ).toBeUndefined();
       expect(await store.claimTask()).toMatchObject({
         id: taskId,
         attempt: 1,
@@ -184,6 +195,123 @@ describe.each(databases.eachSupportedId())(
       expect((await store.getTask(taskId)).status).toBe('waiting');
       await store.suspensions.resume({ ...response, attempt: 2 });
       expect((await store.getTask(taskId)).status).toBe('open');
+      await db.destroy();
+    });
+
+    it('returns only the current attempt live suspension when a retry parks a different key', async () => {
+      const { db, store, taskId, wait, response } = await setup();
+      await store.suspensions.park(wait);
+      await store.cancelTask({ taskId, body: { message: 'Cancelled' } });
+      await store.retryTask({ taskId });
+      expect((await store.claimTask())?.attempt).toBe(2);
+      await store.suspensions.park({
+        ...wait,
+        attempt: 2,
+        key: 'second-approval',
+        reason: 'approval-required',
+        policyContext: { policy: 'two-person-rule' },
+      });
+
+      expect(await store.getLiveSuspension({ taskId })).toMatchObject({
+        attempt: 2,
+        key: 'second-approval',
+        outcome: null,
+        reason: 'approval-required',
+        policyContext: { policy: 'two-person-rule' },
+      });
+      expect(
+        await store.getSuspension({ taskId, attempt: 1, key: 'approval' }),
+      ).toMatchObject({ attempt: 1, outcome: 'cancelled' });
+      expect(
+        await store.getSuspension({ taskId, attempt: 2, key: 'approval' }),
+      ).toBeUndefined();
+      await expect(store.suspensions.resume(response)).rejects.toThrow(
+        ConflictError,
+      );
+      expect((await store.getTask(taskId)).status).toBe('waiting');
+      await store.suspensions.resume({
+        ...response,
+        attempt: 2,
+        key: 'second-approval',
+      });
+      expect((await store.getTask(taskId)).status).toBe('open');
+      await db.destroy();
+    });
+
+    it('filters task lists by live suspension principal and reason', async () => {
+      const { db, store, taskId, wait, response } = await setup();
+      await store.suspensions.park({
+        ...wait,
+        reason: 'approval-required',
+      });
+
+      const { taskId: otherTaskId } = await store.createTask({
+        spec: {
+          apiVersion: 'scaffolder.backstage.io/v1beta3',
+          parameters: {},
+          steps: [],
+          output: {},
+        },
+        secrets: { token: 'test' },
+      });
+      expect((await store.claimTask())?.id).toBe(otherTaskId);
+      await store.suspensions.park({
+        ...wait,
+        taskId: otherTaskId,
+        reason: 'manual-check',
+        resumeOn: [
+          {
+            id: 'decision',
+            type: 'manual' as const,
+            principals: ['group:default/other'],
+          },
+        ],
+      });
+
+      const { taskId: plainTaskId } = await store.createTask({
+        spec: {
+          apiVersion: 'scaffolder.backstage.io/v1beta3',
+          parameters: {},
+          steps: [],
+          output: {},
+        },
+      });
+
+      const ids = async (permissionFilters: object) =>
+        (
+          await store.list({
+            permissionFilters: permissionFilters as never,
+          })
+        ).tasks.map(task => task.id);
+
+      await expect(
+        ids({
+          key: 'suspension_principal',
+          values: ['GROUP:default/TEAM'],
+        }),
+      ).resolves.toEqual([taskId]);
+      await expect(
+        ids({ key: 'suspension_reason', values: ['manual-check'] }),
+      ).resolves.toEqual([otherTaskId]);
+      await expect(
+        ids({
+          not: {
+            key: 'suspension_principal',
+            values: ['group:default/team'],
+          },
+        }),
+      ).resolves.toEqual(expect.arrayContaining([otherTaskId, plainTaskId]));
+      await expect(
+        ids({ key: 'suspension_reason', values: [] }),
+      ).resolves.toEqual([]);
+
+      await store.suspensions.resume(response);
+      await expect(
+        ids({
+          key: 'suspension_principal',
+          values: ['group:default/team'],
+        }),
+      ).resolves.toEqual([]);
       await db.destroy();
     });
   },

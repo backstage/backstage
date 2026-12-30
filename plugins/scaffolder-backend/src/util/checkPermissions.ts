@@ -26,7 +26,10 @@ import {
   ResourcePermission,
 } from '@backstage/plugin-permission-common';
 import { ConditionTransformer } from '@backstage/plugin-permission-node';
-import { SerializedTask } from '@backstage/plugin-scaffolder-node';
+import {
+  SerializedTask,
+  TaskSuspension,
+} from '@backstage/plugin-scaffolder-node';
 import { TaskFilters } from '@backstage/plugin-scaffolder-node';
 
 export type checkPermissionOptions = {
@@ -39,10 +42,10 @@ export type checkTaskPermissionOptions = {
   credentials: BackstageCredentials;
   permissions: ResourcePermission[];
   permissionService?: PermissionsService;
-  task: SerializedTask;
+  task: SerializedTask & { suspension?: TaskSuspension };
   isTaskAuthorized: (
     decision: PolicyDecision,
-    resource: SerializedTask | undefined,
+    resource: (SerializedTask & { suspension?: TaskSuspension }) | undefined,
   ) => boolean;
 };
 
@@ -127,3 +130,23 @@ export const getAuthorizeConditions = async (
   }
   return undefined;
 };
+
+/**
+ * Returns conditional policy decisions for a task without collapsing ALLOW
+ * and CONDITIONAL into a boolean. Resume authorization needs that
+ * distinction because only conditional decisions are narrowed by trigger
+ * principals.
+ */
+export async function getTaskPermissionDecisions(options: {
+  credentials: BackstageCredentials;
+  permissions: ResourcePermission[];
+  permissionService?: PermissionsService;
+}): Promise<PolicyDecision[]> {
+  if (!options.permissionService) {
+    return options.permissions.map(() => ({ result: AuthorizeResult.ALLOW }));
+  }
+  return options.permissionService.authorizeConditional(
+    options.permissions.map(permission => ({ permission })),
+    { credentials: options.credentials },
+  );
+}

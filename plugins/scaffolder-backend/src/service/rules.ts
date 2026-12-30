@@ -27,7 +27,11 @@ import {
   TemplateParametersV1beta3,
 } from '@backstage/plugin-scaffolder-common';
 
-import { SerializedTask, TaskFilter } from '@backstage/plugin-scaffolder-node';
+import {
+  SerializedTask,
+  TaskFilter,
+  TaskSuspension,
+} from '@backstage/plugin-scaffolder-node';
 
 import { z } from 'zod/v3';
 import { JsonArray, JsonObject, JsonPrimitive } from '@backstage/types';
@@ -277,8 +281,19 @@ function buildHasProperty<Schema extends z.ZodType<JsonPrimitive>>({
   });
 }
 
+/**
+ * The resource evaluated by task permission rules. The live suspension is
+ * present when authorizing a resume, and absent for other task checks, in
+ * which case the suspension rules do not match.
+ *
+ * @alpha
+ */
+export type TaskPermissionResource = SerializedTask & {
+  suspension?: TaskSuspension;
+};
+
 export const createTaskPermissionRule = makeCreatePermissionRule<
-  SerializedTask,
+  TaskPermissionResource,
   TaskFilter,
   typeof RESOURCE_TYPE_SCAFFOLDER_TASK
 >();
@@ -308,6 +323,66 @@ export const isTaskOwner = createTaskPermissionRule({
   },
 });
 
+export const suspensionHasPrincipal = createTaskPermissionRule({
+  name: 'SUSPENSION_HAS_PRINCIPAL',
+  description:
+    'Allows resuming tasks whose live suspension names one of the given principals on a resume trigger',
+  resourceType: RESOURCE_TYPE_SCAFFOLDER_TASK,
+  paramsSchema: z.object({
+    principals: z
+      .array(z.string())
+      .describe(
+        'List of principal entity refs; only suspensions naming one of these principals on a resume trigger will match',
+      ),
+  }),
+  apply: (resource, { principals }) => {
+    if (!resource.suspension || resource.suspension.outcome !== null) {
+      return false;
+    }
+    const named = new Set(
+      (resource.suspension?.resumeOn ?? [])
+        .flatMap(trigger => trigger.principals ?? [])
+        .map(principal => principal.trim().toLowerCase()),
+    );
+    return principals.some(principal =>
+      named.has(principal.trim().toLowerCase()),
+    );
+  },
+  toQuery: ({ principals }) => {
+    return {
+      key: 'suspension_principal',
+      values: principals,
+    };
+  },
+});
+
+export const suspensionHasReason = createTaskPermissionRule({
+  name: 'SUSPENSION_HAS_REASON',
+  description:
+    'Allows resuming tasks whose live suspension has one of the given reasons',
+  resourceType: RESOURCE_TYPE_SCAFFOLDER_TASK,
+  paramsSchema: z.object({
+    reasons: z
+      .array(z.string())
+      .describe(
+        'List of suspension reasons; only suspensions with one of these reasons will match',
+      ),
+  }),
+  apply: (resource, { reasons }) => {
+    return (
+      resource.suspension?.outcome === null &&
+      resource.suspension.reason !== undefined &&
+      reasons.includes(resource.suspension.reason)
+    );
+  },
+  toQuery: ({ reasons }) => {
+    return {
+      key: 'suspension_reason',
+      values: reasons,
+    };
+  },
+});
+
 export const scaffolderTemplateRules = { hasTag };
 export const scaffolderActionRules = {
   hasActionId,
@@ -315,4 +390,8 @@ export const scaffolderActionRules = {
   hasNumberProperty,
   hasStringProperty,
 };
-export const scaffolderTaskRules = { isTaskOwner };
+export const scaffolderTaskRules = {
+  isTaskOwner,
+  suspensionHasPrincipal,
+  suspensionHasReason,
+};

@@ -25,7 +25,10 @@ import {
   RESOURCE_TYPE_SCAFFOLDER_TEMPLATE,
 } from '@backstage/plugin-scaffolder-common/alpha';
 import { PermissionRuleParams } from '@backstage/plugin-permission-common';
-import { SerializedTask } from '@backstage/plugin-scaffolder-node';
+import {
+  SerializedTask,
+  TaskSuspension,
+} from '@backstage/plugin-scaffolder-node';
 
 export type ScaffolderPermissionRuleInput =
   | TemplatePermissionRuleInput
@@ -70,7 +73,7 @@ export function isActionPermissionRuleInput(
 export type TaskPermissionRuleInput<
   TParams extends PermissionRuleParams = PermissionRuleParams,
 > = PermissionRule<
-  SerializedTask,
+  SerializedTask & { suspension?: TaskSuspension },
   {
     key: string;
     values?: string[];
