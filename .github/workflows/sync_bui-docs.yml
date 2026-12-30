@@ -55,8 +55,7 @@ jobs:
 
       - name: Build Docs UI
         working-directory: docs-ui
-        run: |
-          yarn build
+        run: node --run build
 
       - name: Replace contents of bui-external-docs repo with docs build output
         working-directory: bui-external-docs

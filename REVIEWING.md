@@ -278,9 +278,7 @@ In this section we will be talking about changed "types", but by that we mean an
 
 #### API Reports
 
-We generate API Reports using the [API Extractor](https://api-extractor.com/) tool. These reports are generated for most packages in the Backstage repository, and are stored in the `report.api.md` file of each package. For CLI package we use custom tooling, and instead store the result in `cli-report.md`. Whenever the public API of a package changes, the API Report needs to be updated to reflect the new state of the API. Our CI checks will fail if the API reports are not up to date in a pull request.
-
-Each API report contains a list of all the exported types of each package. As long as the API report does not have any warnings it will contain the full publicly facing API of the package, meaning you do not need to consider any other changes to the package from the point of view of TypeScript API stability.
+Review the changes to `report.api.md` and `report-<entry-point>.api.md` for each affected package. These reports show exported signatures and the local types they reference. Changes to a local type can affect callers even if the package doesn't export it. CLI commands and options are recorded in `cli-report.md`. CI checks that contributors have [updated the reports](CONTRIBUTING.md#api-reports).
 
 Exported types can be marked with either `@public`, `@alpha` or `@beta` release tags. It is only the `@public` exports that we consider to be part of the stable API. The `@alpha` and `@beta` exports are considered unstable and can be changed at any time without needing a breaking package versions bump.
 

@@ -63,7 +63,7 @@ jobs:
 
       - name: Build yarn plugin
         working-directory: packages/yarn-plugin
-        run: yarn build
+        run: node --run build
 
       # Checkout backstage/versions into /backstage/versions, which is where store the output
       - name: Checkout versions

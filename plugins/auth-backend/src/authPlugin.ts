@@ -139,6 +139,7 @@ export const authPlugin = createBackendPlugin({
           userInfo: userInfoDb,
           offlineAccess,
           userTokenClaimsProviders,
+          lifecycle,
         });
         httpRouter.addAuthPolicy({
           path: '/',

@@ -92,8 +92,6 @@ function getRetainedOptions<T extends CollectionItem>(
 
 /**
  * A dropdown picker for selecting one or multiple options from a list, with optional search filtering and inline error display.
- *
- * @public
  */
 function SelectImpl<
   M extends 'single' | 'multiple' = 'single' | 'multiple',

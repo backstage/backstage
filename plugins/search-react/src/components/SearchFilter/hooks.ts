@@ -28,8 +28,6 @@ import {
 /**
  * Utility hook for either asynchronously loading filter values from a given
  * function or synchronously providing a given list of default values.
- *
- * @public
  */
 export const useAsyncFilterValues = (
   fn: ((partial: string) => Promise<FilterValue[]>) | undefined,
@@ -92,8 +90,6 @@ export const useAsyncFilterValues = (
 
 /**
  * Utility hook for applying a given default value to the search context.
- *
- * @public
  */
 export const useDefaultFilterValue = (
   name: string,

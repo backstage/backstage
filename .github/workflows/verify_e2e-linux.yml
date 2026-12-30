@@ -126,11 +126,11 @@ jobs:
             fi
           done
 
-      - run: yarn tsc
+      - run: node --run tsc
 
       - name: save TypeScript build output
         # Only master writes the cache; pull requests restore the latest
-        # master state and `yarn tsc` brings it up to date for their changes.
+        # master state and `node --run tsc` brings it up to date for their changes.
         # Only the primary Node version saves: tsc's output does not depend
         # on the Node version, so the other matrix entries share one cache.
         uses: actions/cache/save@v6
@@ -139,12 +139,12 @@ jobs:
           path: dist-types
           key: ${{ runner.os }}-dist-types-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - run: yarn backstage-cli repo build
+      - run: node --run backstage-cli -- repo build
 
       - name: run E2E test
         run: |
           sudo sysctl fs.inotify.max_user_watches=524288
-          yarn e2e-test run
+          node --run e2e-test -- run
         env:
           BACKSTAGE_TEST_DISABLE_DOCKER: 1
           POSTGRES_USER: postgres

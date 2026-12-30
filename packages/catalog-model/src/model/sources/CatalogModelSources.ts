@@ -19,7 +19,7 @@ import { defaultCatalogEntityModel } from '../defaultCatalogEntityModel';
 import { StaticCatalogModelSource } from './StaticCatalogModelSource';
 import { CatalogModelSource } from './types';
 import { CatalogModelLayer } from '../types';
-import uniqBy from 'lodash/uniqBy';
+import lodash from 'lodash';
 
 /**
  * A helper for creating common catalog model sources.
@@ -41,7 +41,7 @@ export class CatalogModelSources {
    */
   static static(layers: CatalogModelLayer[]): CatalogModelSource {
     return new StaticCatalogModelSource(
-      uniqBy([...layers, defaultCatalogEntityModel], 'layerId'),
+      lodash.uniqBy([...layers, defaultCatalogEntityModel], 'layerId'),
     );
   }
 

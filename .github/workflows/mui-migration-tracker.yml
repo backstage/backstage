@@ -47,7 +47,7 @@ jobs:
         id: analysis
         run: |
           # Run the migration script and save markdown output
-          yarn mui-to-bui --markdown > migration-report.md
+          node --run mui-to-bui -- --markdown > migration-report.md
 
           # Read the report into an environment variable (escape for GitHub Actions)
           echo "REPORT<<EOF" >> $GITHUB_ENV

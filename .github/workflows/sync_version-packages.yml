@@ -45,7 +45,7 @@ jobs:
         with:
           github-token: ${{ secrets.GH_SERVICE_ACCOUNT_TOKEN }}
           # Calls out to `changeset version`, but also runs prettier
-          version: yarn release
+          version: node --run release
           commit: |-
             Version Packages
 

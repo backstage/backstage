@@ -21,6 +21,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
+import { createDeferred } from '@backstage/types';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import {
@@ -2494,6 +2495,92 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('removeEntityByUid', () => {
+      if (databaseId.startsWith('POSTGRES')) {
+        it('rolls back the deletion if a peer cannot be queued', async () => {
+          await createDatabase();
+          const entity = (name: string) => ({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+          });
+          await addEntity(entity('peer'), []);
+          const uid = await addEntity(entity('root'), [
+            { entity: entity('peer') },
+          ]);
+          await knex('relations').insert({
+            originating_entity_id: uid,
+            type: 't',
+            source_entity_ref: 'k:default/peer',
+            target_entity_ref: 'k:default/root',
+          });
+          await knex.raw(
+            `ALTER TABLE stitch_queue ADD CONSTRAINT reject_peer CHECK (entity_ref <> 'k:default/peer')`,
+          );
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+          await expect(catalog.removeEntityByUid(uid)).rejects.toThrow(
+            'reject_peer',
+          );
+          expect(
+            await knex('refresh_state').where('entity_id', uid),
+          ).toHaveLength(1);
+          expect(await knex('relations')).toHaveLength(1);
+          expect(await knex('stitch_queue')).toEqual([]);
+        });
+      }
+      if (databaseId === 'MYSQL_8') {
+        it('queues a peer added while deletion waits for the processor', async () => {
+          await createDatabase();
+          const entity = (name: string) => ({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+          });
+          await addEntity(entity('peer'), []);
+          const uid = await addEntity(entity('root'), []);
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+
+          const pending = await knex.transaction(async processor => {
+            await processor('refresh_state')
+              .where('entity_id', uid)
+              .forUpdate()
+              .first();
+            await processor('relations').insert({
+              originating_entity_id: uid,
+              type: 't',
+              source_entity_ref: 'k:default/root',
+              target_entity_ref: 'k:default/peer',
+            });
+
+            // Commit when deletion issues its locking read, after any earlier
+            // consistent read would have taken a snapshot without the relation.
+            const lockingRead = createDeferred();
+            const onQuery = ({ sql }: { sql: string }) => {
+              if (/for update/i.test(sql)) {
+                lockingRead.resolve();
+              }
+            };
+            knex.on('query', onQuery);
+            try {
+              const deletion = catalog.removeEntityByUid(uid);
+              await Promise.race([lockingRead, deletion]);
+              return { deletion };
+            } finally {
+              knex.removeListener('query', onQuery);
+            }
+          });
+          await pending.deletion;
+          expect(await knex('relations')).toHaveLength(0);
+          expect(await knex('stitch_queue').pluck('entity_ref')).toContain(
+            'k:default/peer',
+          );
+        });
+      }
       it('also clears parent hashes', async () => {
         await createDatabase();
 
@@ -2543,7 +2630,10 @@ describe.each(databases.eachSupportedId())(
         ]);
         await addEntity(unrelated1, []);
         await addEntity(unrelated2, []);
-        await knex('refresh_state').update({ result_hash: 'not-changed' });
+        await knex('refresh_state').update({
+          result_hash: 'not-changed',
+          processing_revision: 7,
+        });
         await knex('relations').insert({
           originating_entity_id: uid,
           type: 't',
@@ -2575,6 +2665,10 @@ describe.each(databases.eachSupportedId())(
           { entity_ref: 'k:default/unrelated1', result_hash: 'not-changed' },
           { entity_ref: 'k:default/unrelated2', result_hash: 'not-changed' },
         ]);
+        const revisions = await knex('refresh_state')
+          .orderBy('entity_ref')
+          .pluck('processing_revision');
+        expect(revisions.map(Number)).toEqual([7, 8, 8, 7, 7]);
         const stitchQueue = await knex('stitch_queue')
           .select('entity_ref')
           .orderBy('entity_ref');

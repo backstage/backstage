@@ -122,8 +122,8 @@ exceptions:
   warns, because one native rule carries one severity. The namespace-import
   half of the React ban rides along with the `default` restriction for as
   long as Oxlint reports namespace imports for it, which is the behavior
-  today but not a documented guarantee. The `lodash` named-import
-  restriction for common libraries and the backend `__dirname` restriction
+  today but not a documented guarantee. The `lodash` import
+  restrictions for common libraries and the backend `__dirname` restriction
   have no Oxlint expression and are not enforced.
 - The rules `consistent-this`, `no-dupe-args`, `no-native-reassign`,
   `no-new-object`, `no-octal`, `no-octal-escape`, `spaced-comment`,

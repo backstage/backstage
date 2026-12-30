@@ -101,7 +101,7 @@ describe('DefaultLocationServiceTest', () => {
               'backstage.io/managed-by-origin-location':
                 'url:https://backstage.io/catalog-info.yaml',
             },
-            name: 'generated-bbad4f61e08f24e25d5c5e68e13e164f760aff06',
+            name: expect.stringMatching(/^generated-[0-9a-f]{40}$/),
             namespace: 'default',
           },
           spec: {
@@ -159,6 +159,15 @@ describe('DefaultLocationServiceTest', () => {
       );
 
       expect(result.exists).toBe(true);
+      // An existing location previews with the ref it already has
+      expect(result.location.entityRef).toBe('location:default/generated-137');
+      expect(orchestrator.process).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entity: expect.objectContaining({
+            metadata: expect.objectContaining({ name: 'generated-137' }),
+          }),
+        }),
+      );
     });
 
     it('should fail when there are duplicate entities using dry run', async () => {

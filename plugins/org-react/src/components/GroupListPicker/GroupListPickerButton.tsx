@@ -50,7 +50,6 @@ type GroupListPickerButtonProps = {
   group: string | undefined;
 };
 
-/** @public */
 export const GroupListPickerButton = (props: GroupListPickerButtonProps) => {
   const { handleClick, group } = props;
   const classes = useStyles();

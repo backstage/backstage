@@ -167,6 +167,31 @@ export interface PackageManager {
   supportsBackstageVersionProtocol(): Promise<boolean>;
 
   /**
+   * Reads the dependency catalogs of the workspace, keyed by catalog name. The
+   * default catalog, which `catalog:` refers to, is named `default`. Only
+   * implemented by package managers that support catalogs.
+   */
+  readCatalogs?(): Promise<Record<string, Record<string, string>>>;
+
+  /**
+   * Reads the dependency overrides of the workspace, keyed by their selector,
+   * for example `foo`, `foo@^1`, or `bar>foo`. Overrides take precedence over
+   * the ranges in `package.json` files and over the catalogs. Not implemented
+   * for Yarn yet, where the `resolutions` field has the same role.
+   */
+  readOverrides?(): Promise<Record<string, string>>;
+
+  /**
+   * Sets dependency versions in existing catalogs of the workspace, keyed by
+   * the catalog names from {@link PackageManager.readCatalogs}. All catalogs
+   * are written at once, and nothing is written when one of them does not
+   * exist. Only implemented by package managers that support catalogs.
+   */
+  updateCatalogs?(
+    updates: Record<string, Record<string, string>>,
+  ): Promise<void>;
+
+  /**
    * Returns the command that a user would type to run the given arguments
    * through the package manager, for example `yarn backstage-cli repo fix`.
    * Intended for messages to the user.

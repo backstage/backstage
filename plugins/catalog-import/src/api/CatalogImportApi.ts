@@ -38,6 +38,8 @@ export type AnalyzeResult =
       locations: Array<{
         target: string;
         exists?: boolean;
+        /** Ref of the root Location returned by a dry run, which may change on registration. */
+        previewEntityRef?: string;
         entities: CompoundEntityRef[];
       }>;
     }

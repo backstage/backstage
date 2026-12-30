@@ -26,8 +26,6 @@ import type { ClusterNode, ClusterOptions } from 'iovalkey';
 /**
  * An object form of a cache store connection, with a URL and additional
  * connection options passed through to the underlying client.
- *
- * @public
  */
 export type CacheStoreConnectionObject = { url: string } & Record<
   string,
@@ -37,15 +35,11 @@ export type CacheStoreConnectionObject = { url: string } & Record<
 /**
  * A cache store connection, either a URL string or an object with
  * connection options passed through to the underlying client.
- *
- * @public
  */
 export type CacheStoreConnection = string | CacheStoreConnectionObject;
 
 /**
  * Common config options passed to store-specific config parsers.
- *
- * @public
  */
 export type CacheStoreConfiguration = {
   storeConfigPath: string;
@@ -53,8 +47,6 @@ export type CacheStoreConfiguration = {
 
 /**
  * Service dependencies required by cache store config parsers.
- *
- * @public
  */
 export type CacheStoreDeps = {
   config: RootConfigService;
@@ -63,8 +55,6 @@ export type CacheStoreDeps = {
 
 /**
  * Parse options for the Redis cache store
- *
- * @public
  */
 export type RedisCacheStoreConfiguration = CacheStoreConfiguration & {
   connection: CacheStoreConnection;
@@ -72,8 +62,6 @@ export type RedisCacheStoreConfiguration = CacheStoreConfiguration & {
 
 /**
  * Options for Redis cache store.
- *
- * @public
  */
 export type RedisCacheStoreOptions = {
   type: 'redis';
@@ -83,8 +71,6 @@ export type RedisCacheStoreOptions = {
 
 /**
  * Options for Valkey cache store.
- *
- * @public
  */
 export type ValkeyCacheStoreOptions = {
   type: 'valkey';
@@ -97,8 +83,6 @@ export type ValkeyCacheStoreOptions = {
 
 /**
  * Union type of all cache store options.
- *
- * @public
  */
 export type CacheStoreOptions =
   | RedisCacheStoreOptions
@@ -209,7 +193,6 @@ export type DataFormatOptions = {
 
 /**
  * Detailed client behavior options for the Infinispan client.
- * @public
  */
 export type InfinispanClientBehaviorOptions = {
   version?: '2.9' | '2.5' | '2.2';
