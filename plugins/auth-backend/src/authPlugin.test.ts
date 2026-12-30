@@ -34,6 +34,8 @@ import { httpAuthServiceFactory } from '@backstage/backend-defaults/httpAuth';
 import { authServiceFactory } from '@backstage/backend-defaults/auth';
 
 describe('authPlugin', () => {
+  const databases = TestDatabases.create();
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -60,6 +62,39 @@ describe('authPlugin', () => {
       claims_supported: ['sub', 'ent'],
       issuer: `http://localhost:${server.port()}/api/auth`,
     });
+  });
+
+  it('should clean up expired authorization sessions every hour', async () => {
+    const hour = 60 * 60 * 1000;
+    const knex = await databases.init('SQLITE_3');
+    await AuthDatabase.runMigrations(knex);
+    await knex('oauth_authorization_sessions').insert(
+      ['expired', 'valid'].map(id => ({
+        id,
+        client_id: 'https://example.com/client.json',
+        redirect_uri: 'https://example.com/callback',
+        response_type: 'code',
+        expires_at: new Date(Date.now() + (id === 'valid' ? 1 : -2) * hour),
+      })),
+    );
+    const getSessions = () => knex('oauth_authorization_sessions').select('id');
+
+    const setIntervalSpy = jest.spyOn(global, 'setInterval');
+    await startTestBackend({
+      features: [
+        authPlugin,
+        mockServices.database.factory({ knex }),
+        mockServices.rootConfig.factory({
+          data: { app: { baseUrl: 'http://localhost:3000' } },
+        }),
+      ],
+    });
+    await expect(getSessions()).resolves.toHaveLength(2);
+
+    const hourly = setIntervalSpy.mock.calls.filter(([, ms]) => ms === hour);
+    expect(hourly).toHaveLength(1);
+    await hourly[0][0]();
+    await expect(getSessions()).resolves.toEqual([{ id: 'valid' }]);
   });
 
   describe('mock provider', () => {
@@ -425,8 +460,6 @@ describe('authPlugin', () => {
 
   describe('offline session revocation', () => {
     jest.setTimeout(60_000);
-
-    const databases = TestDatabases.create();
 
     it.each(databases.eachSupportedId())(
       'should revoke all offline sessions of a user, %p',

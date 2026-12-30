@@ -192,6 +192,23 @@ export async function createRouter(
 
   const oidc = await OidcDatabase.create({ database });
 
+  const cleanupIntervalMs = 60 * 60 * 1000;
+  const cleanupInterval = setInterval(async () => {
+    try {
+      const deleted = await oidc.cleanupExpiredAuthorizationSessions();
+      if (deleted > 0) {
+        logger.info(`Cleaned up ${deleted} expired authorization sessions`);
+      }
+    } catch (error) {
+      logger.error('Failed to cleanup expired authorization sessions', error);
+    }
+  }, cleanupIntervalMs);
+  cleanupInterval.unref();
+
+  options.lifecycle?.addShutdownHook(() => {
+    clearInterval(cleanupInterval);
+  });
+
   const oidcRouter = OidcRouter.create({
     auth: options.auth,
     tokenIssuer,
