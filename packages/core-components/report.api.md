@@ -802,12 +802,12 @@ export type LinkProps = Omit<import('@material-ui/core/Link').LinkProps, 'to'> &
 // Missing release tag
 export type LoginRequestListItemClassKey = 'root';
 
-// @public
+// @public @deprecated
 export function LogViewer(
   props: LogViewerProps,
 ): import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export type LogViewerClassKey =
   | 'root'
   | 'header'
@@ -840,7 +840,7 @@ export type LogViewerClassKey =
   | 'modifierBackgroundWhite'
   | 'modifierBackgroundGrey';
 
-// @public
+// @public @deprecated
 export interface LogViewerProps {
   onDownloadLog?: () => void;
   onCopyLog?: () => void | Promise<void>;

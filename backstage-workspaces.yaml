@@ -296,6 +296,7 @@ groups:
       - docs-ui
       - packages/ui
       - packages/ui-devx
+      - packages/ui-log-viewer
       - plugins/mui-to-bui
   user-settings:
     packages:

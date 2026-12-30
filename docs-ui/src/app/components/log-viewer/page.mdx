@@ -1,0 +1,50 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { CodeBlock } from '@/components/CodeBlock';
+import { Default } from './components';
+import { logViewerPropDefs } from './props-definition';
+import { usage, preview, labels } from './snippets';
+import { PageTitle } from '@/components/PageTitle';
+import { Theming } from '@/components/Theming';
+import { LogViewerDefinition } from '../../../utils/definitions';
+
+<PageTitle
+  title="LogViewer"
+  description="Show a log with line numbers, search, filtering and ANSI colors."
+/>
+
+<Snippet py={4} preview={<Default />} code={preview} />
+
+## Usage
+
+Install `@backstage/ui-log-viewer` to use this component.
+
+<CodeBlock code={usage} />
+
+Only the visible lines are rendered, so large logs stay fast. The viewer fills
+its container, so give the container a height.
+
+Select a line number to select the line, and hold Shift or Ctrl/Cmd to select
+more. The selected lines are added to the address of the page, so they can be
+shared.
+
+## API reference
+
+### LogViewer
+
+<PropsTable data={logViewerPropDefs} />
+
+## Examples
+
+### Translated texts
+
+Replace the default English texts with `labels`.
+
+<CodeBlock code={labels} />
+
+## Migrating from core components
+
+Replace `LogViewer` from `@backstage/core-components` with this component. Use
+`className` instead of `classes.root`, and `labels` to translate the texts.
+
+<Theming definition={LogViewerDefinition} />
