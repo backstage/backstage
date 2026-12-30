@@ -73,7 +73,7 @@ export const GroupListPicker = (props: GroupListPickerProps) => {
 
   // One section per group type, sorted by type like the old grouped list.
   const sections = [...new Set(groups?.map(group => group.spec.type))]
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .map(type => ({
       title: type,
       options: (groups ?? [])
