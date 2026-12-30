@@ -56,6 +56,7 @@ export async function writeTemplateContents(
           compilerOptions: {
             outDir: 'dist-types',
             rootDir: '.',
+            types: ['node', 'jest', 'webpack-env'],
           },
         },
         { spaces: 2 },

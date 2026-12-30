@@ -12,6 +12,7 @@
   "compilerOptions": {
     "outDir": "dist-types",
     "rootDir": ".",
+    "types": ["node", "jest", "webpack-env"],
     "useUnknownInCatchVariables": false,
     "jsx": "react-jsx"
   }

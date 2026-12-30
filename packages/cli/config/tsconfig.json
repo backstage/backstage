@@ -34,7 +34,6 @@
     "strictPropertyInitialization": true,
     "stripInternal": true,
     "target": "ES2024",
-    "types": ["node", "jest", "webpack-env"],
     "useDefineForClassFields": true
   }
 }
