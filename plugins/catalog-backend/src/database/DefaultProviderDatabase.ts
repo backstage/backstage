@@ -525,30 +525,56 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     }
 
     if (conflicts.size) {
-      // Prefer a matching copy over replacing an existing entity. Our previous
-      // snapshot only includes our own refs, so check other sources in batches.
       const preferred = new Map<string, string | undefined>();
-      const unknown: string[] = [];
       for (const ref of conflicts) {
         this.options.logger.warn(
           `Source ${options.sourceKey} emitted ${ref} with conflicting location keys`,
         );
-        const old = oldRefsSet.get(ref);
-        if (old) {
-          preferred.set(ref, old.locationKey ?? undefined);
-        } else {
-          unknown.push(ref);
-        }
       }
-      // Keep another source from moving the key between selection and upsert.
-      for (const refs of lodash.chunk(unknown.sort(), 1_000)) {
-        const rows = await tx<DbRefreshStateRow>('refresh_state')
-          .select('entity_ref', 'location_key')
+      // Even our own snapshot can be stale after a concurrent replacement.
+      // Lock the inputs first, then read current ownership in a fresh statement.
+      const lockInputs = (refs: string[]) =>
+        tx<DbRefreshStateRow>('refresh_state')
+          .select('entity_ref', 'location_key', 'unprocessed_hash')
           .where(whereInArray('entity_ref', refs))
           .orderBy('entity_id')
           .forUpdate();
+      for (const refs of lodash.chunk([...conflicts].sort(), 1_000)) {
+        const rows = await lockInputs(refs);
+        // PostgreSQL can skip a deleted row after waiting for its lock without
+        // seeing the replacement inserted by the same transaction.
+        if (tx.client.config.client === 'pg' && rows.length < refs.length) {
+          const missing = lodash.difference(
+            refs,
+            rows.map(row => row.entity_ref),
+          );
+          rows.push(...(await lockInputs(missing)));
+        }
+        for (const ref of refs) {
+          oldRefsSet.delete(ref);
+        }
+        if (!rows.length) {
+          continue;
+        }
+        const edges = await tx<DbRefreshStateReferencesRow>(
+          'refresh_state_references',
+        )
+          .select('target_entity_ref', 'source_key')
+          .where(whereInArray('target_entity_ref', refs))
+          .forUpdate();
+        const owned = new Set(
+          edges
+            .filter(edge => edge.source_key === options.sourceKey)
+            .map(edge => edge.target_entity_ref),
+        );
         for (const row of rows) {
           preferred.set(row.entity_ref, row.location_key ?? undefined);
+          if (owned.has(row.entity_ref)) {
+            oldRefsSet.set(row.entity_ref, {
+              locationKey: row.location_key,
+              oldEntityHash: row.unprocessed_hash,
+            });
+          }
         }
       }
       for (const item of items) {

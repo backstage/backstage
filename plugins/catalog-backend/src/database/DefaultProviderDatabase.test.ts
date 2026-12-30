@@ -1500,6 +1500,101 @@ describe.each(databases.eachSupportedId())(
       });
 
       if (databaseId.startsWith('POSTGRES')) {
+        const overlap = async (
+          knex: Knex,
+          write: (tx: Knex.Transaction) => Promise<void>,
+          move: (tx: Knex.Transaction) => Promise<void>,
+        ) => {
+          await knex.transaction(async mover => {
+            await mover.raw("SET LOCAL lock_timeout = '10s'");
+            const {
+              rows: [{ pid }],
+            } = await mover.raw('SELECT pg_backend_pid() AS pid');
+            const writer = await knex.transaction();
+            try {
+              await write(writer);
+              // Commit only once the second mutation is waiting on the first.
+              const commitWhenBlocked = async () => {
+                const deadline = performance.now() + 5_000;
+                while (performance.now() < deadline) {
+                  const { rows } = await writer.raw(
+                    'SELECT pg_backend_pid() = ANY(pg_blocking_pids(?)) AS blocked',
+                    [pid],
+                  );
+                  if (rows[0].blocked) {
+                    await writer.commit();
+                    return;
+                  }
+                }
+                throw new Error('Second mutation did not block on the first');
+              };
+              await Promise.all([move(mover), commitWhenBlocked()]);
+            } finally {
+              if (!writer.isCompleted()) {
+                await writer.rollback();
+              }
+            }
+          });
+        };
+
+        it.each(['owner', 'other'])(
+          'selects the current copy after a concurrent full replacement by %s',
+          async sourceKey => {
+            const { knex, db } = await createDatabase();
+            const copy = (locationKey: string, title: string) => ({
+              entity: {
+                apiVersion: '1',
+                kind: 'Location',
+                metadata: { name: 'test', title },
+              },
+              locationKey,
+            });
+            const emit = (
+              tx: Knex,
+              source: string,
+              ...items: DeferredEntity[]
+            ) =>
+              db.replaceUnprocessedEntities(tx, {
+                type: 'full',
+                sourceKey: source,
+                items,
+              });
+            await emit(knex, sourceKey, copy('A', 'original'));
+            const latest = copy('B', 'latest');
+            let replacementId: string | undefined;
+            await overlap(
+              knex,
+              async writer => {
+                await emit(writer, sourceKey, copy('B', 'replacement'));
+                replacementId = (await writer('refresh_state').first())
+                  .entity_id;
+              },
+              mover => emit(mover, 'owner', copy('A', 'stale'), latest),
+            );
+            expect(
+              await knex('refresh_state')
+                .join(
+                  'refresh_state_references',
+                  'entity_ref',
+                  'target_entity_ref',
+                )
+                .select(
+                  'source_key',
+                  'location_key',
+                  'entity_id',
+                  'unprocessed_entity',
+                ),
+            ).toEqual([
+              {
+                source_key: 'owner',
+                location_key: 'B',
+                entity_id: replacementId,
+                unprocessed_entity: JSON.stringify(latest.entity),
+              },
+            ]);
+          },
+        );
+
         it('moves an entity after a concurrent same-key update reinserts the same owner', async () => {
           const { knex, db } = await createDatabase();
           const emit = (tx: Knex, locationKey: string, title: string) =>
@@ -1520,39 +1615,11 @@ describe.each(databases.eachSupportedId())(
             });
 
           await knex.transaction(tx => emit(tx, 'A', 'original'));
-          await knex.transaction(async mover => {
-            await mover.raw("SET LOCAL lock_timeout = '10s'");
-            const {
-              rows: [{ pid }],
-            } = await mover.raw('SELECT pg_backend_pid() AS pid');
-            const writer = await knex.transaction();
-            try {
-              await emit(writer, 'A', 'changed');
-              // Commit only once the move is waiting on the uncommitted reinsert.
-              const commitWhenBlocked = async () => {
-                const deadline = performance.now() + 5_000;
-                while (performance.now() < deadline) {
-                  const { rows } = await writer.raw(
-                    'SELECT pg_backend_pid() = ANY(pg_blocking_pids(?)) AS blocked',
-                    [pid],
-                  );
-                  if (rows[0].blocked) {
-                    await writer.commit();
-                    return;
-                  }
-                }
-                throw new Error('Move did not block on the same-key update');
-              };
-              await Promise.all([
-                emit(mover, 'B', 'moved'),
-                commitWhenBlocked(),
-              ]);
-            } finally {
-              if (!writer.isCompleted()) {
-                await writer.rollback();
-              }
-            }
-          });
+          await overlap(
+            knex,
+            writer => emit(writer, 'A', 'changed'),
+            mover => emit(mover, 'B', 'moved'),
+          );
 
           expect(
             await knex('refresh_state')
