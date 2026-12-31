@@ -71,7 +71,7 @@ describe('SearchType', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(name)).toBeInTheDocument();
+        expect(screen.getByText('Field')).toBeInTheDocument();
       });
 
       await userEvent.click(screen.getByRole('button'));
@@ -108,7 +108,7 @@ describe('SearchType', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(name)).toBeInTheDocument();
+        expect(screen.getByText('Field')).toBeInTheDocument();
       });
 
       await userEvent.click(screen.getByRole('button'));
@@ -121,9 +121,10 @@ describe('SearchType', () => {
         'aria-selected',
         'true',
       );
-      expect(
-        screen.getByRole('option', { name: values[1] }),
-      ).not.toHaveAttribute('aria-selected');
+      expect(screen.getByRole('option', { name: values[1] })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
     });
 
     it('Renders correctly based on type filter defaultValue', async () => {
@@ -141,7 +142,7 @@ describe('SearchType', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(name)).toBeInTheDocument();
+        expect(screen.getByText('Field')).toBeInTheDocument();
       });
 
       await userEvent.click(screen.getByRole('button'));
@@ -154,9 +155,10 @@ describe('SearchType', () => {
         'aria-selected',
         'true',
       );
-      expect(
-        screen.getByRole('option', { name: values[1] }),
-      ).not.toHaveAttribute('aria-selected');
+      expect(screen.getByRole('option', { name: values[1] })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
     });
 
     it('Selecting a value sets type filter state', async () => {
@@ -174,7 +176,7 @@ describe('SearchType', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(name)).toBeInTheDocument();
+        expect(screen.getByText('Field')).toBeInTheDocument();
       });
 
       const button = screen.getByRole('button');
@@ -198,10 +200,39 @@ describe('SearchType', () => {
         );
       });
 
-      await userEvent.click(button);
+      // The list stays open, so that several types can be picked
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+    });
+
+    it('Selecting a value returns to the first page', async () => {
+      await renderInTestApp(
+        <TestApiProvider
+          apis={[
+            [configApiRef, configApiMock],
+            [searchApiRef, searchApiMock],
+          ]}
+        >
+          <SearchContextProvider
+            initialState={{ ...initialState, pageCursor: 'page2' }}
+          >
+            <SearchType name={name} values={values} />
+          </SearchContextProvider>
+        </TestApiProvider>,
+      );
+
+      await userEvent.click(screen.getByRole('button'));
+      await userEvent.click(
+        await screen.findByRole('option', { name: values[0] }),
+      );
 
       await waitFor(() => {
-        expect(screen.getByRole('listbox')).toBeInTheDocument();
+        expect(searchApiMock.query).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            types: [values[0]],
+            pageCursor: undefined,
+          }),
+          { signal: expect.any(AbortSignal) },
+        );
       });
     });
 
@@ -225,7 +256,7 @@ describe('SearchType', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(name)).toBeInTheDocument();
+        expect(screen.getByText('Field')).toBeInTheDocument();
       });
 
       const button = screen.getByRole('button');
@@ -235,6 +266,11 @@ describe('SearchType', () => {
       await waitFor(() => {
         expect(screen.getByRole('listbox')).toBeInTheDocument();
       });
+
+      // Selected types are listed even if they aren't among the values
+      expect(
+        screen.getByRole('option', { name: typeValues[0] }),
+      ).toHaveAttribute('aria-selected', 'true');
 
       await userEvent.click(screen.getByRole('option', { name: values[0] }));
 
@@ -249,12 +285,7 @@ describe('SearchType', () => {
         );
       });
 
-      await userEvent.click(button);
-
-      await waitFor(() => {
-        expect(screen.getByRole('listbox')).toBeInTheDocument();
-      });
-
+      // The list stays open, so that several types can be picked
       await userEvent.click(screen.getByRole('option', { name: values[0] }));
 
       await waitFor(() => {

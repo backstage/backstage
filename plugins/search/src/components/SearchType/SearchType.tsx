@@ -13,15 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import Checkbox from '@material-ui/core/Checkbox';
-import Chip from '@material-ui/core/Chip';
-import FormControl from '@material-ui/core/FormControl';
-import InputLabel from '@material-ui/core/InputLabel';
-import ListItemText from '@material-ui/core/ListItemText';
-import MenuItem from '@material-ui/core/MenuItem';
-import Select from '@material-ui/core/Select';
-import { makeStyles } from '@material-ui/core/styles';
-import { ChangeEvent } from 'react';
+import { Select } from '@backstage/ui';
 import useEffectOnce from 'react-use/esm/useEffectOnce';
 import {
   SearchTypeAccordion,
@@ -31,20 +23,7 @@ import { SearchTypeTabs, SearchTypeTabsProps } from './SearchType.Tabs';
 import { useSearch } from '@backstage/plugin-search-react';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { searchTranslationRef } from '../../translation';
-
-const useStyles = makeStyles(theme => ({
-  label: {
-    textTransform: 'capitalize',
-  },
-  chips: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    marginTop: theme.spacing(1),
-  },
-  chip: {
-    margin: 2,
-  },
-}));
+import styles from './SearchType.module.css';
 
 /**
  * Props for {@link SearchType}.
@@ -64,8 +43,7 @@ export type SearchTypeProps = {
 const SearchType = Object.assign(
   (props: SearchTypeProps) => {
     const { className, defaultValue, name, values = [] } = props;
-    const classes = useStyles();
-    const { types, setTypes } = useSearch();
+    const { types, setPageCursor, setTypes } = useSearch();
     const { t } = useTranslationRef(searchTranslationRef);
 
     useEffectOnce(() => {
@@ -78,48 +56,25 @@ const SearchType = Object.assign(
       }
     });
 
-    const handleChange = (e: ChangeEvent<{ value: unknown }>) => {
-      const value = e.target.value as string[];
-      setTypes(value as string[]);
-    };
+    // Keep selected types that aren't in the given values
+    const options = [...new Set([...values, ...types])].map(value => ({
+      id: value,
+      label: value,
+    }));
 
     return (
-      <FormControl
-        className={className}
-        variant="filled"
-        fullWidth
-        data-testid="search-typefilter-next"
-      >
-        <InputLabel className={classes.label} margin="dense">
-          {name}
-        </InputLabel>
-        <Select
-          multiple
-          variant="outlined"
-          value={types}
-          onChange={handleChange}
-          placeholder={t('searchType.allResults')}
-          renderValue={selected => (
-            <div className={classes.chips}>
-              {(selected as string[]).map(value => (
-                <Chip
-                  key={value}
-                  label={value}
-                  className={classes.chip}
-                  size="small"
-                />
-              ))}
-            </div>
-          )}
-        >
-          {values.map((value: string) => (
-            <MenuItem key={value} value={value}>
-              <Checkbox checked={types.indexOf(value) > -1} />
-              <ListItemText primary={value} />
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
+      <Select
+        className={[styles.select, className].filter(Boolean).join(' ')}
+        label={name.replace(/(^|\s)\S/g, c => c.toLocaleUpperCase('en-US'))}
+        placeholder={t('searchType.allResults')}
+        selectionMode="multiple"
+        options={options}
+        value={types}
+        onChange={value => {
+          setTypes(value.map(String));
+          setPageCursor(undefined);
+        }}
+      />
     );
   },
   {

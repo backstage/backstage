@@ -25,15 +25,9 @@ import Dialog from '@material-ui/core/Dialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
-import { Separator } from '@backstage/ui';
-import Grid from '@material-ui/core/Grid';
-import { useTheme } from '@material-ui/core/styles';
-import Box from '@material-ui/core/Box';
-import Button from '@material-ui/core/Button';
-import IconButton from '@material-ui/core/IconButton';
-import { makeStyles } from '@material-ui/core/styles';
-import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
-import CloseIcon from '@material-ui/icons/Close';
+import { makeStyles, useTheme } from '@material-ui/core/styles';
+import { Box, Button, ButtonIcon, Flex, Separator } from '@backstage/ui';
+import { RiArrowRightLine, RiCloseLine } from '@remixicon/react';
 import { ReactNode, useCallback, useEffect, useRef, JSX } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -92,27 +86,10 @@ export interface SearchModalProps {
 }
 
 const useStyles = makeStyles(theme => ({
-  dialogTitle: {
-    gap: theme.spacing(1),
-    display: 'grid',
-    alignItems: 'center',
-    gridTemplateColumns: '1fr auto',
-    '&> button': {
-      marginTop: theme.spacing(1),
-    },
-  },
-  input: {
-    flex: 1,
-  },
-  button: {
-    '&:hover': {
-      background: 'none',
-    },
-  },
   // Reduces default height of the modal, keeping a gap of 128px between the top and bottom of the page.
   paperFullWidth: { height: 'calc(100% - 128px)' },
   dialogActionsContainer: { padding: theme.spacing(1, 3) },
-  viewResultsLink: { verticalAlign: '0.5em' },
+  pager: { width: '100%' },
 }));
 
 export const Modal = ({
@@ -147,37 +124,32 @@ export const Modal = ({
   return (
     <>
       <DialogTitle>
-        <Box className={classes.dialogTitle}>
+        <Flex align="center" gap="2">
           <SearchBar
-            className={classes.input}
             inputProps={{ ref: searchBarRef }}
             onSubmit={handleSearchBarSubmit}
           />
 
-          <IconButton aria-label="close" onClick={toggleModal}>
-            <CloseIcon />
-          </IconButton>
-        </Box>
+          <ButtonIcon
+            aria-label="close"
+            variant="tertiary"
+            size="medium"
+            icon={<RiCloseLine />}
+            style={{ marginTop: 'var(--bui-space-2)' }}
+            onPress={toggleModal}
+          />
+        </Flex>
       </DialogTitle>
       <DialogContent>
-        <Grid
-          container
-          direction="row-reverse"
-          justifyContent="flex-start"
-          alignItems="center"
-        >
-          <Grid item>
-            <Button
-              className={classes.button}
-              color="primary"
-              endIcon={<ArrowForwardIcon />}
-              onClick={handleSearchBarSubmit}
-              disableRipple
-            >
-              {t('searchModal.viewFullResults')}
-            </Button>
-          </Grid>
-        </Grid>
+        <Flex justify="end" mb="2">
+          <Button
+            variant="tertiary"
+            iconEnd={<RiArrowRightLine />}
+            onPress={handleSearchBarSubmit}
+          >
+            {t('searchModal.viewFullResults')}
+          </Button>
+        </Flex>
         <Separator />
         <SearchResult
           onClick={handleSearchResultClick}
@@ -187,11 +159,9 @@ export const Modal = ({
         </SearchResult>
       </DialogContent>
       <DialogActions className={classes.dialogActionsContainer}>
-        <Grid container direction="row">
-          <Grid item xs={12}>
-            <SearchResultPager />
-          </Grid>
-        </Grid>
+        <Box className={classes.pager}>
+          <SearchResultPager />
+        </Box>
       </DialogActions>
     </>
   );

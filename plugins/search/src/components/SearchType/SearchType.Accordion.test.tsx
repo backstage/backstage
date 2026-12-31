@@ -29,18 +29,20 @@ import {
 import { SearchType } from './SearchType';
 import { configApiRef } from '@backstage/core-plugin-api';
 
+const mockTypes = jest.fn((): string[] => []);
+const mockFilters = { foo: 'bar' };
 const setTypesMock = jest.fn();
 const setPageCursorMock = jest.fn();
 
 jest.mock('@backstage/plugin-search-react', () => ({
   ...jest.requireActual('@backstage/plugin-search-react'),
-  useSearch: jest.fn().mockReturnValue({
-    types: [],
+  useSearch: () => ({
+    types: mockTypes(),
     setTypes: (types: any) => setTypesMock(types),
     pageCursor: '',
     setPageCursor: (pageCursor: any) => setPageCursorMock(pageCursor),
     term: 'abc',
-    filters: { foo: 'bar' },
+    filters: mockFilters,
   }),
 }));
 
@@ -65,6 +67,7 @@ describe('SearchType.Accordion', () => {
   };
 
   beforeEach(() => {
+    mockTypes.mockReturnValue([]);
     searchApiMock.query.mockResolvedValue({
       results: [],
       numberOfResults: 1234,
@@ -119,6 +122,7 @@ describe('SearchType.Accordion', () => {
   });
 
   it('should reset types array when all is selected', async () => {
+    mockTypes.mockReturnValue([expectedType.value]);
     const { getByText } = await renderInTestApp(
       <Wrapper>
         <SearchType.Accordion
@@ -132,6 +136,35 @@ describe('SearchType.Accordion', () => {
     await user.click(getByText('All'));
 
     expect(setTypesMock).toHaveBeenCalledWith([]);
+  });
+
+  it('should narrow the search when the first of several types is selected', async () => {
+    mockTypes.mockReturnValue([expectedType.value, 'unknown']);
+    setTypesMock.mockClear();
+    setPageCursorMock.mockClear();
+    const { getByText } = await renderInTestApp(
+      <Wrapper>
+        <SearchType.Accordion name={expectedLabel} types={[expectedType]} />
+      </Wrapper>,
+    );
+
+    await user.click(getByText(expectedType.name));
+
+    expect(setTypesMock).toHaveBeenCalledWith([expectedType.value]);
+    expect(setPageCursorMock).toHaveBeenCalledWith(undefined);
+  });
+
+  it('should show the value of an unknown type when collapsed', async () => {
+    mockTypes.mockReturnValue(['unknown']);
+    const { getByRole } = await renderInTestApp(
+      <Wrapper>
+        <SearchType.Accordion name={expectedLabel} types={[expectedType]} />
+      </Wrapper>,
+    );
+
+    await user.click(getByRole('button', { name: 'Collapse' }));
+
+    expect(getByRole('button', { name: 'unknown' })).toBeInTheDocument();
   });
 
   it('should reset page cursor when a new type is selected', async () => {
