@@ -29,6 +29,29 @@ Choose participants who will challenge the idea constructively. Early
 enthusiasts make collaboration easier, but the cohort should still represent
 constraints that a wider group would face.
 
+## Size the experiment
+
+Keep the PoC small enough that the adoption lead and technical partner can
+coordinate it directly, and large enough that the result is informative.
+
+- **Participants:** Start with one or two teams, typically 5 to 15 developers
+  who experience the problem directly. Include at least one person who will
+  question the approach, so the review surfaces real constraints.
+- **Catalog scope:** Register a bounded set of 10 to 30 entities, or the
+  smallest set needed to complete one real workflow. Use real services with
+  real owners and runbooks rather than synthetic examples.
+- **Duration:** Run the experiment for one to two weeks, with a short check-in
+  partway through and a scheduled review at the end. That gives participants
+  time to return to the workflow without turning the PoC into a long-running
+  service.
+- **Deliverable:** Show the comparison between the baseline and the expected
+  result, along with the evidence behind it. Record what participants
+  completed, where they got stuck, and what you deliberately left out.
+
+The worked example below uses ten on-call developers and 20 production
+services, which sits within this range. Aim for a clear answer to the decision
+prompt rather than a demonstration of every Backstage feature.
+
 ## Separate product and technical responsibilities
 
 The adoption lead defines the problem, cohort, evidence, and review process. The
