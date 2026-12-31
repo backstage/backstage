@@ -76,6 +76,7 @@
     "kubernetes-models": "^4.3.1",
     "lodash": "^4.17.21",
     "luxon": "^3.0.0",
+    "react-aria-components": "~1.22.0",
     "react-use": "^17.4.0"
   },
   "devDependencies": {

@@ -1,0 +1,22 @@
+.meter {
+  padding-block: var(--bui-space-1);
+}
+
+.thin,
+.thick {
+  background-color: var(--bui-border-1);
+  border-radius: var(--bui-radius-full);
+}
+
+.thin {
+  height: 4px;
+}
+
+.thick {
+  height: 12px;
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+}
