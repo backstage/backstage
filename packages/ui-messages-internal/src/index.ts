@@ -20,3 +20,24 @@ export {
   useBUIMessages,
   BUIMessagesProvider,
 } from './useBUIMessages';
+
+type Plural = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
+
+type MessageKeys<Group> = Group extends {
+  id: infer Id extends string;
+  messages: infer Messages;
+}
+  ? {
+      [Key in keyof Messages & string]: Messages[Key] extends string
+        ? `${Id}.${Key}`
+        : `${Id}.${Key}_${Plural}`;
+    }[keyof Messages & string]
+  : never;
+
+type Catalog = typeof import('./messages');
+
+/**
+ * Built-in Backstage UI messages keyed by component and message name.
+ * @public
+ */
+export type BUIMessages = Record<MessageKeys<Catalog[keyof Catalog]>, string>;

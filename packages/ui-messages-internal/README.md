@@ -25,10 +25,9 @@ const msg = useBUIMessages(alertMessages);
 return <Spinner aria-label={msg('loading')} />;
 ```
 
-Add the flat key (`alert.loading` here) to `BUIMessages` in
-[`@backstage/ui`](../ui/src/messages.ts). The type check in
-[`messages.test.ts`](../ui/src/messages.test.ts) catches drift in either
-direction. This keeps private package references out of public declarations.
+The public `BUIMessages` type in `@backstage/ui` derives keys such as
+`alert.loading` from the exported groups. Keep the `as const` assertion so
+TypeScript preserves the component ID and infers the named placeholders.
 
 ## Dynamic labels
 
@@ -54,8 +53,8 @@ msg('items', { count: 25 });
 
 The lookup infers required values from the English templates. A plural message
 always requires a numeric `count`. Define only the English `one` and `other`
-forms here. Include all six suffixes in the public key type so apps can supply
-the forms their language uses. Keep keys flat and messages plain text.
+forms here. The public key type includes all six plural suffixes so apps can
+supply the forms their language uses. Keep keys flat and messages plain text.
 Formatting directives, nesting, and markup aren't supported.
 
 ## Host integration
