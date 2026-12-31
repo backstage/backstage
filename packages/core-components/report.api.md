@@ -531,7 +531,7 @@ export function FeatureCalloutCircular(
 // @public
 export type FiltersContainerClassKey = 'root' | 'filterControls' | 'title';
 
-// @public
+// @public @deprecated
 export function Gauge(
   props: GaugeProps,
 ): import('react/jsx-runtime').JSX.Element;
@@ -544,7 +544,7 @@ export function GaugeCard(
 // @public @deprecated
 export type GaugeCardClassKey = 'root';
 
-// @public
+// @public @deprecated
 export type GaugeClassKey =
   | 'root'
   | 'overlay'
@@ -552,7 +552,7 @@ export type GaugeClassKey =
   | 'circle'
   | 'colorUnknown';
 
-// @public
+// @public @deprecated
 export type GaugeProps = {
   value: number;
   fractional?: boolean;
@@ -566,10 +566,10 @@ export type GaugeProps = {
   decimalDigits?: number;
 };
 
-// @public
+// @public @deprecated
 export type GaugePropsGetColor = (args: GaugePropsGetColorOptions) => string;
 
-// @public
+// @public @deprecated
 export type GaugePropsGetColorOptions = {
   palette: import('@backstage/theme').BackstagePalette;
   value: number;
@@ -772,7 +772,7 @@ export function Lifecycle(
 // Missing release tag @deprecated
 export type LifecycleClassKey = 'alpha' | 'beta';
 
-// Missing release tag
+// @public @deprecated
 export function LinearGauge(
   props: Props_12,
 ): import('react/jsx-runtime').JSX.Element | null;
