@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, tableMessages } from '@internal/ui-messages';
 import {
   TableHeader as ReactAriaTableHeader,
   Collection,
@@ -32,6 +33,7 @@ import { Flex } from '../../Flex';
  * @public
  */
 export const TableHeader = <T extends object>(props: TableHeaderProps<T>) => {
+  const messages = useBUIMessages(tableMessages);
   let { selectionBehavior, selectionMode } = useTableOptions();
 
   const { ownProps, restProps } = useDefinition(TableHeaderDefinition, props);
@@ -46,8 +48,12 @@ export const TableHeader = <T extends object>(props: TableHeaderProps<T>) => {
           maxWidth={40}
           className={classes.headSelection}
         >
-          <Flex justify="center" align="center" aria-label="Row selection">
-            <Checkbox slot="selection" aria-label="Select all" />
+          <Flex
+            justify="center"
+            align="center"
+            aria-label={messages.rowSelection}
+          >
+            <Checkbox slot="selection" aria-label={messages.selectAll} />
           </Flex>
         </Column>
       )}
