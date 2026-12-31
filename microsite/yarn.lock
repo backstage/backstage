@@ -9863,13 +9863,13 @@ __metadata:
   linkType: hard
 
 "js-yaml@npm:^5.0.0, js-yaml@npm:^5.2.2, js-yaml@npm:^5.5.0":
-  version: 5.6.0
-  resolution: "js-yaml@npm:5.6.0"
+  version: 5.6.2
+  resolution: "js-yaml@npm:5.6.2"
   dependencies:
     argparse: "npm:^3.0.3"
   bin:
     js-yaml: bin/js-yaml.mjs
-  checksum: 10/0bbf8ba6010b3e9c0ab78ce13894487c5c8998d6ce3374e5e76d2d3a80f6f8cf994089eee57ba8646b266d093a0b09d0b6993538b3f0f08f8894c8c9b65319df
+  checksum: 10/5b75f65c238a6f46dc1c0ca6ef226d8e45aeb9fc6e9cb679908e51f7279445ba46a42b23974b05a0aa532030f4412ec2c68059e6152cc68313f58da58524b16c
   languageName: node
   linkType: hard
 
@@ -15887,8 +15887,8 @@ __metadata:
   linkType: hard
 
 "ws@npm:^7.3.1":
-  version: 7.5.14
-  resolution: "ws@npm:7.5.14"
+  version: 7.5.16
+  resolution: "ws@npm:7.5.16"
   peerDependencies:
     bufferutil: ^4.0.1
     utf-8-validate: ^5.0.2
@@ -15897,7 +15897,7 @@ __metadata:
       optional: true
     utf-8-validate:
       optional: true
-  checksum: 10/d79f6836b0571bea996397339b056425cf4678d4bc39661030ed6f02d39c2581853016cd9c3225847a40a184a1ffde3be10cd6874f1a6dbfe1c4130a690985d1
+  checksum: 10/28df68f027d1032f54d28bea08068168f6df41afd2436df9c75913937f1f6ef7105753395d052501f54ece9f2edef283c04a35669c5b1441dcb260bb063545d0
   languageName: node
   linkType: hard
 

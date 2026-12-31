@@ -58,7 +58,7 @@ jobs:
         run: |
           for pkg in $(grep -l 'schema openapi generate' packages/*/package.json plugins/*/package.json | xargs -n1 dirname); do
             echo "::group::Generating $pkg"
-            yarn --cwd "$pkg" generate
+            (cd "$pkg" && node --run generate)
             echo "::endgroup::"
           done
 

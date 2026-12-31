@@ -37,7 +37,6 @@ const { basename, join, resolve } = require('node:path');
  */
 
 const rootDir = resolve(__dirname, '..');
-const templateNames = ['default-app', 'legacy-app'];
 const templatePackages = [
   'package.json.hbs',
   'packages/app/package.json.hbs',
@@ -156,11 +155,9 @@ function main(args) {
   const shouldFix = args.includes('--fix');
   const errors = [];
 
-  for (const templateName of templateNames) {
-    const templateDir = join('packages/create-app/templates', templateName);
-    checkYarn(templateDir, shouldFix, errors);
-    checkMajors(templateDir, errors);
-  }
+  const templateDir = 'packages/create-app/templates/default-app';
+  checkYarn(templateDir, shouldFix, errors);
+  checkMajors(templateDir, errors);
 
   if (errors.length > 0) {
     for (const error of errors) {

@@ -45,7 +45,8 @@
     align-items: center;
     justify-content: space-between;
     cursor: pointer;
-    text-align: left;
+    min-width: 0;
+    text-align: start;
 
     &[data-focus-visible] {
       outline: none;
@@ -60,7 +61,31 @@
     }
   }
 
+  .bui-AccordionTriggerLabel {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--bui-space-1) var(--bui-space-2);
+    min-width: 0;
+    margin-inline-end: var(--bui-space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .bui-AccordionTriggerTitleIcon {
+    display: flex;
+    flex-shrink: 0;
+
+    svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+
   .bui-AccordionTriggerTitle {
+    display: flex;
+    align-items: center;
+    gap: var(--bui-space-2);
+    min-width: 0;
     font-size: var(--bui-font-size-4);
     font-weight: var(--bui-font-weight-bold);
     line-height: 140%;
@@ -70,6 +95,12 @@
     font-size: var(--bui-font-size-2);
     line-height: 140%;
     color: var(--bui-fg-secondary);
+  }
+
+  .bui-AccordionTriggerButton[data-disabled='true'] {
+    .bui-AccordionTriggerSubtitle {
+      color: inherit;
+    }
   }
 
   .bui-AccordionTriggerIcon {

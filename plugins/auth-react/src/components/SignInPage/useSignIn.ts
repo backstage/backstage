@@ -26,12 +26,12 @@ import {
   useAppLocation,
   useTranslationRef,
 } from '@backstage/frontend-plugin-api';
+import { createSessionIdentity, readSetting, saveSetting } from '../session';
 import { authReactTranslationRef } from '../../translation';
 import type { IdentityProviders, SignInPageProps } from './SignInPage';
 import {
   createLocalIdentity,
-  readSetting,
-  saveSetting,
+  consumeRedirect,
   signInAsGuest,
   signInWithProvider,
 } from './providers';
@@ -67,19 +67,14 @@ export function useSignIn(props: SignInPageProps) {
     ids.add(id);
   }
 
-  function succeed(identity: IdentityApi) {
-    onSuccess.current({
-      getProfileInfo: () => identity.getProfileInfo(),
-      getBackstageIdentity: () => identity.getBackstageIdentity(),
-      getCredentials: () => identity.getCredentials(),
-      async signOut(options) {
-        if (!single) {
-          saveSetting(providerKey);
-        }
-        await identity.signOut(options);
-        analytics.captureEvent('signOut', 'success');
-      },
-    });
+  function succeed(identity: IdentityApi, fresh: boolean) {
+    onSuccess.current(
+      createSessionIdentity(identity, {
+        fresh,
+        providerKey: single ? undefined : providerKey,
+        onSignOut: () => analytics.captureEvent('signOut', 'success'),
+      }),
+    );
     analytics.captureEvent('signIn', 'success');
   }
 
@@ -95,8 +90,7 @@ export function useSignIn(props: SignInPageProps) {
 
   async function signIn(
     provider: IdentityProviders[number],
-    optional = false,
-    auto = false,
+    restoreOptions?: { auto: boolean; redirected: boolean },
   ) {
     if (controller.current) {
       return;
@@ -104,6 +98,7 @@ export function useSignIn(props: SignInPageProps) {
     const request = new AbortController();
     controller.current = request;
     const id = providerId(provider);
+    const optional = Boolean(restoreOptions);
     if (!optional) {
       setError(undefined);
       setPending(id);
@@ -113,6 +108,7 @@ export function useSignIn(props: SignInPageProps) {
       }
     }
     try {
+      let fresh = !restoreOptions || restoreOptions.redirected;
       let identity: IdentityApi | undefined;
       if (provider === 'guest') {
         identity = await signInAsGuest({
@@ -124,14 +120,15 @@ export function useSignIn(props: SignInPageProps) {
         });
       } else if (provider !== 'custom') {
         identity = await signInWithProvider(apis, provider, optional);
-        if (!identity && auto && !request.signal.aborted) {
+        if (!identity && restoreOptions?.auto && !request.signal.aborted) {
+          fresh = true;
           setLoading(false);
           setPending(id);
           identity = await signInWithProvider(apis, provider, false);
         }
       }
       if (!request.signal.aborted && identity) {
-        succeed(identity);
+        succeed(identity, fresh);
         return;
       }
     } catch (reason) {
@@ -151,6 +148,7 @@ export function useSignIn(props: SignInPageProps) {
   }
 
   const restore = useSyncedRef(() => {
+    const redirected = consumeRedirect();
     const redirectError = new URLSearchParams(search).get('error');
     if (redirectError) {
       report(new Error(redirectError));
@@ -158,7 +156,10 @@ export function useSignIn(props: SignInPageProps) {
     const selected = single ? props.provider.id : readSetting(providerKey);
     const provider = providers.find(p => providerId(p) === selected);
     if (provider && provider !== 'custom') {
-      void signIn(provider, true, single && !!props.auto && !redirectError);
+      void signIn(provider, {
+        auto: single && !!props.auto && !redirectError,
+        redirected: !redirectError && selected === redirected,
+      });
     } else {
       setLoading(false);
     }
@@ -193,7 +194,7 @@ export function useSignIn(props: SignInPageProps) {
       setPending('custom');
       saveSetting(providerKey);
       try {
-        succeed(createLocalIdentity(userId, token));
+        succeed(createLocalIdentity(userId, token), true);
       } catch (reason) {
         controller.current = undefined;
         setPending(undefined);

@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
+import { execFileSync } from 'node:child_process';
 import { posix } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { buildPackage, formatErrorMessage } from './packager';
 import { Output } from './types';
 
@@ -69,15 +72,33 @@ describe('package output', () => {
     files: Record<string, string>,
     outputs: Output[],
     exports: Record<string, string> = { '.': 'src/index.ts' },
+    minify = false,
   ) {
     mockDir.setContent(files);
     await buildPackage({
       targetDir: mockDir.path,
       outputs: new Set(outputs),
+      minify,
       packageJson: { name: 'test-package', version: '1.0.0', exports },
       workspacePackages: [],
     });
     return mockDir.content({ path: 'dist' }) as Record<string, any>;
+  }
+
+  // Jest has its own module system, so this uses a separate Node.js process
+  function evaluateInNode(expression: string) {
+    const url = pathToFileURL(mockDir.resolve('dist/index.cjs.js'));
+    const script = `
+      const pkg = await import(${JSON.stringify(url)});
+      console.log(JSON.stringify(${expression}));
+    `;
+    return JSON.parse(
+      execFileSync(
+        process.execPath,
+        ['--input-type=module', '--eval', script],
+        { encoding: 'utf8' },
+      ),
+    );
   }
 
   it('copies assets and imports them from the right place', async () => {
@@ -234,6 +255,8 @@ describe('package output', () => {
         'src/index.ts': `
           export const isProduction = process.env.NODE_ENV === 'production';
           export const loadExternal = () => require('external');
+          export const paths = () => require.resolve('external');
+          export const hasRequire = typeof require === 'function';
         `,
       },
       [Output.esm],
@@ -241,5 +264,191 @@ describe('package output', () => {
 
     expect(dist['index.esm.js']).toContain('process.env.NODE_ENV');
     expect(dist['index.esm.js']).toMatch(/=> require\(['"]external['"]\)/);
+    expect(dist['index.esm.js']).toMatch(
+      /=> require\.resolve\(['"]external['"]\)/,
+    );
+    expect(dist['index.esm.js']).toContain('typeof require ===');
+    expect(Object.keys(dist)).toEqual(['index.esm.js', 'index.esm.js.map']);
+  });
+
+  it('keeps the shape of lazy modules in CommonJS output', async () => {
+    const dist = await build(
+      {
+        'src/index.ts': `
+          export const loadLazy = () => import('./lazy');
+          export const loadPackage = () =>
+            Promise.resolve().then(() => require("external"));
+          export const loadFile = () =>
+            Promise.resolve().then(() => require("./file"));
+        `,
+        // Reads `__esModule` from another object, so that a build that only
+        // searches the code for that name thinks the marker is already there
+        'src/lazy.ts': `
+          const other: any = {};
+          export default other.__esModule ? 0 : 1;
+        `,
+      },
+      [Output.cjs],
+    );
+
+    expect(dist['index.cjs.js']).toMatch(/import\(["']\.\/lazy\.cjs\.js["']\)/);
+    expect(dist['index.cjs.js']).toContain('require("external")');
+    expect(dist['index.cjs.js']).toContain('require("./file")');
+
+    // Runs the built file to check that it marks itself as an ES module. Without
+    // the marker, `import('./lazy')` gets `{ default: { default: 1 } }` in
+    // webpack and Jest, which for example breaks `React.lazy`
+    const exports = {};
+    runInNewContext(dist['lazy.cjs.js'], { exports });
+    expect(exports).toMatchObject({ default: 1 });
+    expect(Object.getOwnPropertyDescriptor(exports, '__esModule')?.value).toBe(
+      true,
+    );
+  });
+
+  it('keeps named exports of minified CommonJS visible to ES modules', async () => {
+    await build(
+      {
+        'src/index.ts': `
+          export let counter = 1;
+          export const increment = () => { counter += 1; };
+          export const load = () => import('./lazy');
+        `,
+        'src/lazy.ts': `
+          export let lazy = 1;
+          export const change = () => { lazy = 2; };
+        `,
+      },
+      [Output.cjs],
+      undefined,
+      true,
+    );
+
+    expect(evaluateInNode('[pkg.counter, (await pkg.load()).lazy]')).toEqual([
+      1, 1,
+    ]);
+  });
+
+  it('bundles types and keeps what entry points share or augment', async () => {
+    const override = overrideTargetPaths(mockDir.path);
+    const dist = await build(
+      {
+        'src/index.ts': '',
+        'src/alpha.ts': '',
+        'dist-types/src/index.d.ts': `
+          import './augmentation';
+          import { ReactNode } from 'react';
+          import { Shared } from './shared';
+          export { Shared } from './shared';
+          export type { JsonValue } from '@backstage/types';
+          export declare function render(shared: Shared): ReactNode;
+        `,
+        'dist-types/src/alpha.d.ts': `
+          import { Shared } from './shared';
+          export declare const alpha: Shared;
+        `,
+        'dist-types/src/shared.d.ts': `
+          /** Used by both entry points */
+          export declare class Shared {
+            private secret;
+          }
+        `,
+        'dist-types/src/augmentation.d.ts': `
+          declare module 'external' {
+            interface Augmented { added: string }
+          }
+          declare global {
+            interface Window { addedGlobal: string }
+          }
+          export {};
+        `,
+      },
+      [Output.types],
+      { '.': 'src/index.ts', './alpha': 'src/alpha.ts' },
+    ).finally(() => override.restore());
+
+    // A class with private members must only be declared once
+    expect(JSON.stringify(dist).match(/declare class Shared/g)).toHaveLength(1);
+    expect(JSON.stringify(dist)).toContain('Used by both entry points');
+
+    expect(dist['index.d.ts']).toMatch(
+      /import .*ReactNode.* from ['"]react['"]/,
+    );
+    expect(dist['index.d.ts']).toMatch(
+      /JsonValue.* from ['"]@backstage\/types['"]/,
+    );
+    expect(dist['index.d.ts']).toMatch(/declare module ['"]external['"]/);
+    expect(dist['index.d.ts']).toContain('addedGlobal: string');
+  });
+
+  it('includes data files', async () => {
+    await build(
+      {
+        'src/index.ts': `
+          import json from './data.json';
+          import yaml from './data.yaml';
+          export const data = [json.value, yaml.value];
+        `,
+        'src/data.json': '{ "value": "json" }',
+        'src/data.yaml': 'value: yaml',
+      },
+      [Output.cjs],
+    );
+
+    expect(evaluateInNode('pkg.data')).toEqual(['json', 'yaml']);
+  });
+
+  it('leaves relative require calls in source files as they are', async () => {
+    const dist = await build(
+      {
+        'src/index.ts': `export const load = () => require('./missing');`,
+      },
+      [Output.cjs, Output.esm],
+    );
+
+    expect(dist['index.cjs.js']).toMatch(/require\(['"]\.\/missing['"]\)/);
+    expect(dist['index.esm.js']).toMatch(/require\(['"]\.\/missing['"]\)/);
+  });
+});
+
+describe('type declaration output', () => {
+  const mockDir = createMockDirectory();
+
+  it('bundles files with names that look like asset types', async () => {
+    mockDir.setContent({
+      'packages/geotools/package.json': '{}',
+      'dist-types/packages/geotools/src/index.d.ts': `
+        import './styles.css';
+        export type { SvgSize } from './svgUtils';
+      `,
+      'dist-types/packages/geotools/src/svgUtils.d.ts': `
+        export interface SvgSize { width: number }
+      `,
+    });
+    const targetDir = mockDir.resolve('packages/geotools');
+    const override = overrideTargetPaths({
+      dir: targetDir,
+      workspaceRootDir: mockDir.path,
+    });
+    try {
+      await buildPackage({
+        targetDir,
+        outputs: new Set([Output.types]),
+        packageJson: {
+          name: 'test-package',
+          version: '1.0.0',
+          exports: { '.': 'src/index.ts' },
+        },
+        workspacePackages: [],
+      });
+    } finally {
+      override.restore();
+    }
+
+    const { 'index.d.ts': types } = mockDir.content({
+      path: 'packages/geotools/dist',
+    }) as Record<string, string>;
+    expect(types).toContain('interface SvgSize');
+    expect(types).not.toContain('./svgUtils');
   });
 });

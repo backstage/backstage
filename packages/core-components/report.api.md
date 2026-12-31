@@ -28,10 +28,10 @@ export type AppIconProps = IconComponentProps & {
   Fallback?: import('@backstage/core-plugin-api').IconComponent;
 };
 
-// @public
+// @public @deprecated
 export const AutoLogout: (props: AutoLogoutProps) => JSX.Element | null;
 
-// @public
+// @public @deprecated
 export type AutoLogoutProps = {
   enabled?: boolean;
   idleTimeoutMinutes?: number;
@@ -859,16 +859,16 @@ export function MarkdownContent(
 // Missing release tag
 export type MarkdownContentClassKey = 'markdown';
 
-// Missing release tag
+// Missing release tag @deprecated
 export type MetadataTableCellClassKey = 'root';
 
-// Missing release tag
+// Missing release tag @deprecated
 export type MetadataTableListClassKey = 'root';
 
-// Missing release tag
+// Missing release tag @deprecated
 export type MetadataTableListItemClassKey = 'root' | 'random';
 
-// Missing release tag
+// Missing release tag @deprecated
 export type MetadataTableTitleCellClassKey = 'root';
 
 // Missing release tag
@@ -1297,18 +1297,18 @@ export function StatusWarning(
   props: import('react').PropsWithChildren<{}>,
 ): import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export function StructuredMetadataTable(
   props: StructuredMetadataTableProps,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// Missing release tag @deprecated
 export type StructuredMetadataTableListClassKey = 'root';
 
-// Missing release tag
+// Missing release tag @deprecated
 export type StructuredMetadataTableNestedListClassKey = 'root';
 
-// @public
+// @public @deprecated
 export interface StructuredMetadataTableProps {
   metadata: {
     [key: string]: any;

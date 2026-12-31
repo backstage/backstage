@@ -58,10 +58,22 @@ export async function loadCliConfig(options: Options) {
     localPackageNames = packages.map(p => p.packageJson.name);
   }
 
+  // Local packages are read from their own directories, since strict package
+  // manager layouts don't make them resolvable by name
+  const localPackageDirs = new Map(
+    packages.map(p => [p.packageJson.name, p.dir]),
+  );
+
   const schema = await loadConfigSchema({
-    dependencies: localPackageNames,
+    dependencies: localPackageNames.filter(name => !localPackageDirs.has(name)),
     // Include the package.json in the project root if it exists
-    packagePaths: [targetPaths.resolveInstallationRoot('package.json')],
+    packagePaths: [
+      targetPaths.resolveInstallationRoot('package.json'),
+      ...localPackageNames.flatMap(name => {
+        const dir = localPackageDirs.get(name);
+        return dir ? [resolvePath(dir, 'package.json')] : [];
+      }),
+    ],
     noUndeclaredProperties: options.strict,
     onSchemaError: options.strict
       ? undefined

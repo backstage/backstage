@@ -25,26 +25,14 @@ import {
   ProxiedSignInIdentity,
 } from '../ProxiedSignInPage/ProxiedSignInIdentity';
 import type { SignInProviderConfig } from './SignInPage';
+import { readSetting, saveSetting } from '../session';
 
-// The storage API may depend on the identity we're still establishing.
-export function readSetting(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
+const redirectKey = '@backstage/auth-react:SignInPage:redirect';
 
-export function saveSetting(key: string, value?: string) {
-  try {
-    if (value === undefined) {
-      localStorage.removeItem(key);
-    } else {
-      localStorage.setItem(key, value);
-    }
-  } catch {
-    // Sign-in can still succeed when the browser blocks storage.
-  }
+export function consumeRedirect() {
+  const id = readSetting(redirectKey, 'sessionStorage');
+  saveSetting(redirectKey, undefined, 'sessionStorage');
+  return id;
 }
 
 export async function signInWithProvider(
@@ -56,9 +44,26 @@ export async function signInWithProvider(
   if (!api) {
     throw new Error(`No API available for ${provider.apiRef.id}`);
   }
-  const response = await api.getBackstageIdentity(
-    optional ? { optional: true } : { instantPopup: true },
-  );
+  // Redirects leave this request pending. Only the returning tab should
+  // treat its next successful restore as a new session.
+  const redirect =
+    !optional &&
+    apis
+      .get(coreApis.config)
+      ?.getOptionalBoolean('enableExperimentalRedirectFlow');
+  if (redirect) {
+    saveSetting(redirectKey, provider.id, 'sessionStorage');
+  }
+  let response;
+  try {
+    response = await api.getBackstageIdentity(
+      optional ? { optional: true } : { instantPopup: true },
+    );
+  } finally {
+    if (redirect) {
+      consumeRedirect();
+    }
+  }
   if (!response) {
     if (optional) {
       return undefined;

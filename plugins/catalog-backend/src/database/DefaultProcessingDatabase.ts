@@ -17,6 +17,7 @@
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
+import lodash from 'lodash';
 import { ProcessingIntervalFunction } from '../processing/refresh';
 import { rethrowError, timestampToDateTime } from './conversion';
 import { initDatabaseMetrics } from './metrics';
@@ -46,7 +47,12 @@ import {
   moveOwnedEntities,
   updateUnprocessedEntity,
 } from './operations/refreshState/updateUnprocessedEntity';
-import { generateStableHash, generateTargetKey, whereInArray } from './util';
+import {
+  generateStableHash,
+  generateTargetKey,
+  processingSchedule,
+  whereInArray,
+} from './util';
 import {
   syncRelations,
   SyncRelationsResult,
@@ -105,7 +111,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     });
     const sourceEntityRef = stringifyEntityRef(processedEntity);
 
-    // Schedule all deferred entities for future processing.
+    // Reconcile child inputs and references.
     await this.addUnprocessedEntities(tx, {
       entities: deferredEntities,
       sourceEntityRef,
@@ -348,7 +354,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
   /**
    * Add a set of deferred entities for processing.
-   * The entities will be added at the front of the processing queue.
+   * Only new or changed children need to be queued immediately.
    */
   private async addUnprocessedEntities(
     txOpaque: Transaction,
@@ -361,13 +367,104 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
     const targetRefs: string[] = [];
 
-    // Keep ownership reads off the common path where keys already match.
-    const pending = new Map<string, PreparedDeferredEntity>();
+    const children = new Map<string, PreparedDeferredEntity>();
     for (const deferred of options.entities) {
-      const { entity, locationKey } = deferred;
-      const entityRef = stringifyEntityRef(entity);
-      const hash = generateStableHash(entity);
+      const entityRef = stringifyEntityRef(deferred.entity);
+      children.set(entityRef, {
+        deferred,
+        entityRef,
+        hash: generateStableHash(deferred.entity),
+      });
+    }
 
+    // Lock inputs before checking ownership, just as for location key moves.
+    // A matching input alone could be a reattachment or a change of parent.
+    const retainedRefs: string[] = [];
+    const batchUpdates = tx.client.config.client === 'pg';
+    for (const refs of lodash.chunk([...children.keys()], 1_000)) {
+      const rows = await tx<DbRefreshStateRow>('refresh_state')
+        .select('entity_ref', 'location_key', 'unprocessed_hash')
+        .where(whereInArray('entity_ref', refs))
+        .orderBy('entity_id')
+        .forUpdate();
+      // PostgreSQL can also batch changed inputs if the ownership check
+      // below confirms that this parent is still the sole owner.
+      const matching = rows.filter(row => {
+        const item = children.get(row.entity_ref);
+        return (
+          item &&
+          (batchUpdates || item.hash === row.unprocessed_hash) &&
+          (item.deferred.locationKey ?? null) === row.location_key
+        );
+      });
+      if (!matching.length) {
+        continue;
+      }
+      const edges = await tx<DbRefreshStateReferencesRow>(
+        'refresh_state_references',
+      )
+        .select('target_entity_ref', 'source_entity_ref')
+        .where(
+          whereInArray(
+            'target_entity_ref',
+            matching.map(row => row.entity_ref),
+          ),
+        )
+        .forUpdate();
+      const owners = lodash.groupBy(edges, 'target_entity_ref');
+      const changed: PreparedDeferredEntity[] = [];
+      for (const { entity_ref: ref, unprocessed_hash: hash } of matching) {
+        const incoming = owners[ref];
+        if (
+          incoming?.length &&
+          incoming.every(
+            edge => edge.source_entity_ref === options.sourceEntityRef,
+          )
+        ) {
+          const item = children.get(ref)!;
+          if (item.hash !== hash) {
+            changed.push(item);
+          }
+          retainedRefs.push(ref);
+          children.delete(ref);
+        }
+      }
+      if (changed.length) {
+        // Inputs and ownership are locked, so only the payload and schedule
+        // need updating. Keep the existing parent references in place.
+        const updated = await tx('refresh_state')
+          .update({
+            unprocessed_entity: tx.ref('input.entity'),
+            unprocessed_hash: tx.ref('input.hash'),
+            last_discovery_at: tx.fn.now(),
+            ...processingSchedule(tx),
+          })
+          .updateFrom(
+            tx.raw(
+              'unnest(?::text[], ?::text[], ?::text[]) as input(ref, entity, hash)',
+              [
+                changed.map(item => item.entityRef),
+                changed.map(item => JSON.stringify(item.deferred.entity)),
+                changed.map(item => item.hash),
+              ],
+            ),
+          )
+          .where('refresh_state.entity_ref', tx.ref('input.ref'));
+        if (updated !== changed.length) {
+          throw new Error(
+            `Expected to update ${changed.length} locked children, updated ${updated}`,
+          );
+        }
+      }
+    }
+
+    const pending = new Map<string, PreparedDeferredEntity>();
+    for (const item of children.values()) {
+      const {
+        deferred: { entity, locationKey },
+        entityRef,
+        hash,
+      } = item;
       const updated = await updateUnprocessedEntity({
         tx,
         entity,
@@ -378,7 +475,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       if (updated) {
         targetRefs.push(entityRef);
       } else {
-        pending.set(entityRef, { deferred, entityRef, hash });
+        pending.set(entityRef, item);
       }
     }
 
@@ -438,12 +535,11 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       }
     }
 
-    // Lastly, replace refresh state references for the originating entity and any successfully added entities
+    // Keep existing edges for retained children and remove those no longer emitted.
     await tx<DbRefreshStateReferencesRow>('refresh_state_references')
-      // Remove all existing references from the originating entity
       .where({ source_entity_ref: options.sourceEntityRef })
-      // And remove any existing references to entities that we're inserting new references for
-      .orWhereIn('target_entity_ref', targetRefs)
+      .whereNot(whereInArray('target_entity_ref', retainedRefs))
+      .orWhere(whereInArray('target_entity_ref', targetRefs))
       .delete();
     await tx.batchInsert(
       'refresh_state_references',

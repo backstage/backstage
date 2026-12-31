@@ -103,6 +103,33 @@ describe('RealLogViewer', () => {
     expect(rendered.getByText('2')).toBe(lineNumberNode);
   });
 
+  it.each([
+    ['in the middle of a line', 'one\ntw', 'one\ntwo'],
+    ['with a line break', 'one\n', 'one\ntwo\n'],
+  ])(
+    'should show text added to a log that ended %s',
+    async (_, firstText, secondText) => {
+      function Wrapper() {
+        const [text, setText] = useState(firstText);
+        return (
+          <>
+            <button type="button" onClick={() => setText(secondText)}>
+              add text
+            </button>
+            <RealLogViewer text={text} />
+          </>
+        );
+      }
+
+      const rendered = await renderInTestApp(<Wrapper />);
+      const firstLine = rendered.getByText('one');
+      await userEvent.click(rendered.getByRole('button', { name: 'add text' }));
+
+      expect(rendered.getByText('two')).toBeInTheDocument();
+      expect(rendered.getByText('one')).toBe(firstLine);
+    },
+  );
+
   it('should render download button when showDownloadButton is true', async () => {
     const onDownloadLog = jest.fn();
     const rendered = await renderInTestApp(
