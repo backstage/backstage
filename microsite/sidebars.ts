@@ -254,6 +254,7 @@ export default {
             'notifications/index',
             'notifications/processors',
             'notifications/usage',
+            'notifications/signals',
           ],
         ),
         sidebarElementWithIndex(
