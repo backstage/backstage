@@ -51,8 +51,61 @@ export const ExternalLink = meta.story({
   args: {
     href: 'https://backstage.io',
     children: 'Sign up for Backstage',
-    target: '_blank',
   },
+});
+
+export const ExternalLinkComparison = meta.story({
+  render: () => (
+    <Flex gap="4" direction="column" align="start">
+      <Link href="/" children="Internal link" />
+      <Link
+        href="https://backstage.io"
+        children="https: link (external, opens in the same tab)"
+      />
+      <Link
+        href="http://backstage.io"
+        children="http: link (external, opens in the same tab)"
+      />
+      <Link
+        href="mailto:hello@backstage.io"
+        children="mailto: link (not external)"
+      />
+      <Link href="tel:+123456789" children="tel: link (not external)" />
+      <Link
+        href="https://backstage.io"
+        target="_blank"
+        children='External link with target="_blank" (not recommended)'
+      />
+      <Link
+        href="https://backstage.io"
+        rel="noopener"
+        children="External link with a custom rel"
+      />
+      <Link href="/" external="always" children="Internal link (always)" />
+      <Link
+        href="https://backstage.io"
+        external="no"
+        children="External link (no)"
+      />
+      <Link
+        href="https://backstage.io"
+        standalone
+        children="Standalone external link"
+      />
+      <Link
+        href="https://backstage.io"
+        variant="title-medium"
+        color="info"
+        children="Title external link"
+      />
+      <Link
+        href="https://backstage.io"
+        truncate
+        style={{ width: '240px' }}
+        children="Truncated external link with a rather long text"
+      />
+    </Flex>
+  ),
 });
 
 export const AllVariants = meta.story({

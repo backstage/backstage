@@ -2514,6 +2514,8 @@ export const LinkDefinition: {
   };
   readonly classNames: {
     readonly root: 'bui-Link';
+    readonly wrapper: 'bui-LinkWrapper';
+    readonly icon: 'bui-LinkIcon';
   };
   readonly analytics: true;
   readonly propDefs: {
@@ -2536,6 +2538,9 @@ export const LinkDefinition: {
     readonly standalone: {
       readonly dataAttribute: true;
     };
+    readonly external: {
+      readonly dataAttribute: true;
+    };
     readonly title: {};
     readonly children: {};
     readonly className: {};
@@ -2553,6 +2558,7 @@ export type LinkOwnProps = {
     | Partial<Record<Breakpoint, TextColors | TextColorStatus>>;
   truncate?: boolean;
   standalone?: boolean;
+  external?: boolean | 'auto' | 'always' | 'no';
   title?: string;
   children?: import('react').ReactNode;
   className?: string;
@@ -2566,6 +2572,7 @@ export interface LinkProps
     >,
     LinkOwnProps {
   routerOptions?: BUINavigationOptions;
+  target?: string;
 }
 
 // @public
