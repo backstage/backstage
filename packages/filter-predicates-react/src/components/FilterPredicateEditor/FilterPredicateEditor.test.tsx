@@ -125,6 +125,9 @@ async function tabTo(
   expect(query()).toHaveFocus();
 }
 
+// These tests drive the editor through user-event, which is slow on CI.
+jest.setTimeout(30_000);
+
 describe('FilterPredicateEditor', () => {
   it('adds, edits and removes filters as chips', async () => {
     const user = userEvent.setup();
@@ -384,7 +387,7 @@ describe('FilterPredicateEditor', () => {
         { name: /Field/ },
       ),
     ).toHaveFocus();
-  }, 30_000);
+  });
 
   it('keeps conditions it cannot edit when a sibling changes', async () => {
     const user = userEvent.setup();
