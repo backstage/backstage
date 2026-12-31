@@ -186,8 +186,8 @@ const normalizeHash = (hash: string): string => {
  * `fromPathname` — which is what makes `?tab=readme` and `#section` stay where
  * they were written once the caller has picked the right base.
  *
- * The v6 beta does export this one, but importing it would put React Router
- * back into this package, so it is written out alongside its two siblings.
+ * Importing it would put React Router back into this package, so it is
+ * written out alongside its two siblings.
  */
 export function resolvePath(to: AppTo, fromPathname: string = '/'): AppPath {
   const {

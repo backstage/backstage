@@ -42,13 +42,7 @@ export function useSelectedSubRoute(subRoutes: SubRoute[]): {
 
   const element = useRoutes(sortedRoutes) ?? subRoutes[0]?.children;
 
-  // TODO(Rugvip): Once we only support v6 stable we can always prefix
-  // This avoids having a double / prefix for react-router v6 beta, which in turn breaks
-  // the tab highlighting when using relative paths for the tabs.
-  let currentRoute = params['*'] ?? '';
-  if (!currentRoute.startsWith('/')) {
-    currentRoute = `/${currentRoute}`;
-  }
+  const currentRoute = `/${params['*'] ?? ''}`;
 
   const [matchedRoute] = matchRoutes(sortedRoutes, currentRoute) ?? [];
   const foundIndex = matchedRoute

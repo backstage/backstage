@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { createContext, useContext, type Context } from 'react';
+import { useContext, type Context } from 'react';
 import { unwrapReactRouterContext } from '@internal/frontend';
 import {
   UNSAFE_DataRouterContext,
@@ -53,30 +53,17 @@ interface RouteContextValue {
   isDataRoute: boolean;
 }
 
-/*
- * React Router v6 beta does not export the `UNSAFE_*` contexts. The stand-ins
- * keep every context read unconditional and safe there; nothing provides
- * them, so they correctly report that no inspectable router is available.
- * Stable v6 supplies the real contexts, which lets old frontend fallbacks use
- * React Router while routerless new frontend chrome sees `undefined` instead
- * of throwing during render.
- */
-export const LocationContext: Context<LocationContextValue> =
-  (UNSAFE_LocationContext as unknown as Context<LocationContextValue>) ??
-  createContext<LocationContextValue>(null!);
-export const NavigationContext: Context<NavigationContextValue> =
-  (UNSAFE_NavigationContext as unknown as Context<NavigationContextValue>) ??
-  createContext<NavigationContextValue>(null!);
-export const RouteContext: Context<RouteContextValue> =
-  (UNSAFE_RouteContext as unknown as Context<RouteContextValue>) ??
-  createContext<RouteContextValue>({
-    outlet: null,
-    matches: [],
-    isDataRoute: false,
-  });
-export const DataRouterContext: Context<object> =
-  (UNSAFE_DataRouterContext as unknown as Context<object>) ??
-  createContext<object>(null!);
+// React Router's own contexts, typed with the parts this package reads. Old
+// frontend fallbacks use them to read React Router, while routerless new
+// frontend chrome sees their empty defaults instead of throwing during render.
+export const LocationContext =
+  UNSAFE_LocationContext as unknown as Context<LocationContextValue>;
+export const NavigationContext =
+  UNSAFE_NavigationContext as unknown as Context<NavigationContextValue>;
+export const RouteContext =
+  UNSAFE_RouteContext as unknown as Context<RouteContextValue>;
+export const DataRouterContext =
+  UNSAFE_DataRouterContext as unknown as Context<object>;
 
 /** Reads a React Router context without requiring a router to be present. */
 export function useRouterContext<T>(context: Context<T>): T | undefined {

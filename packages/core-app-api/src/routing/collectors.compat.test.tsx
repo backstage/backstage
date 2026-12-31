@@ -24,17 +24,13 @@ import {
 } from '@backstage/core-plugin-api';
 import { Collector, Discoverer } from '../extensions/traversal';
 
-describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
+describe('react-router stable', () => {
   beforeAll(() => {
     jest.doMock('react-router', () =>
-      rrVersion === 'beta'
-        ? jest.requireActual('react-router-beta')
-        : jest.requireActual('react-router-stable'),
+      jest.requireActual('react-router-stable'),
     );
     jest.doMock('react-router-dom', () =>
-      rrVersion === 'beta'
-        ? jest.requireActual('react-router-dom-beta')
-        : jest.requireActual('react-router-dom-stable'),
+      jest.requireActual('react-router-dom-stable'),
     );
   });
 
@@ -142,24 +138,19 @@ describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
     });
   }
 
-  describe(`routing with ${rrVersion}`, () => {
+  describe(`routing with stable`, () => {
     let traversalOptions: {
       discoverers: Discoverer[];
       collectors: { routing: Collector<any, any> };
     };
     beforeEach(() => {
-      const {
-        routingV1Collector,
-        routingV2Collector,
-        childDiscoverer,
-        routeElementDiscoverer,
-      } = requireDeps();
+      const { routingV2Collector, childDiscoverer, routeElementDiscoverer } =
+        requireDeps();
 
       traversalOptions = {
         discoverers: [childDiscoverer, routeElementDiscoverer],
         collectors: {
-          routing:
-            rrVersion === 'beta' ? routingV1Collector : routingV2Collector,
+          routing: routingV2Collector,
         },
       };
     });
@@ -214,7 +205,7 @@ describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
       expect(sortedEntries(routing.paths)).toEqual([
         [ref1, 'foo'],
         [ref2, 'bar/:id'],
-        [ref3, rrVersion === 'beta' ? '/baz' : 'baz'],
+        [ref3, 'baz'],
         [ref4, 'divsoup'],
         [ref5, 'blop'],
       ]);
@@ -230,11 +221,7 @@ describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
           'foo',
           [ref1],
           [
-            routeObj(
-              'bar/:id',
-              [ref2],
-              [routeObj(rrVersion === 'beta' ? '/baz' : 'baz', [ref3])],
-            ),
+            routeObj('bar/:id', [ref2], [routeObj('baz', [ref3])]),
             routeObj('blop', [ref5]),
           ],
         ),

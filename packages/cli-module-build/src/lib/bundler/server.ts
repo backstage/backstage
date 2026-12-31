@@ -19,6 +19,7 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
 import openBrowser from 'react-dev-utils/openBrowser';
+import { checkReactRouterVersion } from './checkReactRouterVersion';
 import { lazyCompilationMiddleware, rspack } from '@rspack/core';
 import { RspackDevServer } from '@rspack/dev-server';
 
@@ -39,19 +40,7 @@ export async function serveBundle(options: ServeOptions) {
   const targetPkg = await fs.readJson(paths.targetPackageJson);
 
   if (options.verifyVersions) {
-    if (
-      targetPkg.dependencies?.['react-router']?.includes('beta') ||
-      targetPkg.dependencies?.['react-router-dom']?.includes('beta')
-    ) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        chalk.yellow(`
-DEPRECATION WARNING: React Router Beta is deprecated and support for it will be removed in a future release.
-                     Please migrate to use React Router v6 stable.
-                     See https://backstage.io/docs/tutorials/react-router-stable-migration
-`),
-      );
-    }
+    checkReactRouterVersion(paths.targetPackageJson);
   }
 
   checkReactVersion();

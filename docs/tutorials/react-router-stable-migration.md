@@ -11,10 +11,8 @@ this early and unstable version, we knew that we would at some point need a
 breaking migration to the stable version of `react-router` v6, which is the
 point we're at now!
 
-This migration is required but controlled by each app, meaning that you choose
-when you want to migrate your app. There will however be some point in the
-future where we drop support for the beta version of `react-router`, at which
-time you would be forced to migrate.
+Backstage no longer supports the beta version of `react-router`, so this
+migration is required before you can upgrade to current Backstage releases.
 
 The stable version of React Router v6 brings a number of improvements and bug
 fixes. Notably, the way that paths are resolved has been improved, which fixes a
@@ -53,8 +51,8 @@ For those interested in doing this manually, apply the below change to all `pack
  },
  peerDependencies: {
    ...
-+  "react-router-dom": "6.0.0-beta.0 || ^6.3.0",
-+  "react-router": "6.0.0-beta.0 || ^6.3.0"
++  "react-router-dom": "^6.3.0",
++  "react-router": "^6.3.0"
  },
 ```
 
@@ -109,7 +107,7 @@ See [changelog](https://reactrouter.com/docs/en/v6/upgrading/reach#breaking-upda
   {/* Valid */}
   <Route path="/" element={<Example />} />
 
-  {/* Valid but discouraged due to incompatibility with react-router beta */}
+  {/* Valid */}
   <Route index element={<Example />} />
 </Routes>
 ```
@@ -168,12 +166,7 @@ The `NavLink` component no longer has the `activeClassName` and `activeStyle` pr
 
 ## For Plugin Authors
 
-There are a few things to keep in mind when migrating a published plugin. You of course need to make sure that dependencies on React Router are moved to `peerDependencies` as described above.
-In addition, you need to make sure that your plugin truly is compatible with both versions of React Router at runtime. To help you achieve that, you can follow these additional guidelines:
-
-- Bump the version of `react-router` and `react-router-dom` in your own project to use the stable version. Place them in `devDependencies` if your plugin is a single package project. The stable version is more strict, so this is the better baseline to work from.
-- Make sure all `Route` elements have a `path` prop. Do not use the new `index` props, as it is not supported by the beta version. Use `path="/"` for the index routes within a `Routes`.
-- If you are using `NavLink`, use both the new and old APIs simultaneously, and work around any TypeScript errors.
+When migrating a published plugin, make sure that dependencies on React Router are moved to `peerDependencies` as described above, and bump `react-router` and `react-router-dom` in your own project to the stable version. Place them in `devDependencies` if your plugin is a single package project.
 
 ## Troubleshooting
 

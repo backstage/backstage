@@ -31,11 +31,8 @@ import {
  * React Router dependency at all — not even for tests. This package already
  * owns one.
  *
- * The vendoring exists because the React Router v6 beta this repo still
- * supports — `AppManager.compat.test.tsx` runs the old frontend system against
- * both, and the migration CLI writes `'6.0.0-beta.0 || ^6.3.0'` — exports
- * neither `createPath` nor `parsePath`, and because a package that carries no
- * React Router cannot import the third either. Every rule the framework's link
+ * The vendoring exists because a package that carries no React Router cannot
+ * import these helpers. Every rule the framework's link
  * resolution branches on is one of these quirks, so the expectations here are
  * computed from React Router rather than written down: a divergence fails.
  */

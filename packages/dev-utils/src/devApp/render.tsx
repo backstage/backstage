@@ -48,7 +48,7 @@ import {
 import Box from '@material-ui/core/Box';
 import BookmarkIcon from '@material-ui/icons/Bookmark';
 import { ComponentType, lazy, PropsWithChildren, ReactNode } from 'react';
-import { createRoutesFromChildren, Route } from 'react-router-dom';
+import { Route } from 'react-router-dom';
 import { SidebarThemeSwitcher } from './SidebarThemeSwitcher';
 import 'react-dom';
 import { SidebarLanguageSwitcher, SidebarSignOutButton } from '../components';
@@ -62,21 +62,6 @@ if (process.env.HAS_REACT_DOM_CLIENT) {
   ReactDOMPromise = import('react-dom/client');
 } else {
   ReactDOMPromise = import('react-dom');
-}
-
-export function isReactRouterBeta(): boolean {
-  const [obj] = createRoutesFromChildren(<Route index element={<div />} />);
-  return !obj.index;
-}
-
-const MaybeGatheringRoute: (props: {
-  path: string;
-  element: JSX.Element;
-  children?: ReactNode;
-}) => JSX.Element = ({ element }) => element;
-
-if (isReactRouterBeta()) {
-  attachComponentData(MaybeGatheringRoute, 'core.gatherMountPoints', true);
 }
 
 /** @public */
@@ -173,7 +158,7 @@ export class DevAppBuilder {
     }
 
     this.routes.push(
-      <MaybeGatheringRoute
+      <Route
         key={path}
         path={path}
         element={opts.element}
