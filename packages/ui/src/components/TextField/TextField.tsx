@@ -30,7 +30,7 @@ import { TextFieldDefinition } from './definition';
  */
 export const TextField = forwardRef<HTMLDivElement, TextFieldProps>(
   (props, ref) => {
-    const messages = useBUIMessages(textFieldMessages);
+    const msg = useBUIMessages(textFieldMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       TextFieldDefinition,
       props,
@@ -48,7 +48,7 @@ export const TextField = forwardRef<HTMLDivElement, TextFieldProps>(
 
     // If a secondary label is provided, use it. Otherwise, use 'Required' if the field is required.
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? messages.required : null);
+      secondaryLabel || (restProps.isRequired ? msg('required') : null);
 
     return (
       <AriaTextField

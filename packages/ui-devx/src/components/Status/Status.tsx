@@ -66,7 +66,7 @@ function isEmptyLabel(children: ReactNode): boolean {
  * @public
  */
 export const Status = forwardRef<HTMLSpanElement, StatusProps>((props, ref) => {
-  const messages = useBUIMessages(statusMessages);
+  const msg = useBUIMessages(statusMessages);
   const { children, status, className, ...restProps } = props;
   const { bg } = useBgConsumer();
   const Icon = icons[status];
@@ -77,7 +77,7 @@ export const Status = forwardRef<HTMLSpanElement, StatusProps>((props, ref) => {
       ref={ref}
       className={getClassName('root', className)}
       role={iconOnly ? 'img' : undefined}
-      aria-label={iconOnly ? messages[status] : undefined}
+      aria-label={iconOnly ? msg(status) : undefined}
       data-status={status}
       data-on-bg={bg}
       {...restProps}

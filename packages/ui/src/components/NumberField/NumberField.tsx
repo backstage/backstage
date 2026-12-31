@@ -36,7 +36,7 @@ import { NumberFieldDefinition } from './definition';
  */
 export const NumberField = forwardRef<HTMLDivElement, NumberFieldProps>(
   (props, ref) => {
-    const messages = useBUIMessages(numberFieldMessages);
+    const msg = useBUIMessages(numberFieldMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       NumberFieldDefinition,
       props,
@@ -53,7 +53,7 @@ export const NumberField = forwardRef<HTMLDivElement, NumberFieldProps>(
     }, [label, restProps['aria-label'], restProps['aria-labelledby']]);
 
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? messages.required : null);
+      secondaryLabel || (restProps.isRequired ? msg('required') : null);
 
     const formatOptions = useMemo(
       () => ({
@@ -102,7 +102,7 @@ export const NumberField = forwardRef<HTMLDivElement, NumberFieldProps>(
               size={ownProps.size}
               className={classes.stepperButton}
               icon={<RiSubtractLine />}
-              aria-label={messages.decrease}
+              aria-label={msg('decrease')}
             />
             <ButtonIcon
               slot="increment"
@@ -110,7 +110,7 @@ export const NumberField = forwardRef<HTMLDivElement, NumberFieldProps>(
               size={ownProps.size}
               className={classes.stepperButton}
               icon={<RiAddLine />}
-              aria-label={messages.increase}
+              aria-label={msg('increase')}
             />
           </div>
         </Group>

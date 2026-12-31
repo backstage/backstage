@@ -48,7 +48,7 @@ function renderLabel(title: string, bold: boolean) {
  * @public
  */
 export function MetadataView(props: MetadataViewProps) {
-  const messages = useBUIMessages(metadataViewMessages);
+  const msg = useBUIMessages(metadataViewMessages);
   const { data, formatKey = key => key, className } = props;
 
   function renderValue(
@@ -68,7 +68,7 @@ export function MetadataView(props: MetadataViewProps) {
     const inArray = Array.isArray(ancestors[ancestors.length - 1]);
     if (typeof value === 'object') {
       if (ancestors.includes(value)) {
-        return <Text as="span">{messages.circular}</Text>;
+        return <Text as="span">{msg('circular')}</Text>;
       }
       if (Object.keys(value).length === 0) {
         return (
@@ -122,7 +122,7 @@ export function MetadataView(props: MetadataViewProps) {
         <span
           className={styles.boolean}
           role="img"
-          aria-label={value ? messages.true : messages.false}
+          aria-label={value ? msg('true') : msg('false')}
         >
           <Icon
             aria-hidden

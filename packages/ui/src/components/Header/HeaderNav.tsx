@@ -177,7 +177,7 @@ function HeaderNavHostAutoDetect({
 }
 
 function HeaderNavInner(props: HeaderNavProps) {
-  const messages = useBUIMessages(headerMessages);
+  const msg = useBUIMessages(headerMessages);
   const { tabs, activeTabId } = props;
   const { ownProps } = useDefinition(HeaderNavDefinition, {
     tabs,
@@ -218,7 +218,7 @@ function HeaderNavInner(props: HeaderNavProps) {
   return (
     <nav
       ref={navRef}
-      aria-label={messages.contentNavigation}
+      aria-label={msg('contentNavigation')}
       className={classes.root}
       data-focus-visible={isFocusVisible || undefined}
     >

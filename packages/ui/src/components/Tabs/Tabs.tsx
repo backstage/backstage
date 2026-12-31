@@ -231,7 +231,7 @@ export const Tabs = (props: TabsProps) => {
  * @public
  */
 export const TabList = (props: TabListProps) => {
-  const messages = useBUIMessages(tabsMessages);
+  const msg = useBUIMessages(tabsMessages);
   const { ownProps, restProps } = useDefinition(TabListDefinition, props);
   const { classes, children } = ownProps;
   const { setHoveredKey, tabRefs, tabsRef, hoveredKey, prevHoveredKey } =
@@ -257,7 +257,7 @@ export const TabList = (props: TabListProps) => {
       <div className={classes.root}>
         <AriaTabList
           className={classes.tabList}
-          aria-label={messages.toolbarTabs}
+          aria-label={msg('toolbarTabs')}
           {...restProps}
         >
           {enhancedChildren}

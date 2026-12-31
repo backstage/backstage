@@ -36,7 +36,7 @@ import { PluginHeaderBreadcrumbs } from './PluginHeaderBreadcrumbs';
  * @public
  */
 export const PluginHeader = (props: PluginHeaderProps) => {
-  const messages = useBUIMessages(pluginHeaderMessages);
+  const msg = useBUIMessages(pluginHeaderMessages);
   const { ownProps } = useDefinition(PluginHeaderDefinition, props);
   const {
     classes,
@@ -126,7 +126,7 @@ export const PluginHeader = (props: PluginHeaderProps) => {
     };
   }, []);
 
-  const titleText = title || messages.defaultTitle;
+  const titleText = title || msg('defaultTitle');
 
   return (
     <div ref={rootRef} className={classes.root}>

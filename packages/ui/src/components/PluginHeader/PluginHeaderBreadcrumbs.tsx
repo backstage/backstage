@@ -101,9 +101,9 @@ function CollapsedSegment(props: {
   items: PluginHeaderBreadcrumbEntry[];
   ellipsisClassName?: string;
 }) {
-  const messages = useBUIMessages(pluginHeaderMessages);
+  const msg = useBUIMessages(pluginHeaderMessages);
   const { items, ellipsisClassName } = props;
-  const ariaLabel = messages.showMoreBreadcrumbs;
+  const ariaLabel = msg('showMoreBreadcrumbs');
   return (
     <RACBreadcrumb key="collapsed">
       <MenuTrigger>
@@ -175,7 +175,7 @@ export function PluginHeaderBreadcrumbs(props: {
   className?: string;
   ellipsisClassName?: string;
 }) {
-  const messages = useBUIMessages(pluginHeaderMessages);
+  const msg = useBUIMessages(pluginHeaderMessages);
   const { entries, className, ellipsisClassName } = props;
 
   if (entries.length === 0) return null;
@@ -212,11 +212,7 @@ export function PluginHeaderBreadcrumbs(props: {
   }
 
   return (
-    <nav
-      id="Breadcrumbs"
-      aria-label={messages.breadcrumbs}
-      className={className}
-    >
+    <nav id="Breadcrumbs" aria-label={msg('breadcrumbs')} className={className}>
       <RACBreadcrumbs>
         {ancestorItems}
         <CurrentSegment entry={current} isSingleEntry={isSingleEntry} />

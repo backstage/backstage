@@ -33,7 +33,7 @@ function SliderImpl<T extends number | number[]>(
   props: SliderProps<T>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const messages = useBUIMessages(sliderMessages);
+  const msg = useBUIMessages(sliderMessages);
   const { ownProps, restProps } = useDefinition(SliderDefinition, props);
   const { classes, className, label, secondaryLabel, description, isRequired } =
     ownProps;
@@ -50,7 +50,7 @@ function SliderImpl<T extends number | number[]>(
   }, [label, restProps]);
 
   const secondaryLabelText =
-    secondaryLabel || (isRequired ? messages.required : null);
+    secondaryLabel || (isRequired ? msg('required') : null);
 
   return (
     <AriaSlider

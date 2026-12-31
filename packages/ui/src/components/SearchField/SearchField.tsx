@@ -36,10 +36,10 @@ import type { SearchFieldProps } from './types';
  */
 export const SearchField = forwardRef<HTMLDivElement, SearchFieldProps>(
   (props, ref) => {
-    const messages = useBUIMessages(searchFieldMessages);
+    const msg = useBUIMessages(searchFieldMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       SearchFieldDefinition,
-      { ...props, placeholder: props.placeholder ?? messages.placeholder },
+      { ...props, placeholder: props.placeholder ?? msg('placeholder') },
     );
     const {
       classes,
@@ -64,7 +64,7 @@ export const SearchField = forwardRef<HTMLDivElement, SearchFieldProps>(
 
     // If a secondary label is provided, use it. Otherwise, use 'Required' if the field is required.
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? messages.required : null);
+      secondaryLabel || (restProps.isRequired ? msg('required') : null);
 
     const handleFocusChange = (isFocused: boolean) => {
       restProps.onFocusChange?.(isFocused);

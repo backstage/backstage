@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import { useBUIMessages, tablePaginationMessages } from '@internal/ui-messages';
+import {
+  type MessageFunction,
+  useBUIMessages,
+  tablePaginationMessages,
+} from '@internal/ui-messages';
 import { useId } from 'react-aria';
 import { Text } from '../Text';
 import { ButtonIcon } from '../ButtonIcon';
@@ -41,12 +45,12 @@ function isNumberArray(
 }
 
 function normalizePageSizeOptions(
-  messages: Record<keyof typeof tablePaginationMessages.messages, string>,
+  msg: MessageFunction<typeof tablePaginationMessages.messages>,
   options: number[] | PageSizeOption[],
 ): PageSizeOption[] {
   if (isNumberArray(options)) {
     return options.map(value => ({
-      label: `${messages.show} ${value} ${messages.results}`,
+      label: `${msg('show')} ${value} ${msg('results')}`,
       value,
     }));
   }
@@ -59,7 +63,7 @@ function normalizePageSizeOptions(
  * @public
  */
 export function TablePagination(props: TablePaginationProps) {
-  const messages = useBUIMessages(tablePaginationMessages);
+  const msg = useBUIMessages(tablePaginationMessages);
   const { ownProps } = useDefinition(TablePaginationDefinition, {
     ...props,
     pageSizeOptions: props.pageSizeOptions ?? defaultPageSizes,
@@ -85,8 +89,8 @@ export function TablePagination(props: TablePaginationProps) {
 
   const labelId = useId();
   const normalizedOptions = useMemo(
-    () => normalizePageSizeOptions(messages, pageSizeOptions),
-    [messages, pageSizeOptions],
+    () => normalizePageSizeOptions(msg, pageSizeOptions),
+    [msg, pageSizeOptions],
   );
 
   const effectivePageSize = useMemo(() => {
@@ -110,13 +114,13 @@ export function TablePagination(props: TablePaginationProps) {
 
   const showLabel = hasItems && showPaginationLabel !== false;
 
-  let label = `${totalCount} ${messages.items}`;
+  let label = `${totalCount} ${msg('items')}`;
   if (getLabel) {
     label = getLabel({ pageSize: effectivePageSize, offset, totalCount });
   } else if (offset !== undefined) {
     const fromCount = offset + 1;
     const toCount = Math.min(offset + effectivePageSize, totalCount ?? 0);
-    label = `${fromCount} - ${toCount} ${messages.of} ${totalCount}`;
+    label = `${fromCount} - ${toCount} ${msg('of')} ${totalCount}`;
   }
 
   return (
@@ -131,7 +135,7 @@ export function TablePagination(props: TablePaginationProps) {
           <Select
             name="pageSize"
             size="small"
-            aria-label={messages.selectTablePageSize}
+            aria-label={msg('selectTablePageSize')}
             options={normalizedOptions.map(opt => ({
               label: opt.label,
               value: String(opt.value),
@@ -158,7 +162,7 @@ export function TablePagination(props: TablePaginationProps) {
             onClick={onFirstPage}
             isDisabled={!hasPreviousPage}
             icon={<RiSkipBackLine />}
-            aria-label={messages.firstTablePage}
+            aria-label={msg('firstTablePage')}
             aria-describedby={showLabel ? labelId : undefined}
           />
         )}
@@ -168,7 +172,7 @@ export function TablePagination(props: TablePaginationProps) {
           onClick={onPreviousPage}
           isDisabled={!hasPreviousPage}
           icon={<RiArrowLeftSLine />}
-          aria-label={messages.previousTablePage}
+          aria-label={msg('previousTablePage')}
           aria-describedby={showLabel ? labelId : undefined}
         />
         <ButtonIcon
@@ -177,7 +181,7 @@ export function TablePagination(props: TablePaginationProps) {
           onClick={onNextPage}
           isDisabled={!hasNextPage}
           icon={<RiArrowRightSLine />}
-          aria-label={messages.nextTablePage}
+          aria-label={msg('nextTablePage')}
           aria-describedby={showLabel ? labelId : undefined}
         />
         {showFirstLastButtons && onLastPage && (
@@ -187,7 +191,7 @@ export function TablePagination(props: TablePaginationProps) {
             onClick={onLastPage}
             isDisabled={!hasNextPage}
             icon={<RiSkipForwardLine />}
-            aria-label={messages.lastTablePage}
+            aria-label={msg('lastTablePage')}
             aria-describedby={showLabel ? labelId : undefined}
           />
         )}

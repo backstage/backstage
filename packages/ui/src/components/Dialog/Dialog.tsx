@@ -110,7 +110,7 @@ export const DialogHeader = forwardRef<
   React.ElementRef<'div'>,
   DialogHeaderProps
 >((props, ref) => {
-  const messages = useBUIMessages(dialogMessages);
+  const msg = useBUIMessages(dialogMessages);
   const { ownProps, restProps } = useDefinition(DialogHeaderDefinition, props);
   const { classes, children } = ownProps;
 
@@ -121,7 +121,7 @@ export const DialogHeader = forwardRef<
       </Heading>
       <Button
         name="close"
-        aria-label={messages.close}
+        aria-label={msg('close')}
         variant="tertiary"
         slot="close"
       >

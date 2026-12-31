@@ -54,7 +54,7 @@ import { ButtonDefinition } from './definition';
  */
 export const Button = forwardRef(
   (props: ButtonProps, ref: Ref<HTMLButtonElement>) => {
-    const messages = useBUIMessages(buttonMessages);
+    const msg = useBUIMessages(buttonMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       ButtonDefinition,
       // Merge deprecated `loading` into `isPending` so data attributes and
@@ -87,7 +87,7 @@ export const Button = forwardRef(
 
             {isPending && (
               <ProgressBar
-                aria-label={messages.loading}
+                aria-label={msg('loading')}
                 isIndeterminate
                 className={classes.spinner}
               >

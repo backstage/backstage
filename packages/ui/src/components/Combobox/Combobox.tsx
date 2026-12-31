@@ -138,7 +138,7 @@ function ComboboxImpl<T extends CollectionItem = NormalizedOption>(
   props: ComboboxProps<T>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const messages = useBUIMessages(comboboxMessages);
+  const msg = useBUIMessages(comboboxMessages);
   const { contains } = useFilter({ sensitivity: 'base' });
   const { ownProps, restProps, dataAttributes } = useDefinition(
     ComboboxDefinition,
@@ -172,7 +172,7 @@ function ComboboxImpl<T extends CollectionItem = NormalizedOption>(
   }, [label, ariaLabel, ariaLabelledBy]);
 
   const secondaryLabelText =
-    secondaryLabel || (isRequired ? messages.required : null);
+    secondaryLabel || (isRequired ? msg('required') : null);
   const collectionSource = resolveCollectionSource<T>({
     options,
     items: items as Iterable<T> | AsyncListSource<T> | undefined,

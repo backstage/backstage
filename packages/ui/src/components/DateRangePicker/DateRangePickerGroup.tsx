@@ -27,7 +27,7 @@ import { DateRangePickerGroupDefinition } from './definition';
  * @internal
  */
 export const DateRangePickerGroup = ({ dataSize }: { dataSize?: string }) => {
-  const messages = useBUIMessages(dateRangePickerMessages);
+  const msg = useBUIMessages(dateRangePickerMessages);
   const { ownProps, dataAttributes } = useDefinition(
     DateRangePickerGroupDefinition,
     {},
@@ -55,7 +55,7 @@ export const DateRangePickerGroup = ({ dataSize }: { dataSize?: string }) => {
           )}
         </DateInput>
       </div>
-      <Button className={classes.button} aria-label={messages.openCalendar}>
+      <Button className={classes.button} aria-label={msg('openCalendar')}>
         <RiCalendarLine size={16} aria-hidden="true" />
       </Button>
     </Group>

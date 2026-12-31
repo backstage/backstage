@@ -35,7 +35,7 @@ import type { DatePickerProps } from './types';
  */
 export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
   (props, ref) => {
-    const messages = useBUIMessages(datePickerMessages);
+    const msg = useBUIMessages(datePickerMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       DatePickerDefinition,
       props,
@@ -55,7 +55,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
     }, [label, ariaLabel, ariaLabelledBy]);
 
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? messages.required : null);
+      secondaryLabel || (restProps.isRequired ? msg('required') : null);
 
     return (
       <AriaDatePicker

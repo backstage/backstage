@@ -48,11 +48,9 @@ import type {
 } from './types';
 
 const SearchAutocompleteEmptyState = () => {
-  const messages = useBUIMessages(searchAutocompleteMessages);
+  const msg = useBUIMessages(searchAutocompleteMessages);
   const { ownProps } = useDefinition(SearchAutocompleteDefinition, {});
-  return (
-    <div className={ownProps.classes.emptyState}>{messages.noResults}</div>
-  );
+  return <div className={ownProps.classes.emptyState}>{msg('noResults')}</div>;
 };
 
 /**
@@ -61,10 +59,10 @@ const SearchAutocompleteEmptyState = () => {
  * @public
  */
 export function SearchAutocomplete(props: SearchAutocompleteProps) {
-  const messages = useBUIMessages(searchAutocompleteMessages);
+  const msg = useBUIMessages(searchAutocompleteMessages);
   const { ownProps, dataAttributes } = useDefinition(
     SearchAutocompleteDefinition,
-    { ...props, placeholder: props.placeholder ?? messages.placeholder },
+    { ...props, placeholder: props.placeholder ?? msg('placeholder') },
   );
   const {
     classes,
@@ -88,9 +86,9 @@ export function SearchAutocomplete(props: SearchAutocompleteProps) {
 
   let liveMessage = '';
   if (isLoading) {
-    liveMessage = messages.searching;
+    liveMessage = msg('searching');
   } else if (hasValue && !hasChildren) {
-    liveMessage = messages.noResultsAnnouncement;
+    liveMessage = msg('noResultsAnnouncement');
   }
   const overlayState = useOverlayTriggerState({ defaultOpen });
 
@@ -177,7 +175,7 @@ export function SearchAutocomplete(props: SearchAutocompleteProps) {
                   renderEmptyState={() =>
                     isLoading ? (
                       <div className={classes.loadingState}>
-                        {messages.searchingPlaceholder}
+                        {msg('searchingPlaceholder')}
                       </div>
                     ) : (
                       <SearchAutocompleteEmptyState />

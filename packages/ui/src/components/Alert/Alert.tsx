@@ -75,7 +75,7 @@ import { AlertDefinition } from './definition';
  */
 export const Alert = forwardRef(
   (props: AlertProps, ref: Ref<HTMLDivElement>) => {
-    const messages = useBUIMessages(alertMessages);
+    const msg = useBUIMessages(alertMessages);
     const { ownProps, restProps, dataAttributes, utilityStyle } = useDefinition(
       AlertDefinition,
       // Merge deprecated `loading` into `isPending` so data attributes and
@@ -145,7 +145,7 @@ export const Alert = forwardRef(
           {isPending ? (
             <div className={classes.icon}>
               <ProgressBar
-                aria-label={messages.loading}
+                aria-label={msg('loading')}
                 isIndeterminate
                 className={classes.spinner}
               >

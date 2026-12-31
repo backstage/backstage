@@ -21,8 +21,8 @@ In the component, read the group once at the top level.
 ```tsx
 import { alertMessages, useBUIMessages } from '@internal/ui-messages';
 
-const messages = useBUIMessages(alertMessages);
-return <Spinner aria-label={messages.loading} />;
+const msg = useBUIMessages(alertMessages);
+return <Spinner aria-label={msg('loading')} />;
 ```
 
 Add the flat key (`alert.loading` here) to `BUIMessages` in

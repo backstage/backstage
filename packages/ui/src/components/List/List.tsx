@@ -63,7 +63,7 @@ export const List = <T extends object>(props: ListProps<T>) => {
  * @public
  */
 export const ListRow = (props: ListRowProps) => {
-  const messages = useBUIMessages(listMessages);
+  const msg = useBUIMessages(listMessages);
   const { ownProps, restProps, dataAttributes } = useDefinition(
     ListRowDefinition,
     props,
@@ -109,7 +109,7 @@ export const ListRow = (props: ListRowProps) => {
                 <ButtonIcon
                   icon={<RiMoreLine />}
                   size="small"
-                  aria-label={messages.moreActions}
+                  aria-label={msg('moreActions')}
                   variant="tertiary"
                 />
                 <Menu placement="bottom end">{menuItems}</Menu>

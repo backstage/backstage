@@ -15,4 +15,9 @@
  */
 
 export * from './messages';
-export { useBUIMessages, BUIMessagesProvider } from './useBUIMessages';
+export {
+  type MessageFunction,
+  formatDefault,
+  useBUIMessages,
+  BUIMessagesProvider,
+} from './useBUIMessages';

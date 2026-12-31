@@ -98,11 +98,11 @@ function SelectImpl<
   M extends 'single' | 'multiple' = 'single' | 'multiple',
   T extends CollectionItem = NormalizedOption,
 >(props: SelectProps<M, T>, ref: React.ForwardedRef<HTMLDivElement>) {
-  const messages = useBUIMessages(selectMessages);
+  const msg = useBUIMessages(selectMessages);
   const { ownProps, restProps, dataAttributes } = useDefinition(
     SelectDefinition,
     {
-      placeholder: messages.placeholder,
+      placeholder: msg('placeholder'),
       ...props,
     },
   );
@@ -136,7 +136,7 @@ function SelectImpl<
   }, [label, ariaLabel, ariaLabelledBy]);
 
   const secondaryLabelText =
-    secondaryLabel || (isRequired ? messages.required : null);
+    secondaryLabel || (isRequired ? msg('required') : null);
   const resolvedSearch = resolveSelectSearch<T>({
     search: search as SelectContentOwnProps<T>['search'],
     searchable,

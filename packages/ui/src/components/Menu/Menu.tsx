@@ -73,10 +73,10 @@ import { BUIRoutingProvider } from '../../navigation/BUIRoutingProvider';
 const rowHeight = 32;
 
 const MenuEmptyState = () => {
-  const messages = useBUIMessages(menuMessages);
+  const msg = useBUIMessages(menuMessages);
   const { ownProps } = useDefinition(MenuEmptyStateDefinition, {});
 
-  return <div className={ownProps.classes.root}>{messages.noResults}</div>;
+  return <div className={ownProps.classes.root}>{msg('noResults')}</div>;
 };
 
 /**
@@ -183,7 +183,7 @@ export const MenuListBox = (props: MenuListBoxProps<object>) => {
 
 /** @public */
 export const MenuAutocomplete = (props: MenuAutocompleteProps<object>) => {
-  const messages = useBUIMessages(menuMessages);
+  const msg = useBUIMessages(menuMessages);
   const { ownProps, restProps } = useDefinition(
     MenuAutocompleteDefinition,
     props,
@@ -218,11 +218,11 @@ export const MenuAutocomplete = (props: MenuAutocompleteProps<object>) => {
           <RAAutocomplete filter={contains}>
             <RASearchField
               className={classes.searchField}
-              aria-label={placeholder || messages.search}
+              aria-label={placeholder || msg('search')}
             >
               <RAInput
                 className={classes.searchFieldInput}
-                placeholder={placeholder || messages.searchPlaceholder}
+                placeholder={placeholder || msg('searchPlaceholder')}
               />
               <RAButton className={classes.searchFieldClear}>
                 <RiCloseCircleLine />
@@ -251,7 +251,7 @@ export const MenuAutocomplete = (props: MenuAutocompleteProps<object>) => {
 export const MenuAutocompleteListbox = (
   props: MenuAutocompleteListBoxProps<object>,
 ) => {
-  const messages = useBUIMessages(menuMessages);
+  const msg = useBUIMessages(menuMessages);
   const { ownProps, restProps } = useDefinition(
     MenuAutocompleteListboxDefinition,
     props,
@@ -288,11 +288,11 @@ export const MenuAutocompleteListbox = (
           <RAAutocomplete filter={contains}>
             <RASearchField
               className={classes.searchField}
-              aria-label={placeholder || messages.search}
+              aria-label={placeholder || msg('search')}
             >
               <RAInput
                 className={classes.searchFieldInput}
-                placeholder={placeholder || messages.searchPlaceholder}
+                placeholder={placeholder || msg('searchPlaceholder')}
               />
               <RAButton className={classes.searchFieldClear}>
                 <RiCloseCircleLine />

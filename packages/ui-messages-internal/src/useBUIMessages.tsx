@@ -14,13 +14,39 @@
  * limitations under the License.
  */
 
-import { useContext, useMemo, type ReactNode } from 'react';
+import { useCallback, useContext, useMemo, type ReactNode } from 'react';
 import {
   createVersionedContext,
   createVersionedValueMap,
 } from '@backstage/version-bridge';
 
-type Translate = (key: string, defaultValue: string) => string;
+type Message = string | { one: string; other: string };
+type Values = Record<string, string | number>;
+type Translate = (key: string, defaultValue: string, values?: Values) => string;
+
+type Variables<S> = S extends `${string}{{${infer Name}}}${infer Rest}`
+  ? Name | Variables<Rest>
+  : never;
+
+type MessageArgs<M extends Message> = M extends string
+  ? [Variables<M>] extends [never]
+    ? []
+    : [values: Record<Variables<M>, string | number>]
+  : M extends { one: string; other: string }
+  ? [
+      values: { count: number } & Record<
+        Variables<M['one'] | M['other']>,
+        string | number
+      >,
+    ]
+  : never;
+
+export type MessageFunction<Messages extends Record<string, Message>> = <
+  Key extends keyof Messages & string,
+>(
+  key: Key,
+  ...args: MessageArgs<Messages[Key]>
+) => string;
 
 const MessagesContext = createVersionedContext<{ 1: Translate }>(
   'bui.messages',
@@ -46,19 +72,26 @@ export function BUIMessagesProvider({
   );
 }
 
-export function useBUIMessages<Key extends string>(group: {
-  id: string;
-  messages: Record<Key, string>;
-}): Record<Key, string> {
+// Only the fallback is English. The host chooses the translated plural form.
+export function formatDefault(message: Message, values?: Values): string {
+  let template = message;
+  if (typeof template !== 'string') {
+    template = values?.count === 1 ? template.one : template.other;
+  }
+  return values
+    ? template.replace(/{{(\w+)}}/g, (_, name) => String(values[name]))
+    : template;
+}
+
+export function useBUIMessages<
+  Messages extends Record<string, Message>,
+>(group: { id: string; messages: Messages }): MessageFunction<Messages> {
   const translate = useContext(MessagesContext)?.atVersion(1);
-  return useMemo(() => {
-    if (!translate) {
-      return group.messages;
-    }
-    const result = { ...group.messages };
-    for (const key of Object.keys(result) as Key[]) {
-      result[key] = translate(`${group.id}.${key}`, group.messages[key]);
-    }
-    return result;
-  }, [group, translate]);
+  return useCallback(
+    (key: keyof Messages & string, values?: Values) => {
+      const fallback = formatDefault(group.messages[key], values);
+      return translate?.(`${group.id}.${key}`, fallback, values) ?? fallback;
+    },
+    [group, translate],
+  );
 }

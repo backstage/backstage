@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import { useBUIMessages, tableMessages } from '@internal/ui-messages';
+import {
+  type MessageFunction,
+  useBUIMessages,
+  tableMessages,
+} from '@internal/ui-messages';
 import { useId } from 'react-aria';
 import {
   type Key,
@@ -69,14 +73,14 @@ function useDisabledRows<T extends TableItem>({
 }
 
 function getLiveRegionLabel(
-  messages: Record<keyof typeof tableMessages.messages, string>,
+  msg: MessageFunction<typeof tableMessages.messages>,
   pagination: TablePaginationType,
   isStale: boolean,
   isLoading: boolean,
   hasData: boolean,
 ): string {
   if (isLoading) {
-    return messages.loading;
+    return msg('loading');
   }
 
   if (!hasData || pagination.type === 'none') {
@@ -86,17 +90,19 @@ function getLiveRegionLabel(
   const { pageSize, offset, totalCount, getLabel } = pagination;
 
   if (isStale) {
-    return messages.loading;
+    return msg('loading');
   }
 
-  let liveRegionLabel = messages.pageLoaded + ' ';
+  let liveRegionLabel = msg('pageLoaded') + ' ';
 
   if (getLabel) {
     liveRegionLabel += getLabel({ pageSize, offset, totalCount });
   } else if (offset !== undefined) {
     const fromCount = offset + 1;
     const toCount = Math.min(offset + pageSize, totalCount ?? 0);
-    liveRegionLabel += `${messages.showing} ${fromCount} ${messages.to} ${toCount} ${messages.of} ${totalCount}`;
+    liveRegionLabel += `${msg('showing')} ${fromCount} ${msg(
+      'to',
+    )} ${toCount} ${msg('of')} ${totalCount}`;
   }
   return liveRegionLabel;
 }
@@ -123,7 +129,7 @@ export function Table<T extends TableItem>({
   style,
   virtualized,
 }: TableProps<T>) {
-  const messages = useBUIMessages(tableMessages);
+  const msg = useBUIMessages(tableMessages);
   const pending = isPending || loading;
   const {
     ownProps: { classes },
@@ -149,14 +155,14 @@ export function Table<T extends TableItem>({
     return (
       <div className={classes.root} style={style}>
         <Text variant="body-medium">
-          {messages.error} {error.message}
+          {msg('error')} {error.message}
         </Text>
       </div>
     );
   }
 
   const liveRegionLabel = getLiveRegionLabel(
-    messages,
+    msg,
     pagination,
     isStale,
     isInitialLoading,

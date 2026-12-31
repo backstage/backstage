@@ -29,7 +29,7 @@ import { FieldError } from '../FieldError';
  */
 export const CheckboxGroup = forwardRef<HTMLDivElement, CheckboxGroupProps>(
   (props, ref) => {
-    const messages = useBUIMessages(checkboxGroupMessages);
+    const msg = useBUIMessages(checkboxGroupMessages);
     const { ownProps, restProps } = useDefinition(
       CheckboxGroupDefinition,
       props,
@@ -56,7 +56,7 @@ export const CheckboxGroup = forwardRef<HTMLDivElement, CheckboxGroupProps>(
     }, [label, ariaLabel, ariaLabelledBy]);
 
     const secondaryLabelText =
-      secondaryLabel || (isRequired ? messages.required : null);
+      secondaryLabel || (isRequired ? msg('required') : null);
 
     return (
       <RACheckboxGroup

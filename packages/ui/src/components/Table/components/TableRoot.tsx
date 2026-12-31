@@ -28,7 +28,7 @@ import { BUIRoutingProvider } from '../../../navigation/BUIRoutingProvider';
  * @public
  */
 export const TableRoot = (props: TableRootProps) => {
-  const messages = useBUIMessages(tableMessages);
+  const msg = useBUIMessages(tableMessages);
   const { ownProps, restProps, dataAttributes } = useDefinition(
     TableDefinition,
     // Merge deprecated `loading` into `isPending` so data attributes and
@@ -46,7 +46,7 @@ export const TableRoot = (props: TableRootProps) => {
     <BUIRoutingProvider>
       <ReactAriaTable
         className={ownProps.classes.root}
-        aria-label={messages.dataTable}
+        aria-label={msg('dataTable')}
         aria-busy={ownProps.stale || ownProps.isPending}
         {...dataAttributes}
         {...restProps}

@@ -33,7 +33,7 @@ import { Flex } from '../../Flex';
  * @public
  */
 export const TableHeader = <T extends object>(props: TableHeaderProps<T>) => {
-  const messages = useBUIMessages(tableMessages);
+  const msg = useBUIMessages(tableMessages);
   let { selectionBehavior, selectionMode } = useTableOptions();
 
   const { ownProps, restProps } = useDefinition(TableHeaderDefinition, props);
@@ -51,9 +51,9 @@ export const TableHeader = <T extends object>(props: TableHeaderProps<T>) => {
           <Flex
             justify="center"
             align="center"
-            aria-label={messages.rowSelection}
+            aria-label={msg('rowSelection')}
           >
-            <Checkbox slot="selection" aria-label={messages.selectAll} />
+            <Checkbox slot="selection" aria-label={msg('selectAll')} />
           </Flex>
         </Column>
       )}

@@ -64,7 +64,7 @@ function getSearchFilter<T extends CollectionItem>({
 export function SelectContent<T extends CollectionItem = NormalizedOption>(
   props: SelectContentOwnProps<T>,
 ) {
-  const messages = useBUIMessages(selectMessages);
+  const msg = useBUIMessages(selectMessages);
   const { contains } = useFilter({ sensitivity: 'base' });
   const { ownProps } = useDefinition(SelectContentDefinition, props);
   const {
@@ -100,7 +100,7 @@ export function SelectContent<T extends CollectionItem = NormalizedOption>(
   }
 
   const searchProps = typeof search === 'object' ? search : undefined;
-  const placeholder = searchProps?.placeholder ?? messages.searchPlaceholder;
+  const placeholder = searchProps?.placeholder ?? msg('searchPlaceholder');
   const filter = getSearchFilter({
     visibleIds,
     filter: searchProps?.filter,

@@ -69,11 +69,11 @@ function LoadingRows({
 }
 
 const NoResults = () => {
-  const messages = useBUIMessages(comboboxMessages);
+  const msg = useBUIMessages(comboboxMessages);
   const { ownProps } = useDefinition(ComboboxListBoxDefinition, {});
   const { classes } = ownProps;
 
-  return <div className={classes.noResults}>{messages.noResults}</div>;
+  return <div className={classes.noResults}>{msg('noResults')}</div>;
 };
 
 function ComboboxOptionItem({ option }: { option: NormalizedOption }) {

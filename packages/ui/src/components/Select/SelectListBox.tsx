@@ -67,11 +67,11 @@ function LoadingRows({
 }
 
 const NoResults = () => {
-  const messages = useBUIMessages(selectMessages);
+  const msg = useBUIMessages(selectMessages);
   const { ownProps } = useDefinition(SelectListBoxDefinition, {});
   const { classes } = ownProps;
 
-  return <div className={classes.noResults}>{messages.noResults}</div>;
+  return <div className={classes.noResults}>{msg('noResults')}</div>;
 };
 
 function PlainOptionItem({ option }: { option: NormalizedOption }) {
