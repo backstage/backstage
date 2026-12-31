@@ -111,7 +111,7 @@ export const createConfluenceToMarkdownAction = (options: {
       const docsDir = resolveSafeChildPath(dirPath, `${filePathToMkdocs}docs`);
 
       for (const url of confluenceUrls) {
-        const { spacekey, title, titleWithSpaces } =
+        const { spacekey, title, titleWithSpaces, pageId } =
           createConfluenceVariables(url);
         // This calls confluence to get the page html and page id
         ctx.logger.info(`Fetching the Confluence content for ${url}`);
@@ -119,6 +119,7 @@ export const createConfluenceToMarkdownAction = (options: {
           spacekey,
           title,
           confluenceConfig,
+          pageId,
         );
         if (!page) {
           throw new InputError(
