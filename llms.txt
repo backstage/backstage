@@ -324,6 +324,7 @@ This file contains links to documentation sections following the llmstxt.org sta
 - [Authentication](https://backstage.io/docs/getting-started/config/authentication--old.md)
 - [Authentication](https://backstage.io/docs/getting-started/config/authentication.md)
 - [Database](https://backstage.io/docs/getting-started/config/database.md)
+- [User Settings](https://backstage.io/docs/next/getting-started/config/user-settings.md)
 - [Configuring App with plugins (Old Frontend System)](https://backstage.io/docs/getting-started/configure-app-with-plugins--old.md)
 - [Configuring App with plugins](https://backstage.io/docs/getting-started/configure-app-with-plugins.md)
 - [Create a Component](https://backstage.io/docs/getting-started/create-a-component.md)
