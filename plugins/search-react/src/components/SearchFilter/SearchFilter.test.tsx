@@ -234,7 +234,71 @@ describe('SearchFilter', () => {
     });
   });
 
+  it('Adds to and clears a checkbox filter that is a single string', async () => {
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiMock],
+          [configApiRef, configApiMock],
+        ]}
+      >
+        <SearchContextProvider
+          initialState={{ ...initialState, filters: { [name]: values[0] } }}
+        >
+          <SearchFilter.Checkbox name={name} values={values} />
+        </SearchContextProvider>
+      </TestApiProvider>,
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: values[0] });
+    expect(checkbox).toBeChecked();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: values[1] }));
+    await waitFor(() => {
+      expect(searchApiMock.query).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filters: { [name]: values } }),
+        { signal: expect.any(AbortSignal) },
+      );
+    });
+
+    await userEvent.click(checkbox);
+    expect(checkbox).not.toBeChecked();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: values[1] }));
+    await waitFor(() => {
+      expect(searchApiMock.query).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filters: {} }),
+        { signal: expect.any(AbortSignal) },
+      );
+    });
+  });
+
   describe('Select', () => {
+    it('Shows a selected value that is not among the values', async () => {
+      await renderInTestApp(
+        <TestApiProvider
+          apis={[
+            [searchApiRef, searchApiMock],
+            [configApiRef, configApiMock],
+          ]}
+        >
+          <SearchContextProvider
+            initialState={{ ...initialState, filters: { [name]: 'other' } }}
+          >
+            <SearchFilter.Select name={name} values={values} />
+          </SearchContextProvider>
+        </TestApiProvider>,
+      );
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: /other.*Field/ }),
+      );
+
+      expect(
+        await screen.findByRole('option', { name: 'other' }),
+      ).toHaveAttribute('aria-selected', 'true');
+    });
+
     it('Renders field name and values when provided as props', async () => {
       await renderInTestApp(
         <TestApiProvider
@@ -286,10 +350,7 @@ describe('SearchFilter', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByRole('button')).toBeInTheDocument();
-        expect(
-          screen.getByRole('button').getAttribute('aria-disabled'),
-        ).not.toBe('true');
+        expect(screen.getByRole('button')).toBeEnabled();
       });
 
       await userEvent.click(screen.getByRole('button'));
@@ -343,11 +404,13 @@ describe('SearchFilter', () => {
         'aria-selected',
         'true',
       );
-      expect(
-        screen.getByRole('option', { name: values[1] }),
-      ).not.toHaveAttribute('aria-selected');
-      expect(screen.getByRole('option', { name: 'All' })).not.toHaveAttribute(
+      expect(screen.getByRole('option', { name: values[1] })).toHaveAttribute(
         'aria-selected',
+        'false',
+      );
+      expect(screen.getByRole('option', { name: 'All' })).toHaveAttribute(
+        'aria-selected',
+        'false',
       );
     });
 
@@ -384,11 +447,13 @@ describe('SearchFilter', () => {
         'aria-selected',
         'true',
       );
-      expect(
-        screen.getByRole('option', { name: values[1] }),
-      ).not.toHaveAttribute('aria-selected');
-      expect(screen.getByRole('option', { name: 'All' })).not.toHaveAttribute(
+      expect(screen.getByRole('option', { name: values[1] })).toHaveAttribute(
         'aria-selected',
+        'false',
+      );
+      expect(screen.getByRole('option', { name: 'All' })).toHaveAttribute(
+        'aria-selected',
+        'false',
       );
     });
 
