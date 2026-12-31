@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { forwardRef, useEffect, useState } from 'react';
+import { forwardRef, useEffect, useRef, useState } from 'react';
 import { ResponseError } from '@backstage/errors';
 import {
   Accordion,
@@ -35,6 +35,24 @@ import styles from './ErrorPanel.module.css';
 const getClassName = createClassName(ErrorPanelDefinition.classNames, styles);
 
 function Detail({ label, value }: { label: string; value: string }) {
+  const valueRef = useRef<HTMLPreElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+  useEffect(() => {
+    const element = valueRef.current;
+    if (!element) {
+      return undefined;
+    }
+    const update = () =>
+      setScrollable(element.scrollHeight > element.clientHeight);
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [value]);
+
   const [feedback, setFeedback] = useState('');
   useEffect(() => {
     if (!feedback) {
@@ -73,7 +91,15 @@ function Detail({ label, value }: { label: string; value: string }) {
           {feedback}
         </Text>
       </Flex>
-      <pre className={getClassName('value')}>{value}</pre>
+      <pre
+        ref={valueRef}
+        className={getClassName('value')}
+        role={scrollable ? 'group' : undefined}
+        aria-label={scrollable ? label : undefined}
+        tabIndex={scrollable ? 0 : undefined}
+      >
+        {value}
+      </pre>
     </div>
   );
 }

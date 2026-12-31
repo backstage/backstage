@@ -82,6 +82,26 @@ describe('ErrorPanel', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('makes only overflowing diagnostics keyboard accessible', () => {
+    const panel = (message: string) => (
+      <ErrorPanel title="Failed" error={new Error(message)} defaultExpanded />
+    );
+    const { rerender } = render(panel('Offline'));
+    const message = screen.getByText('Offline');
+    expect(message).not.toHaveAttribute('tabindex');
+
+    // jsdom does not measure rendered text.
+    Object.defineProperty(message, 'scrollHeight', { value: 500 });
+    rerender(panel('Offline\n'.repeat(30)));
+    const region = screen.getByRole('group', { name: 'Message' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    region.focus();
+    expect(region).toHaveFocus();
+    expect(screen.getByText('Error', { selector: 'pre' })).not.toHaveAttribute(
+      'tabindex',
+    );
+  });
+
   it('reports the fallback result when the Clipboard API is unavailable', async () => {
     Object.defineProperty(window.navigator, 'clipboard', { value: undefined });
     jest
