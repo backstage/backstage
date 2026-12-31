@@ -15,3 +15,4 @@
  */
 
 export { appPlugin as default } from './plugin';
+export { buiTranslationRef } from './buiTranslation';

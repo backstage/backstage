@@ -4,6 +4,82 @@
 
 ```ts
 // @public
+export const buiTranslationRef: import('@backstage/frontend-plugin-api').TranslationRef<
+  'bui',
+  {
+    readonly 'alert.loading': string;
+    readonly 'button.loading': string;
+    readonly 'buttonIcon.loading': string;
+    readonly 'checkboxGroup.required': string;
+    readonly 'combobox.noResults': string;
+    readonly 'combobox.required': string;
+    readonly 'datePicker.openCalendar': string;
+    readonly 'datePicker.required': string;
+    readonly 'dateRangePicker.openCalendar': string;
+    readonly 'dateRangePicker.required': string;
+    readonly 'dialog.close': string;
+    readonly 'header.contentNavigation': string;
+    readonly 'list.moreActions': string;
+    readonly 'menu.noResults': string;
+    readonly 'menu.search': string;
+    readonly 'menu.searchPlaceholder': string;
+    readonly 'metadataView.circular': string;
+    readonly 'metadataView.false': string;
+    readonly 'metadataView.true': string;
+    readonly 'numberField.decrease': string;
+    readonly 'numberField.increase': string;
+    readonly 'numberField.required': string;
+    readonly 'passwordField.hideValue': string;
+    readonly 'passwordField.required': string;
+    readonly 'passwordField.showValue': string;
+    readonly 'pluginHeader.breadcrumbs': string;
+    readonly 'pluginHeader.defaultTitle': string;
+    readonly 'pluginHeader.showMoreBreadcrumbs': string;
+    readonly 'radioGroup.required': string;
+    readonly 'searchAutocomplete.noResults': string;
+    readonly 'searchAutocomplete.noResultsAnnouncement': string;
+    readonly 'searchAutocomplete.placeholder': string;
+    readonly 'searchAutocomplete.searching': string;
+    readonly 'searchAutocomplete.searchingPlaceholder': string;
+    readonly 'searchField.placeholder': string;
+    readonly 'searchField.required': string;
+    readonly 'select.noResults': string;
+    readonly 'select.placeholder': string;
+    readonly 'select.required': string;
+    readonly 'select.searchPlaceholder': string;
+    readonly 'slider.required': string;
+    readonly 'status.aborted': string;
+    readonly 'status.danger': string;
+    readonly 'status.pending': string;
+    readonly 'status.running': string;
+    readonly 'status.success': string;
+    readonly 'status.warning': string;
+    readonly 'table.dataTable': string;
+    readonly 'table.error': string;
+    readonly 'table.loading': string;
+    readonly 'table.of': string;
+    readonly 'table.pageLoaded': string;
+    readonly 'table.rowSelection': string;
+    readonly 'table.selectAll': string;
+    readonly 'table.selectRow': string;
+    readonly 'table.showing': string;
+    readonly 'table.to': string;
+    readonly 'tablePagination.firstTablePage': string;
+    readonly 'tablePagination.items': string;
+    readonly 'tablePagination.lastTablePage': string;
+    readonly 'tablePagination.nextTablePage': string;
+    readonly 'tablePagination.of': string;
+    readonly 'tablePagination.previousTablePage': string;
+    readonly 'tablePagination.results': string;
+    readonly 'tablePagination.selectTablePageSize': string;
+    readonly 'tablePagination.show': string;
+    readonly 'tabs.toolbarTabs': string;
+    readonly 'textAreaField.required': string;
+    readonly 'textField.required': string;
+  }
+>;
+
+// @public
 const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlugin<
   {},
   {},

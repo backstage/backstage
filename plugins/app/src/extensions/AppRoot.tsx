@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBuiTranslation } from '../buiTranslation';
 import { ComponentType, Fragment, ReactNode, useState, JSX } from 'react';
 import {
   ExtensionBoundary,
@@ -301,6 +302,7 @@ export function AppRouter(props: AppRouterProps) {
       <LegacyBUIProvider>
         <BUIProvider
           useAnalytics={useAnalytics}
+          useTranslation={useBuiTranslation}
           useNavigation={useRoutingIntegration}
         >
           <BreadcrumbsRegistryProvider>

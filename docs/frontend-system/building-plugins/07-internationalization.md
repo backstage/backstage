@@ -188,6 +188,12 @@ The return type of the outer `t` function will be a `JSX.Element`, with the unde
 
 As an app developer you can both override the default English messages of any plugin, and provide translations for additional languages.
 
+To translate built-in Backstage UI labels, use `buiTranslationRef` from
+`@backstage/plugin-app` with the same translation extensions shown below.
+For example, set `'searchField.placeholder'` to `'Sök'` in your Swedish messages.
+Each component supplies English defaults for any keys you omit. Labels passed
+explicitly by a plugin take precedence.
+
 ### Overriding messages
 
 To customize specific messages without adding new languages, create a translation extension using `TranslationBlueprint` from `@backstage/plugin-app-react` together with `createTranslationMessages` from `@backstage/frontend-plugin-api`:
