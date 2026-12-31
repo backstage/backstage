@@ -76,6 +76,67 @@ describe('<CustomNode />', () => {
     expect(screen.getByText('name')).toBeInTheDocument();
   });
 
+  test('renders kind-based color for standard kinds with default color', async () => {
+    const { container } = await renderInTestApp(
+      <svg xmlns="http://www.w3.org/2000/svg">
+        <DefaultRenderNode
+          node={{
+            id: 'api:namespace/name',
+            entity: {
+              kind: 'API',
+              apiVersion: 'v1',
+              metadata: {
+                name: 'name',
+                namespace: 'namespace',
+              },
+            },
+            focused: false,
+            color: 'default',
+            // @deprecated
+            kind: 'API',
+            name: 'name',
+            namespace: 'namespace',
+          }}
+        />
+      </svg>,
+    );
+
+    expect(screen.getByText('namespace/name')).toBeInTheDocument();
+    expect(container.querySelector('rect')?.getAttribute('class')).toContain(
+      'info',
+    );
+  });
+
+  test('focused node keeps secondary color over kind color', async () => {
+    const { container } = await renderInTestApp(
+      <svg xmlns="http://www.w3.org/2000/svg">
+        <DefaultRenderNode
+          node={{
+            id: 'api:namespace/name',
+            entity: {
+              kind: 'API',
+              apiVersion: 'v1',
+              metadata: {
+                name: 'name',
+                namespace: 'namespace',
+              },
+            },
+            focused: true,
+            color: 'secondary',
+            // @deprecated
+            kind: 'API',
+            name: 'name',
+            namespace: 'namespace',
+          }}
+        />
+      </svg>,
+    );
+
+    expect(container.querySelector('rect')?.getAttribute('class')).toContain(
+      'secondary',
+    );
+  });
+
   test('renders node with onClick', async () => {
     const onClick = jest.fn();
     await renderInTestApp(

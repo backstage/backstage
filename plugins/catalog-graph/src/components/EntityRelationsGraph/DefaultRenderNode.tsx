@@ -26,6 +26,19 @@ import { DEFAULT_NAMESPACE } from '@backstage/catalog-model';
 /** @public */
 export type CustomNodeClassKey = 'node' | 'text' | 'clickable';
 
+// Default node colors per standard entity kind, used when the node color
+// is 'default' (i.e. the node is not focused and no explicit color was set).
+const KIND_COLOR_CLASSES: Record<string, string> = {
+  component: 'primary',
+  api: 'info',
+  resource: 'success',
+  system: 'warning',
+  domain: 'domain',
+  group: 'domain',
+  user: 'secondary',
+  template: 'template',
+};
+
 const useStyles = makeStyles(
   theme => ({
     node: {
@@ -40,6 +53,26 @@ const useStyles = makeStyles(
         fill: theme.palette.secondary.light,
         stroke: theme.palette.secondary.light,
       },
+      '&.info': {
+        fill: theme.palette.info.light,
+        stroke: theme.palette.info.light,
+      },
+      '&.success': {
+        fill: theme.palette.success.light,
+        stroke: theme.palette.success.light,
+      },
+      '&.warning': {
+        fill: theme.palette.warning.light,
+        stroke: theme.palette.warning.light,
+      },
+      '&.domain': {
+        fill: theme.palette.grey[400],
+        stroke: theme.palette.grey[400],
+      },
+      '&.template': {
+        fill: theme.palette.secondary.main,
+        stroke: theme.palette.secondary.main,
+      },
     },
     text: {
       fill: theme.palette.getContrastText(theme.palette.grey[300]),
@@ -48,6 +81,21 @@ const useStyles = makeStyles(
         fill: theme.palette.primary.contrastText,
       },
       '&.secondary': {
+        fill: theme.palette.secondary.contrastText,
+      },
+      '&.info': {
+        fill: theme.palette.info.contrastText,
+      },
+      '&.success': {
+        fill: theme.palette.success.contrastText,
+      },
+      '&.warning': {
+        fill: theme.palette.warning.contrastText,
+      },
+      '&.domain': {
+        fill: theme.palette.getContrastText(theme.palette.grey[400]),
+      },
+      '&.template': {
         fill: theme.palette.secondary.contrastText,
       },
       '&.focused': {
@@ -96,14 +144,20 @@ export function DefaultRenderNode({
 
   const displayTitle = entityRefPresentationSnapshot.primaryTitle ?? id;
 
+  // With the default color, standard entity kinds get distinct colors so
+  // they can be told apart at a glance; unknown kinds fall back to the
+  // previous unfocused 'primary' appearance. Explicit primary/secondary
+  // colors (including the focused highlight) are preserved as-is.
+  const kindClass =
+    color === 'default'
+      ? KIND_COLOR_CLASSES[entity.kind.toLowerCase()]
+      : undefined;
+  const colorClass = kindClass ?? (color === 'default' ? 'primary' : color);
+
   return (
     <g onClick={onClick} className={classNames(onClick && classes.clickable)}>
       <rect
-        className={classNames(
-          classes.node,
-          color === 'primary' && 'primary',
-          color === 'secondary' && 'secondary',
-        )}
+        className={classNames(classes.node, colorClass)}
         width={paddedWidth}
         height={paddedHeight}
         rx={10}
@@ -115,22 +169,12 @@ export function DefaultRenderNode({
           x={padding}
           width={iconSize}
           height={iconSize}
-          className={classNames(
-            classes.text,
-            focused && 'focused',
-            color === 'primary' && 'primary',
-            color === 'secondary' && 'secondary',
-          )}
+          className={classNames(classes.text, focused && 'focused', colorClass)}
         />
       )}
       <text
         ref={idRef}
-        className={classNames(
-          classes.text,
-          focused && 'focused',
-          color === 'primary' && 'primary',
-          color === 'secondary' && 'secondary',
-        )}
+        className={classNames(classes.text, focused && 'focused', colorClass)}
         y={paddedHeight / 2}
         x={paddedIconWidth + (width + padding * 2) / 2}
         textAnchor="middle"

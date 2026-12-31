@@ -89,7 +89,7 @@ export function useEntityRelationNodesAndEdges({
           id: entityRef,
           entity,
           focused,
-          color: focused ? 'secondary' : 'primary',
+          color: focused ? 'secondary' : 'default',
           // @deprecated
           kind: entity.kind,
           name: entity.metadata.name,
