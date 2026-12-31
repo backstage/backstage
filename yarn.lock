@@ -29697,12 +29697,12 @@ __metadata:
   linkType: hard
 
 "glob@npm:^15.0.5":
-  version: 15.0.5
-  resolution: "glob@npm:15.0.5"
+  version: 15.0.20
+  resolution: "glob@npm:15.0.20"
   dependencies:
-    minimatch: "npm:^11.0.13"
-    path-scurry: "npm:^4.1.2"
-  checksum: 10/e95b31d107bdf905dd9aa868153545f681817876a2e126f9ace4df613e27100c3f118b16cc0d12140dd029e7cb866500b8c83ae5fda4d1693343f1c47be4b497
+    minimatch: "npm:^11.0.31"
+    path-scurry: "npm:^4.1.8"
+  checksum: 10/753098a84a2a8d36eb2960d7ffbcc2d6dea8ecdd85643eba6dfce8555978ea5e5d08a87dbd668add9024e6d71d527bb535d4b14d61d8c817bdf624a6b7112a21
   languageName: node
   linkType: hard
 
@@ -35407,7 +35407,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.1, minimatch@npm:^11.0.13, minimatch@npm:^11.0.2, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9":
+"minimatch@npm:^11.0.1, minimatch@npm:^11.0.2, minimatch@npm:^11.0.31, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9":
   version: 11.0.31
   resolution: "minimatch@npm:11.0.31"
   dependencies:
@@ -38099,7 +38099,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^4.1.2":
+"path-scurry@npm:^4.1.8":
   version: 4.1.8
   resolution: "path-scurry@npm:4.1.8"
   checksum: 10/18b09199bfc4f947b00cf81c824a011bdc59d797ad7360f4cbaf45966a42f6a8c359a22f84e700fc2c91ee177bec9b6ae583f1cd433040848fdaf16f4bf5165f
