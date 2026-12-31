@@ -4,6 +4,8 @@ on:
   pull_request:
     branches: [master]
     paths:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_microsite_accessibility.yml'
       - 'microsite/**'
       - 'beps/**'
@@ -24,7 +26,7 @@ jobs:
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: microsite/.node-version
+          node-version-file: .node-version-next
 
       - name: yarn install
         run: yarn install --immutable

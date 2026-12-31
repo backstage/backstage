@@ -3,6 +3,8 @@ on:
   # NOTE: If you change these you must update verify_microsite-noop.yml as well
   pull_request:
     paths:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_microsite.yml'
       - 'microsite/**'
       - 'beps/**'
@@ -39,7 +41,7 @@ jobs:
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: microsite/.node-version
+          node-version-file: .node-version-next
       - uses: actions/setup-python@v7
         with:
           python-version: '3.9'

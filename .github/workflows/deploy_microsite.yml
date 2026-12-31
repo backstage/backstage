@@ -278,7 +278,7 @@ jobs:
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-pin/microsite/.node-version
+          node-version-file: .node-pin/.node-version-next
 
       # Stable docs
       - name: checkout latest release

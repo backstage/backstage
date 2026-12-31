@@ -6,7 +6,8 @@ on:
   pull_request:
     branches: [master]
     paths-ignore:
-      - 'microsite/.node-version'
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_microsite_accessibility.yml'
       - 'microsite/scripts/**'
       - 'microsite/src/**'

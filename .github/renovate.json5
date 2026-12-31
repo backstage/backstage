@@ -8,6 +8,10 @@
   prConcurrentLimit: 20,
   postUpdateOptions: ['yarnDedupeHighest'],
   rangeStrategy: 'update-lockfile',
+  // only .node-version is picked up by default
+  nodenv: {
+    managerFilePatterns: ['/^\\.node-version-next$/'],
+  },
   ignoreDeps: [
     // ignored due to licensing issues. See #10992
     '@elastic/elasticsearch',
@@ -17,6 +21,11 @@
     '@types/node',
   ],
   packageRules: [
+    // Keeps these updates apart from major updates of .node-version
+    {
+      groupName: 'next Node.js version',
+      matchFileNames: ['.node-version-next'],
+    },
     {
       groupName: 'API Extractor / Rush Stack monorepo packages',
       rangeStrategy: 'replace',
