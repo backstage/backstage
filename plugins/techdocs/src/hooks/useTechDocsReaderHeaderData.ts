@@ -16,13 +16,12 @@
 
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { stringifyEntityRef } from '@backstage/catalog-model';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
 import {
   useTechDocsAddons,
   useTechDocsReaderPage,
 } from '@backstage/plugin-techdocs-react';
-import { entityPresentationApiRef } from '@backstage/plugin-catalog-react';
+import { useEntityPresentation } from '@backstage/plugin-catalog-react';
 import capitalize from 'lodash/capitalize';
 
 /**
@@ -33,7 +32,6 @@ import capitalize from 'lodash/capitalize';
 export function useTechDocsReaderHeaderData() {
   const addons = useTechDocsAddons();
   const configApi = useApi(configApiRef);
-  const entityPresentationApi = useApi(entityPresentationApiRef);
   const { '*': path = '' } = useParams();
 
   const {
@@ -46,9 +44,7 @@ export function useTechDocsReaderHeaderData() {
     entityMetadata: { value: entityMetadata, loading: entityMetadataLoading },
   } = useTechDocsReaderPage();
 
-  const entityDisplayName = entityPresentationApi.forEntity(
-    stringifyEntityRef(entityRef),
-  ).snapshot.primaryTitle;
+  const { primaryTitle: entityDisplayName } = useEntityPresentation(entityRef);
 
   useEffect(() => {
     if (!metadata) return;
