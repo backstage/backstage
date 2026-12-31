@@ -22,10 +22,12 @@ import {
   AuthService,
   DiscoveryService,
   HttpAuthService,
+  LifecycleService,
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
 import { AuthOwnershipResolver } from '@backstage/plugin-auth-node';
+import { UserTokenClaimsProvider } from '@backstage/plugin-auth-node/alpha';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { InputError, NotFoundError } from '@backstage/errors';
 import { parseEntityRef, stringifyEntityRef } from '@backstage/catalog-model';
@@ -82,6 +84,8 @@ interface RouterOptions {
   auditor?: AuditorService;
   userInfo: UserInfoDatabase;
   offlineAccess?: OfflineAccessService;
+  userTokenClaimsProviders?: UserTokenClaimsProvider[];
+  lifecycle?: LifecycleService;
 }
 
 export async function createRouter(
@@ -98,6 +102,7 @@ export async function createRouter(
     auditor,
     userInfo,
     offlineAccess,
+    userTokenClaimsProviders,
   } = options;
 
   const router = Router();
@@ -129,6 +134,7 @@ export async function createRouter(
         sessionExpirationSeconds: backstageTokenExpiration,
         omitClaimsFromToken,
         includeIssuerInProof,
+        claimsProviders: userTokenClaimsProviders,
       },
       keyStore as StaticKeyStore,
     );
@@ -143,11 +149,17 @@ export async function createRouter(
         config.getOptionalString('auth.identityTokenAlgorithm'),
       omitClaimsFromToken,
       includeIssuerInProof,
+      claimsProviders: userTokenClaimsProviders,
     });
   }
 
   const secret = config.getOptionalString('auth.session.secret');
   if (secret) {
+    const sessionStore = new KnexSessionStore({
+      knex: await database.get(),
+      logger,
+    });
+    options.lifecycle?.addShutdownHook(() => sessionStore.close());
     router.use(cookieParser(secret));
     const enforceCookieSSL = authUrl.startsWith('https');
     router.use(
@@ -156,10 +168,7 @@ export async function createRouter(
         saveUninitialized: false,
         resave: false,
         cookie: { secure: enforceCookieSSL ? 'auto' : false },
-        store: new KnexSessionStore({
-          knex: await database.get(),
-          logger,
-        }),
+        store: sessionStore,
       }),
     );
     router.use(passport.initialize());

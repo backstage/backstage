@@ -373,9 +373,10 @@ Existing string title parameters keep their behavior.
 
 Translated title groups wait until their selected-language resources are ready
 before first rendering, showing the app's loading indicator in the meantime.
-Their resolved values take precedence over configured and plain titles, including
-when the translation API resolves to a default-language message for a missing
-translation. Existing language fallbacks remain unchanged.
+When English (`en`) is selected, a `title` configured on a page, sub-page, or
+entity content extension overrides its English message. Other languages use the
+translation API's usual fallbacks. For example, a missing Swedish translation
+falls back to the English message even if you configured a title.
 During later language changes, each group updates together once all of its
 translation resources are ready. Until then, the previous resolved titles remain
 visible without remounting page content. Hidden entity tabs and pages excluded
@@ -395,26 +396,38 @@ TypeScript checks the selected key and rejects title messages that require
 replacement values or a plural count. Nested messages are supported when none
 of the referenced messages require values.
 
-### Consuming title translations
+### Resolving translation tuples
 
-Extensions can provide `coreExtensionData.titleTranslation` alongside their static
-title. It contains a `TranslationRefTuple<undefined>` with a `ref` and `key`,
-selecting a message that needs no formatting values.
+Use `useTranslationRefTuples` to resolve a group of messages, such as titles
+from `coreExtensionData.titleTranslation`. The hook accepts only messages
+that need no formatting values.
 
-To render the translated title in React, pass the ref to `useTranslationRef` and
-translate the selected key. The hook uses the app translation API and waits for
-the selected language's resources:
+It returns `undefined` during initial loading and preserves the positions of
+missing tuples so you can use static labels for those items. During language
+changes, the previous labels stay visible until the group is ready.
 
 ```tsx
-import {
-  TranslationRefTuple,
-  useTranslationRef,
-} from '@backstage/frontend-plugin-api';
-
-function TranslatedTitle({ title }: { title: TranslationRefTuple<undefined> }) {
-  const { t } = useTranslationRef(title.ref);
-  return <>{t(title.key)}</>;
+const labels = useTranslationRefTuples(
+  items.map(item => item.titleTranslation),
+);
+if (!labels) {
+  return <Progress />;
 }
+
+return items.map((item, index) => (
+  <li key={item.id}>{labels[index] ?? item.title}</li>
+));
+```
+
+To override a message for one use, set `defaultLanguageOverride` on the tuple.
+The override applies only when English (`en`) is selected. Other languages
+still fall back to the original message.
+
+```ts
+const label = {
+  ...myPluginTranslationRef('indexPage.title'),
+  defaultLanguageOverride: 'My services',
+};
 ```
 
 ### Using the CLI for full translation workflows

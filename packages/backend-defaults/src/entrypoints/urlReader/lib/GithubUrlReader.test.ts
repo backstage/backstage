@@ -22,6 +22,7 @@ import {
 } from '@backstage/integration';
 import {
   createMockDirectory,
+  mockServices,
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import fs from 'fs-extra';
@@ -75,6 +76,15 @@ const gheProcessor = new GithubUrlReader(
   { treeResponseFactory, credentialsProvider: mockCredentialsProvider },
 );
 
+function createReaderWithFetch(request: typeof fetch) {
+  const [entry] = GithubUrlReader.createFactory({ fetch: request })({
+    config: new ConfigReader({}),
+    logger: mockServices.logger.mock(),
+    treeResponseFactory,
+  });
+  return entry.reader;
+}
+
 describe('GithubUrlReader', () => {
   const worker = setupServer();
   registerMswTestHooks(worker);
@@ -86,6 +96,51 @@ describe('GithubUrlReader', () => {
   });
 
   describe('implementation', () => {
+    it('reads native responses and preserves conditional requests and abort signals', async () => {
+      const signal = new AbortController().signal;
+      const cancel = jest.fn();
+      const request = jest
+        .fn()
+        .mockResolvedValueOnce(
+          new Response('file', { headers: { etag: 'v1' } }),
+        )
+        .mockResolvedValueOnce(new Response(null, { status: 304 }))
+        .mockResolvedValueOnce(
+          new Response(new ReadableStream({ cancel }), { status: 404 }),
+        );
+      const reader = createReaderWithFetch(request);
+      const url = 'https://github.com/backstage/mock/blob/main/file';
+      const file = await reader.readUrl(url, { signal });
+      expect(request).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ signal }),
+      );
+      await expect(file.buffer()).resolves.toEqual(Buffer.from('file'));
+      expect(file.etag).toBe('v1');
+      await expect(reader.readUrl(url, { etag: file.etag })).rejects.toThrow(
+        NotModifiedError,
+      );
+      expect(request.mock.calls[1][1].headers['If-None-Match']).toBe('v1');
+      await expect(reader.readUrl(url)).rejects.toThrow(NotFoundError);
+      expect(cancel).toHaveBeenCalled();
+    });
+
+    it('handles a fetch wrapper that uses a separate copy of node-fetch', async () => {
+      const request = jest.fn();
+      jest.isolateModules(() => {
+        const { Response: OtherResponse } =
+          jest.requireActual<typeof import('node-fetch')>('node-fetch');
+        request
+          .mockResolvedValueOnce(new OtherResponse('file'))
+          .mockResolvedValueOnce(new OtherResponse('missing', { status: 404 }));
+      });
+      const reader = createReaderWithFetch(request);
+      const url = 'https://github.com/backstage/mock/blob/main/file';
+      const file = await reader.readUrl(url);
+      await expect(file.buffer()).resolves.toEqual(Buffer.from('file'));
+      await expect(reader.readUrl(url)).rejects.toThrow(NotFoundError);
+    });
+
     it('rejects unknown targets', async () => {
       await expect(
         githubProcessor.readUrl('https://not.github.com/apa'),
@@ -404,22 +459,27 @@ describe('GithubUrlReader', () => {
       );
     });
 
-    it('returns the wanted files from an archive', async () => {
-      const response = await githubProcessor.readTree(
-        'https://github.com/backstage/mock/tree/main',
-      );
+    it.each(['default', 'injected'])(
+      'returns the wanted files from an archive with %s fetch',
+      async kind => {
+        const reader =
+          kind === 'default' ? githubProcessor : createReaderWithFetch(fetch);
+        const response = await reader.readTree(
+          'https://github.com/backstage/mock/tree/main',
+        );
 
-      expect(response.etag).toBe('etag123abc');
+        expect(response.etag).toBe('etag123abc');
 
-      const files = await response.files();
+        const files = await response.files();
 
-      expect(files.length).toBe(2);
-      const mkDocsFile = await files[0].content();
-      const indexMarkdownFile = await files[1].content();
+        expect(files.length).toBe(2);
+        const mkDocsFile = await files[0].content();
+        const indexMarkdownFile = await files[1].content();
 
-      expect(mkDocsFile.toString()).toBe('site_name: Test\n');
-      expect(indexMarkdownFile.toString()).toBe('# Test\n');
-    });
+        expect(mkDocsFile.toString()).toBe('site_name: Test\n');
+        expect(indexMarkdownFile.toString()).toBe('# Test\n');
+      },
+    );
 
     it('rejects repository URLs whose repository path contains encoded traversal', async () => {
       // The encoded repository path decodes to `backstage/../mock`, which
@@ -933,7 +993,6 @@ describe('GithubUrlReader', () => {
       );
     }
 
-    // eslint-disable-next-line jest/expect-expect
     it('succeeds on github when going via repo listing', async () => {
       worker.use(
         http.get(
@@ -949,6 +1008,23 @@ describe('GithubUrlReader', () => {
         ),
       );
       await runTests(githubProcessor, 'https://github.com');
+
+      const requests: string[] = [];
+      const reader = createReaderWithFetch((input, init) => {
+        requests.push(
+          new URL(input instanceof Request ? input.url : input).pathname,
+        );
+        return fetch(input, init);
+      });
+      const matches = await reader.search(
+        'https://github.com/backstage/mock/tree/main/**/*',
+      );
+      expect(requests).toEqual([
+        '/repos/backstage/mock/commits/main/status',
+        '/repos/backstage/mock/git/trees/etag123abc',
+      ]);
+      await matches.files[0].content();
+      expect(requests.at(-1)).toBe('/repos/backstage/mock/git/blobs/1');
     });
 
     // eslint-disable-next-line jest/expect-expect

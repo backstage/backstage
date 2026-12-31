@@ -1,5 +1,43 @@
 # @backstage/plugin-catalog-backend-module-msgraph
 
+## 0.10.10-next.1
+
+### Patch Changes
+
+- b2449e2: Added support for authenticating with a client certificate instead of a client secret. Configure `clientId` together with either `clientCertificate` (PEM including the private key) or `clientCertificatePath` to authenticate an App Registration with a certificate. Only one of `clientSecret`, `clientCertificate` and `clientCertificatePath` can be set.
+- 885e7ee: Fixed user and group photos exceeding the requested maximum height when Microsoft
+  Graph returns larger photos first. Both size-limited photo APIs now omit the photo
+  when no available size fits. This keeps imported user photos within their
+  120-pixel height limit.
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-catalog-common@1.2.4-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+
+## 0.10.10-next.0
+
+### Patch Changes
+
+- bde8a30: Documented the required `Organization.Read.All` Microsoft Graph application permission.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+
+## 0.10.9
+
+### Patch Changes
+
+- c772b5a: The default user transformer now stores the user's `jobTitle` and `officeLocation` in the `graph.microsoft.com/job-title` and `graph.microsoft.com/office-location` annotations when they are set. Both fields are already part of the default user query.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-catalog-node@4.0.0
+
 ## 0.10.9-next.1
 
 ### Patch Changes

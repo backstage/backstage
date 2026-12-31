@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
+var fs = require('node:fs');
 var path = require('node:path');
 
 module.exports = {
   root: true,
-  plugins: ['notice', 'react', 'testing-library', '@backstage', 'node-import'],
+  plugins: ['react', 'testing-library', '@backstage', 'node-import'],
   rules: {
     'node-import/prefer-node-protocol': 1,
     '@backstage/no-mixed-plugin-imports': [
@@ -40,15 +41,17 @@ module.exports = {
       }
     ],
     'react/react-in-jsx-scope': 'off',
-    'notice/notice': [
+    '@backstage/require-copyright-header': [
       'error',
       {
-        templateFile: path.resolve(
-          // eslint-disable-next-line no-restricted-syntax
-          __dirname,
-          './scripts/templates/copyright-header.txt'
+        header: fs.readFileSync(
+          path.resolve(
+            // eslint-disable-next-line no-restricted-syntax
+            __dirname,
+            './scripts/templates/copyright-header.txt'
+          ),
+          'utf8'
         ),
-        onNonMatchingHeader: 'replace',
       },
     ],
     'no-restricted-syntax': [

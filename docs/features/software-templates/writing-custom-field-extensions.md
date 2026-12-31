@@ -12,7 +12,7 @@ instead.
 ::::
 
 Collecting input from the user is a very large part of the scaffolding process
-and Software Templates as a whole. Sometimes the built in components and fields
+and [Software Templates](../../references/glossary.md#software-templates) as a whole. Sometimes the built in components and fields
 just aren't good enough, and sometimes you want to enrich the form that the
 users sees with better inputs that fit better.
 
@@ -140,7 +140,7 @@ export default app.createRoot();
 
 ### Async Validation Function
 
-A validation function can be asynchronous and use [Utility APIs](https://backstage.io/docs/api/utility-apis/) via the `ApiHolder` in the [field validation context](https://backstage.io/api/stable/types/_backstage_plugin-scaffolder-react.index.CustomFieldValidator.html). The example below uses the `catalogApiRef` to check if the submitted value (in this scenario an entity ref) exists in the catalog.
+A validation function can be asynchronous and use [Utility APIs](https://backstage.io/docs/api/utility-apis/) via the `ApiHolder` in the [field validation context](https://backstage.io/api/stable/types/_backstage_plugin-scaffolder-react.index.CustomFieldValidator.html). The example below uses the `catalogApiRef` to check if the submitted value (in this scenario an [entity](../../references/glossary.md#entity) ref) exists in the [catalog](../../references/glossary.md#software-catalog).
 
 ```tsx
 import { FieldValidation } from '@rjsf/utils';
@@ -230,7 +230,7 @@ JSON schema that describes the input/output types on your field like in the foll
 
 ```tsx
 // packages/app/src/scaffolder/MyCustomExtensionWithOptions/MyCustomExtensionWithOptions.tsx
-import FormControl from '@material-ui/core/FormControl';
+import { TextField } from '@backstage/ui';
 import { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
 
 export const MyCustomExtensionWithOptionsSchema = {
@@ -256,12 +256,13 @@ export const MyCustomExtensionWithOptions = ({
   const focused = uiSchema['ui:options']?.focused;
 
   return (
-    <FormControl
-      margin="normal"
-      required={required}
-      error={rawErrors?.length > 0 && !formData}
+    <TextField
+      label="My custom field"
+      isRequired={required}
+      isInvalid={rawErrors?.length > 0 && !formData}
+      autoFocus={focused}
+      value={formData ?? ''}
       onChange={onChange}
-      focused={focused}
     />
   );
 };
@@ -297,7 +298,7 @@ and type for your field props to prevent having to duplicate the definitions:
 
 ```tsx
 // packages/app/src/scaffolder/MyCustomExtensionWithOptions/MyCustomExtensionWithOptions.tsx
-import FormControl from '@material-ui/core/FormControl';
+import { TextField } from '@backstage/ui';
 import { z } from 'zod/v3';
 import { makeFieldSchemaFromZod } from '@backstage/plugin-scaffolder';
 
@@ -324,12 +325,13 @@ export const MyCustomExtensionWithOptions = ({
   const focused = uiSchema['ui:options']?.focused;
 
   return (
-    <FormControl
-      margin="normal"
-      required={required}
-      error={rawErrors?.length > 0 && !formData}
+    <TextField
+      label="My custom field"
+      isRequired={required}
+      isInvalid={rawErrors?.length > 0 && !formData}
+      autoFocus={focused}
+      value={formData ?? ''}
       onChange={onChange}
-      focused={focused}
     />
   );
 };

@@ -25,13 +25,13 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { resolveTsgolintBin } from '../lib/oxlint';
 
 interface OxlintOverride {
   files: string[];
   plugins?: string[];
   rules?: Record<string, unknown>;
 }
-const rootDir = path.resolve(__dirname, '../../../..');
 interface OxlintConfig {
   categories: Record<string, string | number>;
   ignorePatterns: string[];
@@ -117,12 +117,7 @@ function runOxlint(
       encoding: 'utf8',
       env: {
         ...process.env,
-        // Oxlint resolves the tsgolint executable from the working
-        // directory or PATH; fixture directories have neither.
-        PATH: [
-          path.resolve(rootDir, 'node_modules/.bin'),
-          process.env.PATH,
-        ].join(path.delimiter),
+        OXLINT_TSGOLINT_PATH: resolveTsgolintBin(),
       },
     },
   );

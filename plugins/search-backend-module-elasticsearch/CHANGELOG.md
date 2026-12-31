@@ -1,5 +1,37 @@
 # @backstage/plugin-search-backend-module-elasticsearch
 
+## 2.0.4-next.1
+
+### Patch Changes
+
+- 6ec2797: Fixed Elasticsearch translator to set `minimum_should_match: 1` on the generated bool query, so that search filters narrow down term results instead of making the term optional and returning every document matching the filter.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/plugin-search-common@1.2.29-next.0
+  - @backstage/integration-aws-node@0.2.6-next.0
+  - @backstage/plugin-search-backend-node@1.4.12-next.1
+
+## 2.0.4-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-search-backend-node@1.4.12-next.0
+
+## 2.0.3
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/plugin-search-backend-node@1.4.11
+  - @backstage/config@1.3.12
+  - @backstage/integration-aws-node@0.2.5
+  - @backstage/plugin-search-common@1.2.28
+
 ## 2.0.3-next.0
 
 ### Patch Changes

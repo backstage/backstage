@@ -24,7 +24,7 @@ import {
 } from '@backstage/cli-node';
 import { loadConfigSchema } from '@backstage/config-loader';
 import type { ConfigSchemaError } from '@backstage/config-loader';
-import { readEntryPoints } from '../entryPoints';
+import { readEntryPoints, SCRIPT_EXTS } from '../entryPoints';
 import { getEntryPointDefaultFeatureType } from '../typeDistProject';
 import { Project } from 'ts-morph';
 import { targetPaths } from '@backstage/cli-common';
@@ -34,7 +34,6 @@ const PKG_BACKUP_PATH = 'package.json-prepack';
 const GENERATED_CONFIG_SCHEMA_PATH = 'config.schema.json';
 
 const SKIPPED_KEYS = ['access', 'registry', 'tag'];
-const SCRIPT_EXTS = ['.js', '.jsx', '.ts', '.tsx'];
 
 interface ProductionPackOptions {
   packageDir: string;
@@ -155,7 +154,7 @@ function isWebPackage(pkg: BackstagePackageJson): boolean {
 }
 
 async function readRootEngines(): Promise<Record<string, string> | undefined> {
-  const rootPkgPath = targetPaths.resolveRoot(PKG_PATH);
+  const rootPkgPath = targetPaths.resolveInstallationRoot(PKG_PATH);
   if (!(await fs.pathExists(rootPkgPath))) {
     return undefined;
   }

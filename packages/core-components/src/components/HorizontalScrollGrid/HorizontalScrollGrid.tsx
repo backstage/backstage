@@ -62,7 +62,10 @@ type Props = {
   minScrollDistance?: number; // limits how small steps the scroll can take in px
 };
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use native horizontal scrolling instead.
+ */
 export type HorizontalScrollGridClassKey =
   | 'root'
   | 'container'
@@ -208,7 +211,7 @@ function useSmoothScroll(
  * Horizontal scrollable component with arrows to navigate
  *
  * @public
- *
+ * @deprecated Use a flex container with `overflow-x: auto` instead.
  */
 export function HorizontalScrollGrid(props: PropsWithChildren<Props>) {
   const {

@@ -16,6 +16,5 @@
 
 /**
  * The route that all OpenAPI specs should be served from.
- * @public
  */
 export const OPENAPI_SPEC_ROUTE = '/openapi.json';

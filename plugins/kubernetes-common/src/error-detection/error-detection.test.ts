@@ -27,10 +27,7 @@ import * as healthyDeploy from './__fixtures__/deploy-healthy.json';
 import * as failingDeploy from './__fixtures__/deploy-bad.json';
 import * as healthyHpa from './__fixtures__/hpa-healthy.json';
 import * as maxedOutHpa from './__fixtures__/hpa-maxed-out.json';
-import {
-  FetchResponse,
-  ObjectsByEntityResponse,
-} from '@backstage/plugin-kubernetes-common';
+import { FetchResponse, ObjectsByEntityResponse } from '../types';
 
 const CLUSTER_NAME = 'cluster-a';
 

@@ -70,22 +70,33 @@ export const BgProvider = ({ bg, children }: BgProviderProps) => {
 };
 
 /**
- * Resets the bg context to undefined, cutting any inherited neutral chain.
- * Use this inside overlay components (Popover, Tooltip, Dialog, Menu) so
- * their content always starts from neutral-1 regardless of where the trigger
- * is placed in the tree.
+ * Props for {@link BgReset}.
  *
- * @internal
+ * @public
  */
-export const BgReset = ({ children }: { children: ReactNode }) => {
+export interface BgResetProps {
+  /** Content that should start with no inherited background. */
+  children: ReactNode;
+}
+
+/**
+ * Clears the inherited background context for a subtree without rendering
+ * a wrapper element. The first neutral surface inside starts at `neutral-1`.
+ *
+ * Use this inside a custom overlay when its surface is independent of the
+ * background behind its trigger.
+ *
+ * @public
+ */
+export function BgReset(props: BgResetProps) {
   return (
     <BgContext.Provider
       value={createVersionedValueMap({ 1: { bg: undefined } })}
     >
-      {children}
+      {props.children}
     </BgContext.Provider>
   );
-};
+}
 
 /**
  * Hook for consumer components (e.g. Button) to read the parent bg context.

@@ -71,6 +71,8 @@ function embeddedPostgresProcess(modulePath: string) {
           password: options.password,
           port: options.port,
           persistent: true,
+          // Package managers block the install script that creates these on Linux.
+          autoRehydrateSymlinks: true,
           postgresFlags: options.flags?.postgres ?? [],
           initdbFlags: options.flags?.initdb ?? [],
           onError(messageOrError) {
@@ -203,19 +205,25 @@ function embeddedPostgresProcess(modulePath: string) {
         }
       }
     }
+    function exit(code: number) {
+      // Everything is cleaned up by now. The library's exit hook would only
+      // print a notice that it can't run.
+      process.removeAllListeners('exit');
+      process.exit(code);
+    }
     startPostgres().then(
-      () => process.exit(0),
+      () => exit(0),
       error => {
         if (started && process.connected) {
           process.send?.(
             { shutdownError: String(error) },
             undefined,
             undefined,
-            () => process.exit(1),
+            () => exit(1),
           );
         } else {
           if (!process.connected && error) console.error(error);
-          process.exit(1);
+          exit(1);
         }
       },
     );

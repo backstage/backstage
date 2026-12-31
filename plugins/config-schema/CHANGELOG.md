@@ -1,5 +1,40 @@
 # @backstage/plugin-config-schema
 
+## 0.1.88-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/errors@1.4.2-next.0
+
+## 0.1.88-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+
+## 0.1.87
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- 58b73b1: Replaced the Material UI `Divider` with the Backstage UI `Separator` component. These packages now depend on `@backstage/ui`, so apps that render them need to load the Backstage UI stylesheet, which the default app templates already do.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.1.87-next.2
 
 ### Patch Changes

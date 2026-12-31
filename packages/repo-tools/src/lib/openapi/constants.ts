@@ -22,7 +22,9 @@ export const OUTPUT_PATH = 'src/schema/openapi/generated';
 
 export const OLD_SCHEMA_PATH = `src/schema/openapi.generated.ts`;
 
-export const TS_SCHEMA_PATH = `${OUTPUT_PATH}/router.ts`;
+export const TS_SCHEMA_PATH = `${OUTPUT_PATH}/spec.ts`;
+
+export const TS_ROUTER_PATH = `${OUTPUT_PATH}/router.ts`;
 
 export const OPENAPI_IGNORE_FILES = [
   // Get rid of the default files.

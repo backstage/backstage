@@ -12,6 +12,7 @@ import {
   RiStackLine,
 } from '@remixicon/react';
 import { components, hooks } from '@/utils/data';
+import badgeStyles from '@/components/ComponentGrid/DevXBadge.module.css';
 import styles from './Navigation.module.css';
 
 interface NavigationProps {
@@ -65,10 +66,14 @@ export const Navigation = ({ onLinkClick }: NavigationProps) => {
           </li>
         </ul>
       </nav>
-      <div className={styles.sectionTitle}>
+      <Link
+        href="/components"
+        className={styles.sectionTitle}
+        onClick={onLinkClick}
+      >
         <RiCodeSSlashLine size={20} />
         <span>Components</span>
-      </div>
+      </Link>
       {components.map(item => {
         const isActive = pathname === `/components/${item.slug}`;
 
@@ -82,6 +87,9 @@ export const Navigation = ({ onLinkClick }: NavigationProps) => {
             onClick={onLinkClick}
           >
             <div className={styles.lineTitle}>{item.title}</div>
+            {item.packageName === '@backstage/ui-devx' && (
+              <span className={badgeStyles.badge}>DevX</span>
+            )}
             <div className={styles.lineStatus}>
               {item.status === 'alpha' && 'Alpha'}
               {item.status === 'beta' && 'Beta'}

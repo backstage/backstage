@@ -730,6 +730,19 @@ describe('AwsS3Publish', () => {
       });
     });
 
+    it('should reject output with a symlink pointing outside of it', async () => {
+      const publisher = await createPublisherFromConfig();
+      const leaked = path.join(directory, 'leaked.txt');
+      await fs.symlink('/etc/hosts', leaked);
+      try {
+        await expect(
+          publisher.publish({ entity, directory: directory }),
+        ).rejects.toThrow('points outside the output directory');
+      } finally {
+        await fs.unlink(leaked);
+      }
+    });
+
     it('should publish a directory as well when legacy casing is used', async () => {
       const publisher = await createPublisherFromConfig({
         legacyUseCaseSensitiveTripletPaths: true,

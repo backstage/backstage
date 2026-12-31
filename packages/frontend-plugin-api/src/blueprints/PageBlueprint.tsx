@@ -15,15 +15,12 @@
  */
 
 import { JSX, ReactNode, lazy, useEffect } from 'react';
-import { appLanguageApiRef, errorApiRef, translationApiRef } from '../apis';
-import { TranslationRefTuple } from '../translation/TranslationRef';
+import { translationApiRef } from '../apis';
+import { TranslationRefTuple, useTranslationRefTuples } from '../translation';
+import { getTitleTranslation } from './getTitleTranslation';
 import { IconElement } from '../icons/types';
 import { RouteRef } from '../routing';
-import {
-  joinRoutePath,
-  useAppHistoryLocation,
-  useTranslatedTitles,
-} from '@internal/frontend';
+import { joinRoutePath, useAppHistoryLocation } from '@internal/frontend';
 import {
   coreExtensionData,
   createExtensionBlueprint,
@@ -160,15 +157,10 @@ function PluginPageShell(props: {
     pluginId,
     children,
   } = props;
-  const titles = useTranslatedTitles({
-    translationApi: useApi(translationApiRef),
-    languageApi: useApi(appLanguageApiRef),
-    errorApi: useApi(errorApiRef),
-    selections: [
-      titleTranslation,
-      ...(subPages?.map(page => page.titleTranslation) ?? []),
-    ],
-  });
+  const titles = useTranslationRefTuples([
+    titleTranslation,
+    ...(subPages?.map(page => page.titleTranslation) ?? []),
+  ]);
   const translatedSubPages = subPages?.map((page, index) => ({
     ...page,
     label: titles?.[index + 1] ?? page.label,
@@ -318,8 +310,7 @@ export const PageBlueprint = createExtensionBlueprint({
     },
     { config, node, inputs, apis },
   ) {
-    const translation =
-      typeof params.title === 'object' ? params.title : undefined;
+    const translation = getTitleTranslation(params.title, config.title);
     const translationApi =
       translation && config.title === undefined
         ? apis.get(translationApiRef)

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { useMemo } from 'react';
-import { StructuredMetadataTable } from '@backstage/core-components';
+import { MetadataView } from '@backstage/ui-devx';
 import { JsonObject, JsonValue } from '@backstage/types';
 import { Draft07 as JSONSchema, JsonSchema } from 'json-schema-library';
 import { ParsedTemplateSchema } from '../../hooks/useTemplateSchema';
@@ -250,10 +250,5 @@ export const ReviewState = (props: ReviewStateProps) => {
       })
       .filter(prop => prop.length > 0),
   );
-  return (
-    <StructuredMetadataTable
-      metadata={reviewData}
-      options={{ titleFormat: key => key }}
-    />
-  );
+  return <MetadataView data={reviewData} />;
 };

@@ -18,7 +18,6 @@ import { connectionBaseUrlSchema } from '../system/connectionBaseUrlSchema';
 import { withBaseUrl } from '../system/withBaseUrl';
 import { createConnectionType } from '../system/createConnectionType';
 
-/** @public */
 export const JenkinsConnectionType = createConnectionType({
   type: 'jenkins',
   title: 'Jenkins',

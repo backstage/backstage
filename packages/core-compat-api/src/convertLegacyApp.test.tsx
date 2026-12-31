@@ -319,7 +319,11 @@ describe('convertLegacyApp', () => {
     });
     // /bar does not exist on the "other" entity layout, expect the not-found page.
     await expect(
-      renderBarOther.findByTestId('error', {}, findOptions),
+      renderBarOther.findByRole(
+        'heading',
+        { name: 'Page not found' },
+        findOptions,
+      ),
     ).resolves.toBeInTheDocument();
     renderBarOther.unmount();
   });

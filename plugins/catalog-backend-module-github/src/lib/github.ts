@@ -69,8 +69,6 @@ export type GithubPageSizes = {
 /**
  * Default page sizes for GitHub GraphQL API queries.
  * These values are reduced to prevent RESOURCE_LIMITS_EXCEEDED errors with large organizations.
- *
- * @public
  */
 export const DEFAULT_PAGE_SIZES: GithubPageSizes = {
   teams: 25,
@@ -911,8 +909,9 @@ export const createGraphqlClient = (args: {
     | undefined;
   baseUrl: string;
   logger: LoggerService;
+  signal?: AbortSignal;
 }): typeof graphql => {
-  const { headers, baseUrl, logger } = args;
+  const { headers, baseUrl, logger, signal } = args;
   const ThrottledOctokit = Octokit.plugin(throttling, retry);
   const octokit = new ThrottledOctokit({
     throttle: {
@@ -950,6 +949,7 @@ export const createGraphqlClient = (args: {
   const client = octokit.graphql.defaults({
     headers,
     baseUrl,
+    ...(signal && { request: { signal } }),
   });
 
   return client;
@@ -991,8 +991,6 @@ function octokitThrottlingOptions(logger: LoggerService): ThrottlingOptions {
 /**
  * Creates an Octokit REST client with throttling, retry, and optional
  * conditional request caching.
- *
- * @public
  */
 export function createRestClient(options: {
   baseUrl: string | undefined;

@@ -18,10 +18,14 @@ import ansiRegexMaker from 'ansi-regex';
 
 const ansiRegex = ansiRegexMaker();
 const newlineRegex = /\n\r?/g;
+// Matches a style escape code and captures its parameters, e.g. "1;31"
+// eslint-disable-next-line no-control-regex
+const styleCodeRegex = /^\x1b\[([\d;]*)m$/;
 
 // A mapping of how each escape code changes the modifiers
 const codeModifiers = Object.fromEntries(
   Object.entries({
+    0: () => ({}),
     1: m => ({ ...m, bold: true }),
     3: m => ({ ...m, italic: true }),
     4: m => ({ ...m, underline: true }),
@@ -93,16 +97,6 @@ export class AnsiLine {
   lastChunk(): AnsiChunk | undefined {
     return this.chunks[this.chunks.length - 1];
   }
-
-  replaceLastChunk(newChunks?: AnsiChunk[]) {
-    if (newChunks) {
-      this.chunks.splice(this.chunks.length - 1, 1, ...newChunks);
-      this.text = this.chunks
-        .map(c => c.text)
-        .join('')
-        .toLowerCase();
-    }
-  }
 }
 
 export class AnsiProcessor {
@@ -128,9 +122,12 @@ export class AnsiProcessor {
         lastChunk?.modifiers,
         lastLine?.lineNumber,
       );
-      lastLine.replaceLastChunk(newLines[0]?.chunks);
 
-      this.lines[lastLineIndex] = lastLine;
+      // A new line object, since the rendered lines are memoized by identity
+      this.lines[lastLineIndex] = new AnsiLine(lastLine.lineNumber, [
+        ...lastLine.chunks.slice(0, -1),
+        ...newLines[0].chunks,
+      ]);
       this.lines = this.lines.concat(newLines.slice(1));
     } else {
       this.lines = this.processLines(text);
@@ -212,6 +209,33 @@ export class AnsiProcessor {
     code: string,
     modifiers: ChunkModifiers,
   ): ChunkModifiers => {
-    return codeModifiers[code]?.(modifiers) ?? modifiers;
+    const match = code.match(styleCodeRegex);
+    if (!match) {
+      return modifiers;
+    }
+
+    // A code with several parameters, like ESC[1;31m, is applied as if each
+    // parameter was its own code. An empty parameter means 0 (reset).
+    const params = match[1].split(';').map(p => (p === '' ? 0 : Number(p)));
+
+    let currentModifiers = modifiers;
+    for (let i = 0; i < params.length; i++) {
+      // 38, 48 and 58 set an extended foreground, background or underline
+      // color, followed by either 5;n or 2;r;g;b. Those colors are not
+      // supported, but their arguments must be skipped so that they are not
+      // read as other codes.
+      if (params[i] === 38 || params[i] === 48 || params[i] === 58) {
+        if (params[i + 1] === 5) {
+          i += 2;
+        } else if (params[i + 1] === 2) {
+          i += 4;
+        }
+        continue;
+      }
+      currentModifiers =
+        codeModifiers[`\x1b[${params[i]}m`]?.(currentModifiers) ??
+        currentModifiers;
+    }
+    return currentModifiers;
   };
 }

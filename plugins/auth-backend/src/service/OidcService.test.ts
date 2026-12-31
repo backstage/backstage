@@ -553,6 +553,73 @@ describe('OidcService', () => {
           }),
         ).rejects.toThrow('Authorization session not found or expired');
       });
+
+      it('should only allow one concurrent approve or reject call to resolve a session', async () => {
+        const { service } = await createOidcService({ databaseId });
+
+        const client = createCimdClient({
+          clientName: 'Test Client',
+          redirectUris: ['http://localhost:8080/callback'],
+        });
+
+        const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
+          clientId: client.clientId,
+          redirectUri: 'http://localhost:8080/callback',
+          responseType: 'code',
+        });
+
+        const results = await Promise.allSettled([
+          service.approveAuthorizationSession({
+            sessionId: authSession.id,
+            userEntityRef: 'user:default/first',
+          }),
+          service.approveAuthorizationSession({
+            sessionId: authSession.id,
+            userEntityRef: 'user:default/second',
+          }),
+        ]);
+
+        expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+        const rejected = results.filter(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        );
+        expect(rejected).toHaveLength(1);
+        expect(rejected[0].reason.message).toBe(
+          'Authorization session not found or expired',
+        );
+
+        const raceSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
+          clientId: client.clientId,
+          redirectUri: 'http://localhost:8080/callback',
+          responseType: 'code',
+        });
+
+        const mixedResults = await Promise.allSettled([
+          service.approveAuthorizationSession({
+            sessionId: raceSession.id,
+            userEntityRef: 'user:default/first',
+          }),
+          service.rejectAuthorizationSession({
+            sessionId: raceSession.id,
+            userEntityRef: 'user:default/second',
+          }),
+        ]);
+
+        expect(mixedResults.filter(r => r.status === 'fulfilled')).toHaveLength(
+          1,
+        );
+        const mixedRejected = mixedResults.filter(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        );
+        expect(mixedRejected).toHaveLength(1);
+        expect(mixedRejected[0].reason.message).toBe(
+          'Authorization session not found or expired',
+        );
+      });
     });
 
     describe('getAuthorizationSession', () => {
@@ -1001,6 +1068,72 @@ describe('OidcService', () => {
 
         expect(tokenResult.accessToken).toBe(mockToken);
         expect(tokenResult.refreshToken).toBeUndefined();
+        expect(mockOfflineAccess.issueRefreshToken).toHaveBeenCalledTimes(1);
+      });
+
+      it('should allow an authorization code to be exchanged only once under concurrent requests', async () => {
+        const mockOfflineAccess = {
+          issueRefreshToken: jest.fn().mockResolvedValue('mock-refresh-token'),
+        } as unknown as OfflineAccessService;
+
+        const { service, mocks } = await createOidcService({
+          databaseId,
+          offlineAccess: mockOfflineAccess,
+        });
+        mocks.tokenIssuer.issueToken.mockResolvedValue({
+          token: 'mock-jwt-token',
+        });
+
+        const client = createCimdClient({
+          clientName: 'Test Client',
+          redirectUris: ['http://localhost:8080/callback'],
+        });
+
+        const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
+          clientId: client.clientId,
+          redirectUri: 'http://localhost:8080/callback',
+          responseType: 'code',
+          scope: 'openid offline_access',
+        });
+
+        const authResult = await service.approveAuthorizationSession({
+          sessionId: authSession.id,
+          userEntityRef: 'user:default/test',
+        });
+
+        const code = new URL(authResult.redirectUrl).searchParams.get('code')!;
+        const exchangeParams = {
+          clientId: client.clientId,
+          codeVerifier: 'test-code-verifier',
+          code,
+          redirectUri: 'http://localhost:8080/callback',
+          grantType: 'authorization_code',
+        };
+
+        const results = await Promise.allSettled([
+          service.exchangeCodeForToken(exchangeParams),
+          service.exchangeCodeForToken(exchangeParams),
+          service.exchangeCodeForToken(exchangeParams),
+        ]);
+
+        const fulfilled = results.filter(
+          (r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled',
+        );
+        const rejected = results.filter(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        );
+
+        expect(fulfilled).toHaveLength(1);
+        expect(fulfilled[0].value.accessToken).toBe('mock-jwt-token');
+        expect(fulfilled[0].value.refreshToken).toBe('mock-refresh-token');
+        expect(rejected).toHaveLength(2);
+        for (const err of rejected) {
+          expect(err.reason.message).toBe('Authorization code already used');
+        }
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenCalledTimes(1);
+        expect(mocks.tokenIssuer.issueIdToken).toHaveBeenCalledTimes(1);
         expect(mockOfflineAccess.issueRefreshToken).toHaveBeenCalledTimes(1);
       });
     });

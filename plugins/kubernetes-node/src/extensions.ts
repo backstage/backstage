@@ -22,7 +22,7 @@ import type {
   KubernetesFetcher,
   KubernetesObjectsProvider,
   KubernetesServiceLocator,
-} from '@backstage/plugin-kubernetes-node';
+} from './types';
 import type express from 'express';
 
 /**

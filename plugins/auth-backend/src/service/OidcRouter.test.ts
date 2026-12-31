@@ -276,6 +276,7 @@ describe('OidcRouter', () => {
       mocks: {
         httpAuth: mockHttpAuth,
         auth: mockAuth,
+        knex,
         oidc: oidcDatabase,
         userInfo: userInfoDatabase,
         service: oidcService,
@@ -367,23 +368,29 @@ describe('OidcRouter', () => {
       }
       expect((await exchange()).status).toBe(400);
       expect((await exchange('wrong-verifier')).status).toBe(400);
-      await mocks.oidc.updateAuthorizationSession({
-        id: session.id,
-        codeChallenge: codeVerifier,
-        codeChallengeMethod: 'plain',
-      });
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: codeVerifier,
+          code_challenge_method: 'plain',
+        });
       expect((await exchange(codeVerifier)).status).toBe(400);
-      await mocks.oidc.updateAuthorizationSession({
-        id: session.id,
-        codeChallenge: '',
-        codeChallengeMethod: 'S256',
-      });
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: '',
+          code_challenge_method: 'S256',
+        });
       expect((await exchange(codeVerifier)).status).toBe(400);
       expect(mocks.tokenIssuer.issueToken).not.toHaveBeenCalled();
-      await mocks.oidc.updateAuthorizationSession({
-        id: session.id,
-        codeChallenge,
-      });
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: codeChallenge,
+        });
       const response = await exchange(codeVerifier);
       expect(response.status).toBe(200);
       expect(response.body.access_token).toBe('access-token');
@@ -454,6 +461,55 @@ describe('OidcRouter', () => {
         );
       },
     );
+
+    it('should reject concurrent replay of the same authorization code on /v1/token', async () => {
+      const redirectUri = 'https://example.com/callback';
+      const clientId = 'public-client';
+      const { router, mocks } = await createRouter(databaseId, {
+        staticClients: [{ clientId, redirectUris: [redirectUri] }],
+      });
+      mocks.tokenIssuer.issueToken.mockResolvedValue({
+        token: 'public-access-token',
+      });
+      const session = await mocks.service.createAuthorizationSession({
+        clientId,
+        redirectUri,
+        responseType: 'code',
+        codeChallenge: TEST_CODE_CHALLENGE,
+        codeChallengeMethod: 'S256',
+      });
+      const { redirectUrl } = await mocks.service.approveAuthorizationSession({
+        sessionId: session.id,
+        userEntityRef: MOCK_USER_ENTITY_REF,
+      });
+      const code = new URL(redirectUrl).searchParams.get('code')!;
+      const app = express().use(router.getRouter());
+
+      const responses = await Promise.all([
+        request(app).post('/v1/token').send({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: 'test-code-verifier',
+          client_id: clientId,
+        }),
+        request(app).post('/v1/token').send({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: 'test-code-verifier',
+          client_id: clientId,
+        }),
+      ]);
+
+      const okResponses = responses.filter(r => r.status === 200);
+      const rejectedResponses = responses.filter(r => r.status === 400);
+      expect(okResponses).toHaveLength(1);
+      expect(okResponses[0].body.access_token).toBe('public-access-token');
+      expect(rejectedResponses).toHaveLength(1);
+      expect(rejectedResponses[0].body.error).toBe('invalid_grant');
+      expect(mocks.tokenIssuer.issueToken).toHaveBeenCalledTimes(1);
+    });
 
     it('should reject outstanding codes and refresh tokens after removing a configured client', async () => {
       const clientId = 'removed-client';

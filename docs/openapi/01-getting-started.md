@@ -68,7 +68,7 @@ yarn backstage-repo-tools repo schema openapi lint
 
 ## Generating a typed express router from a spec
 
-Run `yarn backstage-repo-tools package schema openapi generate --server` from the directory with your plugin. This will create a `router.ts` file in the `src/schema/openapi/generated` directory that contains the OpenAPI schema as well as a factory function for a generated express router with types that match your schema.
+Run `yarn backstage-repo-tools package schema openapi generate --server` from the directory with your plugin. This will create a `spec.ts` file in the `src/schema/openapi/generated` directory that contains the OpenAPI schema, and a `router.ts` file with a factory function for a generated express router with types that match your schema.
 
 You should add this command to your `package.json` for future use and you can combine both the server generation and the client generation below like so, `yarn backstage-repo-tools package schema openapi generate --server --client-package <clientPackageDirectory>`
 
@@ -117,10 +117,16 @@ For more information, see [the docs](./generate-client.md).
 
 ## Validating your spec with test traffic
 
-Add the following lines to your `createRouter.test.ts` or `router.test.ts` file,
+Add the test utilities package as a development dependency of your plugin:
+
+```bash
+yarn --cwd plugins/<your-plugin>-backend add --dev @backstage/backend-openapi-test-utils
+```
+
+Then add the following lines to your `createRouter.test.ts` or `router.test.ts` file,
 
 ```diff
-+ import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
++ import { wrapServer } from '@backstage/backend-openapi-test-utils';
 + import type { Server } from 'node:http';
 
 ...

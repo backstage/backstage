@@ -34,7 +34,7 @@ import {
   MetricsService,
   TracingService,
 } from '@backstage/backend-plugin-api/alpha';
-import { version } from '@backstage/plugin-mcp-actions-backend/package.json';
+import { version } from '../../package.json';
 import { NotFoundError, toError } from '@backstage/errors';
 import { performance } from 'node:perf_hooks';
 

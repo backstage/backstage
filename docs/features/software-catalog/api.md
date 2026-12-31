@@ -165,7 +165,9 @@ Some more real world usable examples:
 
 You can perform a text search across entity fields using the `fullTextFilterTerm`
 query parameter. This performs a case-insensitive substring match against the
-values in the entity YAML fields.
+values in the entity YAML fields. The search treats `_` and `%` as literal
+characters. For example, `payments_api` matches `payments_api_v2` but does
+not match `payments-api`.
 
 By default, when no `fullTextFilterFields` parameter is specified, the search
 runs against the current sort field (from `orderField`), or `metadata.uid` if
@@ -652,7 +654,9 @@ error if there was no entity with that UID.
 
 ### `DELETE /entities/by-uid/<uid>`
 
-Deletes an entity by its `metadata.uid` field value.
+Deletes an entity by its `metadata.uid` field value. The catalog schedules
+updates to related entities as part of the deletion. If scheduling fails,
+the deletion is rolled back. The updates themselves happen asynchronously.
 
 > **Note:** This method of deletion is appropriate for orphaned entities, but
 > not for removal of "live" entities that are actively being updated by a

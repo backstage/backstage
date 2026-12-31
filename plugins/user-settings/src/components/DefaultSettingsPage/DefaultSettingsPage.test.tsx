@@ -19,7 +19,7 @@ import { DefaultSettingsPage } from './DefaultSettingsPage';
 import { UserSettingsTab } from '../UserSettingsTab';
 import { useOutlet } from 'react-router-dom';
 import { SettingsLayout } from '../SettingsLayout';
-import { catalogApiRef } from '@backstage/plugin-catalog-react';
+import { catalogApiRef, entityRouteRef } from '@backstage/plugin-catalog-react';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 
 jest.mock('react-router-dom', () => ({
@@ -28,6 +28,7 @@ jest.mock('react-router-dom', () => ({
 }));
 
 const catalogApi = catalogApiMock();
+const mountedRoutes = { '/catalog/:namespace/:kind/:name': entityRouteRef };
 
 describe('<DefaultSettingsPage />', () => {
   beforeEach(() => {
@@ -39,6 +40,7 @@ describe('<DefaultSettingsPage />', () => {
       <TestApiProvider apis={[[catalogApiRef, catalogApi]]}>
         <DefaultSettingsPage />
       </TestApiProvider>,
+      { mountedRoutes },
     );
 
     const tabs = container.querySelectorAll('[class*=MuiTabs-root] a');
@@ -55,6 +57,7 @@ describe('<DefaultSettingsPage />', () => {
       <TestApiProvider apis={[[catalogApiRef, catalogApi]]}>
         <DefaultSettingsPage tabs={[advancedTabRoute]} />
       </TestApiProvider>,
+      { mountedRoutes },
     );
 
     const tabs = container.querySelectorAll('[class*=MuiTabs-root] a');
@@ -72,6 +75,7 @@ describe('<DefaultSettingsPage />', () => {
       <TestApiProvider apis={[[catalogApiRef, catalogApi]]}>
         <DefaultSettingsPage tabs={[advancedTabRoute]} />
       </TestApiProvider>,
+      { mountedRoutes },
     );
 
     const tabs = container.querySelectorAll('[class*=MuiTabs-root] a');

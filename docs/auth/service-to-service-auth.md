@@ -58,9 +58,32 @@ accept a `credentials` argument directly instead of a token. For those, just
 pass in the credentials as acquired above, instead of making a token. The client
 code will know what to do with those credentials internally.
 
-This flow has only one permanent configuration option to set in your
-app-config: `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can be
-set to `true` if you for some reason need to completely disable both the
+By default, plugin-to-plugin tokens are signed with the ES256 algorithm. With
+the database key store you can choose a different algorithm with
+`backend.auth.pluginTokenAlgorithm`. For example, set it to `ML-DSA-65` if your
+runtime supports that algorithm (Node 24 or newer with a compatible OpenSSL
+build):
+
+```yaml
+backend:
+  auth:
+    pluginTokenAlgorithm: ML-DSA-65
+```
+
+Leave the option unset to keep the ES256 default. All backends in a deployment
+should use the same algorithm so they can verify each other's tokens. This
+option applies to the database key store; with a static `pluginKeyStore`, set
+`algorithm` on each key entry instead (see below).
+
+When both `backend.auth.pluginTokenAlgorithm` and `auth.identityTokenAlgorithm`
+are set to an ML-DSA algorithm such as `ML-DSA-65`, on-behalf-of plugin tokens
+nest a limited user token and carry two large signatures. The resulting
+`Authorization` header is typically around 9–11 kB, which exceeds nginx's
+default 8 kB per-header limit. Raise `large_client_header_buffers` (or the
+equivalent proxy setting) before enabling ML-DSA on both paths.
+
+This flow also has `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can
+be set to `true` if you for some reason need to completely disable both the
 issuing and verification of tokens between backend plugins. This makes your backends
 insecure and callable by anyone without auth, so only use this as a last resort
 and when your deployment is behind a secure ingress like a VPN.
@@ -155,7 +178,13 @@ backend:
           - publicKeyFile: /absolute/path/to/public.key
             privateKeyFile: /absolute/path/to/private.key
             keyId: some-custom-id
+            # Optional. Defaults to ES256. Must match the key material.
+            # algorithm: ES256
 ```
+
+Set `algorithm` on each key entry to match the key material. For example, use
+`ML-DSA-65` when the files contain ML-DSA keys. Generating those keys requires a
+post-quantum-capable runtime; the OpenSSL commands above are for ES256 only.
 
 As long as all your nodes have this same config with the same set of keys, they
 will now be able to successfully communicate with each other without touching the
@@ -234,6 +263,11 @@ backend:
           algorithm: RS256
           audience: example, other-example
           subjectPrefix: custom-prefix
+          claims:
+            department: platform
+            scope:
+              $contains:
+                $any: [catalog:read, catalog:write]
       - type: jwks
         options:
           url: https://another-example.com/.well-known/jwks.json
@@ -250,6 +284,19 @@ must have been signed using one of the listed algorithms.
 
 `audience` specifies the intended audience(s) of the JWT. The passed JWTs must have an "aud"
 claim that matches one of the audiences specified, or have no audience specified.
+
+`claims` optionally restricts which callers are accepted based on the claims in their JWT. It's a
+[filter predicate expression](../features/software-catalog/catalog-customization.md#entity-predicate-queries)
+that's evaluated against the verified JWT payload, and tokens that don't match it are rejected. Keys
+are claim names, and dot-separated paths can be used to match nested claims. Use `$in` to allow
+any one of several values, and `$contains` to match an entry of a claim whose value is an array. The
+`scope` claim is conventionally a space-delimited string of individual scopes (as used by OAuth), so
+it's split into an array before evaluation and can be matched using `$contains` as well. Claims are
+matched strictly, since JWT claim values are case sensitive and typed: string comparisons are
+case-sensitive, and a number only matches a number, so `2` doesn't match `"2"`. The `claims` check
+applies in addition to the `issuer`, `algorithm`, and `audience` checks above, so all of them must
+pass. For example, the configuration above only accepts tokens whose `department` claim is
+`platform` and whose `scope` claim contains `catalog:read` or `catalog:write`.
 
 For additional details regarding the JWKS configuration, please consult your authentication
 provider's documentation.

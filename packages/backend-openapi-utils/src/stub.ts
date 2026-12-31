@@ -37,7 +37,7 @@ function validatorErrorTransformer(): ErrorRequestHandler {
   };
 }
 
-export function getDefaultRouterMiddleware() {
+export function getDefaultRouterMiddleware(): RequestHandler[] {
   return [json()];
 }
 

@@ -54,7 +54,7 @@ describe('resourcesRoutes', () => {
         }),
         auditor.factory,
         mockServices.permissions.factory({ result: AuthorizeResult.DENY }),
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
       ],
     });
     return server;
@@ -142,7 +142,7 @@ describe('resourcesRoutes', () => {
           },
         }),
         auditor.factory,
-        import('@backstage/plugin-kubernetes-backend'),
+        import('..'),
         import('@backstage/plugin-permission-backend'),
         import('@backstage/plugin-permission-backend-module-allow-all-policy'),
         createBackendModule({

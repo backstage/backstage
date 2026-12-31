@@ -262,8 +262,8 @@ export function parseRepoArgs(
 /**
  * Returns the extra arguments and the environment variable assignments of a
  * package script if it invokes the given `backstage-cli` command, or
- * undefined if it does not. Command wrappers (`yarn`, `npx`, `cross-env`)
- * before the command are allowed and ignored.
+ * undefined if it does not. Command wrappers (`yarn`, `pnpm exec`, `npx`,
+ * `cross-env`) before the command are allowed and ignored.
  *
  * @internal
  */
@@ -284,10 +284,12 @@ export function parseScriptArgs(
     'env',
     'yarn',
     'npm',
+    'pnpm',
     'npx',
     'pnpx',
     'bunx',
     'run',
+    'exec',
   ]);
   const env: Record<string, string> = {};
   let commandIndex = -1;

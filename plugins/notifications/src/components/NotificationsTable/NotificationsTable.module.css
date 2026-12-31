@@ -35,11 +35,11 @@
   }
 
   .highlightedNotification {
-    background-color: var(--bui-color-bg-surface-hover, rgba(0, 0, 0, 0.04));
+    background-color: color-mix(in srgb, var(--bui-fg-primary) 8%, transparent);
     border-radius: var(--bui-radius-2, 4px);
     padding: var(--bui-space-2, 8px);
     margin: calc(var(--bui-space-2, 8px) * -1);
-    outline: 2px solid var(--bui-color-border-primary, #1f5493);
+    outline: 2px solid var(--bui-accent-bg);
     outline-offset: var(--bui-space-1, 4px);
   }
 }

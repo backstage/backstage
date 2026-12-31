@@ -20,7 +20,11 @@ import lint from './lint';
 
 jest.mock('cleye', () => ({ cli: jest.fn() }));
 jest.mock('@backstage/cli-common', () => ({
-  targetPaths: { dir: '/workspace/package', rootDir: '/workspace' },
+  targetPaths: {
+    dir: '/workspace/apps/backstage/package',
+    workspaceRootDir: '/workspace',
+    installationRootDir: '/workspace/apps/backstage',
+  },
 }));
 jest.mock('eslint', () => ({
   ESLint: jest.fn(),
@@ -40,21 +44,23 @@ describe('package lint formatter resolution', () => {
     }));
   });
 
-  it.each(['eslint-formatter-friendly', 'json', './custom-formatter.js'])(
-    'loads %s without changing custom formatter resolution',
-    async format => {
+  const friendly = require.resolve('eslint-formatter-friendly');
+
+  it.each([
+    // The formatter prints paths relative to the installation
+    ['eslint-formatter-friendly', friendly, [['/workspace/apps/backstage']]],
+    ['friendly', friendly, []],
+    ['json', 'json', []],
+    ['./custom-formatter.js', './custom-formatter.js', []],
+  ])(
+    'loads the %s formatter',
+    async (format, expectedFormat, expectedChdirCalls) => {
       mockCli.mockReturnValue({ flags: { format }, _: [] });
       const chdir = jest.spyOn(process, 'chdir').mockImplementation(() => {});
       try {
         await lint({ args: [], info: { usage: 'package lint' } } as any);
-        expect(mockLoadFormatter).toHaveBeenCalledWith(
-          format === 'eslint-formatter-friendly'
-            ? require.resolve('eslint-formatter-friendly')
-            : format,
-        );
-        expect(chdir.mock.calls).toEqual(
-          format === 'eslint-formatter-friendly' ? [['/workspace']] : [],
-        );
+        expect(mockLoadFormatter).toHaveBeenCalledWith(expectedFormat);
+        expect(chdir.mock.calls).toEqual(expectedChdirCalls);
       } finally {
         chdir.mockRestore();
       }
