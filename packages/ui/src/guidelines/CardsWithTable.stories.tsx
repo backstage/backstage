@@ -16,6 +16,7 @@
 
 /* eslint-disable no-restricted-syntax */
 
+import { JSX } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { TestRouter } from '../testUtils/TestRouter';
 import {
