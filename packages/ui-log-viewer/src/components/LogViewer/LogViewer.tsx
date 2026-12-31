@@ -21,6 +21,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type UIEvent,
 } from 'react';
 import { RiFileCopyLine } from '@remixicon/react';
 import { ButtonIcon, useBgConsumer } from '@backstage/ui';
@@ -31,12 +32,14 @@ import { type AnsiLine, AnsiProcessor, getPlainText } from './AnsiProcessor';
 import { LogLine } from './LogLine';
 import { LogViewerControls } from './LogViewerControls';
 import { getClassName } from './styles';
-import type { LogViewerLabels, LogViewerProps } from './types';
+import type { LogViewerProps } from './types';
 import { useLogViewerSearch } from './useLogViewerSearch';
 import { useLogViewerSelection } from './useLogViewerSelection';
 
 const HEADER_HEIGHT = 48;
 const LINE_HEIGHT = 20;
+// How close to the end the log has to be scrolled to follow new lines
+const FOLLOW_DISTANCE = 2 * LINE_HEIGHT;
 const MESSAGE_TIMEOUT_MS = 3000;
 
 async function copyText(text: string) {
@@ -46,6 +49,10 @@ async function copyText(text: string) {
   } else if (!copyToClipboard(text)) {
     throw new Error('Could not copy to clipboard');
   }
+}
+
+function getDistanceToEnd(element: HTMLElement) {
+  return element.scrollHeight - element.clientHeight - element.scrollTop;
 }
 
 type ScrollTarget = { index: number; align: 'center' | 'end' };
@@ -84,17 +91,6 @@ function scrollToTarget(
   }
 }
 
-const defaultLabels: LogViewerLabels = {
-  search: 'Search',
-  previousResult: 'Previous result',
-  nextResult: 'Next result',
-  filter: 'Only show matching lines',
-  copyLog: 'Copy logs to clipboard',
-  copyLines: 'Copy selected lines',
-  copied: 'Copied to clipboard',
-  copyFailed: 'Could not copy to clipboard',
-};
-
 type LineClickEvent = {
   shiftKey: boolean;
   metaKey: boolean;
@@ -108,7 +104,7 @@ type LogRowData = {
   searchText: string;
   resultLine: number | undefined;
   resultLineIndex: number | undefined;
-  copyLabel: string;
+  syncHash: boolean;
   setRowHeight: ((lineNumber: number, size: number) => void) | undefined;
   onSelectLine: (lineNumber: number, event: LineClickEvent) => void;
   onCopySelection: (lineNumber: number) => void;
@@ -121,6 +117,10 @@ function LogRow({ index, style, data }: ListChildComponentProps<LogRowData>) {
   const { selection, resultLine } = data;
   const line = data.lines[index];
   const { lineNumber } = line;
+  const lineNumberProps = {
+    className: getClassName('lineNumber'),
+    onClick: (event: LineClickEvent) => data.onSelectLine(lineNumber, event),
+  };
 
   return (
     <div
@@ -133,20 +133,29 @@ function LogRow({ index, style, data }: ListChildComponentProps<LogRowData>) {
           size="small"
           variant="tertiary"
           className={getClassName('lineCopyButton')}
-          aria-label={data.copyLabel}
+          aria-label="Copy selected lines"
           icon={<RiFileCopyLine size={14} />}
           onPress={() => data.onCopySelection(lineNumber)}
         />
       )}
-      <a
-        target="_self"
-        href={`#lines-${lineNumber}`}
-        aria-current={selection.isSelected(lineNumber) ? 'true' : undefined}
-        className={getClassName('lineNumber')}
-        onClick={event => data.onSelectLine(lineNumber, event)}
-      >
-        {lineNumber}
-      </a>
+      {data.syncHash ? (
+        <a
+          {...lineNumberProps}
+          target="_self"
+          href={`#lines-${lineNumber}`}
+          aria-current={selection.isSelected(lineNumber) ? 'true' : undefined}
+        >
+          {lineNumber}
+        </a>
+      ) : (
+        <button
+          {...lineNumberProps}
+          type="button"
+          aria-pressed={selection.isSelected(lineNumber)}
+        >
+          {lineNumber}
+        </button>
+      )}
       <LogLine
         line={line}
         searchText={data.searchText}
@@ -171,14 +180,21 @@ function LogRow({ index, style, data }: ListChildComponentProps<LogRowData>) {
  */
 export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
   (props, ref) => {
-    const { text, customActions, className, style } = props;
+    const { text, syncHash = true, customActions, className, style } = props;
     const shouldWrap = props.textWrap === 'wrap';
-    const labels = { ...defaultLabels, ...props.labels };
     const { bg } = useBgConsumer();
     const [list, setList] = useState<VariableSizeList<LogRowData> | null>(null);
+    const log = useRef<HTMLDivElement>(null);
     const heights = useRef(new Map<number, number>());
     // Where the log was last scrolled to, until the user scrolls
     const scrollTarget = useRef<ScrollTarget>();
+    // New lines are only followed when the log is scrolled to the end
+    const isAtEnd = useRef(true);
+    const lastScrollTop = useRef(0);
+    // The position to go back to when the log is no longer filtered
+    const unfiltered = useRef({ isAtEnd: true, scrollTop: 0 });
+    // Where the viewer itself last scrolled to
+    const requestedScrollTop = useRef(0);
     // The line from the address, until the user scrolls
     const linkedLine = useRef<number>();
     const [message, setMessage] = useState<{ id: number; text: string }>();
@@ -195,35 +211,108 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
     const search = useLogViewerSearch(lines);
     const selection = useLogViewerSelection(lines);
     const visibleLines = search.lines;
+    const { resultLine, searchText, stepCount } = search;
+    const { logCount } = processor;
+    const isFiltered = visibleLines !== lines;
+    const previous = useRef({
+      text,
+      logCount,
+      searchText,
+      stepCount,
+      isFiltered,
+    });
 
     useEffect(() => {
       // The list remembers the height at each index, which changes with the
       // filter and with wrapping
       list?.resetAfterIndex(0);
-      const targetLine = search.resultLine ?? linkedLine.current;
+      const isNewLog = previous.current.logCount !== logCount;
+      // New lines don't bring back a search result that the user scrolled from
+      const shouldShowResult =
+        isNewLog ||
+        previous.current.text === text ||
+        previous.current.searchText !== searchText ||
+        previous.current.stepCount !== stepCount ||
+        scrollTarget.current?.align === 'center';
+      const wasFiltered = previous.current.isFiltered;
+      previous.current = { text, logCount, searchText, stepCount, isFiltered };
+      if (isFiltered && !wasFiltered) {
+        unfiltered.current = {
+          isAtEnd: isAtEnd.current,
+          scrollTop: lastScrollTop.current,
+        };
+      }
+      if (isNewLog) {
+        isAtEnd.current = true;
+        unfiltered.current.isAtEnd = true;
+      }
+      const shouldRestore = wasFiltered && !isFiltered;
+      if (shouldRestore) {
+        isAtEnd.current = unfiltered.current.isAtEnd;
+      }
+      const targetLine =
+        (shouldShowResult ? resultLine : undefined) ?? linkedLine.current;
       const targetIndex =
         targetLine === undefined
           ? -1
           : visibleLines.findIndex(l => l.lineNumber === targetLine);
       if (targetIndex >= 0) {
         scrollTarget.current = { index: targetIndex, align: 'center' };
-      } else if (visibleLines.length > 0) {
+      } else if (isAtEnd.current && visibleLines.length > 0) {
         scrollTarget.current = { index: visibleLines.length - 1, align: 'end' };
       } else {
         scrollTarget.current = undefined;
       }
       if (scrollTarget.current) {
         scrollToTarget(list, scrollTarget.current);
+      } else if (shouldRestore) {
+        list?.scrollTo(unfiltered.current.scrollTop);
       }
-    }, [list, search.resultLine, search.stepCount, shouldWrap, visibleLines]);
+    }, [
+      isFiltered,
+      list,
+      logCount,
+      resultLine,
+      searchText,
+      shouldWrap,
+      stepCount,
+      text,
+      visibleLines,
+    ]);
+
+    useEffect(() => {
+      if (!list || !log.current) {
+        return undefined;
+      }
+      // The browser only keeps the distance to the start of the log when the
+      // viewer gets another size or a horizontal scrollbar appears
+      const observer = new ResizeObserver(() => {
+        const { itemCount } = list.props;
+        if (!scrollTarget.current && isAtEnd.current && itemCount > 0) {
+          scrollTarget.current = { index: itemCount - 1, align: 'end' };
+        }
+        if (scrollTarget.current) {
+          scrollToTarget(list, scrollTarget.current);
+        }
+      });
+      observer.observe(log.current);
+      return () => observer.disconnect();
+    }, [list]);
 
     const { selectAll } = selection;
     const hash = selection.getHash();
-    const hadSelection = useRef(false);
+    const writtenHash = useRef('');
     useEffect(() => {
+      if (!syncHash) {
+        return;
+      }
       if (hash) {
         window.history.replaceState(window.history.state, '', hash);
-      } else if (hadSelection.current) {
+      } else if (
+        // Something else on the page can have changed the hash
+        writtenHash.current &&
+        writtenHash.current === window.location.hash
+      ) {
         const { pathname, search: query } = window.location;
         window.history.replaceState(
           window.history.state,
@@ -231,11 +320,11 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
           `${pathname}${query}`,
         );
       }
-      hadSelection.current = Boolean(hash);
-    }, [hash]);
+      writtenHash.current = hash;
+    }, [hash, syncHash]);
 
     useEffect(() => {
-      if (window.location.hash) {
+      if (syncHash && window.location.hash) {
         selectAll(window.location.hash);
         const match = window.location.hash.match(/^#lines-(\d+)/);
         linkedLine.current = match ? Number(match[1]) : undefined;
@@ -271,8 +360,49 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
     );
 
     const handleUserScroll = () => {
+      if (scrollTarget.current?.align === 'center' && log.current) {
+        isAtEnd.current = getDistanceToEnd(log.current) <= FOLLOW_DISTANCE;
+      }
       linkedLine.current = undefined;
       scrollTarget.current = undefined;
+    };
+
+    const handleScroll = (event: UIEvent) => {
+      if (event.target !== log.current) {
+        return;
+      }
+      const { scrollTop } = log.current;
+      if (scrollTop === lastScrollTop.current) {
+        // Scrolling sideways doesn't change whether new lines are followed
+        return;
+      }
+      const distance = getDistanceToEnd(log.current);
+      if (
+        scrollTarget.current?.align === 'center' &&
+        Math.abs(scrollTop - requestedScrollTop.current) > 1
+      ) {
+        // The browser can scroll without any user events, such as when finding
+        // text
+        linkedLine.current = undefined;
+        scrollTarget.current = undefined;
+      }
+      const isFollowing = scrollTarget.current?.align === 'end';
+      // The viewer also scrolls up by itself, such as to the end of a shorter
+      // log
+      const isOwnScroll =
+        isFollowing && Math.abs(scrollTop - requestedScrollTop.current) <= 1;
+      if (scrollTop < lastScrollTop.current && distance > 1 && !isOwnScroll) {
+        // Scrolling up even a little stops following, since new lines would
+        // otherwise keep moving the log back to the end
+        isAtEnd.current = false;
+        if (isFollowing) {
+          scrollTarget.current = undefined;
+        }
+      } else {
+        // The end moves when the last lines turn out to be higher
+        isAtEnd.current = isFollowing || distance <= FOLLOW_DISTANCE;
+      }
+      lastScrollTop.current = scrollTop;
     };
 
     const handleSelectLine = (lineNumber: number, event: LineClickEvent) => {
@@ -287,9 +417,9 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
     const copyWithMessage = async (value: string) => {
       try {
         await copyText(value);
-        showMessage(labels.copied);
+        showMessage('Copied to clipboard');
       } catch {
-        showMessage(labels.copyFailed);
+        showMessage('Could not copy to clipboard');
       }
     };
 
@@ -306,7 +436,7 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
       searchText: search.searchText,
       resultLine: search.resultLine,
       resultLineIndex: search.resultLineIndex,
-      copyLabel: labels.copyLines,
+      syncHash,
       setRowHeight: shouldWrap ? setRowHeight : undefined,
       onSelectLine: handleSelectLine,
       onCopySelection: handleCopySelection,
@@ -320,6 +450,7 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
         data-on-bg={bg}
         onKeyDownCapture={handleUserScroll}
         onPointerDownCapture={handleUserScroll}
+        onScrollCapture={handleScroll}
         onTouchMoveCapture={handleUserScroll}
         onWheelCapture={handleUserScroll}
       >
@@ -329,18 +460,33 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
           </div>
           <LogViewerControls
             search={search}
-            labels={labels}
             onCopyLog={() => copyWithMessage(getPlainText(lines))}
             customActions={customActions}
           />
         </div>
         <AutoSizer>
-          {({ height, width }: { height?: number; width?: number }) => (
+          {(size: { height?: number; width?: number }) => (
             <VariableSizeList<LogRowData>
               ref={setList}
+              outerRef={log}
+              onScroll={({ scrollOffset, scrollUpdateWasRequested }) => {
+                if (scrollUpdateWasRequested) {
+                  // The browser limits the offset to the end of the log
+                  requestedScrollTop.current =
+                    log.current?.scrollTop ?? scrollOffset;
+                } else if (
+                  scrollTarget.current &&
+                  log.current &&
+                  getDistanceToEnd(log.current) > 1
+                ) {
+                  // A scroll event for an earlier position can replace a
+                  // requested scroll, if lines are measured in between
+                  scrollToTarget(list, scrollTarget.current);
+                }
+              }}
               className={getClassName('log')}
-              height={Math.max((height ?? 480) - HEADER_HEIGHT, 0)}
-              width={width ?? 640}
+              height={Math.max((size.height ?? 480) - HEADER_HEIGHT, 0)}
+              width={size.width ?? 640}
               itemCount={visibleLines.length}
               itemData={itemData}
               itemKey={(index, data) => data.lines[index].lineNumber}

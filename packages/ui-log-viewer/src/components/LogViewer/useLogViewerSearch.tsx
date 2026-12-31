@@ -90,6 +90,11 @@ export function useLogViewerSearch(lines: AnsiLine[]): LogViewerSearch {
     : undefined;
   const resultCount = filter.results?.length;
 
+  // Otherwise the current result would change when more results are added
+  if (resultCount && resultIndex >= resultCount) {
+    setResultIndex(resultCount - 1);
+  }
+
   const resultIndexStep = (decrement?: boolean) => {
     if (!resultCount) {
       return;

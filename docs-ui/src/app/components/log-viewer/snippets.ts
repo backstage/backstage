@@ -24,14 +24,6 @@ export const preview = `<div style={{ height: 240, width: '100%' }}>
   <LogViewer text={log} />
 </div>`;
 
-export const labels = `<LogViewer
-  text={log}
-  labels={{
-    search: t('log.search'),
-    copyLog: t('log.copy'),
-  }}
-/>`;
-
 export const customActions = `<LogViewer
   text={log}
   customActions={
@@ -44,3 +36,5 @@ export const customActions = `<LogViewer
     />
   }
 />`;
+
+export const syncHash = `<LogViewer text={log} syncHash={false} />`;

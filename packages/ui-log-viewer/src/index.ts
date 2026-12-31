@@ -21,4 +21,4 @@
  */
 
 export { LogViewer } from './components/LogViewer';
-export type { LogViewerLabels, LogViewerProps } from './components/LogViewer';
+export type { LogViewerProps } from './components/LogViewer';

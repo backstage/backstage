@@ -9,23 +9,11 @@ export const LogViewer: import('react').ForwardRefExoticComponent<
 >;
 
 // @public
-export interface LogViewerLabels {
-  search: string;
-  previousResult: string;
-  nextResult: string;
-  filter: string;
-  copyLog: string;
-  copyLines: string;
-  copied: string;
-  copyFailed: string;
-}
-
-// @public
 export interface LogViewerProps {
   text: string;
   textWrap?: 'wrap' | 'nowrap';
   customActions?: import('react').ReactNode;
-  labels?: Partial<LogViewerLabels>;
+  syncHash?: boolean;
   className?: string;
   style?: import('react').CSSProperties;
 }

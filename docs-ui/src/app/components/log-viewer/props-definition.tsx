@@ -38,10 +38,11 @@ export const logViewerPropDefs: Record<string, PropDef> = {
     description:
       'Extra controls, such as a download button, after the built-in ones.',
   },
-  labels: {
-    type: 'enum',
-    values: ['Partial<LogViewerLabels>'],
-    description: 'Replaces the default English texts.',
+  syncHash: {
+    type: 'boolean',
+    default: 'true',
+    description:
+      'Whether the selected lines are kept in the hash of the page address.',
   },
   ...classNamePropDefs,
   ...stylePropDefs,

@@ -17,22 +17,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 /**
- * The texts of the {@link LogViewer}, for translating them.
- *
- * @public
- */
-export interface LogViewerLabels {
-  search: string;
-  previousResult: string;
-  nextResult: string;
-  filter: string;
-  copyLog: string;
-  copyLines: string;
-  copied: string;
-  copyFailed: string;
-}
-
-/**
  * Props for the {@link LogViewer}.
  *
  * @public
@@ -40,7 +24,8 @@ export interface LogViewerLabels {
 export interface LogViewerProps {
   /**
    * The log to display, which can contain ANSI color codes. Appending to the
-   * end of the text is fast, also for large logs.
+   * end of the text is fast, also for large logs. The viewer follows the end of
+   * the log while it is scrolled to the end.
    */
   text: string;
   /**
@@ -51,8 +36,14 @@ export interface LogViewerProps {
   textWrap?: 'wrap' | 'nowrap';
   /** Extra controls, such as a download button, after the built-in ones. */
   customActions?: ReactNode;
-  /** Replaces the default English texts. */
-  labels?: Partial<LogViewerLabels>;
+  /**
+   * Whether the selected lines are kept in the hash of the page address, so that
+   * they can be linked to. Turn it off when the page has several log viewers, or
+   * uses the hash for something else.
+   *
+   * @defaultValue true
+   */
+  syncHash?: boolean;
   className?: string;
   style?: CSSProperties;
 }

@@ -102,10 +102,14 @@
     flex-shrink: 0;
     box-sizing: border-box;
     width: 68px;
-    margin-right: var(--bui-space-2);
-    padding-right: var(--bui-space-2);
+    margin: 0 var(--bui-space-2) 0 0;
+    padding: 0 var(--bui-space-2) 0 0;
+    border: 0;
     border-right: 1px solid var(--bui-border-1);
+    background: none;
     color: var(--bui-fg-secondary);
+    cursor: pointer;
+    font: inherit;
     text-align: end;
     text-decoration: none;
     user-select: none;

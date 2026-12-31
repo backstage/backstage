@@ -204,7 +204,7 @@ describe('useLogViewerSearch', () => {
     expect(rendered.result.current).toMatchObject({
       searchText: 'bar',
       resultCount: 3,
-      resultIndex: 6,
+      resultIndex: 2,
       resultLine: 8,
       resultLineIndex: 0,
     });

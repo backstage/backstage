@@ -29,18 +29,16 @@ import {
   Tooltip,
   TooltipTrigger,
 } from '@backstage/ui';
-import type { LogViewerLabels } from './types';
 import type { LogViewerSearch } from './useLogViewerSearch';
 
 interface LogViewerControlsProps {
   search: LogViewerSearch;
-  labels: LogViewerLabels;
   onCopyLog: () => void;
   customActions?: ReactNode;
 }
 
 export function LogViewerControls(props: LogViewerControlsProps) {
-  const { search, labels, onCopyLog, customActions } = props;
+  const { search, onCopyLog, customActions } = props;
   const { resultCount, resultIndexStep, toggleShouldFilter } = search;
   const resultIndex = search.resultIndex ?? 0;
 
@@ -61,7 +59,7 @@ export function LogViewerControls(props: LogViewerControlsProps) {
           <ButtonIcon
             size="small"
             variant="tertiary"
-            aria-label={labels.previousResult}
+            aria-label="Previous result"
             icon={<RiArrowLeftSLine />}
             onPress={() => resultIndexStep(true)}
           />
@@ -71,7 +69,7 @@ export function LogViewerControls(props: LogViewerControlsProps) {
           <ButtonIcon
             size="small"
             variant="tertiary"
-            aria-label={labels.nextResult}
+            aria-label="Next result"
             icon={<RiArrowRightSLine />}
             onPress={() => resultIndexStep()}
           />
@@ -79,8 +77,8 @@ export function LogViewerControls(props: LogViewerControlsProps) {
       )}
       <SearchField
         size="small"
-        aria-label={labels.search}
-        placeholder={labels.search}
+        aria-label="Search"
+        placeholder="Search"
         value={search.searchInput}
         onChange={search.setSearchInput}
         onKeyDown={handleKeyDown}
@@ -88,22 +86,22 @@ export function LogViewerControls(props: LogViewerControlsProps) {
       <TooltipTrigger>
         <ToggleButton
           size="small"
-          aria-label={labels.filter}
+          aria-label="Only show matching lines"
           iconStart={<RiFilterLine />}
           isSelected={search.shouldFilter}
           onChange={toggleShouldFilter}
         />
-        <Tooltip>{labels.filter}</Tooltip>
+        <Tooltip>Only show matching lines</Tooltip>
       </TooltipTrigger>
       <TooltipTrigger>
         <ButtonIcon
           size="small"
           variant="tertiary"
-          aria-label={labels.copyLog}
+          aria-label="Copy logs to clipboard"
           icon={<RiFileCopyLine />}
           onPress={onCopyLog}
         />
-        <Tooltip>{labels.copyLog}</Tooltip>
+        <Tooltip>Copy logs to clipboard</Tooltip>
       </TooltipTrigger>
       {customActions}
     </>

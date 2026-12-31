@@ -120,6 +120,8 @@ export function getPlainText(lines: AnsiLine[]) {
 
 export class AnsiProcessor {
   private text: string = '';
+  /** Changes when the text is replaced instead of appended to */
+  logCount = 0;
   private lines: AnsiLine[] = [];
 
   /**
@@ -152,6 +154,7 @@ export class AnsiProcessor {
       this.lines = lines;
     } else {
       this.lines = this.processLines(text);
+      this.logCount += 1;
     }
     this.text = text;
 

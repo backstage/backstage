@@ -89,7 +89,7 @@ const colorLog = [
     return `\x1b[${code}m${name}\x1b[0m \x1b[1;${code}m${name} bold\x1b[0m${background}`;
   })
   .concat(
-    '\x1b[37;41mWhite on red\x1b[0m \x1b[30;43mBlack on yellow\x1b[0m \x1b[97;44mWhite on blue\x1b[0m',
+    '\x1b[37;41mWhite on red\x1b[0m \x1b[30;43mBlack on yellow\x1b[0m \x1b[37;44mWhite on blue\x1b[0m',
   )
   .join('\n');
 

@@ -15,4 +15,4 @@
  */
 
 export { LogViewer } from './LogViewer';
-export type { LogViewerLabels, LogViewerProps } from './types';
+export type { LogViewerProps } from './types';
