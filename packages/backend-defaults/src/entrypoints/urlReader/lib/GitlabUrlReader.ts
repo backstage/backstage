@@ -150,18 +150,12 @@ export class GitlabUrlReader implements UrlReaderService {
     // ref is an empty string if no branch is set in provided url to readTree.
     const branch = ref || projectGitlabResponseJson.default_branch;
 
-    // Fetch the latest commit that modifies the filepath in the provided or default branch
-    // to compare against the provided sha.
-    const commitsReqParams = new URLSearchParams();
-    commitsReqParams.set('ref_name', branch);
-    if (!!filepath) {
-      commitsReqParams.set('path', filepath);
-    }
-    const commitsGitlabResponse = await this.integration.fetch(
+    // Fetch the branch head commit to compare against the provided etag.
+    const branchGitlabResponse = await this.integration.fetch(
       new URL(
         `${this.integration.config.apiBaseUrl}/projects/${encodeURIComponent(
           repoFullName,
-        )}/repository/commits?${commitsReqParams.toString()}`,
+        )}/repository/branches/${encodeURIComponent(branch)}`,
       ).toString(),
       {
         ...getGitLabRequestOptions(this.integration.config, token),
@@ -174,15 +168,15 @@ export class GitlabUrlReader implements UrlReaderService {
         ...(signal && { signal: signal as any }),
       },
     );
-    if (!commitsGitlabResponse.ok) {
-      const message = `Failed to read tree (branch) from ${url}, ${commitsGitlabResponse.status} ${commitsGitlabResponse.statusText}`;
-      if (commitsGitlabResponse.status === 404) {
+    if (!branchGitlabResponse.ok) {
+      const message = `Failed to read tree (branch) from ${url}, ${branchGitlabResponse.status} ${branchGitlabResponse.statusText}`;
+      if (branchGitlabResponse.status === 404) {
         throw new NotFoundError(message);
       }
       throw new Error(message);
     }
 
-    const commitSha = (await commitsGitlabResponse.json())[0]?.id ?? '';
+    const commitSha = (await branchGitlabResponse.json()).commit?.id ?? '';
     if (etag && etag === commitSha) {
       throw new NotModifiedError();
     }
