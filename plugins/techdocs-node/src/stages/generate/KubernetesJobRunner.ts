@@ -58,6 +58,7 @@ const FATAL_WAITING_REASONS = [
 const LEASE_FILE = '.techdocs-lease';
 const LEASE_REFRESH_MS = 60_000;
 const LEASE_TTL_MS = 10 * 60_000;
+const OUTPUT_DIR_PREFIX = 'techdocs-tmp-';
 const PROCESS_START_MS = Date.now() - process.uptime() * 1000;
 
 class JobFailedError extends Error {}
@@ -292,12 +293,12 @@ export class KubernetesJobRunner implements TechDocsContainerRunner {
     );
   }
 
-  // Only this instance writes here, so anything older than this process belongs to a previous run
+  // Other plugins share this directory, so only remove build output that TechDocs created in a previous run
   private async removeLeftovers(): Promise<void> {
     const entries = await fs.readdir(this.instanceDir);
     await Promise.all(
       entries
-        .filter(name => name !== LEASE_FILE)
+        .filter(name => name.startsWith(OUTPUT_DIR_PREFIX))
         .map(async name => {
           const entry = path.join(this.instanceDir, name);
           const stat = await fs.lstat(entry).catch(() => undefined);

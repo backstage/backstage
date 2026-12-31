@@ -470,12 +470,16 @@ describe('KubernetesJobRunner', () => {
     const longAgo = new Date(Date.now() - 2 * 3600 * 1000);
     workDir.addContent({
       'instance-a/techdocs-tmp-old': { 'index.html': '' },
+      'instance-a/other-plugin': { 'state.json': '' },
+      'instance-a/backstage-src': {},
       'instance-stopped': { '.techdocs-lease': '', 'backstage-src': {} },
       'instance-running': { '.techdocs-lease': '', 'techdocs-tmp-2': {} },
       unrelated: {},
     });
     for (const old of [
       'instance-a/techdocs-tmp-old',
+      'instance-a/other-plugin',
+      'instance-a/backstage-src',
       'instance-stopped/.techdocs-lease',
       'unrelated',
     ]) {
@@ -492,6 +496,12 @@ describe('KubernetesJobRunner', () => {
       false,
     );
     expect(fs.existsSync(workDir.resolve('instance-a/techdocs-tmp-1'))).toBe(
+      true,
+    );
+    expect(
+      fs.existsSync(workDir.resolve('instance-a/other-plugin/state.json')),
+    ).toBe(true);
+    expect(fs.existsSync(workDir.resolve('instance-a/backstage-src'))).toBe(
       true,
     );
     expect(fs.existsSync(workDir.resolve('instance-stopped'))).toBe(false);

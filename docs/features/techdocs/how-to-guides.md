@@ -798,7 +798,12 @@ Build pods don't receive a service account token, use the `RuntimeDefault` secco
 
 If Backstage runs as `root`, builds fail unless you set `techdocs.generator.kubernetes.allowRunAsRoot`. The same applies to `techdocs.generator.runAsDefaultUser` when the image's default user is `root`, which is the case for the default techdocs-container image. Build pods that run as `root` don't meet the `restricted` standard, so a namespace that enforces it rejects them.
 
-Kubernetes deletes finished build Jobs after `ttlSecondsAfterFinished`. Failed Jobs are kept until then too, so you can inspect them with `kubectl describe`. Jobs that Backstage stops itself, for example after an image pull error, are deleted right away. From the moment it starts, each Backstage instance marks its `backend.workingDirectory` as in use. If an instance stops during a build, for example because its node failed, its files stay on the shared volume. When the instance restarts, it removes anything in its directory that's older than the new Backstage process, so treat that directory as scratch space. If the instance doesn't come back, another instance removes its directory about 10 minutes after it stopped. Backstage never removes directories on the volume that no Backstage instance has marked.
+Kubernetes deletes finished build Jobs, including failed ones, after `ttlSecondsAfterFinished`. Until then, you can inspect them with `kubectl describe`. Backstage immediately deletes Jobs that it stops itself, for example after an image pull error.
+
+If a Backstage instance stops during a build, its files stay on the shared volume until one of these cleanups:
+
+- **The instance restarts:** It removes its old TechDocs build output and leaves other files alone.
+- **The instance doesn't come back:** After about 10 minutes, another instance removes its entire `backend.workingDirectory`, including files from other plugins. Don't store anything there that you need to keep.
 
 If a build fails, the error shown in TechDocs usually points to the cause:
 
