@@ -16,8 +16,6 @@
 
 import {
   classNamePropDefs,
-  marginPropDefs,
-  spacingValues,
   stylePropDefs,
   type PropDef,
 } from '@/utils/propDefs';
@@ -42,7 +40,6 @@ export const errorPanelPropDefs: Record<string, PropDef> = {
     values: ['React.ReactNode'],
     description: 'Additional content or actions below the details.',
   },
-  ...marginPropDefs(spacingValues),
   ...classNamePropDefs,
   ...stylePropDefs,
 };

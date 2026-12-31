@@ -20,7 +20,6 @@ import {
   Accordion,
   AccordionPanel,
   AccordionTrigger,
-  Box,
   ButtonIcon,
   Flex,
   Text,
@@ -121,28 +120,31 @@ export const ErrorPanel = forwardRef<HTMLDivElement, ErrorPanelProps>(
     { title, error, defaultExpanded, children, className, ...restProps },
     ref,
   ) => (
-    <Box ref={ref} className={getClassName('root', className)} {...restProps}>
-      <Accordion defaultExpanded={defaultExpanded}>
-        <AccordionTrigger
-          aria-live="assertive"
-          aria-atomic="true"
-          icon={<RiErrorWarningLine color="var(--bui-fg-negative)" />}
-          title={title || error.message || error.name || 'Error'}
-        />
-        <AccordionPanel>
-          <Flex
-            direction="column"
-            align="start"
-            gap="3"
-            mt="2"
-            className={getClassName('details')}
-          >
-            <ErrorDetails error={error} />
-            {children}
-          </Flex>
-        </AccordionPanel>
-      </Accordion>
-    </Box>
+    <Accordion
+      ref={ref}
+      className={getClassName('root', className)}
+      defaultExpanded={defaultExpanded}
+      {...restProps}
+    >
+      <AccordionTrigger
+        aria-live="assertive"
+        aria-atomic="true"
+        icon={<RiErrorWarningLine color="var(--bui-fg-negative)" />}
+        title={title || error.message || error.name || 'Error'}
+      />
+      <AccordionPanel>
+        <Flex
+          direction="column"
+          align="start"
+          gap="3"
+          mt="2"
+          className={getClassName('details')}
+        >
+          <ErrorDetails error={error} />
+          {children}
+        </Flex>
+      </AccordionPanel>
+    </Accordion>
   ),
 );
 ErrorPanel.displayName = 'ErrorPanel';

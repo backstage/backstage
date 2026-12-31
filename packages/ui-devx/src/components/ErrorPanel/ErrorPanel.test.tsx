@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { createRef } from 'react';
 import { ResponseError } from '@backstage/errors';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ErrorPanel } from './ErrorPanel';
@@ -40,11 +41,23 @@ describe('ErrorPanel', () => {
     const error = new TypeError('Connection lost');
     delete error.stack;
     const retry = jest.fn();
+    const ref = createRef<HTMLDivElement>();
     render(
-      <ErrorPanel error={error}>
+      <ErrorPanel
+        ref={ref}
+        className="custom"
+        style={{ maxWidth: 480 }}
+        error={error}
+      >
         <button onClick={retry}>Retry</button>
       </ErrorPanel>,
     );
+    expect(ref.current).toHaveClass(
+      'bui-Accordion',
+      'bui-ErrorPanel',
+      'custom',
+    );
+    expect(ref.current).toHaveStyle({ maxWidth: '480px' });
     const trigger = screen.getByRole('button', { name: error.message });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(trigger);

@@ -18,9 +18,8 @@
 
 @layer components {
   .bui-ErrorPanel {
+    font-family: var(--bui-font-regular);
     min-width: 0;
-    width: 100%;
-    overflow-wrap: anywhere;
   }
 
   .bui-ErrorPanelValue {
@@ -30,6 +29,7 @@
     color: var(--bui-fg-primary);
     line-height: 1.5;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
     max-height: 18lh;
     overflow: auto;
   }

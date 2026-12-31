@@ -25,8 +25,7 @@ export const ErrorPanel: import('react').ForwardRefExoticComponent<
 
 // @public
 export interface ErrorPanelProps
-  extends import('@backstage/ui').MarginProps,
-    React.ComponentPropsWithoutRef<'div'> {
+  extends Pick<React.HTMLAttributes<HTMLDivElement>, 'className' | 'style'> {
   error: Error;
   title?: string;
   defaultExpanded?: boolean;

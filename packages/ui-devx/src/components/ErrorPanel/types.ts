@@ -14,16 +14,13 @@
  * limitations under the License.
  */
 
-import type { MarginProps } from '@backstage/ui';
-
 /**
  * Properties for {@link ErrorPanel}.
  *
  * @public
  */
 export interface ErrorPanelProps
-  extends MarginProps,
-    React.ComponentPropsWithoutRef<'div'> {
+  extends Pick<React.HTMLAttributes<HTMLDivElement>, 'className' | 'style'> {
   /** An error to inspect. A ResponseError also shows HTTP diagnostics. */
   error: Error;
   /** Summary shown when collapsed. Defaults to the error message. */
