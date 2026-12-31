@@ -17,11 +17,11 @@
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import preview from '../../../../../.storybook/preview';
 import { BUIProvider, Link } from '@backstage/ui';
-import { MetadataTable } from '.';
+import { MetadataView } from '.';
 
 const meta = preview.meta({
-  title: 'Backstage UI DevX/MetadataTable',
-  component: MetadataTable,
+  title: 'Backstage UI DevX/MetadataView',
+  component: MetadataView,
   args: {
     data: {
       serviceName: 'Orders',

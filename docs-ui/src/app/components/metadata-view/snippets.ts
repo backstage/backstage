@@ -14,19 +14,20 @@
  * limitations under the License.
  */
 
-'use client';
+export const preview = `<MetadataView
+  data={{
+    serviceName: 'Orders',
+    environments: [
+      { name: 'Production', ready: true },
+      { name: 'Staging', ready: false },
+    ],
+    config: { limits: { cpu: 1, memory: '1Gi' }, ports: [80, 443] },
+  }}
+/>`;
 
-import { MetadataTable } from '../../../../../packages/ui-devx/src/components/MetadataTable';
+export const usage = `import { MetadataView } from '@backstage/ui-devx';
 
-export const Default = () => (
-  <MetadataTable
-    data={{
-      serviceName: 'Orders',
-      environments: [
-        { name: 'Production', ready: true },
-        { name: 'Staging', ready: false },
-      ],
-      config: { limits: { cpu: 1, memory: '1Gi' }, ports: [80, 443] },
-    }}
-  />
-);
+<MetadataView
+  data={{ api_name: 'Orders', api_version: 'v2' }}
+  formatKey={key => key.replaceAll('_', ' ')}
+/>`;

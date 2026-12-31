@@ -15,12 +15,12 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { MetadataTable } from '.';
+import { MetadataView } from '.';
 
-describe('MetadataTable', () => {
+describe('MetadataView', () => {
   it('renders nested values and elements with original keys by default', () => {
     render(
-      <MetadataTable
+      <MetadataView
         aria-label="Deployment"
         data={{
           appName: <a href="/orders">Orders</a>,
@@ -77,10 +77,10 @@ describe('MetadataTable', () => {
       <input key="b" aria-label="Second" />,
     ];
     const data: Settings = { fields };
-    const { rerender } = render(<MetadataTable data={data} />);
+    const { rerender } = render(<MetadataView data={data} />);
     const first = screen.getByRole('textbox', { name: 'First' });
     first.focus();
-    rerender(<MetadataTable data={{ fields: [...fields].reverse() }} />);
+    rerender(<MetadataView data={{ fields: [...fields].reverse() }} />);
     expect(screen.getAllByRole('textbox')[1]).toBe(first);
     expect(first).toHaveFocus();
   });
@@ -89,12 +89,12 @@ describe('MetadataTable', () => {
     const shared = { count: BigInt(123) };
     const metadata = { first: shared, second: shared };
     Object.assign(shared, { parent: metadata });
-    render(<MetadataTable data={metadata} />);
+    render(<MetadataView data={metadata} />);
     expect(screen.getAllByText('123')).toHaveLength(2);
     expect(screen.getAllByText('[Circular]')).toHaveLength(2);
   });
 
-  it('formats keys recursively and supports custom table labels and styles', () => {
+  it('formats keys recursively and supports custom labels and styles', () => {
     const metadata = {
       links: [{ owner: <a href="/team">Team</a> }],
       envVars: [{ appName: 'orders' }],
@@ -104,7 +104,7 @@ describe('MetadataTable', () => {
     render(
       <>
         <h2 id="config">Configuration</h2>
-        <MetadataTable
+        <MetadataView
           data={metadata}
           formatKey={formatKey}
           aria-labelledby="config"
@@ -113,9 +113,9 @@ describe('MetadataTable', () => {
         />
       </>,
     );
-    const table = screen.getByLabelText('Configuration').parentElement;
-    expect(table).toHaveClass('settings');
-    expect(table).toHaveStyle({ maxWidth: '640px' });
+    const container = screen.getByLabelText('Configuration').parentElement;
+    expect(container).toHaveClass('settings');
+    expect(container).toHaveStyle({ maxWidth: '640px' });
     expect(screen.getByText('APPNAME')).toBeInTheDocument();
     expect(screen.getByText('Unlabelled').closest('dd')).toBeInTheDocument();
     expect(screen.getByText('ENVVARS').closest('dt')).toBeInTheDocument();

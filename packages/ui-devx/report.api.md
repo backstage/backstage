@@ -19,13 +19,12 @@ export interface EmptyStateProps
 }
 
 // @public
-export function MetadataTable(
-  props: MetadataTableProps,
+export function MetadataView(
+  props: MetadataViewProps,
 ): import('react/jsx-runtime').JSX.Element;
 
 // @public
-export interface MetadataTableProps
-  extends import('@backstage/ui').MarginProps {
+export interface MetadataViewProps extends import('@backstage/ui').MarginProps {
   data: object;
   formatKey?: (key: string) => string;
   className?: string;

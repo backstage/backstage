@@ -17,10 +17,10 @@
 import type { CSSProperties } from 'react';
 import type { MarginProps } from '@backstage/ui';
 
-/** Properties for {@link MetadataTable}.
+/** Properties for {@link MetadataView}.
  * @public
  */
-export interface MetadataTableProps extends MarginProps {
+export interface MetadataViewProps extends MarginProps {
   /** One row per own enumerable string key. Values may include nested objects, arrays and React elements. */
   data: object;
   /** Format keys at every level of the tree. Defaults to preserving each key. */
@@ -29,8 +29,8 @@ export interface MetadataTableProps extends MarginProps {
   className?: string;
   /** Inline styles for the outer container. */
   style?: CSSProperties;
-  /** Accessible name when the table has no visible heading. */
+  /** Accessible name when the view has no visible heading. */
   'aria-label'?: string;
-  /** IDs of elements that label the table. */
+  /** IDs of elements that label the view. */
   'aria-labelledby'?: string;
 }

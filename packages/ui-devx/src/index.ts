@@ -24,5 +24,5 @@ export { EmptyState } from './components/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState';
 export { Status } from './components/Status';
 export type { StatusProps } from './components/Status';
-export { MetadataTable } from './components/MetadataTable';
-export type { MetadataTableProps } from './components/MetadataTable';
+export { MetadataView } from './components/MetadataView';
+export type { MetadataViewProps } from './components/MetadataView';

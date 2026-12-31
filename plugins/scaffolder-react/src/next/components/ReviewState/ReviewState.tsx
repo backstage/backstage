@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { useMemo } from 'react';
-import { MetadataTable } from '@backstage/ui-devx';
+import { MetadataView } from '@backstage/ui-devx';
 import { JsonObject, JsonValue } from '@backstage/types';
 import { Draft07 as JSONSchema, JsonSchema } from 'json-schema-library';
 import { ParsedTemplateSchema } from '../../hooks/useTemplateSchema';
@@ -250,5 +250,5 @@ export const ReviewState = (props: ReviewStateProps) => {
       })
       .filter(prop => prop.length > 0),
   );
-  return <MetadataTable data={reviewData} />;
+  return <MetadataView data={reviewData} />;
 };

@@ -7,7 +7,7 @@ import { usage, preview } from './snippets';
 import { PageTitle } from '@/components/PageTitle';
 
 <PageTitle
-  title="MetadataTable"
+  title="MetadataView"
   description="Display resource details or review form values as labelled rows."
 />
 
@@ -15,14 +15,14 @@ import { PageTitle } from '@/components/PageTitle';
 
 ## Usage
 
-The table preserves keys as written. Use `formatKey` to change labels at every level of the tree.
+`MetadataView` preserves keys as written. Use `formatKey` to change labels at every level of the tree.
 Empty arrays and objects appear as `[]` and `{}`. A null value appears as `null`, an undefined value as an em dash, and an empty string stays blank.
 
 <CodeBlock code={usage} />
 
 ## API reference
 
-### MetadataTable
+### MetadataView
 
 <PropsTable data={metadataPropDefs} />
 
@@ -30,7 +30,7 @@ Empty arrays and objects appear as `[]` and `{}`. A null value appears as `null`
 
 If your app does not load Backstage UI styles yet, follow the [installation guide](/get-started/installation).
 
-Replace `StructuredMetadataTable` from `@backstage/core-components` with `MetadataTable` from `@backstage/ui-devx`.
+Replace `StructuredMetadataTable` from `@backstage/core-components` with `MetadataView` from `@backstage/ui-devx`.
 
 - Rename `metadata` to `data` and remove `dense`. Rows always use compact spacing.
 - Move `options.titleFormat` to `formatKey`. Omit identity formatters. To retain the old default labels, pass Lodash's `startCase` to `formatKey`.

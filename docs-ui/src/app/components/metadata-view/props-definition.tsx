@@ -38,11 +38,11 @@ export const metadataPropDefs: Record<string, PropDef> = {
   },
   'aria-label': {
     type: 'string',
-    description: 'Accessible name when the table has no visible heading.',
+    description: 'Accessible name when the view has no visible heading.',
   },
   'aria-labelledby': {
     type: 'string',
-    description: 'Space-separated IDs of elements that label the table.',
+    description: 'Space-separated IDs of elements that label the view.',
   },
   ...marginPropDefs(spacingValues),
   ...classNamePropDefs,

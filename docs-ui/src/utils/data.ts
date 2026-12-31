@@ -106,8 +106,8 @@ export const components: Page[] = [
     slug: 'menu',
   },
   {
-    title: 'MetadataTable',
-    slug: 'metadata-table',
+    title: 'MetadataView',
+    slug: 'metadata-view',
     packageName: '@backstage/ui-devx',
     status: 'new',
   },

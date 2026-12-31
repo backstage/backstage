@@ -14,20 +14,5 @@
  * limitations under the License.
  */
 
-export const preview = `<MetadataTable
-  data={{
-    serviceName: 'Orders',
-    environments: [
-      { name: 'Production', ready: true },
-      { name: 'Staging', ready: false },
-    ],
-    config: { limits: { cpu: 1, memory: '1Gi' }, ports: [80, 443] },
-  }}
-/>`;
-
-export const usage = `import { MetadataTable } from '@backstage/ui-devx';
-
-<MetadataTable
-  data={{ api_name: 'Orders', api_version: 'v2' }}
-  formatKey={key => key.replaceAll('_', ' ')}
-/>`;
+export { MetadataView } from './MetadataView';
+export type { MetadataViewProps } from './types';

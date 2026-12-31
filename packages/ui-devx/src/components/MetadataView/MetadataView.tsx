@@ -18,8 +18,8 @@ import { isValidElement, type ReactNode } from 'react';
 import { Box, Text } from '@backstage/ui';
 import { RiCheckboxCircleLine, RiCloseCircleLine } from '@remixicon/react';
 import clsx from 'clsx';
-import type { MetadataTableProps } from './types';
-import styles from './MetadataTable.module.css';
+import type { MetadataViewProps } from './types';
+import styles from './MetadataView.module.css';
 
 function isScalar(value: unknown) {
   return value === null || typeof value !== 'object' || isValidElement(value);
@@ -46,7 +46,7 @@ function renderLabel(title: string, bold: boolean) {
  *
  * @public
  */
-export function MetadataTable(props: MetadataTableProps) {
+export function MetadataView(props: MetadataViewProps) {
   const {
     data,
     formatKey = key => key,

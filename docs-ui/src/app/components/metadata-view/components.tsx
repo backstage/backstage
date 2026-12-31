@@ -14,5 +14,19 @@
  * limitations under the License.
  */
 
-export { MetadataTable } from './MetadataTable';
-export type { MetadataTableProps } from './types';
+'use client';
+
+import { MetadataView } from '../../../../../packages/ui-devx/src/components/MetadataView';
+
+export const Default = () => (
+  <MetadataView
+    data={{
+      serviceName: 'Orders',
+      environments: [
+        { name: 'Production', ready: true },
+        { name: 'Staging', ready: false },
+      ],
+      config: { limits: { cpu: 1, memory: '1Gi' }, ports: [80, 443] },
+    }}
+  />
+);
