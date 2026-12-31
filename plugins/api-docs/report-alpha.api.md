@@ -27,6 +27,16 @@ export const apiDocsTranslationRef: import('@backstage/frontend-plugin-api').Tra
     readonly 'defaultApiExplorerPage.subtitle': '{{orgName}} API Explorer';
     readonly 'defaultApiExplorerPage.supportButtonTitle': 'All your APIs';
     readonly 'defaultApiExplorerPage.title': 'APIs';
+    readonly 'graphQlDefinition.allTypesTitle': 'All types';
+    readonly 'graphQlDefinition.backButtonTitle': 'Back';
+    readonly 'graphQlDefinition.deprecated': 'Deprecated: {{reason}}';
+    readonly 'graphQlDefinition.enumValuesTitle': 'Enum values';
+    readonly 'graphQlDefinition.fieldsTitle': 'Fields';
+    readonly 'graphQlDefinition.implementsTitle': 'Implements';
+    readonly 'graphQlDefinition.possibleTypesTitle': 'Possible types';
+    readonly 'graphQlDefinition.rootTypesTitle': 'Root types';
+    readonly 'graphQlDefinition.searchLabel': 'Search types and fields';
+    readonly 'graphQlDefinition.title': 'Schema';
     readonly 'hasApisCard.emptyContent.title': 'This {{entity}} does not contain any APIs.';
     readonly 'hasApisCard.error.title': 'Could not load APIs';
     readonly 'hasApisCard.title': 'APIs';
