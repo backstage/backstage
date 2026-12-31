@@ -2,4 +2,4 @@
 '@backstage/plugin-app': patch
 ---
 
-Toasts now reset their background independently of the Backstage UI source tree, preserving the neutral background for content inside a toast.
+Toasts now use the public Backstage UI `BgReset` component to keep their background neutral regardless of where they are rendered.
