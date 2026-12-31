@@ -4305,7 +4305,7 @@ export const TablePaginationDefinition: {
   readonly propDefs: {
     readonly pageSize: {};
     readonly pageSizeOptions: {
-      default: PageSizeOption[];
+      default: number[];
     };
     readonly offset: {};
     readonly totalCount: {};

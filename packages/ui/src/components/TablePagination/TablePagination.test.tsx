@@ -15,6 +15,7 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
+import { BUIProvider } from '../../provider/BUIProvider';
 import { TablePagination } from '.';
 
 afterEach(() => {
@@ -22,6 +23,33 @@ afterEach(() => {
 });
 
 describe('TablePagination', () => {
+  it('translates the default page sizes through the host', () => {
+    render(
+      <BUIProvider
+        useTranslation={() => (key, fallback, values) =>
+          key === 'tablePagination.pageSize'
+            ? `Visa ${values?.count} resultat`
+            : fallback}
+      >
+        <TablePagination
+          pageSize={10}
+          hasNextPage
+          hasPreviousPage={false}
+          onNextPage={jest.fn()}
+          onPreviousPage={jest.fn()}
+        />
+      </BUIProvider>,
+    );
+    const select = screen.getByRole('button', {
+      name: /Select table page size/,
+    });
+    expect(select).toHaveTextContent('Visa 10 resultat');
+    fireEvent.click(select);
+    expect(
+      screen.getByRole('option', { name: 'Visa 5 resultat' }),
+    ).toBeInTheDocument();
+  });
+
   it('formats singular defaults and preserves caller-provided labels', () => {
     const props = {
       pageSize: 1,

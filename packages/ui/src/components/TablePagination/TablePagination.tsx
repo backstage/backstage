@@ -25,7 +25,7 @@ import { ButtonIcon } from '../ButtonIcon';
 import { Select } from '../Select';
 import type { TablePaginationProps, PageSizeOption } from './types';
 import { useDefinition } from '../../hooks/useDefinition';
-import { defaultPageSizes, TablePaginationDefinition } from './definition';
+import { TablePaginationDefinition } from './definition';
 import {
   RiArrowLeftSLine,
   RiArrowRightSLine,
@@ -64,10 +64,7 @@ function normalizePageSizeOptions(
  */
 export function TablePagination(props: TablePaginationProps) {
   const msg = useBUIMessages(tablePaginationMessages);
-  const { ownProps } = useDefinition(TablePaginationDefinition, {
-    ...props,
-    pageSizeOptions: props.pageSizeOptions ?? defaultPageSizes,
-  });
+  const { ownProps } = useDefinition(TablePaginationDefinition, props);
   const {
     classes,
     pageSize,

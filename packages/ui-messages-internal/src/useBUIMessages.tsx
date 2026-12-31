@@ -73,7 +73,7 @@ export function BUIMessagesProvider({
 }
 
 // Only the fallback is English. The host chooses the translated plural form.
-export function formatDefault(message: Message, values?: Values): string {
+function formatDefault(message: Message, values?: Values): string {
   let template = message;
   if (typeof template !== 'string') {
     template = values?.count === 1 ? template.one : template.other;

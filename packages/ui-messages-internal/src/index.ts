@@ -17,7 +17,6 @@
 export * from './messages';
 export {
   type MessageFunction,
-  formatDefault,
   useBUIMessages,
   BUIMessagesProvider,
 } from './useBUIMessages';
