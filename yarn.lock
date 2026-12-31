@@ -10365,9 +10365,11 @@ __metadata:
     "@backstage/version-bridge": "workspace:^"
     "@types/react": "npm:^18.0.0"
     react: "npm:^18.0.2"
+    react-dom: "npm:^18.0.2"
   peerDependencies:
     "@types/react": ^18.0.0
     react: ^18.0.0
+    react-dom: ^18.0.0
   peerDependenciesMeta:
     "@types/react":
       optional: true

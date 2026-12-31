@@ -28,11 +28,13 @@
   "devDependencies": {
     "@backstage/cli": "workspace:^",
     "@types/react": "^18.0.0",
-    "react": "^18.0.2"
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2"
   },
   "peerDependencies": {
     "@types/react": "^18.0.0",
-    "react": "^18.0.0"
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0"
   },
   "peerDependenciesMeta": {
     "@types/react": {
