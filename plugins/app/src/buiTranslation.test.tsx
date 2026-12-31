@@ -79,9 +79,9 @@ it('loads BUI overrides on language change and falls back for unknown and untran
                       ref: buiTranslationRef,
                       messages: {
                         'passwordField.showValue': 'Pokaż hasło',
-                        'tablePagination.items_one': '{{count}} element',
-                        'tablePagination.items_few': '{{count}} elementy',
-                        'tablePagination.items_many': '{{count}} elementów',
+                        'tablePagination.items_one': '{{count}} wynik',
+                        'tablePagination.items_few': '{{count}} wyniki',
+                        'tablePagination.items_many': '{{count}} wyników',
                         'tablePagination.range':
                           'Łącznie {{total}}, wyniki {{from}}–{{to}}',
                       },
@@ -116,9 +116,9 @@ it('loads BUI overrides on language change and falls back for unknown and untran
   expect(screen.getByText('1 item')).toBeInTheDocument();
   expect(screen.getByText('2 items')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Polish' }));
-  expect(await screen.findByText('1 element')).toBeInTheDocument();
-  expect(screen.getByText('2 elementy')).toBeInTheDocument();
-  expect(screen.getByText('5 elementów')).toBeInTheDocument();
+  expect(await screen.findByText('1 wynik')).toBeInTheDocument();
+  expect(screen.getByText('2 wyniki')).toBeInTheDocument();
+  expect(screen.getByText('5 wyników')).toBeInTheDocument();
   expect(screen.getByText('Łącznie 7, wyniki 3–4')).toBeInTheDocument();
   // No Polish page size translation was installed.
   expect(
