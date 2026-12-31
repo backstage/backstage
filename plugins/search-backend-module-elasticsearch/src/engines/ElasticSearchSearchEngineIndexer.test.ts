@@ -15,13 +15,13 @@
  */
 
 import { TestPipeline } from '@backstage/plugin-search-backend-node';
-import Mock from '@elastic/elasticsearch-mock';
 import { range } from 'lodash';
 import { ElasticSearchClientWrapper } from './ElasticSearchClientWrapper';
 import { ElasticSearchSearchEngineIndexer } from './ElasticSearchSearchEngineIndexer';
 import { mockServices } from '@backstage/backend-test-utils';
+import { MockElasticsearch } from '../__testUtils__/MockElasticsearch';
 
-const mock = new Mock();
+const mock = new MockElasticsearch();
 const clientWrapper = ElasticSearchClientWrapper.fromClientOptions({
   node: 'http://localhost:9200',
   Connection: mock.getConnection(),
