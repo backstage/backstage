@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, pluginHeaderMessages } from '@internal/ui-messages';
 import type { PluginHeaderProps } from './types';
 import { Tabs, TabList, Tab } from '../Tabs';
 import { useDefinition } from '../../hooks/useDefinition';
@@ -35,6 +36,7 @@ import { PluginHeaderBreadcrumbs } from './PluginHeaderBreadcrumbs';
  * @public
  */
 export const PluginHeader = (props: PluginHeaderProps) => {
+  const messages = useBUIMessages(pluginHeaderMessages);
   const { ownProps } = useDefinition(PluginHeaderDefinition, props);
   const {
     classes,
@@ -124,7 +126,7 @@ export const PluginHeader = (props: PluginHeaderProps) => {
     };
   }, []);
 
-  const titleText = title || 'Your plugin';
+  const titleText = title || messages.defaultTitle;
 
   return (
     <div ref={rootRef} className={classes.root}>

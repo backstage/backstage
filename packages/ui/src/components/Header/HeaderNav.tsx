@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, headerMessages } from '@internal/ui-messages';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { mergeProps, useFocusVisible, useHover, useLink } from 'react-aria';
 import { Button as RAButton } from 'react-aria-components';
@@ -176,6 +177,7 @@ function HeaderNavHostAutoDetect({
 }
 
 function HeaderNavInner(props: HeaderNavProps) {
+  const messages = useBUIMessages(headerMessages);
   const { tabs, activeTabId } = props;
   const { ownProps } = useDefinition(HeaderNavDefinition, {
     tabs,
@@ -216,7 +218,7 @@ function HeaderNavInner(props: HeaderNavProps) {
   return (
     <nav
       ref={navRef}
-      aria-label="Content navigation"
+      aria-label={messages.contentNavigation}
       className={classes.root}
       data-focus-visible={isFocusVisible || undefined}
     >
