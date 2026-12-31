@@ -21,6 +21,7 @@ import {
   Suspense,
   useMemo,
   useRef,
+  JSX,
 } from 'react';
 import useAsync from 'react-use/esm/useAsync';
 import {

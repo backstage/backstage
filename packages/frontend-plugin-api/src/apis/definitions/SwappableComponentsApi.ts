@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import type { InternalCoreApis } from './coreApis';
 import { SwappableComponentRef } from '../../components';
 import { createApiRef } from '../system';

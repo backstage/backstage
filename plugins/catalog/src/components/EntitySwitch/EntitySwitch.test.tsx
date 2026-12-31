@@ -20,7 +20,7 @@ import {
   EntityProvider,
 } from '@backstage/plugin-catalog-react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
+import { lazy, ReactNode, Suspense, useEffect, useState, JSX } from 'react';
 import { isKind } from './conditions';
 import { EntitySwitch } from './EntitySwitch';
 import { TestApiProvider, mockApis } from '@backstage/frontend-test-utils';

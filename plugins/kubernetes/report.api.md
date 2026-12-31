@@ -8,7 +8,7 @@ export * from '@backstage/plugin-kubernetes-react';
 // Missing release tag
 export const EntityKubernetesContent: (
   props: EntityKubernetesContentProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export type EntityKubernetesContentProps = {

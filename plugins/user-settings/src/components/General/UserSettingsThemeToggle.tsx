@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { MouseEvent, cloneElement } from 'react';
+import { MouseEvent, cloneElement, JSX } from 'react';
 import useObservable from 'react-use/esm/useObservable';
 import AutoIcon from '@material-ui/icons/BrightnessAuto';
 import ToggleButton from '@material-ui/lab/ToggleButton';

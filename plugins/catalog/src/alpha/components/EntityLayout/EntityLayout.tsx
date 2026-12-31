@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ComponentProps, ReactNode } from 'react';
+import { ComponentProps, ReactNode, JSX } from 'react';
 
 import Alert from '@material-ui/lab/Alert';
 

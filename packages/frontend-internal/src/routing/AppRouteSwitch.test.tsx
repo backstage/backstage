@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useState } from 'react';
+import { useState, JSX } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderTestApp, mockApis } from '@backstage/frontend-test-utils';
 import { AppRouteSwitch } from './AppRouteSwitch';

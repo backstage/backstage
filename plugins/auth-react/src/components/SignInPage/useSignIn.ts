@@ -51,7 +51,7 @@ export function useSignIn(props: SignInPageProps) {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<Error>();
-  const controller = useRef<AbortController>();
+  const controller = useRef<AbortController | undefined>(undefined);
   const onSuccess = useSyncedRef(props.onSignInSuccess);
 
   const single = 'provider' in props;

@@ -18,13 +18,15 @@ export const buildTechDocsURL: (
 // @public
 export function createTechDocsAddonExtension(
   options: TechDocsAddonOptions,
-): import('@backstage/core-plugin-api').Extension<() => JSX.Element | null>;
+): import('@backstage/core-plugin-api').Extension<
+  () => import('react').JSX.Element | null
+>;
 
 // @public
 export function createTechDocsAddonExtension<TComponentProps>(
   options: TechDocsAddonOptions<TComponentProps>,
 ): import('@backstage/core-plugin-api').Extension<
-  (props: TComponentProps) => JSX.Element | null
+  (props: TComponentProps) => import('react').JSX.Element | null
 >;
 
 // @public
@@ -117,7 +119,7 @@ export type TechDocsReaderPageProviderProps = {
 // @public
 export type TechDocsReaderPageProviderRenderFunction = (
   value: TechDocsReaderPageValue,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export type TechDocsReaderPageValue = {
@@ -194,10 +196,10 @@ export const useShadowRootSelection: (waitMillis?: number) => Selection | null;
 
 // @public
 export const useTechDocsAddons: () => {
-  renderComponentByName: (name: string) => JSX.Element | null;
+  renderComponentByName: (name: string) => import('react').JSX.Element | null;
   renderComponentsByLocation: (
     location: keyof typeof TechDocsAddonLocations,
-  ) => (JSX.Element | null)[] | null;
+  ) => (import('react').JSX.Element | null)[] | null;
 };
 
 // @public

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { ExtensionBoundary } from '../components/ExtensionBoundary';
 import { coreExtensionData, createExtensionBlueprint } from '../wiring';
 

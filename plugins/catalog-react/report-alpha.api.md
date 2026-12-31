@@ -7,7 +7,7 @@
 export const CatalogFilterBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'catalog-filter';
   params: {
-    loader: () => Promise<JSX.Element>;
+    loader: () => Promise<import('react').JSX.Element>;
   };
   output: import('@backstage/frontend-plugin-api').ExtensionDataRef<
     import('react').JSX.Element,
@@ -181,7 +181,7 @@ export const defaultEntityContentGroups: Record<
 export const EntityCardBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'entity-card';
   params: {
-    loader: () => Promise<JSX.Element>;
+    loader: () => Promise<import('react').JSX.Element>;
     filter?:
       | string
       | import('@backstage/filter-predicates').FilterPredicate
@@ -294,7 +294,7 @@ export const EntityContentBlueprint: import('@backstage/frontend-plugin-api').Ex
     defaultGroup?: [Error: `Use the 'group' param instead`];
     group?: keyof typeof defaultEntityContentGroups | (string & {});
     icon?: string | import('react').ReactElement;
-    loader: () => Promise<JSX.Element>;
+    loader: () => Promise<import('react').JSX.Element>;
     routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
     filter?:
       | string
@@ -619,7 +619,7 @@ export interface EntityDataTableProps {
 export const EntityHeaderBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'entity-header';
   params: {
-    loader: () => Promise<JSX.Element>;
+    loader: () => Promise<import('react').JSX.Element>;
     filter?:
       | import('@backstage/filter-predicates').FilterPredicate
       | ((entity: import('@backstage/catalog-model').Entity) => boolean);

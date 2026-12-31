@@ -29,11 +29,11 @@ export type ClockConfig = {
 export const ComponentAccordion: (props: {
   title?: string;
   expanded?: boolean;
-  Content: () => JSX.Element;
-  Actions?: () => JSX.Element;
-  Settings?: () => JSX.Element;
-  ContextProvider?: (props: any) => JSX.Element;
-}) => JSX.Element;
+  Content: () => import('react').JSX.Element;
+  Actions?: () => import('react').JSX.Element;
+  Settings?: () => import('react').JSX.Element;
+  ContextProvider?: (props: any) => import('react').JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public @deprecated
 export type ComponentParts =
@@ -46,18 +46,18 @@ export type ComponentRenderer =
 // @public
 export const ComponentTab: (props: {
   title: string;
-  Content: () => JSX.Element;
-  ContextProvider?: (props: any) => JSX.Element;
-}) => JSX.Element;
+  Content: () => import('react').JSX.Element;
+  ContextProvider?: (props: any) => import('react').JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export const ComponentTabs: (props: {
   title: string;
   tabs: {
     label: string;
-    Component: () => JSX.Element;
+    Component: () => import('react').JSX.Element;
   }[];
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public @deprecated
 export const createCardExtension: typeof import('@backstage/plugin-home-react').createCardExtension;
@@ -109,19 +109,19 @@ export type GetLabelFunction = (visit: Visit) => string;
 export const HeaderWorldClock: (props: {
   clockConfigs: ClockConfig[];
   customTimeFormat?: Intl.DateTimeFormatOptions;
-}) => JSX.Element | null;
+}) => import('react').JSX.Element | null;
 
 // @public
 export const HomePageCompanyLogo: (props: {
   logo?: import('react').ReactNode;
   className?: string;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export const HomepageCompositionRoot: (props: {
   title?: string;
   children?: import('react').ReactNode;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export const HomePageRandomJoke: (
@@ -335,7 +335,7 @@ export const VisitListener: ({
   children?: import('react').ReactNode;
   toEntityRef?: ({ pathname }: { pathname: string }) => string | undefined;
   visitName?: ({ pathname }: { pathname: string }) => string;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export interface VisitsApi {
@@ -406,7 +406,9 @@ export type VisitsWebStorageApiOptions = {
 };
 
 // @public
-export const WelcomeTitle: (props: WelcomeTitleLanguageProps) => JSX.Element;
+export const WelcomeTitle: (
+  props: WelcomeTitleLanguageProps,
+) => import('react').JSX.Element;
 
 // @public
 export type WelcomeTitleLanguageProps = {

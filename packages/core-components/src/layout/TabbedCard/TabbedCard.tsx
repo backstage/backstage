@@ -107,7 +107,10 @@ export function TabbedCard(props: PropsWithChildren<Props>) {
   let selectedTabContent: ReactNode;
   if (!value) {
     Children.map(children, (child, index) => {
-      if (isValidElement(child) && index === selectedIndex) {
+      if (
+        isValidElement<{ children?: ReactNode }>(child) &&
+        index === selectedIndex
+      ) {
         selectedTabContent = child?.props.children;
       }
     });

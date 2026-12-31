@@ -24,7 +24,7 @@ import {
   Tab,
   TabPanel,
 } from '@backstage/ui';
-import { useMemo } from 'react';
+import { useMemo, JSX } from 'react';
 import { AncestryPage } from './components/AncestryPage';
 import { ColocatedPage } from './components/ColocatedPage';
 import { JsonPage } from './components/JsonPage';

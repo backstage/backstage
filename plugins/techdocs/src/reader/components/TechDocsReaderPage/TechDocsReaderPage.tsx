@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Children, ReactElement, ReactNode, useMemo } from 'react';
+import { Children, ReactElement, ReactNode, useMemo, JSX } from 'react';
 import { useOutlet } from 'react-router-dom';
 import { Page, Progress } from '@backstage/core-components';
 import { CompoundEntityRef } from '@backstage/catalog-model';
@@ -205,10 +205,15 @@ export const TechDocsReaderPage = (props: TechDocsReaderPageProps) => {
       return null;
     }
 
-    const childrenList = outlet ? Children.toArray(outlet.props.children) : [];
+    const outletElement = outlet as ReactElement<{
+      children?: ReactNode;
+    }> | null;
+    const childrenList = Children.toArray(outletElement?.props.children);
 
     const grandChildren = childrenList.flatMap<ReactElement>(
-      child => (child as ReactElement)?.props?.children ?? [],
+      child =>
+        (child as ReactElement<{ children?: ReactElement[] }>)?.props
+          ?.children ?? [],
     );
 
     return grandChildren.find(

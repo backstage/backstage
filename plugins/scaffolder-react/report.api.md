@@ -63,7 +63,7 @@ export type FieldExtensionOptions<
   name: string;
   component: (
     props: FieldExtensionComponentProps<TFieldReturnValue, TUiOptions>,
-  ) => JSX.Element | null;
+  ) => import('react').JSX.Element | null;
   validation?: CustomFieldValidator<TFieldReturnValue, TUiOptions>;
   schema?: CustomFieldExtensionSchema;
 };

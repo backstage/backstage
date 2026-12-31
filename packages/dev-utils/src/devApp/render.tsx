@@ -47,7 +47,7 @@ import {
 } from '@backstage/integration-react';
 import Box from '@material-ui/core/Box';
 import BookmarkIcon from '@material-ui/icons/Bookmark';
-import { ComponentType, lazy, PropsWithChildren, ReactNode } from 'react';
+import { ComponentType, lazy, PropsWithChildren, ReactNode, JSX } from 'react';
 import { createRoutesFromChildren, Route } from 'react-router-dom';
 import { SidebarThemeSwitcher } from './SidebarThemeSwitcher';
 import 'react-dom';

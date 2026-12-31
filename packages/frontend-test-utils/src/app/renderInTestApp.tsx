@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Suspense, useSyncExternalStore, type ReactNode } from 'react';
+import { Suspense, useSyncExternalStore, type ReactNode, JSX } from 'react';
 import { prepareSpecializedApp } from '@backstage/frontend-app-api';
 import type { RenderTestAppOptions } from './renderTestApp';
 import { render } from '@testing-library/react';

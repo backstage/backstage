@@ -15,7 +15,7 @@
  */
 
 import { Link as BuiLink } from '@backstage/ui';
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, JSX } from 'react';
 import { act, screen, waitFor } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {

@@ -4,7 +4,9 @@
 
 ```ts
 // @public
-export const HomePageSearchBar: (props: HomePageSearchBarProps) => JSX.Element;
+export const HomePageSearchBar: (
+  props: HomePageSearchBarProps,
+) => import('react').JSX.Element;
 
 // @public
 export type HomePageSearchBarProps = Partial<
@@ -37,7 +39,7 @@ export interface SearchModalChildrenProps {
     | import('react').ReactNode
     | ((
         resultSet: import('@backstage/plugin-search-common').SearchResultSet,
-      ) => JSX.Element);
+      ) => import('react').JSX.Element);
 }
 
 // @public
@@ -45,7 +47,7 @@ export interface SearchModalProps {
   open?: boolean;
   hidden?: boolean;
   toggleModal: () => void;
-  children?: (props: SearchModalChildrenProps) => JSX.Element;
+  children?: (props: SearchModalChildrenProps) => import('react').JSX.Element;
   resultItemComponents?: SearchModalChildrenProps['resultItemComponents'];
 }
 
@@ -71,7 +73,7 @@ export type SearchModalValue = {
 };
 
 // @public
-export const SearchPage: () => JSX.Element;
+export const SearchPage: () => import('react').JSX.Element;
 
 // @public
 export const searchTranslationRef: import('@backstage/frontend-plugin-api').TranslationRef<
@@ -104,7 +106,7 @@ export type SearchTypeAccordionProps = {
   types: Array<{
     value: string;
     name: string;
-    icon: JSX.Element;
+    icon: import('react').JSX.Element;
   }>;
   defaultValue?: string;
   showCounts?: boolean;
@@ -135,7 +137,7 @@ export const SidebarSearch: (
 // @public
 export const SidebarSearchModal: (
   props: SidebarSearchModalProps,
-) => JSX.Element | null;
+) => import('react').JSX.Element | null;
 
 // @public
 export type SidebarSearchModalProps = Pick<
