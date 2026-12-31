@@ -15,7 +15,7 @@
  */
 
 import { useState } from 'react';
-import { AnsiLine } from './AnsiProcessor';
+import { type AnsiLine, getPlainText } from './AnsiProcessor';
 
 type Selection = {
   start: number;
@@ -188,10 +188,7 @@ export function useLogViewerSelection(lines: AnsiLine[]) {
     getSelectedText(line: number) {
       const selection = selections.find(s => s.start === line);
       return selection
-        ? lines
-            .slice(selection.start - 1, selection.end)
-            .map(l => l.chunks.map(c => c.text).join(''))
-            .join('\n')
+        ? getPlainText(lines.slice(selection.start - 1, selection.end))
         : undefined;
     },
     getHash() {

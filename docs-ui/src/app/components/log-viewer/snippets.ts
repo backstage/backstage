@@ -28,7 +28,19 @@ export const labels = `<LogViewer
   text={log}
   labels={{
     search: t('log.search'),
-    downloadLog: t('log.download'),
+    copyLog: t('log.copy'),
   }}
-  onDownloadLog={download}
+/>`;
+
+export const customActions = `<LogViewer
+  text={log}
+  customActions={
+    <ButtonIcon
+      size="small"
+      variant="tertiary"
+      aria-label="Download log"
+      icon={<RiDownloadLine />}
+      onPress={download}
+    />
+  }
 />`;

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * The texts of the {@link LogViewer}, for translating them.
@@ -28,7 +28,6 @@ export interface LogViewerLabels {
   filter: string;
   copyLog: string;
   copyLines: string;
-  downloadLog: string;
   copied: string;
   copyFailed: string;
 }
@@ -44,16 +43,14 @@ export interface LogViewerProps {
    * end of the text is fast, also for large logs.
    */
   text: string;
-  /** Wraps long lines instead of scrolling sideways. */
-  textWrap?: boolean;
   /**
-   * Shows a copy button that calls this function. The viewer then shows that
-   * the log was copied, or that copying failed if the function throws or
-   * returns a promise that rejects.
+   * Whether long lines wrap or scroll sideways.
+   *
+   * @defaultValue 'nowrap'
    */
-  onCopyLog?: () => void | Promise<void>;
-  /** Shows a download button that calls this function. */
-  onDownloadLog?: () => void;
+  textWrap?: 'wrap' | 'nowrap';
+  /** Extra controls, such as a download button, after the built-in ones. */
+  customActions?: ReactNode;
   /** Replaces the default English texts. */
   labels?: Partial<LogViewerLabels>;
   className?: string;

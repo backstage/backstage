@@ -27,7 +27,7 @@ import { ButtonIcon, useBgConsumer } from '@backstage/ui';
 import copyToClipboard from 'copy-to-clipboard';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { type ListChildComponentProps, VariableSizeList } from 'react-window';
-import { type AnsiLine, AnsiProcessor } from './AnsiProcessor';
+import { type AnsiLine, AnsiProcessor, getPlainText } from './AnsiProcessor';
 import { LogLine } from './LogLine';
 import { LogViewerControls } from './LogViewerControls';
 import { getClassName } from './styles';
@@ -91,7 +91,6 @@ const defaultLabels: LogViewerLabels = {
   filter: 'Only show matching lines',
   copyLog: 'Copy logs to clipboard',
   copyLines: 'Copy selected lines',
-  downloadLog: 'Download logs',
   copied: 'Copied to clipboard',
   copyFailed: 'Could not copy to clipboard',
 };
@@ -172,8 +171,8 @@ function LogRow({ index, style, data }: ListChildComponentProps<LogRowData>) {
  */
 export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
   (props, ref) => {
-    const { text, textWrap, onCopyLog, onDownloadLog, className, style } =
-      props;
+    const { text, customActions, className, style } = props;
+    const shouldWrap = props.textWrap === 'wrap';
     const labels = { ...defaultLabels, ...props.labels };
     const { bg } = useBgConsumer();
     const [list, setList] = useState<VariableSizeList<LogRowData> | null>(null);
@@ -216,7 +215,7 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
       if (scrollTarget.current) {
         scrollToTarget(list, scrollTarget.current);
       }
-    }, [list, search.resultLine, search.stepCount, textWrap, visibleLines]);
+    }, [list, search.resultLine, search.stepCount, shouldWrap, visibleLines]);
 
     const { selectAll } = selection;
     const hash = selection.getHash();
@@ -285,25 +284,19 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
       );
     };
 
-    const handleCopySelection = async (lineNumber: number) => {
-      const selectedText = selection.getSelectedText(lineNumber);
-      if (selectedText === undefined) {
-        return;
-      }
+    const copyWithMessage = async (value: string) => {
       try {
-        await copyText(selectedText);
+        await copyText(value);
         showMessage(labels.copied);
       } catch {
         showMessage(labels.copyFailed);
       }
     };
 
-    const handleCopyLog = async () => {
-      try {
-        await onCopyLog?.();
-        showMessage(labels.copied);
-      } catch {
-        showMessage(labels.copyFailed);
+    const handleCopySelection = async (lineNumber: number) => {
+      const selectedText = selection.getSelectedText(lineNumber);
+      if (selectedText !== undefined) {
+        await copyWithMessage(selectedText);
       }
     };
 
@@ -314,7 +307,7 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
       resultLine: search.resultLine,
       resultLineIndex: search.resultLineIndex,
       copyLabel: labels.copyLines,
-      setRowHeight: textWrap ? setRowHeight : undefined,
+      setRowHeight: shouldWrap ? setRowHeight : undefined,
       onSelectLine: handleSelectLine,
       onCopySelection: handleCopySelection,
     };
@@ -337,8 +330,8 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
           <LogViewerControls
             search={search}
             labels={labels}
-            onCopyLog={onCopyLog ? handleCopyLog : undefined}
-            onDownloadLog={onDownloadLog}
+            onCopyLog={() => copyWithMessage(getPlainText(lines))}
+            customActions={customActions}
           />
         </div>
         <AutoSizer>
@@ -353,7 +346,7 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
               itemKey={(index, data) => data.lines[index].lineNumber}
               estimatedItemSize={LINE_HEIGHT}
               itemSize={index =>
-                (textWrap &&
+                (shouldWrap &&
                   heights.current.get(visibleLines[index].lineNumber)) ||
                 LINE_HEIGHT
               }

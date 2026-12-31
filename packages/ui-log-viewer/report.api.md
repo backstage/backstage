@@ -16,7 +16,6 @@ export interface LogViewerLabels {
   filter: string;
   copyLog: string;
   copyLines: string;
-  downloadLog: string;
   copied: string;
   copyFailed: string;
 }
@@ -24,9 +23,8 @@ export interface LogViewerLabels {
 // @public
 export interface LogViewerProps {
   text: string;
-  textWrap?: boolean;
-  onCopyLog?: () => void | Promise<void>;
-  onDownloadLog?: () => void;
+  textWrap?: 'wrap' | 'nowrap';
+  customActions?: import('react').ReactNode;
   labels?: Partial<LogViewerLabels>;
   className?: string;
   style?: import('react').CSSProperties;

@@ -111,6 +111,13 @@ export class AnsiLine {
   }
 }
 
+/** The text of the lines as it's shown, without color codes. */
+export function getPlainText(lines: AnsiLine[]) {
+  return lines
+    .map(line => line.chunks.map(chunk => chunk.text).join(''))
+    .join('\n');
+}
+
 export class AnsiProcessor {
   private text: string = '';
   private lines: AnsiLine[] = [];

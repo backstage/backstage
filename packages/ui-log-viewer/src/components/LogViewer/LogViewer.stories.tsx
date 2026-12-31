@@ -16,7 +16,8 @@
 
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import preview from '../../../../../.storybook/preview';
-import { BUIProvider } from '@backstage/ui';
+import { RiDownloadLine } from '@remixicon/react';
+import { BUIProvider, ButtonIcon } from '@backstage/ui';
 import { LogViewer } from '.';
 
 const exampleLog = `Starting up task with 3 steps
@@ -109,10 +110,19 @@ const meta = preview.meta({
 
 export const Default = meta.story({});
 
-export const TextWrap = meta.story({ args: { textWrap: true } });
+export const TextWrap = meta.story({ args: { textWrap: 'wrap' } });
 
-export const CopyAndDownload = meta.story({
-  args: { onCopyLog: () => {}, onDownloadLog: () => {} },
+export const CustomActions = meta.story({
+  args: {
+    customActions: (
+      <ButtonIcon
+        size="small"
+        variant="tertiary"
+        aria-label="Download log"
+        icon={<RiDownloadLine />}
+      />
+    ),
+  },
 });
 
 export const Colors = meta.story({ args: { text: colorLog } });

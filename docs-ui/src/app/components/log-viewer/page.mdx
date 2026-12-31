@@ -3,7 +3,7 @@ import { Snippet } from '@/components/Snippet';
 import { CodeBlock } from '@/components/CodeBlock';
 import { Default } from './components';
 import { logViewerPropDefs } from './props-definition';
-import { usage, preview, labels } from './snippets';
+import { usage, preview, labels, customActions } from './snippets';
 import { PageTitle } from '@/components/PageTitle';
 import { Theming } from '@/components/Theming';
 import { LogViewerDefinition } from '../../../utils/definitions';
@@ -36,6 +36,12 @@ shared.
 
 ## Examples
 
+### Custom actions
+
+Add your own buttons after the built-in controls with `customActions`.
+
+<CodeBlock code={customActions} />
+
 ### Translated texts
 
 Replace the default English texts with `labels`.
@@ -45,6 +51,8 @@ Replace the default English texts with `labels`.
 ## Migrating from core components
 
 Replace `LogViewer` from `@backstage/core-components` with this component. Use
-`className` instead of `classes.root`, and `labels` to translate the texts.
+`className` instead of `classes.root`, `textWrap="wrap"` instead of `textWrap`,
+and `labels` to translate the texts. The copy button is always shown and replaces
+`onCopyLog`. Use `customActions` instead of `onDownloadLog`.
 
 <Theming definition={LogViewerDefinition} />

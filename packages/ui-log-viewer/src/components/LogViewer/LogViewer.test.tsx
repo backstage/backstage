@@ -232,12 +232,14 @@ describe('LogViewer', () => {
       .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
       .mockReturnValue(40);
     const lines = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`);
-    const { rerender } = render(<LogViewer text={lines.join('\n')} textWrap />);
+    const { rerender } = render(
+      <LogViewer text={lines.join('\n')} textWrap="wrap" />,
+    );
     expect(screen.getByText('Line 15')).toBeInTheDocument();
 
     offsetHeight.mockReturnValue(60);
     const newLines = Array.from({ length: 10 }, (_, i) => `New ${i + 1}`);
-    rerender(<LogViewer text={newLines.join('\n')} textWrap />);
+    rerender(<LogViewer text={newLines.join('\n')} textWrap="wrap" />);
     expect(screen.getByText('New 10')).toBeInTheDocument();
   });
 
@@ -269,34 +271,31 @@ describe('LogViewer', () => {
     ).toBeInTheDocument();
   });
 
-  it('only has the copy and download buttons when they do something', async () => {
+  it('copies the whole log, and shows custom actions', async () => {
     const user = userEvent.setup();
-    const onDownloadLog = jest.fn();
-    const onCopyLog = jest
-      .fn()
+    const writeText = jest
+      .spyOn(window.navigator.clipboard, 'writeText')
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('denied'));
-    const { rerender } = render(<LogViewer text={text} />);
-    expect(
-      screen.queryByRole('button', { name: 'Copy logs to clipboard' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Download logs' }),
-    ).not.toBeInTheDocument();
-
-    rerender(
+    render(
       <LogViewer
         text={text}
-        onCopyLog={onCopyLog}
-        onDownloadLog={onDownloadLog}
-        labels={{ downloadLog: 'Ladda ner' }}
+        labels={{ copyLog: 'Kopiera' }}
+        customActions={<button>Download</button>}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Ladda ner' }));
-    expect(onDownloadLog).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Download' })).toBeVisible();
 
-    const copy = screen.getByRole('button', { name: 'Copy logs to clipboard' });
+    // Lines that are filtered out are copied too
+    await user.type(screen.getByRole('searchbox'), 'derp');
+    await user.click(
+      screen.getByRole('button', { name: 'Only show matching lines' }),
+    );
+    const copy = screen.getByRole('button', { name: 'Kopiera' });
     await user.click(copy);
+    expect(writeText).toHaveBeenCalledWith(
+      'Some Log Line\nDerp\nFoo\n\nFoo Foo\nWat see https://backstage.io and README.md or HTTPS://example.com',
+    );
     expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument();
     await user.click(copy);
     expect(
@@ -358,7 +357,7 @@ describe('LogViewer', () => {
       .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
       .mockImplementation(() => height);
 
-    const { rerender } = render(<LogViewer text={text} textWrap />);
+    const { rerender } = render(<LogViewer text={text} textWrap="wrap" />);
     const line = () => screen.getByText('Derp').closest('[data-selected]');
     expect(line()).toHaveStyle({ top: '40px', height: '40px' });
 
@@ -369,7 +368,7 @@ describe('LogViewer', () => {
     rerender(<LogViewer text={text} />);
     expect(line()).toHaveStyle({ top: '20px', height: '20px' });
 
-    rerender(<LogViewer text={text} textWrap />);
+    rerender(<LogViewer text={text} textWrap="wrap" />);
     await user.click(
       screen.getByRole('button', { name: 'Only show matching lines' }),
     );
@@ -385,7 +384,7 @@ describe('LogViewer', () => {
     // user scrolls
     height = 40;
     const lines = Array.from({ length: 50 }, (_, i) => `Line ${i + 1}`);
-    rerender(<LogViewer text={lines.join('\n')} textWrap />);
+    rerender(<LogViewer text={lines.join('\n')} textWrap="wrap" />);
     const last = () =>
       screen.getByText('Line 50').closest<HTMLElement>('[data-selected]')!;
     const log = last().parentElement!.parentElement!;
@@ -403,7 +402,7 @@ describe('LogViewer', () => {
 
     // An empty line does not keep the height of an earlier log
     height = 0;
-    rerender(<LogViewer text={text} textWrap />);
+    rerender(<LogViewer text={text} textWrap="wrap" />);
     expect(line()).toHaveStyle({ height: '20px' });
   });
 });

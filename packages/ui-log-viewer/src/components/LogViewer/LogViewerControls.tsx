@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import {
   RiArrowLeftSLine,
   RiArrowRightSLine,
-  RiDownloadLine,
   RiFileCopyLine,
   RiFilterLine,
 } from '@remixicon/react';
@@ -36,12 +35,12 @@ import type { LogViewerSearch } from './useLogViewerSearch';
 interface LogViewerControlsProps {
   search: LogViewerSearch;
   labels: LogViewerLabels;
-  onCopyLog?: () => void;
-  onDownloadLog?: () => void;
+  onCopyLog: () => void;
+  customActions?: ReactNode;
 }
 
 export function LogViewerControls(props: LogViewerControlsProps) {
-  const { search, labels, onCopyLog, onDownloadLog } = props;
+  const { search, labels, onCopyLog, customActions } = props;
   const { resultCount, resultIndexStep, toggleShouldFilter } = search;
   const resultIndex = search.resultIndex ?? 0;
 
@@ -96,30 +95,17 @@ export function LogViewerControls(props: LogViewerControlsProps) {
         />
         <Tooltip>{labels.filter}</Tooltip>
       </TooltipTrigger>
-      {onCopyLog && (
-        <TooltipTrigger>
-          <ButtonIcon
-            size="small"
-            variant="tertiary"
-            aria-label={labels.copyLog}
-            icon={<RiFileCopyLine />}
-            onPress={onCopyLog}
-          />
-          <Tooltip>{labels.copyLog}</Tooltip>
-        </TooltipTrigger>
-      )}
-      {onDownloadLog && (
-        <TooltipTrigger>
-          <ButtonIcon
-            size="small"
-            variant="tertiary"
-            aria-label={labels.downloadLog}
-            icon={<RiDownloadLine />}
-            onPress={onDownloadLog}
-          />
-          <Tooltip>{labels.downloadLog}</Tooltip>
-        </TooltipTrigger>
-      )}
+      <TooltipTrigger>
+        <ButtonIcon
+          size="small"
+          variant="tertiary"
+          aria-label={labels.copyLog}
+          icon={<RiFileCopyLine />}
+          onPress={onCopyLog}
+        />
+        <Tooltip>{labels.copyLog}</Tooltip>
+      </TooltipTrigger>
+      {customActions}
     </>
   );
 }

@@ -27,18 +27,16 @@ export const logViewerPropDefs: Record<string, PropDef> = {
     description: 'The log to display, which can contain ANSI color codes.',
   },
   textWrap: {
-    type: 'boolean',
-    description: 'Wraps long lines instead of scrolling sideways.',
-  },
-  onCopyLog: {
     type: 'enum',
-    values: ['() => void | Promise<void>'],
-    description: 'Shows a copy button that calls this function.',
+    values: ['wrap', 'nowrap'],
+    default: 'nowrap',
+    description: 'Whether long lines wrap or scroll sideways.',
   },
-  onDownloadLog: {
+  customActions: {
     type: 'enum',
-    values: ['() => void'],
-    description: 'Shows a download button that calls this function.',
+    values: ['ReactNode'],
+    description:
+      'Extra controls, such as a download button, after the built-in ones.',
   },
   labels: {
     type: 'enum',
