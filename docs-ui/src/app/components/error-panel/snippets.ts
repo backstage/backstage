@@ -18,7 +18,7 @@ export const defaultSnippet = `import { ErrorPanel } from '@backstage/ui-devx';
 
 <ErrorPanel
   title="Could not load components"
-  error={{ name: 'TypeError', message: 'Failed to fetch components' }}
+  error={new TypeError('Failed to fetch components')}
 />`;
 
 export const retrySnippet = `import { Button } from '@backstage/ui';

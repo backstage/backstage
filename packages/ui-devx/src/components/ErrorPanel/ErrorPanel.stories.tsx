@@ -16,15 +16,14 @@
 
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import preview from '../../../../../.storybook/preview';
+import { ResponseError } from '@backstage/errors';
 import { BUIProvider, Button } from '@backstage/ui';
 import { ErrorPanel } from '.';
 
-const error = {
-  name: 'TypeError',
-  message: 'Failed to fetch components',
-  stack:
-    'TypeError: Failed to fetch components\n    at getEntities (catalog.ts:42:11)',
-};
+const error = new TypeError('Failed to fetch components');
+// Browser stack traces include build-specific URLs and line numbers.
+delete error.stack;
+
 const meta = preview.meta({
   title: 'Backstage UI DevX/ErrorPanel',
   component: ErrorPanel,
@@ -48,22 +47,24 @@ export const Expanded = meta.story({
 });
 
 export const HttpError = meta.story({
-  args: {
-    defaultExpanded: true,
-    error: Object.assign(new Error('Request failed with 404 Not Found'), {
-      name: 'ResponseError',
-      statusCode: 404,
-      statusText: 'Not Found',
-      response: {},
-      cause: { name: 'NotFoundError', message: 'Component not found' },
-      body: {
+  args: { defaultExpanded: true },
+  loaders: [
+    async () => {
+      const body = {
         error: { name: 'NotFoundError', message: 'Component not found' },
         request: {
           method: 'GET',
           url: '/api/catalog/entities/by-name/component/default/orders',
         },
         response: { statusCode: 404 },
-      },
-    }),
-  },
+      };
+      const response = new Response(JSON.stringify(body), {
+        status: 404,
+        statusText: 'Not Found',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return { error: await ResponseError.fromResponse(response) };
+    },
+  ],
+  render: (args, { loaded }) => <ErrorPanel {...args} error={loaded.error} />,
 });

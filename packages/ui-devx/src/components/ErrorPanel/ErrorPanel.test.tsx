@@ -37,7 +37,8 @@ describe('ErrorPanel', () => {
   });
 
   it('toggles details, keeps caller actions and handles clipboard failures', async () => {
-    const error = { name: 'ResponseError', message: 'Connection lost' };
+    const error = new TypeError('Connection lost');
+    delete error.stack;
     const retry = jest.fn();
     render(
       <ErrorPanel error={error}>
@@ -62,17 +63,20 @@ describe('ErrorPanel', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('still shows a server error when optional diagnostics are malformed', () => {
-    const body = { request: { method: 'GET', url: {} } };
-    Object.assign(body, { circular: body });
-    const error = Object.assign(new Error('Request failed'), {
-      name: 'ResponseError',
-      statusCode: 500,
-      statusText: 'Internal Server Error',
-      response: {},
-      body,
-      cause: { name: 'Error', message: 'Unavailable', stack: {} },
-    });
+  it('still shows a server error when optional diagnostics are malformed', async () => {
+    const body = {
+      error: { name: 'Error', message: 'Unavailable', stack: {} },
+      request: { method: 'GET', url: {} },
+      response: { statusCode: 500 },
+    };
+    const error = await ResponseError.fromResponse(
+      new Response(JSON.stringify(body), {
+        status: 500,
+        statusText: 'Internal Server Error',
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    Object.assign(error.body, { circular: error.body });
     render(<ErrorPanel error={error} defaultExpanded />);
     expect(screen.getByText('Unavailable')).toBeVisible();
     expect(screen.queryByText('Request')).not.toBeInTheDocument();

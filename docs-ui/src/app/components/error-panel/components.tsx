@@ -22,7 +22,7 @@ export function Default() {
   return (
     <ErrorPanel
       title="Could not load components"
-      error={{ name: 'TypeError', message: 'Failed to fetch components' }}
+      error={new TypeError('Failed to fetch components')}
     />
   );
 }
