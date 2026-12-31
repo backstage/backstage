@@ -124,19 +124,25 @@ export class AnsiProcessor {
       return this.lines;
     }
 
-    if (this.text && text.startsWith(this.text)) {
+    // Much faster than `startsWith` for long logs in Chromium
+    if (this.text && text.slice(0, this.text.length) === this.text) {
       // The last line is processed again from its start, since the earlier text
       // can end in the middle of an escape code or a line break. It becomes a
       // new object, since the rendered lines are memoized by identity.
       const lastLineIndex = this.lines.length - 1;
       const lastLineStart = this.text.lastIndexOf('\n') + 1;
-      const lastLineText = text.slice(lastLineStart);
+      // A slice keeps the whole text it comes from in memory. Taking the middle
+      // of a joined string makes a copy, so that earlier texts can be released.
+      // Firefox only copies when there is a character on both sides.
+      const lastLineText = ` ${text.slice(lastLineStart)} `.slice(1, -1);
       const newLines = this.processLines(
         lastLineStart > 0 ? lastLineText.replace(/^\r/, '') : lastLineText,
         this.lines[lastLineIndex - 1]?.lastChunk()?.modifiers,
         lastLineIndex + 1,
       );
-      this.lines = [...this.lines.slice(0, lastLineIndex), ...newLines];
+      const lines = this.lines.concat(newLines.slice(1));
+      lines[lastLineIndex] = newLines[0];
+      this.lines = lines;
     } else {
       this.lines = this.processLines(text);
     }

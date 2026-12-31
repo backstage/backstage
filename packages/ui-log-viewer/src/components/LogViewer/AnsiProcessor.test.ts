@@ -229,6 +229,9 @@ x\x1b[39my\x1b[23mz`);
 
     // Verifies that we appended rather than reprocessed
     expect(out1[0]).toBe(out2[0]);
+    // Earlier lines can still be on screen, so they must stay the same
+    expect(out1.map(line => line.text)).toEqual(['', 'abc']);
+    expect(out1[1]).not.toBe(out2[1]);
   });
 
   it('should reset all modifiers', () => {
