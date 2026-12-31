@@ -15,10 +15,22 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { Box } from '@backstage/ui';
+import { Box, BUIProvider } from '@backstage/ui';
 import { Status } from './Status';
 
 describe('Status', () => {
+  it('uses the host translation for an icon-only status', () => {
+    render(
+      <BUIProvider
+        useTranslation={() => (key, fallback) =>
+          key === 'status.pending' ? 'Väntar' : fallback}
+      >
+        <Status status="pending" />
+      </BUIProvider>,
+    );
+    expect(screen.getByRole('img', { name: 'Väntar' })).toBeInTheDocument();
+  });
+
   it('exposes a visible label without announcing the icon twice', () => {
     render(
       <Box bg="success">
