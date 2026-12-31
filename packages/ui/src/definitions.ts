@@ -92,6 +92,7 @@ export { TableDefinition } from './components/Table/definition';
 export { TablePaginationDefinition } from './components/TablePagination/definition';
 export { TabsDefinition } from './components/Tabs/definition';
 export { TagGroupDefinition } from './components/TagGroup/definition';
+export { TagFieldDefinition } from './components/TagField/definition';
 export { TextDefinition } from './components/Text/definition';
 export { TextFieldDefinition } from './components/TextField/definition';
 export { TextAreaFieldDefinition } from './components/TextAreaField/definition';

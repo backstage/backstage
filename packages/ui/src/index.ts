@@ -51,6 +51,7 @@ export * from './components/Table';
 export * from './components/TablePagination';
 export * from './components/Tabs';
 export * from './components/TagGroup';
+export * from './components/TagField';
 export * from './components/Text';
 export * from './components/TextField';
 export * from './components/TextAreaField';

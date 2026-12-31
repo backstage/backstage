@@ -1,0 +1,226 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@layer tokens, base, components, theme, utilities;
+
+@layer components {
+  .bui-TagField,
+  .bui-TagFieldPopover {
+    &[data-size='small'] {
+      --tag-field-height: 2rem;
+    }
+
+    &[data-size='medium'] {
+      --tag-field-height: 2.5rem;
+    }
+  }
+
+  .bui-TagField {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    flex: 1;
+  }
+
+  .bui-TagFieldControl {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--bui-space-1);
+    width: 100%;
+    min-height: var(--tag-field-height);
+    padding-block: var(--bui-space-1);
+    /* Room for the chevron, which sits outside the wrapping row. */
+    padding-inline: var(--bui-space-2) calc(1rem + 2 * var(--bui-space-2));
+    border-radius: var(--bui-radius-3);
+    /* Tags use the next neutral step up from the field's own background. */
+    --tag-field-tag-bg: var(--bui-bg-neutral-2);
+    background-color: var(--bui-bg-neutral-1);
+    transition: box-shadow 0.2s ease-in-out;
+
+    .bui-TagField[data-on-bg='neutral-1'] & {
+      --tag-field-tag-bg: var(--bui-bg-neutral-3);
+      background-color: var(--bui-bg-neutral-2);
+    }
+
+    .bui-TagField[data-on-bg='neutral-2'] & {
+      --tag-field-tag-bg: var(--bui-bg-neutral-4);
+      background-color: var(--bui-bg-neutral-3);
+    }
+
+    .bui-TagField[data-on-bg='neutral-3'] & {
+      --tag-field-tag-bg: var(--bui-bg-neutral-3);
+      background-color: var(--bui-bg-neutral-4);
+    }
+
+    .bui-TagField[data-focus-within] & {
+      box-shadow: inset 0 0 0 1px var(--bui-ring);
+    }
+
+    .bui-TagField[data-invalid] & {
+      box-shadow: inset 0 0 0 1px var(--bui-border-danger);
+    }
+
+    .bui-TagField[data-disabled] & {
+      cursor: not-allowed;
+    }
+  }
+
+  /* The tags flow inline with the input, so their wrappers take no box. */
+  .bui-TagFieldValue,
+  .bui-TagFieldTagGroup,
+  .bui-TagFieldTagList {
+    display: contents;
+  }
+
+  .bui-TagFieldTag {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--bui-space-1);
+    height: calc(var(--tag-field-height) - 0.5rem);
+    padding: 0 var(--bui-space-2);
+    border-radius: var(--bui-radius-2);
+    color: var(--bui-fg-primary);
+    background-color: var(--tag-field-tag-bg);
+    font-size: var(--bui-font-size-2);
+    line-height: 1.15;
+    outline: none;
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--bui-ring);
+      outline-offset: 1px;
+    }
+
+    &[data-disabled] {
+      color: var(--bui-fg-disabled);
+    }
+  }
+
+  .bui-TagFieldRemoveButton {
+    display: grid;
+    place-content: center;
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background-color: transparent;
+    color: var(--bui-fg-secondary);
+    cursor: pointer;
+
+    &[data-hovered] {
+      color: var(--bui-fg-primary);
+    }
+  }
+
+  .bui-TagFieldInput {
+    flex: 1;
+    min-width: 3rem;
+    height: calc(var(--tag-field-height) - 0.5rem);
+    padding: 0 var(--bui-space-1);
+    border: none;
+    outline: none;
+    background-color: transparent;
+    color: var(--bui-fg-primary);
+    font-size: var(--bui-font-size-3);
+    font-family: var(--bui-font-regular);
+
+    &::placeholder {
+      color: var(--bui-fg-secondary);
+    }
+
+    &[disabled] {
+      cursor: not-allowed;
+      color: var(--bui-fg-disabled);
+    }
+  }
+
+  .bui-TagFieldChevron {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-content: center;
+    padding-inline: var(--bui-space-2);
+    border: none;
+    background-color: transparent;
+    color: var(--bui-fg-secondary);
+    cursor: pointer;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  .bui-TagFieldPopover {
+    min-width: var(--trigger-width);
+
+    :global(.bui-PopoverContent) {
+      padding: 0;
+    }
+  }
+
+  .bui-TagFieldListBox {
+    max-height: inherit;
+    overflow: auto;
+    padding: var(--bui-space-1);
+    outline: none;
+  }
+
+  .bui-TagFieldItem {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 1rem 1fr;
+    align-items: center;
+    gap: var(--bui-space-2);
+    min-height: var(--tag-field-height);
+    padding-inline: var(--bui-space-3) var(--bui-space-4);
+    border-radius: var(--bui-radius-2);
+    color: var(--bui-fg-primary);
+    font-size: var(--bui-font-size-3);
+    cursor: pointer;
+    outline: none;
+
+    &[data-focused] {
+      background-color: var(--bui-bg-neutral-2);
+    }
+
+    &[data-disabled] {
+      cursor: not-allowed;
+      color: var(--bui-fg-disabled);
+    }
+
+    &[data-selected] .bui-TagFieldItemIndicator {
+      opacity: 1;
+    }
+  }
+
+  .bui-TagFieldItemIndicator {
+    display: flex;
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+  }
+
+  .bui-TagFieldEmpty {
+    padding: var(--bui-space-2) var(--bui-space-3);
+    color: var(--bui-fg-secondary);
+    font-size: var(--bui-font-size-3);
+  }
+}
