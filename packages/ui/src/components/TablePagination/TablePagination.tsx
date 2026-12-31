@@ -41,7 +41,7 @@ function isNumberArray(
 }
 
 function normalizePageSizeOptions(
-  messages: typeof tablePaginationMessages.messages,
+  messages: Record<keyof typeof tablePaginationMessages.messages, string>,
   options: number[] | PageSizeOption[],
 ): PageSizeOption[] {
   if (isNumberArray(options)) {

@@ -6,13 +6,14 @@ Keep labels supplied by the caller intact. The caller handles their translation.
 ## Add a message
 
 Define a group in `src/messages.ts` with a stable component ID and plain strings.
-Keep the pure annotation so bundlers can drop unused groups when inlining this
-package into each UI library. Import only the groups your component uses.
+Export each group as a separate object so bundlers can drop unused groups
+when inlining this package. Import only the groups your component uses.
 
 ```ts
-export const alertMessages = /* @__PURE__ */ createMessages('alert', {
-  loading: 'Loading',
-});
+export const alertMessages = {
+  id: 'alert',
+  messages: { loading: 'Loading' },
+} as const;
 ```
 
 In the component, read the group once at the top level.

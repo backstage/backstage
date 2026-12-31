@@ -14,143 +14,180 @@
  * limitations under the License.
  */
 
-function createMessages<Id extends string, Key extends string>(
-  id: Id,
-  messages: Record<Key, string>,
-) {
-  return { id, messages };
-}
+export const alertMessages = {
+  id: 'alert',
+  messages: { loading: 'Loading' },
+} as const;
 
-export const alertMessages = /* @__PURE__ */ createMessages('alert', {
-  loading: 'Loading',
-});
+export const buttonMessages = {
+  id: 'button',
+  messages: { loading: 'Loading' },
+} as const;
 
-export const buttonMessages = /* @__PURE__ */ createMessages('button', {
-  loading: 'Loading',
-});
+export const buttonIconMessages = {
+  id: 'buttonIcon',
+  messages: { loading: 'Loading' },
+} as const;
 
-export const buttonIconMessages = /* @__PURE__ */ createMessages('buttonIcon', {
-  loading: 'Loading',
-});
+export const checkboxGroupMessages = {
+  id: 'checkboxGroup',
+  messages: { required: 'Required' },
+} as const;
 
-export const checkboxGroupMessages = /* @__PURE__ */ createMessages(
-  'checkboxGroup',
-  { required: 'Required' },
-);
+export const comboboxMessages = {
+  id: 'combobox',
+  messages: {
+    required: 'Required',
+    noResults: 'No results found.',
+  },
+} as const;
 
-export const comboboxMessages = /* @__PURE__ */ createMessages('combobox', {
-  required: 'Required',
-  noResults: 'No results found.',
-});
+export const datePickerMessages = {
+  id: 'datePicker',
+  messages: {
+    required: 'Required',
+    openCalendar: 'Open calendar',
+  },
+} as const;
 
-export const datePickerMessages = /* @__PURE__ */ createMessages('datePicker', {
-  required: 'Required',
-  openCalendar: 'Open calendar',
-});
+export const dateRangePickerMessages = {
+  id: 'dateRangePicker',
+  messages: {
+    required: 'Required',
+    openCalendar: 'Open calendar',
+  },
+} as const;
 
-export const dateRangePickerMessages = /* @__PURE__ */ createMessages(
-  'dateRangePicker',
-  { required: 'Required', openCalendar: 'Open calendar' },
-);
+export const dialogMessages = {
+  id: 'dialog',
+  messages: { close: 'Close' },
+} as const;
 
-export const dialogMessages = /* @__PURE__ */ createMessages('dialog', {
-  close: 'Close',
-});
+export const headerMessages = {
+  id: 'header',
+  messages: { contentNavigation: 'Content navigation' },
+} as const;
 
-export const headerMessages = /* @__PURE__ */ createMessages('header', {
-  contentNavigation: 'Content navigation',
-});
+export const listMessages = {
+  id: 'list',
+  messages: { moreActions: 'More actions' },
+} as const;
 
-export const listMessages = /* @__PURE__ */ createMessages('list', {
-  moreActions: 'More actions',
-});
+export const menuMessages = {
+  id: 'menu',
+  messages: {
+    noResults: 'No results found.',
+    search: 'Search',
+    searchPlaceholder: 'Search...',
+  },
+} as const;
 
-export const menuMessages = /* @__PURE__ */ createMessages('menu', {
-  noResults: 'No results found.',
-  search: 'Search',
-  searchPlaceholder: 'Search...',
-});
+export const metadataViewMessages = {
+  id: 'metadataView',
+  messages: {
+    circular: '[Circular]',
+    true: 'true',
+    false: 'false',
+  },
+} as const;
 
-export const metadataViewMessages = /* @__PURE__ */ createMessages(
-  'metadataView',
-  { circular: '[Circular]', true: 'true', false: 'false' },
-);
+export const numberFieldMessages = {
+  id: 'numberField',
+  messages: {
+    required: 'Required',
+    decrease: 'Decrease',
+    increase: 'Increase',
+  },
+} as const;
 
-export const numberFieldMessages = /* @__PURE__ */ createMessages(
-  'numberField',
-  { required: 'Required', decrease: 'Decrease', increase: 'Increase' },
-);
+export const passwordFieldMessages = {
+  id: 'passwordField',
+  messages: {
+    required: 'Required',
+    hideValue: 'Hide value',
+    showValue: 'Show value',
+  },
+} as const;
 
-export const passwordFieldMessages = /* @__PURE__ */ createMessages(
-  'passwordField',
-  { required: 'Required', hideValue: 'Hide value', showValue: 'Show value' },
-);
-
-export const pluginHeaderMessages = /* @__PURE__ */ createMessages(
-  'pluginHeader',
-  {
+export const pluginHeaderMessages = {
+  id: 'pluginHeader',
+  messages: {
     defaultTitle: 'Your plugin',
     showMoreBreadcrumbs: 'Show more breadcrumbs',
     breadcrumbs: 'Breadcrumbs',
   },
-);
+} as const;
 
-export const radioGroupMessages = /* @__PURE__ */ createMessages('radioGroup', {
-  required: 'Required',
-});
+export const radioGroupMessages = {
+  id: 'radioGroup',
+  messages: { required: 'Required' },
+} as const;
 
-export const searchAutocompleteMessages = /* @__PURE__ */ createMessages(
-  'searchAutocomplete',
-  {
+export const searchAutocompleteMessages = {
+  id: 'searchAutocomplete',
+  messages: {
     noResults: 'No results found.',
     placeholder: 'Search',
     searching: 'Searching',
     noResultsAnnouncement: 'No results found',
     searchingPlaceholder: 'Searching...',
   },
-);
+} as const;
 
-export const searchFieldMessages = /* @__PURE__ */ createMessages(
-  'searchField',
-  { placeholder: 'Search', required: 'Required' },
-);
+export const searchFieldMessages = {
+  id: 'searchField',
+  messages: {
+    placeholder: 'Search',
+    required: 'Required',
+  },
+} as const;
 
-export const selectMessages = /* @__PURE__ */ createMessages('select', {
-  placeholder: 'Select an option',
-  required: 'Required',
-  searchPlaceholder: 'Search...',
-  noResults: 'No results found.',
-});
+export const selectMessages = {
+  id: 'select',
+  messages: {
+    placeholder: 'Select an option',
+    required: 'Required',
+    searchPlaceholder: 'Search...',
+    noResults: 'No results found.',
+  },
+} as const;
 
-export const sliderMessages = /* @__PURE__ */ createMessages('slider', {
-  required: 'Required',
-});
+export const sliderMessages = {
+  id: 'slider',
+  messages: { required: 'Required' },
+} as const;
 
-export const statusMessages = /* @__PURE__ */ createMessages('status', {
-  success: 'success',
-  warning: 'warning',
-  danger: 'danger',
-  pending: 'pending',
-  running: 'running',
-  aborted: 'aborted',
-});
+export const statusMessages = {
+  id: 'status',
+  messages: {
+    success: 'success',
+    warning: 'warning',
+    danger: 'danger',
+    pending: 'pending',
+    running: 'running',
+    aborted: 'aborted',
+  },
+} as const;
 
-export const tableMessages = /* @__PURE__ */ createMessages('table', {
-  selectRow: 'Select row',
-  loading: 'Loading table data.',
-  pageLoaded: 'Table page loaded.',
-  error: 'Error:',
-  showing: 'Showing',
-  to: 'to',
-  of: 'of',
-  rowSelection: 'Row selection',
-  selectAll: 'Select all',
-  dataTable: 'Data table',
-});
+export const tableMessages = {
+  id: 'table',
+  messages: {
+    selectRow: 'Select row',
+    loading: 'Loading table data.',
+    pageLoaded: 'Table page loaded.',
+    error: 'Error:',
+    showing: 'Showing',
+    to: 'to',
+    of: 'of',
+    rowSelection: 'Row selection',
+    selectAll: 'Select all',
+    dataTable: 'Data table',
+  },
+} as const;
 
-export const tablePaginationMessages = /* @__PURE__ */ createMessages(
-  'tablePagination',
-  {
+export const tablePaginationMessages = {
+  id: 'tablePagination',
+  messages: {
     selectTablePageSize: 'Select table page size',
     firstTablePage: 'First table page',
     previousTablePage: 'Previous table page',
@@ -161,17 +198,19 @@ export const tablePaginationMessages = /* @__PURE__ */ createMessages(
     items: 'items',
     of: 'of',
   },
-);
+} as const;
 
-export const tabsMessages = /* @__PURE__ */ createMessages('tabs', {
-  toolbarTabs: 'Toolbar tabs',
-});
+export const tabsMessages = {
+  id: 'tabs',
+  messages: { toolbarTabs: 'Toolbar tabs' },
+} as const;
 
-export const textAreaFieldMessages = /* @__PURE__ */ createMessages(
-  'textAreaField',
-  { required: 'Required' },
-);
+export const textAreaFieldMessages = {
+  id: 'textAreaField',
+  messages: { required: 'Required' },
+} as const;
 
-export const textFieldMessages = /* @__PURE__ */ createMessages('textField', {
-  required: 'Required',
-});
+export const textFieldMessages = {
+  id: 'textField',
+  messages: { required: 'Required' },
+} as const;

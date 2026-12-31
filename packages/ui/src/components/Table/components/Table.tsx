@@ -69,7 +69,7 @@ function useDisabledRows<T extends TableItem>({
 }
 
 function getLiveRegionLabel(
-  messages: typeof tableMessages.messages,
+  messages: Record<keyof typeof tableMessages.messages, string>,
   pagination: TablePaginationType,
   isStale: boolean,
   isLoading: boolean,
