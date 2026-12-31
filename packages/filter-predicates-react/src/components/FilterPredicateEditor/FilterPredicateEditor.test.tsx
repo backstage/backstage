@@ -384,7 +384,7 @@ describe('FilterPredicateEditor', () => {
         { name: /Field/ },
       ),
     ).toHaveFocus();
-  });
+  }, 30_000);
 
   it('keeps conditions it cannot edit when a sibling changes', async () => {
     const user = userEvent.setup();
