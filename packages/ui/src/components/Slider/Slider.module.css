@@ -49,7 +49,7 @@
     position: relative;
     height: 4px;
     width: 100%;
-    background: var(--bui-bg-neutral-3);
+    background: var(--bui-border-1);
     border-radius: var(--bui-radius-full);
     cursor: pointer;
 
