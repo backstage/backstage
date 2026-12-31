@@ -38,6 +38,7 @@ import {
 } from './CardActionComponents';
 import { catalogReactTranslationRef } from '../../translation';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import { EntityDisplayName } from '../EntityDisplayName';
 import styles from './EntityPeekAheadPopover.module.css';
 
 /**
@@ -109,7 +110,7 @@ export const EntityPeekAheadPopover = (props: EntityPeekAheadPopoverProps) => {
                   {entity.metadata.namespace}
                 </Text>
                 <Text as="h3" variant="title-small">
-                  {entity.metadata.name}
+                  <EntityDisplayName entityRef={entity} hideIcon />
                 </Text>
                 <Text as="p" color="secondary">
                   {entity.kind}
