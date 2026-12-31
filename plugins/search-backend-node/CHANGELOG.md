@@ -1,5 +1,16 @@
 # @backstage/plugin-search-backend-node
 
+## 1.4.12-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/plugin-search-common@1.2.29-next.0
+
 ## 1.4.12-next.0
 
 ### Patch Changes

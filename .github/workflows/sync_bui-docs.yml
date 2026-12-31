@@ -23,7 +23,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: Read node pin
         id: node-pin
@@ -55,8 +54,7 @@ jobs:
 
       - name: Build Docs UI
         working-directory: docs-ui
-        run: |
-          yarn build
+        run: node --run build
 
       - name: Replace contents of bui-external-docs repo with docs build output
         working-directory: bui-external-docs

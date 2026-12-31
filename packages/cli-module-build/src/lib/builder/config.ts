@@ -16,16 +16,13 @@
 
 import chalk from 'chalk';
 import fs from 'fs-extra';
-import { createHash } from 'node:crypto';
 import {
-  basename,
   extname,
   relative as relativePath,
   resolve as resolvePath,
 } from 'node:path';
 import commonjs from '@rollup/plugin-commonjs';
 import resolve from '@rollup/plugin-node-resolve';
-import postcss from 'rollup-plugin-postcss';
 import esbuild from 'rollup-plugin-esbuild';
 import dts from 'rollup-plugin-dts';
 import json from '@rollup/plugin-json';
@@ -37,7 +34,12 @@ import {
   OutputPlugin,
 } from 'rollup';
 
-import { forwardFileImports, cssEntryPoints } from './plugins';
+import {
+  forwardFileImports,
+  cssEntryPoints,
+  cssImports,
+  generateScopedName,
+} from './plugins';
 import { BuildOptions, Output } from './types';
 import { targetPaths } from '@backstage/cli-common';
 
@@ -87,16 +89,14 @@ function multiOutputFormat(): OutputPlugin {
   return {
     name: 'backstage-multi-output-format',
     generateBundle(opts, bundle) {
-      const filter: (name: string) => boolean =
-        opts.format === 'cjs'
-          ? s => s.endsWith(MOD_EXT)
-          : s => !s.endsWith(MOD_EXT);
+      // Source maps belong to the file that they are named after
+      const isModule = (name: string) =>
+        name.replace(/\.map$/, '').endsWith(MOD_EXT);
 
       // Delete any files that don't match the current output format
       for (const name in bundle) {
-        if (filter(name)) {
+        if (isModule(name) === (opts.format === 'cjs')) {
           delete bundle[name];
-          delete bundle[`${name}.map`];
         }
       }
     },
@@ -165,7 +165,7 @@ export async function makeRollupConfigs(
     const mainFields = ['module', 'main'];
 
     // Avoid using node_modules as a directory name, since it's trimmed from published packages.
-    // This can happen when inlining dependencies such as style-inject added for css injection.
+    // This can happen when inlining dependencies.
     const rewriteNodeModules = (name: string) =>
       name.replaceAll('node_modules', 'node_modules_dist');
 
@@ -246,19 +246,9 @@ export async function makeRollupConfigs(
           include: /node_modules/,
           exclude: [/\/[^/]+\.(?:stories|test)\.[^/]+$/],
         }),
-        postcss({
-          modules: {
-            generateScopedName(name: string, filename: string, css: string) {
-              const hash = createHash('md5')
-                .update(css)
-                .digest('hex')
-                .slice(0, 10);
-              const file = basename(filename, '.module.css');
-              return `${file}_${name}__${hash}`;
-            },
-          },
-        }),
+        cssImports({ generateScopedName }),
         forwardFileImports({
+          srcDir: resolvePath(targetDir, 'src'),
           exclude: /\.icon\.svg$/,
           include: [
             /\.svg$/,
@@ -320,7 +310,7 @@ export async function makeRollupConfigs(
         format: 'es',
       },
       external: (source, importer, isResolved) =>
-        /\.css|scss|sass|svg|eot|woff|woff2|ttf$/.test(source) ||
+        /\.(?:css|scss|sass|svg|eot|woff|woff2|ttf)$/.test(source) ||
         external(source, importer, isResolved),
       onwarn,
       plugins: [dts({ respectExternal: true })],

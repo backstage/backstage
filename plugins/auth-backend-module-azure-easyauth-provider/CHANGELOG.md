@@ -1,5 +1,15 @@
 # @backstage/plugin-auth-backend-module-azure-easyauth-provider
 
+## 0.2.28-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-auth-node@0.8.1-next.1
+  - @backstage/errors@1.4.2-next.0
+
 ## 0.2.28-next.0
 
 ### Patch Changes

@@ -17,7 +17,7 @@
 import { palettes } from '../base';
 import { createUnifiedTheme } from '../unified';
 
-declare module '@backstage/theme' {
+declare module '..' {
   interface OverrideComponentNameToClassKeys {
     MyTestComponent: 'root' | 'header';
   }

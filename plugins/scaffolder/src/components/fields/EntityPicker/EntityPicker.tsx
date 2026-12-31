@@ -63,8 +63,6 @@ export { EntityPickerSchema } from './schema';
 /**
  * The underlying component that is rendered in the form for the `EntityPicker`
  * field extension.
- *
- * @public
  */
 export const EntityPicker = (props: EntityPickerProps) => {
   const theme = useScaffolderTheme();

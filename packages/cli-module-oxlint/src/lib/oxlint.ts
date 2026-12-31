@@ -54,6 +54,23 @@ export function resolveOxlintBin(): string {
 }
 
 /**
+ * Finds the executable for type-aware rules. Oxlint only looks for it in the
+ * linted project and in `PATH`, where it's missing unless dependencies are
+ * hoisted.
+ */
+export function resolveTsgolintBin(): string | undefined {
+  const extension = process.platform === 'win32' ? '.exe' : '';
+  try {
+    return require.resolve(
+      `@oxlint-tsgolint/${process.platform}-${process.arch}/tsgolint${extension}`,
+      { paths: [dirname(require.resolve('oxlint-tsgolint/package.json'))] },
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Walks up from `startDir` looking for a native Oxlint config file. Stops at
  * the workspace root and rejects ambiguous configs in the same directory.
  *

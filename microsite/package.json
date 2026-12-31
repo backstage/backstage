@@ -8,7 +8,7 @@
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "docusaurus": "docusaurus",
-    "generate-openapi-docs": "yarn docusaurus clean-api-docs all && yarn docusaurus gen-api-docs all",
+    "generate-openapi-docs": "docusaurus clean-api-docs all && docusaurus gen-api-docs all",
     "prettier:check": "prettier --check .",
     "prettier:fix": "prettier --write .",
     "publish-gh-pages": "docusaurus-publish",
@@ -22,7 +22,7 @@
     "write-heading-ids": "docusaurus write-heading-ids",
     "write-translations": "docusaurus write-translations"
   },
-  "prettier": "@backstage/cli/config/prettier",
+  "prettier": "../packages/cli/config/prettier.json",
   "resolutions": {
     "@swc/core": "1.16.31",
     "@swc/html": "1.16.31",

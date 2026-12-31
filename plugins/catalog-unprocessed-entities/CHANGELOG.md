@@ -1,5 +1,18 @@
 # @backstage/plugin-catalog-unprocessed-entities
 
+## 0.2.39-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/core-compat-api@0.6.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/plugin-catalog-unprocessed-entities-common@0.0.21-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/errors@1.4.2-next.0
+
 ## 0.2.39-next.0
 
 ### Patch Changes

@@ -16,6 +16,7 @@
 
 import { resolve as resolvePath } from 'node:path';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
+import { createMockDirectory } from '@backstage/backend-test-utils';
 import { bulkCommand } from './validate';
 import { runner } from '../../../../lib/runner';
 import { verifyManifest } from '../../../../lib/openapi/manifest';
@@ -30,6 +31,8 @@ const mockRunner = runner as jest.MockedFunction<typeof runner>;
 const mockVerify = verifyManifest as jest.MockedFunction<typeof verifyManifest>;
 
 describe('validate command', () => {
+  const mockDir = createMockDirectory();
+
   beforeEach(() => {
     // Run the command for a single package that has no local spec, such as a
     // client package, and report errors the way the real runner does.
@@ -77,5 +80,54 @@ describe('validate command', () => {
       expect.stringContaining('Fix: run the generator'),
     );
     expect(process.exit).toHaveBeenCalledWith(1);
+  });
+
+  it('reads the spec from spec.ts, falling back to router.ts from earlier versions', async () => {
+    const yaml = [
+      'openapi: 3.0.3',
+      'info:',
+      '  title: foo',
+      "  version: '1'",
+      'paths: {}',
+    ].join('\n');
+    const spec = JSON.stringify({
+      openapi: '3.0.3',
+      info: { title: 'foo', version: '1' },
+      paths: {},
+    });
+    const upToDate = `export const spec = ${spec};\nexport default { spec };\n`;
+    const stale = `export const spec = {};\n`;
+
+    mockVerify.mockResolvedValue(null);
+    // Every case gets its own directory, as imported modules are cached by path
+    const validatePackage = async (generated: Record<string, string>) => {
+      const name = Object.keys(generated).join('-');
+      mockDir.addContent({
+        [name]: {
+          'src/schema/openapi.yaml': yaml,
+          'src/schema/openapi/generated': generated,
+        },
+      });
+      let resultText = '';
+      mockRunner.mockImplementationOnce(async (_paths, command) => {
+        await command(mockDir.resolve(name)).catch(err => {
+          resultText = err.message;
+        });
+        return [];
+      });
+      await bulkCommand();
+      return resultText;
+    };
+
+    // The router.ts next to an up to date spec.ts is not loaded
+    await expect(
+      validatePackage({ 'spec.ts': upToDate, 'router.ts': stale }),
+    ).resolves.toBe('');
+    await expect(
+      validatePackage({ 'router.ts': `export const spec = ${spec};\n` }),
+    ).resolves.toBe('');
+    await expect(validatePackage({ 'spec.ts': stale })).resolves.toContain(
+      'do not match',
+    );
   });
 });

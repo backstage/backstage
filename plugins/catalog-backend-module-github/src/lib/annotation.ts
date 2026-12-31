@@ -20,8 +20,6 @@
  * Enterprise installation) that is related to this entity. It is on the format
  * `<username>`, and is the same as can be seen in the URL location bar of the
  * browser when viewing that user.
- *
- * @public
  */
 export const ANNOTATION_GITHUB_USER_LOGIN = 'github.com/user-login';
 
@@ -31,8 +29,6 @@ export const ANNOTATION_GITHUB_USER_LOGIN = 'github.com/user-login';
  * Enterprise installation) that is related to this entity. It is on the format
  * `<organization>/<team>`, and is the same as can be seen in the URL location
  * bar of the browser when viewing that team.
- *
- * @public
  */
 export const ANNOTATION_GITHUB_TEAM_SLUG = 'github.com/team-slug';
 
@@ -41,15 +37,11 @@ export const ANNOTATION_GITHUB_TEAM_SLUG = 'github.com/team-slug';
  * [GitHub](https://github.com) (either the public one, or a private GitHub
  * Enterprise installation) that is related to this entity. This is a stable
  * identifier that persists even if the user changes their login name.
- *
- * @public
  */
 export const ANNOTATION_GITHUB_USER_ID = 'github.com/user-id';
 
 /**
  * The value of this annotation is the location a user has set on their
  * [GitHub](https://github.com) profile. It is free text, as entered by the user.
- *
- * @public
  */
 export const ANNOTATION_GITHUB_USER_LOCATION = 'github.com/user-location';

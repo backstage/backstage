@@ -1,5 +1,21 @@
 # @backstage/ui
 
+## 0.20.2-next.1
+
+### Patch Changes
+
+- 9cb35c1: Fixed design tokens that no longer exist. The track of a `Slider` has rounded ends again, a disabled `Slider` thumb no longer gets a border in the text color, and disabled radios have a background again.
+
+  **Affected components:** Slider, RadioGroup
+
+- 742703d: Fixed the button that shows or hides the value of a `PasswordField`, so that it refers to the input it controls for assistive technologies.
+
+  **Affected components:** PasswordField
+
+- b1439d7: Disabled menu and list box items now use the disabled text color and show a `not-allowed` cursor. Checkmarks on disabled items match the text color.
+
+  **Affected components:** MenuItem, MenuListBoxItem
+
 ## 0.20.2-next.0
 
 ### Patch Changes

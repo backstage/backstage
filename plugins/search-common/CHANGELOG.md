@@ -1,5 +1,13 @@
 # @backstage/plugin-search-common
 
+## 1.2.29-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+
 ## 1.2.28
 
 ### Patch Changes

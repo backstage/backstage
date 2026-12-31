@@ -41,7 +41,7 @@ When a backend dynamic plugin requires a module, it is resolved from the plugin'
 
 Modules that are not found in these places are resolved from the host backend, through the `node_modules` directories of the backend package and of this package within the Backstage root. The backend package is found through the entry point of the process and the working directory. If the backend is started by another program, such as a process manager, use the backend package directory as its working directory, and adjust relative paths such as `--config` arguments.
 
-This lets a plugin require the packages it shares with the host when the package manager does not link them into the root `node_modules`, as with the pnpm `isolated` node linker. With the default pnpm hoisting, this includes the packages that pnpm hoists into `node_modules/.pnpm/node_modules`. With `hoist: false`, only the direct dependencies of the backend package and of this package are found.
+This lets a plugin require the packages it shares with the host when the package manager does not link them into the root `node_modules`, as with the pnpm `isolated` node linker. After these, the `node_modules/.pnpm/node_modules` directory is searched, into which pnpm hoists the dependencies of installed packages with the default `hoist: true`. This covers the packages that the backend only gets indirectly, also under the global virtual store of pnpm, where installed packages are outside of the Backstage root. With `hoist: false`, only the direct dependencies of the backend package and of this package are found, and under the global virtual store only those of the backend package.
 
 ## Usage
 

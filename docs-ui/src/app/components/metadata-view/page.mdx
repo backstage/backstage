@@ -1,0 +1,38 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { CodeBlock } from '@/components/CodeBlock';
+import { Default } from './components';
+import { metadataPropDefs } from './props-definition';
+import { usage, preview } from './snippets';
+import { PageTitle } from '@/components/PageTitle';
+
+<PageTitle
+  title="MetadataView"
+  description="Display resource details or review form values as labelled rows."
+/>
+
+<Snippet py={4} preview={<Default />} code={preview} />
+
+## Usage
+
+`MetadataView` preserves keys as written. Use `formatKey` to change labels at every level of the tree.
+Empty arrays and objects appear as `[]` and `{}`. A null value appears as `null`, an undefined value as an em dash, and an empty string stays blank.
+
+<CodeBlock code={usage} />
+
+## API reference
+
+### MetadataView
+
+<PropsTable data={metadataPropDefs} />
+
+## Migrating from core components
+
+Add `@backstage/ui-devx` to the workspace that imports `MetadataView`. If your app does not load Backstage UI styles yet, follow the [installation guide](/get-started/installation).
+
+Replace `StructuredMetadataTable` from `@backstage/core-components` with `MetadataView` from `@backstage/ui-devx`.
+
+- Rename `metadata` to `data` and remove `dense`. Rows always use compact spacing.
+- Move `options.titleFormat` to `formatKey`. Omit identity formatters. To retain the old default labels, pass Lodash's `startCase` to `formatKey`.
+- Remove `options.nestedValuesAsYaml`. Nested objects and arrays display as a tree. To customize an individual value, pass a React element for that field.
+- Use `className` or `style` on the outer container. Internal elements have no supported styling hooks.

@@ -16,6 +16,17 @@
 
 import { PassThrough, Readable } from 'node:stream';
 import { ReadableStream as WebReadableStream } from 'node:stream/web';
+import type { Response as NodeFetchResponse } from 'node-fetch';
+
+/**
+ * Drains the body of a node-fetch response that is about to be discarded,
+ * since the underlying connection is otherwise never released if the body is
+ * large. The error listener keeps a connection that drops mid-drain from
+ * surfacing as an uncaught exception.
+ */
+export function drainResponseBody(response: NodeFetchResponse): void {
+  response.body.on('error', () => {}).resume();
+}
 
 export function hasDotPathSegments(name: string): boolean {
   return name.split(/[/\\]/).some(segment => {

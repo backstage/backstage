@@ -1,5 +1,25 @@
 # @backstage/backend-plugin-api
 
+## 1.13.0-next.1
+
+### Minor Changes
+
+- 767b60a: WebSocket handlers now receive decoded path parameters. TypeScript infers the keys from the route, so a handler registered at `/rooms/:roomId` can read `params.roomId`.
+
+  **BREAKING PRODUCERS**: Custom implementations and mocks of `HttpRouterService` and `RootHttpRouterService` must pass `params` when invoking WebSocket handlers. Supply the decoded values for named parameters or `{}` for literal routes.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-permission-node@0.11.8-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/plugin-auth-node@0.8.1-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/connections@0.5.1-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 1.13.0-next.0
 
 ### Minor Changes

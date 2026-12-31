@@ -67,13 +67,13 @@ jobs:
 
       - name: build techdocs-cli
         working-directory: packages/techdocs-cli
-        run: yarn build
+        run: node --run build
 
       - name: Install mkdocs & techdocs-core
         run: python -m pip install mkdocs-techdocs-core==1.1.7 mkdocs==1.4.0
 
       - name: techdocs-cli e2e test
         working-directory: packages/techdocs-cli
-        run: yarn test:e2e:ci
+        run: node --run test:e2e:ci
         env:
           BACKSTAGE_TEST_DISABLE_DOCKER: 1

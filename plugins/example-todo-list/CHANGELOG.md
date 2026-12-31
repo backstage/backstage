@@ -1,5 +1,13 @@
 # @internal/plugin-todo-list
 
+## 1.0.59-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+
 ## 1.0.59-next.0
 
 ### Patch Changes

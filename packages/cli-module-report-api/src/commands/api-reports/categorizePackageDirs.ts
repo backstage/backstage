@@ -43,7 +43,7 @@ export async function categorizePackageDirs(packageDirs: string[]) {
             });
           const role = pkgJson?.backstage?.role;
           if (!role) {
-            return; // Ignore packages without roles
+            continue; // Ignore packages without roles
           }
           if (
             await fs.pathExists(
@@ -56,7 +56,7 @@ export async function categorizePackageDirs(packageDirs: string[]) {
           //               gracefully, and we don't want to have to mark all exports @public etc.
           //               It would be good if we could include these packages though.
           if (pkgJson?.backstage?.inline) {
-            return;
+            continue;
           }
           if (role === 'cli' || role === 'cli-module') {
             cliPackageDirs.push(dir);

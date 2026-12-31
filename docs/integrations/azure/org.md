@@ -115,7 +115,17 @@ microsoftGraphOrg:
     clientSecret: REDACTED
 ```
 
-To authenticate with a certificate rather than a client secret, you can set the `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_CERTIFICATE_PATH` environments
+To authenticate with a certificate rather than a client secret, you can set the `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_CERTIFICATE_PATH` environments, or specify the certificate in configuration. Provide the PEM-encoded certificate including its private key, either inline via `clientCertificate` or as a file via `clientCertificatePath`:
+
+```yaml
+microsoftGraphOrg:
+  default:
+    ##...
+    clientId: 9ef1aac6-b454-4e69-9cf5-7199df049281
+    clientCertificatePath: /path/to/cert.pem # or clientCertificate: ${AZURE_CLIENT_CERTIFICATE}
+```
+
+Only one of `clientSecret`, `clientCertificate` and `clientCertificatePath` can be set, and `clientId` is required with any of them.
 
 ### Managed Identity
 
@@ -153,6 +163,16 @@ microsoftGraphOrg:
       search: '"description:One" AND ("displayName:Video" OR "displayName:Drive")'
       includeSubGroups: true
 ```
+
+With `includeSubGroups`, each Microsoft Graph group ID produces at most one
+catalog Group entity. If the group is returned by the configured query, that
+result determines its name, namespace, properties, and whether a custom
+transformer excludes it. Membership results are used only for groups not
+returned by the query.
+
+For consistent names and email addresses between query and membership results,
+include `mailNickname`, `securityEnabled`, and `mail` when restricting
+`group.select`.
 
 In addition to these groups, one additional group will be created for your organization.
 All imported groups will be a child of this group.

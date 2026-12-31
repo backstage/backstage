@@ -1,6 +1,6 @@
 {
   "name": "root",
-  "version": "1.59.0-next.0",
+  "version": "1.59.0-next.1",
   "backstage": {
     "cli": {
       "new": {
@@ -21,11 +21,11 @@
     "plugins/*"
   ],
   "scripts": {
+    "backstage-cli": "backstage-cli",
+    "backstage-repo-tools": "backstage-repo-tools",
     "build:all": "backstage-cli repo build --all",
-    "build:api-docs": "LANG=en_EN yarn build:api-reports --docs --exclude 'plugins/@(api-docs|api-docs-module-protoc-gen-doc|app-visualizer|catalog-graph|catalog-import|catalog-unprocessed-entities|config-schema|example-todo-list|example-todo-list-backend)'",
-    "build:api-reports": "yarn build:api-reports:only --tsc",
-    "build:api-reports:only": "LANG=en_US.UTF-8 NODE_OPTIONS=--max-old-space-size=8192 backstage-repo-tools api-reports --sql-reports --allow-warnings 'packages/backend-app-api,packages/core-components,plugins/+(catalog|catalog-import|kubernetes)' -o ae-undocumented,ae-wrong-input-file-type --validate-release-tags",
-    "build:backend": "yarn workspace example-backend build",
+    "build:api-reports": "backstage-repo-tools api-reports --sql-reports --allow-warnings 'packages/core-components,plugins/catalog,plugins/catalog-import,plugins/kubernetes' --validate-release-tags",
+    "build:backend": "cd packages/backend && node --run build --",
     "build:knip-reports": "backstage-repo-tools knip-reports",
     "build:plugins-report": "node ./scripts/build-plugins-report",
     "build-storybook": "storybook build --output-dir dist-storybook",
@@ -33,7 +33,8 @@
     "clean": "backstage-cli repo clean",
     "create-plugin": "echo \"use 'yarn new' instead\"",
     "dev": "echo \"use 'yarn start' instead\"",
-    "docker-build": "yarn tsc && yarn workspace example-backend build && yarn workspace example-backend build-image",
+    "docker-build": "node --run tsc && cd packages/backend && node --run build && node --run build-image --",
+    "e2e-test": "e2e-test",
     "fix": "backstage-cli repo fix --publish",
     "postinstall": "husky || true",
     "lint": "backstage-cli repo run lint --since origin/master",
@@ -42,19 +43,20 @@
     "lint:docs": "node ./scripts/check-docs-quality",
     "lint:peer-deps": "backstage-repo-tools peer-deps",
     "lint:type-deps": "backstage-repo-tools type-deps",
+    "lint-staged": "lint-staged",
     "mui-to-bui": "node scripts/mui-to-bui/backstage-migration-analytics.js",
     "new": "backstage-cli new",
     "patch-pr": "node .patches/create-pr-patch.js",
     "prepare": "husky",
     "prettier:check": "prettier --check .",
     "prettier:fix": "prettier --write .",
-    "release": "node scripts/prepare-release.js && changeset version && yarn prettier --write '{packages,plugins}/*/{package.json,CHANGELOG.md}' '.changeset/*.json' && node scripts/create-release-changelog.js && yarn install --no-immutable",
+    "release": "node scripts/prepare-release.js && changeset version && prettier --write '{packages,plugins}/*/{package.json,CHANGELOG.md}' '.changeset/*.json' && node scripts/create-release-changelog.js && yarn install --no-immutable",
     "snyk:test": "npx snyk test --yarn-workspaces --strict-out-of-sync=false",
-    "snyk:test:package": "yarn snyk:test --include",
+    "snyk:test:package": "node --run snyk:test -- --include",
     "start": "backstage-cli repo start",
-    "start:docker": "docker compose -f docker-compose.deps.yml up --wait && BACKSTAGE_ENV=docker yarn start",
-    "start:legacy": "yarn start example-app-legacy example-backend",
-    "start:microsite": "cd microsite/ && yarn start",
+    "start:docker": "docker compose -f docker-compose.deps.yml up --wait && BACKSTAGE_ENV=docker node --run start --",
+    "start:legacy": "node --run start -- example-app-legacy example-backend",
+    "start:microsite": "cd microsite/ && node --run start --",
     "start-backend": "echo \"Use 'yarn start example-backend' instead\"",
     "storybook": "storybook dev -p 6006",
     "sync-issue-templates": "node ./.github/ISSUE_TEMPLATE/sync.js",
@@ -63,8 +65,8 @@
     "test": "NODE_OPTIONS='--experimental-vm-modules' backstage-cli repo test",
     "test:all": "NODE_OPTIONS='--experimental-vm-modules' backstage-cli repo test --coverage",
     "test:e2e": "playwright test",
-    "tsc": "NODE_OPTIONS='--max-old-space-size=8192' tsc",
-    "tsc:full": "backstage-cli repo clean && NODE_OPTIONS='--max-old-space-size=8192' tsc --skipLibCheck false --incremental false"
+    "tsc": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc",
+    "tsc:full": "backstage-cli repo clean && cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc --skipLibCheck false --incremental false"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs}": [
@@ -79,14 +81,14 @@
       "node ./scripts/check-docs-quality --lint-staged"
     ],
     "{plugins,packages}/*/catalog-info.yaml": [
-      "yarn backstage-repo-tools generate-catalog-info --ci"
+      "node --run backstage-repo-tools -- generate-catalog-info --ci"
     ],
     ".github/CODEOWNERS": [
-      "yarn backstage-repo-tools generate-catalog-info",
+      "node --run backstage-repo-tools -- generate-catalog-info",
       "git add */catalog-info.yaml"
     ],
     "package.json": [
-      "yarn backstage-repo-tools generate-catalog-info",
+      "node --run backstage-repo-tools -- generate-catalog-info",
       "git add */catalog-info.yaml",
       "node ./scripts/sort-package-json.mjs"
     ],
@@ -102,15 +104,10 @@
     ]
   },
   "resolutions": {
-    "@inquirer/type@npm:^4.0.5": "4.0.7",
-    "@inquirer/type@npm:^4.0.7": "4.0.7",
-    "@material-ui/pickers@^3.2.10": "patch:@material-ui/pickers@npm%3A3.3.11#./.yarn/patches/@material-ui-pickers-npm-3.3.11-1c8f68ea20.patch",
-    "@remixicon/react": ">=4.6.0 <4.9.0",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
     "@yarnpkg/plugin-npm@npm:^3.1.0": "patch:@yarnpkg/plugin-npm@npm%3A3.7.1#~/.yarn/patches/@yarnpkg-plugin-npm-npm-3.7.1-ab2f1a850e.patch",
     "GendocuPublicApis": "npm:gendocu-public-apis@^1.0.0",
-    "ast-types@npm:^0.13.4": "0.16.3",
     "csstype@npm:^3.0.2": "3.0.9"
   },
   "dependencies": {
@@ -123,11 +120,20 @@
     "@backstage/cli-defaults": "workspace:*",
     "@backstage/cli-module-oxlint": "workspace:*",
     "@backstage/cli-module-plugin-analyzer": "workspace:*",
+    "@backstage/connections-node": "workspace:*",
     "@backstage/create-app": "workspace:*",
     "@backstage/e2e-test-utils": "workspace:*",
     "@backstage/eslint-plugin": "workspace:*",
     "@backstage/repo-tools": "workspace:*",
     "@changesets/cli": "^2.14.0",
+    "@internal/backend": "workspace:*",
+    "@internal/cli": "workspace:*",
+    "@internal/embedded-postgres": "workspace:*",
+    "@internal/frontend": "workspace:*",
+    "@internal/rjsf-validator": "workspace:*",
+    "@internal/scaffolder": "workspace:*",
+    "@internal/secrets-node": "workspace:*",
+    "@internal/techdocs-zensical": "workspace:*",
     "@jest/environment-jsdom-abstract": "^30.5.0",
     "@octokit/rest": "^20.1.2",
     "@playwright/test": "^1.32.3",
@@ -145,15 +151,15 @@
     "@types/memjs": "^1.3.3",
     "@types/node": "^24.0.0",
     "@types/webpack": "^5.28.0",
+    "@types/webpack-env": "^1.15.2",
     "array-to-table": "^1.0.1",
     "command-exists": "^1.2.9",
     "cross-env": "^10.0.0",
     "dependency-cruiser": "^18.8.0",
     "e2e-test": "workspace:*",
-    "embedded-postgres": "18.3.0-beta.17",
+    "embedded-postgres": "18.6.0-beta.19",
     "eslint": "^8.57.1",
     "eslint-plugin-node-import": "^1.0.5",
-    "eslint-plugin-notice": "^1.0.0",
     "eslint-plugin-react": "^7.28.0",
     "eslint-plugin-testing-library": "^7.0.0",
     "fs-extra": "^11.2.0",
@@ -181,9 +187,6 @@
     "node": "^24.15.0 || ^26.13.0"
   },
   "resolutionsComments": {
-    "@inquirer/type@npm:^4.0.5": "inquirer 13.4.3 declarations fail with TS2344 against @inquirer/type 4.1.1 when declaration files are checked. Keep its 4.0.x requests on 4.0.7 until Yeoman moves to Inquirer 14; see https://github.com/SBoudrias/Inquirer.js/issues/2244.",
-    "@inquirer/type@npm:^4.0.7": "inquirer 13.4.3 declarations fail with TS2344 against @inquirer/type 4.1.1 when declaration files are checked. Keep its 4.0.x requests on 4.0.7 until Yeoman moves to Inquirer 14; see https://github.com/SBoudrias/Inquirer.js/issues/2244.",
-    "ast-types@npm:^0.13.4": "Some transitive dependencies request ast-types 0.13.x, which predates the TypeScript 5.4 isolatedModules compatibility fix released in ast-types 0.16.2.",
     "csstype@npm:^3.0.2": "Material UI v4 types typography font weights through React CSS types while its styling API uses csstype 2.x. csstype 3.0.10 widened numeric CSS properties to include arbitrary strings, making those types incompatible."
   }
 }

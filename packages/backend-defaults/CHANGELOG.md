@@ -1,5 +1,29 @@
 # @backstage/backend-defaults
 
+## 0.20.1-next.1
+
+### Patch Changes
+
+- 99003e0: Fixed scheduled tasks with `scope: 'local'` and `frequency: { trigger: 'manual' }`, which used to run once a second instead of waiting to be triggered.
+- 69de7df: The root logger now also redacts secrets that contain characters that JSON escapes, such as the line breaks in a private key. Before, the JSON output printed them in clear text. A secret that starts with another secret is now also redacted whole, not only the part they share.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- e73a43c: WebSocket routes now support named path parameters such as `/rooms/:roomId`. Literal routes take precedence, including when a client uses percent encoding. To match a literal leading colon, register it as `%3A`.
+- Updated dependencies
+  - @backstage/plugin-permission-node@0.11.8-next.1
+  - @backstage/backend-app-api@1.9.2-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-auth-node@0.8.1-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/config-loader@1.11.7-next.1
+  - @backstage/connections@0.5.1-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+  - @backstage/plugin-events-node@0.5.2-next.1
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/integration@2.4.1-next.0
+  - @backstage/integration-aws-node@0.2.6-next.0
+
 ## 0.20.1-next.0
 
 ### Patch Changes

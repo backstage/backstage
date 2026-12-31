@@ -39,9 +39,7 @@ it('exits immediately only with the backend preload and preserves standalone sig
         )});
         if (${JSON.stringify(lifecycle)} === '1') {
           require(${JSON.stringify(
-            require.resolve(
-              '@backstage/cli-module-build/config/backendLifecycle.cjs',
-            ),
+            require.resolve('../../../config/backendLifecycle.cjs'),
           )});
         }
         process.on('SIGINT', () => {
@@ -106,9 +104,7 @@ it('lets a forked TypeScript worker finish after disconnecting IPC', async () =>
       process.execPath,
       [
         '--require',
-        require.resolve(
-          '@backstage/cli-module-build/config/backendLifecycle.cjs',
-        ),
+        require.resolve('../../../config/backendLifecycle.cjs'),
         '--require',
         require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
         '--eval',
@@ -135,9 +131,7 @@ it.each(['console first', 'IPC first', 'explicit cancellation'])(
       process.execPath,
       [
         '--require',
-        require.resolve(
-          '@backstage/cli-module-build/config/backendLifecycle.cjs',
-        ),
+        require.resolve('../../../config/backendLifecycle.cjs'),
         '--eval',
         `
         Object.defineProperty(process, 'platform', { value: 'win32' });
@@ -183,9 +177,7 @@ it('uses the platform restart signal and can still interrupt an asynchronous dra
             '--eval',
             `
             require(${JSON.stringify(
-              require.resolve(
-                '@backstage/cli-module-build/config/backendLifecycle.cjs',
-              ),
+              require.resolve('../../../config/backendLifecycle.cjs'),
             )});
             // Test dispatch independently of native process-group termination.
             process.kill = () => true;
@@ -235,9 +227,7 @@ it('exits with 130 when the backend preload cannot signal its group', () => {
       `
       Object.defineProperty(process, 'platform', { value: 'darwin' });
       require(${JSON.stringify(
-        require.resolve(
-          '@backstage/cli-module-build/config/backendLifecycle.cjs',
-        ),
+        require.resolve('../../../config/backendLifecycle.cjs'),
       )});
       process.kill = () => { throw Object.assign(new Error('permission denied'), { code: 'EPERM' }); };
       process.emit('SIGINT');

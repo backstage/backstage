@@ -29,7 +29,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: Read node pin
         id: node-pin
@@ -47,7 +46,7 @@ jobs:
         id: analysis
         run: |
           # Run the migration script and save markdown output
-          yarn mui-to-bui --markdown > migration-report.md
+          node --run mui-to-bui -- --markdown > migration-report.md
 
           # Read the report into an environment variable (escape for GitHub Actions)
           echo "REPORT<<EOF" >> $GITHUB_ENV

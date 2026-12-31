@@ -27,6 +27,7 @@ jest.mock('@backstage/cli-common', () => ({
 jest.mock('../lib/oxlint', () => ({
   resolveOxlintBin: () => '/repo/node_modules/oxlint/bin/oxlint',
   resolveOxlintConfig: jest.fn(),
+  resolveTsgolintBin: () => undefined,
 }));
 
 const commandInfo = { name: 'lint', usage: 'backstage-cli lint' };

@@ -1,5 +1,21 @@
 # @backstage/plugin-catalog-backend-module-aws
 
+## 0.4.32-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/backend-defaults@0.20.1-next.1
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-catalog-common@1.2.4-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/plugin-kubernetes-common@0.10.1-next.0
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/integration@2.4.1-next.0
+  - @backstage/integration-aws-node@0.2.6-next.0
+
 ## 0.4.32-next.0
 
 ### Patch Changes

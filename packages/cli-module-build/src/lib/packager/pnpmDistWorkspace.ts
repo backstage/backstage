@@ -98,7 +98,7 @@ export async function preparePnpmDistWorkspace(options: {
 
   const doc = parseDocument(await fs.readFile(workspaceFilePath, 'utf8'));
   const settings = (doc.toJS() ?? {}) as {
-    patchedDependencies?: Record<string, unknown>;
+    patchedDependencies?: unknown;
     pnpmfile?: unknown;
   };
   let changed = false;
@@ -123,8 +123,17 @@ export async function preparePnpmDistWorkspace(options: {
   }
   files.push(...copied.files);
   for (const [name, path] of Object.entries(copied.patchedDependencies)) {
-    if (settings.patchedDependencies?.[name] !== path) {
-      doc.setIn(['patchedDependencies', name], path);
+    // Newer pnpm versions also accept the entries in a `rules` field, and an
+    // entry with the path in a `path` field
+    const entryPath = ['patchedDependencies', name];
+    if (isMap(doc.getIn(['patchedDependencies', 'rules']))) {
+      entryPath.splice(1, 0, 'rules');
+    }
+    if (isMap(doc.getIn(entryPath))) {
+      entryPath.push('path');
+    }
+    if (doc.getIn(entryPath) !== path) {
+      doc.setIn(entryPath, path);
       changed = true;
     }
   }

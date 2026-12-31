@@ -326,18 +326,23 @@ describe('useReaderState', () => {
     });
 
     it('should reload initially missing content', async () => {
+      let finishLoading!: (content: string) => void;
+      const loading = new Promise<string>(resolve => {
+        finishLoading = resolve;
+      });
+      let finishSync!: () => void;
+      const syncing = new Promise<void>(resolve => {
+        finishSync = resolve;
+      });
       techdocsStorageApi.getEntityDocs
         .mockRejectedValueOnce(new NotFoundError('Page Not Found'))
-        .mockImplementationOnce(async () => {
-          await new Promise(resolve => setTimeout(resolve, 500));
-          return 'my content';
-        });
+        .mockReturnValueOnce(loading);
       techdocsStorageApi.syncEntityDocs.mockImplementation(
         async (_, logHandler) => {
           await 'a tick';
           logHandler?.call(this, 'Line 1');
           logHandler?.call(this, 'Line 2');
-          await new Promise(resolve => setTimeout(resolve, 1100));
+          await syncing;
           return 'updated';
         },
       );
@@ -374,6 +379,7 @@ describe('useReaderState', () => {
         },
       );
 
+      finishSync();
       await waitFor(() => {
         expect(result.current).toEqual({
           state: 'CHECKING',
@@ -386,6 +392,7 @@ describe('useReaderState', () => {
         });
       });
 
+      finishLoading('my content');
       await waitFor(() => {
         expect(result.current).toEqual({
           state: 'CONTENT_FRESH',
@@ -543,12 +550,13 @@ describe('useReaderState', () => {
     });
 
     it('should handle navigation', async () => {
+      let finishLoading!: (content: string) => void;
+      const loading = new Promise<string>(resolve => {
+        finishLoading = resolve;
+      });
       techdocsStorageApi.getEntityDocs
         .mockResolvedValueOnce('my content')
-        .mockImplementationOnce(async () => {
-          await new Promise(resolve => setTimeout(resolve, 1100));
-          return 'my new content';
-        })
+        .mockReturnValueOnce(loading)
         .mockRejectedValueOnce(new NotFoundError('Some error description'));
       techdocsStorageApi.syncEntityDocs.mockResolvedValue('cached');
 
@@ -596,22 +604,18 @@ describe('useReaderState', () => {
         });
       });
 
-      await waitFor(
-        () => {
-          expect(result.current).toEqual({
-            state: 'CONTENT_FRESH',
-            path: '/new',
-            content: 'my new content',
-            contentErrorMessage: undefined,
-            syncErrorMessage: undefined,
-            buildLog: [],
-            contentReload: expect.any(Function),
-          });
-        },
-        {
-          timeout: 2000,
-        },
-      );
+      finishLoading('my new content');
+      await waitFor(() => {
+        expect(result.current).toEqual({
+          state: 'CONTENT_FRESH',
+          path: '/new',
+          content: 'my new content',
+          contentErrorMessage: undefined,
+          syncErrorMessage: undefined,
+          buildLog: [],
+          contentReload: expect.any(Function),
+        });
+      });
 
       // navigate
       rerender({ path: '/missing' });

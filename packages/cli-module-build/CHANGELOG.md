@@ -1,5 +1,19 @@
 # @backstage/cli-module-build
 
+## 0.2.1-next.1
+
+### Patch Changes
+
+- 037e8e5: Package builds now include the source maps of `.mjs` files, and imports of images and other assets always point to the copied file. Previously, assets could be missing or end up outside of `dist` when imported by an entry point in a subdirectory, such as `src/alpha/index.ts`, or re-exported from another directory.
+- d98c371: Patch files and pnpmfiles that are symbolic links are now copied into dist workspaces as the files they point to.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/config-loader@1.11.7-next.1
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/module-federation-common@0.1.9-next.0
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.2.1-next.0
 
 ### Patch Changes

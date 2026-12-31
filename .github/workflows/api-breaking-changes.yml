@@ -31,7 +31,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org/
 
       - name: Read node pin
         id: node-pin
@@ -52,7 +51,7 @@ jobs:
 
       - name: breaking changes check
         run: |
-          yarn backstage-repo-tools repo schema openapi diff --since "origin/$GITHUB_BASE_REF" > comment.md
+          node --run backstage-repo-tools -- repo schema openapi diff --since "origin/$GITHUB_BASE_REF" > comment.md
           echo "<!-- api-breaking-changes-comment -->" >> comment.md
 
       - name: clone artifacts to current directory

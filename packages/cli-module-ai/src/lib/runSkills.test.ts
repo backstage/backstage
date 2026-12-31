@@ -597,7 +597,7 @@ describe('resolveSkillsBin', () => {
     // resolves the skills binary from the installed package
     await (async () => {
       const bin = resolveSkillsBin();
-      expect(bin).toMatch(/skills[\\/]bin[\\/]cli\.mjs$/);
+      expect(bin).toMatch(/[\\/]bin[\\/]cli\.mjs$/);
       expect(fs.existsSync(bin)).toBe(true);
     })();
 

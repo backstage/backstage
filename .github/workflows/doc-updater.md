@@ -1,4 +1,9 @@
 ---
+# After editing this file or upgrading gh-aw, regenerate doc-updater.lock.yml
+# and actions.lock with the gh-aw and gh-actions-lock gh extensions:
+#   gh aw compile doc-updater --actions-lock
+#   gh actions-lock --no-narrow .github/workflows/doc-updater.lock.yml
+# The gh-aw version must match the github/gh-aw-actions version in the lockfile.
 name: Documentation Updater
 description: Automatically reviews and updates documentation based on recent code changes
 on:

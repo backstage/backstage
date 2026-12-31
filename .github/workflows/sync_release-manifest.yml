@@ -47,7 +47,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-pin/.node-version
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: Read node pin
         id: node-pin
@@ -63,7 +62,7 @@ jobs:
 
       - name: Build yarn plugin
         working-directory: packages/yarn-plugin
-        run: yarn build
+        run: node --run build
 
       # Checkout backstage/versions into /backstage/versions, which is where store the output
       - name: Checkout versions

@@ -49,8 +49,6 @@ export interface KubernetesDialogProps {
 
 /**
  * Dialog component for use in the Kubernetes plugin
- *
- * @public
  */
 export const KubernetesDialog = ({
   buttonAriaLabel,

@@ -1,5 +1,21 @@
 # @backstage/plugin-catalog-backend-module-msgraph
 
+## 0.10.10-next.1
+
+### Patch Changes
+
+- b2449e2: Added support for authenticating with a client certificate instead of a client secret. Configure `clientId` together with either `clientCertificate` (PEM including the private key) or `clientCertificatePath` to authenticate an App Registration with a certificate. Only one of `clientSecret`, `clientCertificate` and `clientCertificatePath` can be set.
+- 885e7ee: Fixed user and group photos exceeding the requested maximum height when Microsoft
+  Graph returns larger photos first. Both size-limited photo APIs now omit the photo
+  when no available size fits. This keeps imported user photos within their
+  120-pixel height limit.
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-catalog-common@1.2.4-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+
 ## 0.10.10-next.0
 
 ### Patch Changes

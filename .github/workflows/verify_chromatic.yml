@@ -11,6 +11,7 @@ on:
       - '.github/workflows/verify_chromatic.yml'
       - '.storybook/**'
       - 'packages/ui/src/**'
+      - 'packages/ui-devx/src/**'
       - 'plugins/app/src/**'
       - '**/*.stories.tsx'
   pull_request:
@@ -20,6 +21,7 @@ on:
       - '.github/workflows/verify_chromatic.yml'
       - '.storybook/**'
       - 'packages/ui/src/**'
+      - 'packages/ui-devx/src/**'
       - 'plugins/app/src/**'
       - '**/*.stories.tsx'
 
@@ -44,7 +46,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: Read node pin
         id: node-pin
@@ -59,7 +60,7 @@ jobs:
           cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       - name: Build Storybook
-        run: yarn build-storybook:chromatic
+        run: node --run build-storybook:chromatic
 
       - name: Run Chromatic
         id: chromatic
@@ -77,6 +78,7 @@ jobs:
             packages/ui/**/*.css
             packages/ui/css/**
             packages/ui/src/**/*.css
+            packages/ui-devx/src/**/*.css
 
       - name: Prepare Chromatic Message
         env:

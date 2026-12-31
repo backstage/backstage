@@ -196,7 +196,7 @@ pnpm workspaces are often driven by a build system, such as Bazel with `rules_js
 - No command installs implicitly. `versions:bump` and `new` keep their `--skip-install` flag, and nothing this BEP adds runs an install outside those commands and `package bundle`.
 - Caches can be turned off. The success caches of `repo test` and `repo lint` stay opt-in.
 - A readable lockfile is not a hard requirement. Commands that read the lockfile treat a missing or unreadable one as missing information: `--since` counts every package as changed when git reports a lockfile change and the lockfile cannot be read, and `versions:bump` skips its report of breaking updates. `package build` and `build-workspace` create the dist workspace without one.
-- pnpm does not have to be runnable. Inside a sandboxed build action, pnpm is not always on the `PATH`. Detection does not run pnpm, and the version check runs the first time a command runs pnpm. Commands that only read the project files, such as `repo test` and `repo lint`, work without pnpm.
+- pnpm does not have to be runnable. When a build action runs in a sandbox, pnpm is not always on the `PATH`. Detection does not run pnpm, and the version check runs the first time a command runs pnpm. Commands that only read the project files, such as `repo test` and `repo lint`, work without pnpm.
 - Checking the version does not write files. When `package.json` pins a pnpm version, every pnpm command, `pnpm --version` included, records that version in `pnpm-lock.yaml` and creates the file if it is missing. The version check therefore runs with the `lockfile` setting turned off.
 
 ### Version Bumps
@@ -231,8 +231,6 @@ pnpm records the resolved catalog entries in `pnpm-lock.yaml`, so a catalog chan
 ### App Template
 
 `create-app` gets a `--package-manager <yarn|pnpm>` option. The default is Yarn. When the option is not given and the command runs through pnpm, for example `pnpm create @backstage/app`, pnpm is selected. This uses the `npm_config_user_agent` environment variable, which pnpm sets to `pnpm/<version> ...`. The prerequisite check verifies the pnpm version. It runs `pnpm -v` from the system temporary directory, not from the target directory. pnpm refuses to run in a directory tree whose `package.json` pins another package manager, and `create-app` may be started from inside a Yarn project.
-
-The option is independent of the existing `--legacy` option. Both built-in templates, `default-app` and `legacy-app`, get a pnpm variant, so `create-app --legacy --package-manager pnpm` creates a legacy app that uses pnpm.
 
 The pnpm variant of the template differs in these files:
 

@@ -1,5 +1,17 @@
 # @backstage/cli-module-new
 
+## 0.1.11-next.1
+
+### Patch Changes
+
+- f6023e6: In pnpm workspaces, `backstage-cli new` now writes `catalog:` for the dependencies of a new package that have an entry in the default catalog of `pnpm-workspace.yaml`, so that new packages work in repositories that require catalogs, for example through the `pnpm/json-enforce-catalog` lint rule. The peer dependencies of new plugins keep the ranges of the templates, so that they keep accepting every supported React version.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.1.11-next.0
 
 ### Patch Changes

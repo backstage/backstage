@@ -1,5 +1,15 @@
 # @backstage/frontend-dev-utils
 
+## 1.0.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-app@0.6.3-next.1
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/frontend-defaults@0.5.10-next.1
+
 ## 1.0.2-next.0
 
 ### Patch Changes

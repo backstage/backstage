@@ -446,7 +446,7 @@ export function createExtension(
     ? createConfigSchema(options.configSchema)
     : undefined;
 
-  return OpaqueExtensionDefinition.createInstance('v2', {
+  return OpaqueExtensionDefinition.create('v2', {
     T: undefined as any,
     kind: options.kind,
     name: options.name,

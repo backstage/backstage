@@ -15,9 +15,9 @@
  */
 
 import { RouteRef, SubRouteRef } from '@backstage/frontend-plugin-api';
-import { OpaqueType } from '@internal/opaque';
+import { createOpaqueType } from '@backstage/types';
 
-export const OpaqueSubRouteRef = OpaqueType.create<{
+export const OpaqueSubRouteRef = createOpaqueType<{
   public: SubRouteRef;
   versions: {
     readonly version: 'v1';

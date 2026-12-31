@@ -52,8 +52,6 @@ function hasDotPathSegment(path: string): boolean {
  * Provider which discovers catalog files within an Azure Storage accounts.
  *
  * Use `AzureBlobStorageEntityProvider.fromConfig(...)` to create instances.
- *
- * @public
  */
 export class AzureBlobStorageEntityProvider implements EntityProvider {
   private readonly logger: LoggerService;

@@ -1,6 +1,6 @@
 {
   "name": "@backstage/repo-tools",
-  "version": "0.20.1-next.0",
+  "version": "0.21.0-next.1",
   "description": "CLI for Backstage repo tooling ",
   "backstage": {
     "role": "cli"
@@ -68,7 +68,7 @@
     "commander": "^14.0.3",
     "diff": "^9.0.0",
     "fs-extra": "^11.2.0",
-    "glob": "^14.0.0",
+    "glob": "^15.0.5",
     "globby": "^11.0.0",
     "js-yaml": "^5.0.0",
     "knip": "^5.42.0",
@@ -77,7 +77,6 @@
     "openapi-types": "^12.0.0",
     "p-limit": "^3.0.2",
     "semver": "^7.5.3",
-    "tar": "^8.0.2",
     "ts-morph": "^24.0.0",
     "yaml-diff-patch": "^2.0.0",
     "zod": "^3.25.76 || ^4.0.0"

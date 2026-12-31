@@ -57,16 +57,18 @@ The next step is to change the sign-in page. For this, you'll actually need to w
 First let's add the packages we need, do this from the root:
 
 ```shell
-yarn --cwd packages/app add @backstage/core-plugin-api @backstage/plugin-app-react
+yarn --cwd packages/app add @backstage/frontend-plugin-api @backstage/plugin-app-react @backstage/plugin-auth-react
 ```
 
 Then open `packages/app/src/App.tsx` and below the last `import` line, add:
 
 ```typescript title="packages/app/src/App.tsx"
-import { githubAuthApiRef } from '@backstage/core-plugin-api';
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
-import { SignInPage } from '@backstage/core-components';
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { SignInPage } from '@backstage/plugin-auth-react';
+import {
+  createFrontendModule,
+  githubAuthApiRef,
+} from '@backstage/frontend-plugin-api';
 ```
 
 Now below this we are going to use the `SignInPageBlueprint` to create an extension, add this code block to do that:

@@ -40,7 +40,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-pin/.node-version
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: Read node pin
         id: node-pin
@@ -60,8 +59,8 @@ jobs:
           BACKSTAGE_APP_NAME: example-app
           YARN_ENABLE_IMMUTABLE_INSTALLS: false
 
-      - name: yarn build
-        run: yarn build:backend
+      - name: Build backend
+        run: node --run build:backend
         working-directory: ./example-app
 
       - name: Login to GitHub Container Registry

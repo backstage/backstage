@@ -1,5 +1,19 @@
 # @backstage/plugin-techdocs-node
 
+## 2.4.1-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-search-common@1.2.29-next.0
+  - @backstage/integration@2.4.1-next.0
+  - @backstage/integration-aws-node@0.2.6-next.0
+  - @backstage/plugin-techdocs-common@0.1.5-next.0
+
 ## 2.4.1-next.0
 
 ### Patch Changes

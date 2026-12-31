@@ -23,7 +23,7 @@ import { CatalogClient } from '@backstage/catalog-client';
 import { NotModifiedError } from '@backstage/errors';
 import waitForExpect from 'wait-for-expect';
 import { catalogPlugin } from '../service/CatalogPlugin';
-import { computeLocationEntityRef } from '../util/conversion';
+import { locationSpecToMetadataName } from '../util/conversion';
 
 it('imports a moved component after its previous location key is released', async () => {
   const from = 'https://example.com/services.yaml';
@@ -78,8 +78,10 @@ it('imports a moved component after its previous location key is released', asyn
         `http://localhost:${backend.server.port()}/api/catalog`,
     },
   });
-  const refresh = (url: string) =>
-    client.refreshEntity(computeLocationEntityRef('url', url));
+  const refresh = (target: string) =>
+    client.refreshEntity(
+      `location:default/${locationSpecToMetadataName({ type: 'url', target })}`,
+    );
   const component = (name: string) =>
     client.getEntityByRef(`component:default/${name}`);
   const locationOfPayments = async () =>

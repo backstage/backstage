@@ -17,7 +17,7 @@
 import { SchemaInfo } from './types';
 
 function sortedEntries<T>(obj: Record<string, T>): [string, T][] {
-  return Object.entries(obj).sort(([a], [b]) => a.localeCompare(b));
+  return Object.entries(obj).sort(([a], [b]) => a.localeCompare(b, 'en'));
 }
 
 function code(str: unknown): string {

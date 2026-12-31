@@ -20,7 +20,8 @@ import {
   SessionShouldRefreshFunc,
   GetSessionOptions,
 } from './types';
-import { AuthConnector, isAuthConnectionError } from '../AuthConnector';
+import { AuthConnector } from '../AuthConnector';
+import { isAuthConnectionError } from '../AuthConnector/errors';
 import { SessionScopeHelper, hasScopes } from './common';
 import { SessionStateTracker } from './SessionStateTracker';
 

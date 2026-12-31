@@ -49,8 +49,8 @@ module.exports = {
         outputPath: './.lighthouseci/reports',
         preset: 'desktop',
       },
-      // refers to root package scripts
-      startServerCommand: 'yarn run start:microsite',
+      // the root dependencies aren't installed, so run this in the microsite
+      startServerCommand: 'cd microsite && yarn start',
       // The dev server colors the output, so allow for escape codes in between
       startServerReadyPattern: 'compiled.*successfully',
       startServerReadyTimeout: 600000,

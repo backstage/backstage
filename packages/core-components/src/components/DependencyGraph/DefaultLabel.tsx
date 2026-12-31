@@ -29,7 +29,6 @@ const useStyles = makeStyles(
   { name: 'BackstageDependencyGraphDefaultLabel' },
 );
 
-/** @public */
 export function DefaultLabel({ edge: { label } }: Types.RenderLabelProps) {
   const classes = useStyles();
   return (

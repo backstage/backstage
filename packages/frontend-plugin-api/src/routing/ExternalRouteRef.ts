@@ -100,7 +100,7 @@ export function createExternalRouteRef<
 
   let id: string | undefined = undefined;
 
-  return OpaqueExternalRouteRef.createInstance('v1', {
+  return OpaqueExternalRouteRef.create('v1', {
     T: undefined as unknown as TParams,
     getParams() {
       return params;

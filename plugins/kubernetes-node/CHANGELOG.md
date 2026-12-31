@@ -1,5 +1,15 @@
 # @backstage/plugin-kubernetes-node
 
+## 0.4.12-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-kubernetes-common@0.10.1-next.0
+
 ## 0.4.12-next.0
 
 ### Patch Changes

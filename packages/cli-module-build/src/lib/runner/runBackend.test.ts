@@ -375,9 +375,7 @@ describe('runBackend', () => {
       expect(args?.slice(0, 5)).toEqual([
         '--enable-source-maps',
         '--require',
-        require.resolve(
-          '@backstage/cli-module-build/config/backendLifecycle.cjs',
-        ),
+        require.resolve('../../../config/backendLifecycle.cjs'),
         '--require',
         require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
       ]);

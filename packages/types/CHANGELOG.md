@@ -1,5 +1,11 @@
 # @backstage/types
 
+## 1.3.0-next.0
+
+### Minor Changes
+
+- 1020006: Added `createOpaqueType` and the `OpaqueType` interface to create opaque values and read their versioned internal representations across package boundaries.
+
 ## 1.2.3
 
 ### Patch Changes

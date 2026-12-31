@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-common
 
+## 1.2.4-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/plugin-search-common@1.2.29-next.0
+
 ## 1.2.3
 
 ### Patch Changes

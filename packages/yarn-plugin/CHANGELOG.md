@@ -1,5 +1,13 @@
 # yarn-plugin-backstage
 
+## 0.0.18-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.0.18-next.0
 
 ### Patch Changes

@@ -156,7 +156,6 @@ export function parseGitilesUrlRef(
  * @param project - The name of the git project
  * @param branch - The branch we will target.
  * @param filePath - The absolute file path.
- * @public
  */
 export function buildGerritGitilesUrl(
   config: GerritIntegrationConfig,
@@ -176,7 +175,6 @@ export function buildGerritGitilesUrl(
  * @param project - The name of the git project
  * @param branch - The branch we will target.
  * @param filePath - The absolute file path.
- * @public
  */
 export function buildGerritEditUrl(
   config: GerritIntegrationConfig,

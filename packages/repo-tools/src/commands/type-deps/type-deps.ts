@@ -15,7 +15,7 @@
  */
 
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import {
   isAbsolute,
   relative as relativePath,
@@ -56,6 +56,12 @@ export default async () => {
         } else if (error.name === 'MissingDepError') {
           console.error(
             `  Missing a type dependency: ${chalk.cyan(error.dep)}`,
+          );
+        } else if (error.name === 'UndeclaredDepError') {
+          console.error(
+            `  Referenced by the published types, but not declared in dependencies or peerDependencies: ${chalk.cyan(
+              error.dep,
+            )}`,
           );
         } else {
           console.error(`  Unknown error, ${chalk.red(error)}`);
@@ -157,11 +163,12 @@ function collectDeclDeps(entryPath: string): string[] {
 /**
  * Parse a declaration file and return every module specifier it references
  * through imports, re-exports, `import()` types and `import = require()`
- * declarations. Ambient `declare module '...'` declarations are left out:
- * a module that is both imported and augmented is already covered by the
- * import itself, while standalone declarations (wildcard shims like
- * `declare module '*.svg'`, or types provided for an untyped library)
- * supply types rather than consume them.
+ * declarations, as well as module augmentations. An augmentation only applies
+ * if TypeScript can resolve the augmented module from the declaration file,
+ * so it is silently lost when that module isn't a dependency. Wildcard shims
+ * like `declare module '*.svg'` and shorthand declarations like
+ * `declare module 'some-untyped-lib';` are left out, since they supply types
+ * rather than consume them.
  */
 function parseModuleSpecifiers(filePath: string, src: string): string[] {
   const sourceFile = ts.createSourceFile(
@@ -171,9 +178,18 @@ function parseModuleSpecifiers(filePath: string, src: string): string[] {
     true,
   );
   const specifiers: string[] = [];
+  const isModule = ts.isExternalModule(sourceFile);
 
   const visit = (node: ts.Node): void => {
     if (
+      isModule &&
+      ts.isModuleDeclaration(node) &&
+      ts.isStringLiteral(node.name) &&
+      node.body &&
+      !node.name.text.includes('*')
+    ) {
+      specifiers.push(node.name.text);
+    } else if (
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier &&
       ts.isStringLiteral(node.moduleSpecifier)
@@ -216,7 +232,7 @@ function findAllDeps(declSrc: string, specifiers: string[]) {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
   const ambientDeps: string[] = [];
-  if (/\bjest\.\w/.test(strippedSrc)) {
+  if (/\bjest\.\w/.test(strippedSrc) && !specifiers.includes('@jest/globals')) {
     ambientDeps.push('jest');
   }
 
@@ -238,7 +254,12 @@ function checkTypes(pkg: Package, root: string) {
   const deps = Array.from(new Set(allDeps));
 
   const errors = [];
-  const typeDeps = [];
+  const typeDeps = new Set<string>();
+  const undeclaredDeps = new Set<string>();
+  const declaredDeps = {
+    ...pkg.packageJson.dependencies,
+    ...pkg.packageJson.peerDependencies,
+  };
   for (let dep of deps) {
     if (dep.endsWith('/*')) {
       dep = dep.slice(0, -2);
@@ -246,10 +267,44 @@ function checkTypes(pkg: Package, root: string) {
     try {
       const typeDep = findTypesPackage(dep, pkg, realRoot);
       if (typeDep) {
-        typeDeps.push(typeDep);
+        typeDeps.add(typeDep);
+      } else if (!isBuiltin(dep) && !dep.startsWith('#')) {
+        // The lookup above doesn't find the `@types` package of scoped packages
+        // and subpath imports, so check if it's declared here
+        const name = getPackageName(dep);
+        const typesName = getTypesPackageName(name);
+        if (
+          declaredDeps[typesName] ||
+          pkg.packageJson.devDependencies?.[typesName]
+        ) {
+          typeDeps.add(typesName);
+        } else if (!declaredDeps[name] && name !== pkg.packageJson.name) {
+          undeclaredDeps.add(name);
+        }
       }
     } catch (error) {
       errors.push(error);
+    }
+  }
+
+  // A package that the published types import must be declared, even if it
+  // resolves today. It might only be reachable through hoisting, which
+  // strict installs such as pnpm don't provide.
+  for (const name of undeclaredDeps) {
+    if (pkg.packageJson.devDependencies?.[name]) {
+      errors.push(
+        mkErr('WrongDepError', `Should be dep ${name}`, {
+          dep: name,
+          from: 'devDependencies',
+          to: 'dependencies',
+        }),
+      );
+    } else {
+      errors.push(
+        mkErr('UndeclaredDepError', `Undeclared dependency ${name}`, {
+          dep: name,
+        }),
+      );
     }
   }
 
@@ -344,10 +399,7 @@ function bareDeclExistsWithinRepo(
   pkg: Package,
   realRoot: string,
 ): boolean {
-  const segments = dep.split('/');
-  const packageName = segments[0].startsWith('@')
-    ? segments.slice(0, 2).join('/')
-    : segments[0];
+  const packageName = getPackageName(dep);
   const searchPaths =
     createRequire(resolvePath(pkg.dir, 'package.json')).resolve.paths(
       packageName,
@@ -374,7 +426,7 @@ function bareDeclExistsWithinRepo(
 /**
  * Figures out what type dependencies are missing, or should be moved between dep types
  */
-function findTypeDepErrors(typeDeps: string[], pkg: Package) {
+function findTypeDepErrors(typeDeps: Set<string>, pkg: Package) {
   const devDeps = mkTypeDepSet(pkg.packageJson.devDependencies);
   const deps = mkTypeDepSet({
     ...pkg.packageJson.dependencies,
@@ -423,6 +475,25 @@ function findTypeDepErrors(typeDeps: string[], pkg: Package) {
   }
 
   return errors;
+}
+
+/**
+ * Get the package name of a module specifier, e.g. `@scope/pkg` for
+ * `@scope/pkg/sub/path`
+ */
+function getPackageName(specifier: string) {
+  const parts = specifier.split('/');
+  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+}
+
+/**
+ * Get the name of the `@types` package for a package, e.g. `@types/scope__pkg`
+ * for `@scope/pkg`
+ */
+function getTypesPackageName(name: string) {
+  return `@types/${
+    name.startsWith('@') ? name.slice(1).replace('/', '__') : name
+  }`;
 }
 
 function mkTypeDepSet(deps: Record<string, string> | undefined) {

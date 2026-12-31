@@ -84,7 +84,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ${{ matrix.node-version-file }}
-          registry-url: https://registry.npmjs.org/ # Needed for auth
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
@@ -105,7 +104,7 @@ jobs:
           COMMIT_SHA_BEFORE: '${{ github.event.before }}'
 
       - name: validate config
-        run: yarn backstage-cli config:check --lax
+        run: node --run backstage-cli -- config:check --lax
 
       - name: Restore backstage-cli cache
         id: backstage-cli-cache
@@ -117,21 +116,21 @@ jobs:
             ${{ runner.os }}-v${{ matrix.label }}-backstage-cli-
 
       - name: lint
-        run: yarn backstage-cli repo run lint --success-cache --success-cache-dir .cache/backstage-cli
+        run: node --run lint:all -- --success-cache --success-cache-dir .cache/backstage-cli
 
       - name: type checking and declarations
-        run: yarn tsc:full
+        run: node --run tsc:full
 
       - name: build
-        run: yarn backstage-cli repo build --all
+        run: node --run build:all
 
       - name: verify type dependencies
-        run: yarn lint:type-deps
+        run: node --run lint:type-deps
 
       - name: test (and upload coverage)
         id: test
         run: |
-          yarn backstage-cli repo test --maxWorkers=3 --workerIdleMemoryLimit=1300M --coverage --success-cache --success-cache-dir .cache/backstage-cli
+          node --run backstage-cli -- repo test --maxWorkers=3 --workerIdleMemoryLimit=1300M --coverage --success-cache --success-cache-dir .cache/backstage-cli
         env:
           BACKSTAGE_TEST_DISABLE_DOCKER: 1
           BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING: postgresql://postgres:postgres@localhost:${{ job.services.postgres18.ports[5432] }}

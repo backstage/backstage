@@ -19,10 +19,7 @@ import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { useRouteRefParams } from '@backstage/core-plugin-api';
 import {
   Progress,
-  useApi,
-  appLanguageApiRef,
-  errorApiRef,
-  translationApiRef,
+  useTranslationRefTuples,
 } from '@backstage/frontend-plugin-api';
 import {
   AsyncEntityProvider,
@@ -32,7 +29,6 @@ import {
   type EntityContentGroupDefinitions,
   type EntityHeaderLayoutProps,
 } from '@backstage/plugin-catalog-react/alpha';
-import { useTranslatedTitles } from '@internal/frontend';
 import { useEntityFromUrl } from '../../components/CatalogEntityPage/useEntityFromUrl';
 import { EntityLayout } from './EntityLayout';
 import { EntityLayoutBui } from './EntityLayout/EntityLayoutBui';
@@ -77,12 +73,7 @@ export function CatalogEntityPage(props: CatalogEntityPageProps) {
     () => visibleRoutes.map(route => route.titleTranslation),
     [visibleRoutes],
   );
-  const titles = useTranslatedTitles({
-    translationApi: useApi(translationApiRef),
-    languageApi: useApi(appLanguageApiRef),
-    errorApi: useApi(errorApiRef),
-    selections,
-  });
+  const titles = useTranslationRefTuples(selections);
   const { index: activeRouteIndex } = useSelectedSubRoute(visibleRoutes);
   const activeRoute = visibleRoutes[activeRouteIndex];
   const translatedRoutes = useMemo(

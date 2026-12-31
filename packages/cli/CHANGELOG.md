@@ -1,5 +1,18 @@
 # @backstage/cli
 
+## 0.37.1-next.1
+
+### Patch Changes
+
+- 070fff8: The `asset-types` declarations no longer reference the `react-dom` types, which they don't use and which the package doesn't depend on. The Jest and Node.js configuration files that load a CLI module, such as `config/nodeTransform.cjs`, now report the module as missing only when the module itself is missing. When one of its dependencies is missing, the original error is shown, which names that dependency.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.1
+  - @backstage/cli-module-test-jest@0.1.10-next.1
+  - @backstage/cli-module-build@0.2.1-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/cli-common@0.4.1-next.1
+
 ## 0.37.1-next.0
 
 ### Patch Changes

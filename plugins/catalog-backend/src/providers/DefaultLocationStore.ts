@@ -25,13 +25,14 @@ import {
   DbRefreshStateRow,
   DbSearchRow,
 } from '../database/tables';
+import { processingSchedule } from '../database/util';
 import { getEntityLocationRef } from '../processing/util';
 import {
   EntityProvider,
   EntityProviderConnection,
 } from '@backstage/plugin-catalog-node';
 import {
-  computeLocationEntityRef,
+  generateLocationEntityName,
   locationSpecToLocationEntity,
 } from '../util/conversion';
 import { LocationInput, LocationStore } from '../service/types';
@@ -83,7 +84,11 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       id: uuid(),
       type: input.type,
       target: input.target,
-      location_entity_ref: computeLocationEntityRef(input.type, input.target),
+      location_entity_ref: stringifyEntityRef({
+        kind: 'Location',
+        namespace: 'default',
+        name: generateLocationEntityName(),
+      }),
     };
 
     // The unique index on type and target makes concurrent registrations of
@@ -127,7 +132,7 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       await this.db<DbRefreshStateRow>('refresh_state')
         .where({ entity_ref: entityRef })
         .update({
-          next_update_at: this.db.fn.now(),
+          ...processingSchedule(this.db),
           result_hash: '',
         });
     }
@@ -542,7 +547,11 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
         id: uuid(),
         type: 'url',
         target: url,
-        location_entity_ref: computeLocationEntityRef('url', url),
+        location_entity_ref: stringifyEntityRef({
+          kind: 'Location',
+          namespace: 'default',
+          name: generateLocationEntityName(),
+        }),
       }));
 
       const existing = new Set(

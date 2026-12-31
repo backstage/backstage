@@ -27,7 +27,6 @@ import { HarnessIntegrationConfig } from './config';
  *
  * @param url - A URL pointing to a file
  * @param config - The relevant provider config
- * @public
  */
 export function getHarnessEditContentsUrl(
   config: HarnessIntegrationConfig,

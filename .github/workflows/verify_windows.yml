@@ -49,20 +49,19 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ${{ matrix.node-version-file }}
-          registry-url: https://registry.npmjs.org/ # Needed for auth
 
       # Windows file operation slowness means there's no point caching this
       - name: yarn install
         run: yarn install --immutable
 
       - name: lint
-        run: yarn backstage-cli repo run lint --success-cache
+        run: node --run lint:all -- --success-cache
 
       - name: type checking and declarations
-        run: yarn tsc:full
+        run: node --run tsc:full
 
       - name: test
-        run: yarn backstage-cli repo test --maxWorkers=3 --workerIdleMemoryLimit=1300M --success-cache
+        run: node --run backstage-cli -- repo test --maxWorkers=3 --workerIdleMemoryLimit=1300M --success-cache
         env:
           BACKSTAGE_TEST_DISABLE_DOCKER: 1
 
