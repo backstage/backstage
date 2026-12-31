@@ -4417,11 +4417,11 @@ export const Tag: import('react').ForwardRefExoticComponent<
 >;
 
 // @public
-export const TagField: ForwardRefExoticComponent<
-  TagFieldProps & RefAttributes<HTMLDivElement>
+export const TagField: import('react').ForwardRefExoticComponent<
+  TagFieldProps & import('react').RefAttributes<HTMLDivElement>
 >;
 
-// @public (undocumented)
+// @public
 export const TagFieldDefinition: {
   readonly styles: {
     readonly [key: string]: string;
@@ -4472,7 +4472,7 @@ export type TagFieldOption = {
   label?: string;
 };
 
-// @public (undocumented)
+// @public
 export type TagFieldOwnProps = {
   label?: string;
   secondaryLabel?: string;
@@ -4496,7 +4496,7 @@ export type TagFieldOwnProps = {
 export interface TagFieldProps
   extends TagFieldOwnProps,
     Omit<
-      ComboBoxProps<
+      import('react-aria-components').ComboBoxProps<
         TagFieldOption & {
           id: string;
         },
