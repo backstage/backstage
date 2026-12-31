@@ -32,6 +32,8 @@ All new source files (`.ts`, `.tsx`, `.js`, `.jsx`) must include an Apache 2.0 c
 
 When writing or generating code, always match the existing coding style of each individual package and file. Different packages in the monorepo may have different conventions — consistency within a package is more important than consistency across the repo.
 
+If a package already uses translations, reuse existing translation keys or add new ones when adding or changing UI copy.
+
 For file system access, prefer the built-in `node:fs` and `node:fs/promises` modules over `fs-extra` in new code, even in files that already use `fs-extra`. Don't migrate existing `fs-extra` usage as part of unrelated changes.
 
 When writing or generating tests, prefer fewer thorough tests with multiple assertions over many small tests. When using React Testing Library, prefer using `screen` and `.findBy*` queries over `waitFor`, and avoid adding test IDs to the implementation.
