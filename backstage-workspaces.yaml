@@ -95,6 +95,7 @@ groups:
       - packages/cli-module-scaffolder
       - packages/cli-module-search
       - packages/cli-module-test-jest
+      - packages/cli-module-test-vitest
       - packages/cli-module-translations
       - packages/cli-node
       - packages/create-app
