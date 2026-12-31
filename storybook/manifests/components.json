@@ -23759,6 +23759,107 @@
         ]
       }
     },
+    "backstage-ui-devx-metadataview": {
+      "id": "backstage-ui-devx-metadataview",
+      "name": "MetadataView",
+      "path": "./packages/ui-devx/src/components/MetadataView/MetadataView.stories.tsx",
+      "stories": [
+        {
+          "id": "backstage-ui-devx-metadataview--default",
+          "name": "Default",
+          "snippet": "const Default = () => <MetadataView\n    data={{\n      serviceName: 'Orders',\n      owner: <Link href=\"/catalog/default/group/payments\">Payments</Link>,\n      environments: [\n        { name: 'Production', ready: true },\n        { name: 'Staging', ready: false },\n      ],\n    }} />;"
+        },
+        {
+          "id": "backstage-ui-devx-metadataview--review",
+          "name": "Review",
+          "snippet": "const Review = () => <MetadataView\n    data={{\n      'API name': 'orders',\n      'API token': '******',\n      Regions: ['us-east', 'eu-west'],\n    }} />;"
+        },
+        {
+          "id": "backstage-ui-devx-metadataview--kubernetes",
+          "name": "Kubernetes",
+          "snippet": "const Kubernetes = () => <MetadataView\n    data={{\n      name: 'orders',\n      spec: { replicas: 3, selector: { matchLabels: { app: 'orders' } } },\n    }} />;"
+        },
+        {
+          "id": "backstage-ui-devx-metadataview--deployment",
+          "name": "Deployment",
+          "snippet": "const Deployment = () => <MetadataView\n    data={{\n      'API name': 'Orders',\n      'Deployment environments': [\n        { Name: 'Production', Ready: true },\n        { Name: 'Staging', Ready: false },\n      ],\n      'Resource configuration and runtime settings': {\n        'App name': 'orders',\n        Limits: { CPU: 1, Memory: '1Gi' },\n        Ports: [80, 443],\n      },\n      'Automatic retries enabled': true,\n      'Public access': false,\n    }} />;"
+        }
+      ],
+      "import": "import { BUIProvider, Link } from \"@backstage/ui\";\nimport { MetadataView } from \"@backstage/ui-devx\";",
+      "jsDocTags": {
+        "public": [
+          " "
+        ]
+      },
+      "description": "Displays key-value pairs with a tree for nested objects and arrays.",
+      "reactDocgen": {
+        "description": "Displays key-value pairs with a tree for nested objects and arrays.\n\n@public",
+        "methods": [],
+        "displayName": "MetadataView",
+        "definedInFile": "/home/runner/work/backstage/backstage/packages/ui-devx/src/components/MetadataView/MetadataView.tsx",
+        "actualName": "MetadataView",
+        "exportName": "MetadataView",
+        "props": {
+          "data": {
+            "required": true,
+            "tsType": {
+              "name": "object"
+            },
+            "description": "One row per own enumerable string key. Values may include nested objects, arrays and React elements."
+          },
+          "formatKey": {
+            "required": false,
+            "tsType": {
+              "name": "signature",
+              "type": "function",
+              "raw": "(key: string) => string",
+              "signature": {
+                "arguments": [
+                  {
+                    "type": {
+                      "name": "string"
+                    },
+                    "name": "key"
+                  }
+                ],
+                "return": {
+                  "name": "string"
+                }
+              }
+            },
+            "description": "Format keys at every level of the tree. Defaults to preserving each key."
+          },
+          "className": {
+            "required": false,
+            "tsType": {
+              "name": "string"
+            },
+            "description": "Additional CSS class for the outer container."
+          },
+          "style": {
+            "required": false,
+            "tsType": {
+              "name": "CSSProperties"
+            },
+            "description": "Inline styles for the outer container."
+          },
+          "aria-label": {
+            "required": false,
+            "tsType": {
+              "name": "string"
+            },
+            "description": "Accessible name when the view has no visible heading."
+          },
+          "aria-labelledby": {
+            "required": false,
+            "tsType": {
+              "name": "string"
+            },
+            "description": "IDs of elements that label the view."
+          }
+        }
+      }
+    },
     "backstage-ui-devx-status": {
       "id": "backstage-ui-devx-status",
       "name": "Status",
@@ -24671,6 +24772,6 @@
   },
   "meta": {
     "docgen": "react-docgen",
-    "durationMs": 4898
+    "durationMs": 3781
   }
 }
