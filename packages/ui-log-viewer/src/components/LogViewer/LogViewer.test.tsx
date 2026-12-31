@@ -139,7 +139,7 @@ describe('LogViewer', () => {
       .spyOn(window.navigator.clipboard, 'writeText')
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('denied'));
-    render(<LogViewer text={text} />);
+    render(<LogViewer lineLinks text={text} />);
 
     await user.click(screen.getByRole('link', { name: '1' }));
     await user.keyboard('{Shift>}');
@@ -174,7 +174,7 @@ describe('LogViewer', () => {
 
   it('joins two selections when the line between them is added', async () => {
     const user = userEvent.setup();
-    render(<LogViewer text={text} />);
+    render(<LogViewer lineLinks text={text} />);
 
     await user.click(screen.getByRole('link', { name: '2' }));
     await user.keyboard('{Control>}');
@@ -193,7 +193,7 @@ describe('LogViewer', () => {
       .spyOn(window.navigator, 'clipboard', 'get')
       .mockReturnValue(undefined as unknown as Clipboard);
     render(<LogViewer text={text} />);
-    await user.click(screen.getByRole('link', { name: '2' }));
+    await user.click(screen.getByRole('button', { name: '2' }));
     const copy = screen.getByRole('button', { name: 'Copy selected lines' });
 
     mockCopyToClipboard.mockReturnValue(true);
@@ -371,10 +371,10 @@ describe('LogViewer', () => {
     expect(log.scrollTop).toBe(151 * 20 - clientHeight + 15);
   });
 
-  it('leaves the address alone when syncHash is off', async () => {
+  it('leaves the address alone without lineLinks', async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, '', '/#lines-2');
-    render(<LogViewer text={text} syncHash={false} />);
+    render(<LogViewer text={text} />);
     expect(
       screen.queryByRole('button', { name: 'Copy selected lines' }),
     ).not.toBeInTheDocument();
@@ -396,8 +396,8 @@ describe('LogViewer', () => {
     const user = userEvent.setup();
     render(
       <>
-        <LogViewer text={text} />
-        <LogViewer text={text} />
+        <LogViewer lineLinks text={text} />
+        <LogViewer lineLinks text={text} />
       </>,
     );
     const [first, second] = screen.getAllByRole('link', { name: '1' });
@@ -416,19 +416,21 @@ describe('LogViewer', () => {
     mockScrollSizes();
     window.history.replaceState(null, '', '/#lines-50-52');
     const lines = Array.from({ length: 200 }, (_, i) => `Line ${i + 1}`);
-    const { rerender } = render(<LogViewer text={lines.join('\n')} />);
+    const { rerender } = render(
+      <LogViewer lineLinks text={lines.join('\n')} />,
+    );
     expect(screen.getByText('Line 50')).toBeInTheDocument();
     expect(screen.queryByText('Line 200')).not.toBeInTheDocument();
 
     lines.push('Line 201');
-    rerender(<LogViewer text={lines.join('\n')} />);
+    rerender(<LogViewer lineLinks text={lines.join('\n')} />);
     expect(screen.getByText('Line 50')).toBeInTheDocument();
 
     // The browser can also scroll by itself, such as when finding text
     fireEvent.scroll(getLog('Line 50'));
     fireEvent.scroll(getLog('Line 50'), { target: { scrollTop: 900 } });
     lines.push('Line');
-    rerender(<LogViewer text={lines.join('\n')} />);
+    rerender(<LogViewer lineLinks text={lines.join('\n')} />);
     expect(getLog('Line 50').scrollTop).toBe(900);
     lines.pop();
 
@@ -436,11 +438,11 @@ describe('LogViewer', () => {
     const log = getLog('Line 50');
     scrollBy(log, 40);
     lines.push('Line 202');
-    rerender(<LogViewer text={lines.join('\n')} />);
+    rerender(<LogViewer lineLinks text={lines.join('\n')} />);
     expect(screen.getByText('Line 50')).toBeInTheDocument();
     scrollBy(log, 202 * 20);
     lines.push('Line 203');
-    rerender(<LogViewer text={lines.join('\n')} />);
+    rerender(<LogViewer lineLinks text={lines.join('\n')} />);
     expect(screen.getByText('Line 203')).toBeInTheDocument();
     expect(screen.queryByText('Line 50')).not.toBeInTheDocument();
   });
@@ -450,11 +452,12 @@ describe('LogViewer', () => {
     const lines = Array.from({ length: 200 }, (_, i) => `Line ${i + 1}.`);
     render(<LogViewer text={lines.join('\n')} />);
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), '100.');
-    const isShown = () => screen.queryByRole('link', { name: '100' }) !== null;
+    const isShown = () =>
+      screen.queryByRole('button', { name: '100' }) !== null;
     expect(isShown()).toBe(true);
 
     const log = screen
-      .getByRole('link', { name: '100' })
+      .getByRole('button', { name: '100' })
       .closest('[data-selected]')!.parentElement!.parentElement!;
     fireEvent.wheel(log);
     fireEvent.scroll(log, { target: { scrollTop: 0 } });
@@ -484,19 +487,21 @@ describe('LogViewer', () => {
       .mockReturnValue(40);
     const lines = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`);
     const { rerender } = render(
-      <LogViewer text={lines.join('\n')} textWrap="wrap" />,
+      <LogViewer lineLinks text={lines.join('\n')} textWrap="wrap" />,
     );
     expect(screen.getByText('Line 15')).toBeInTheDocument();
 
     offsetHeight.mockReturnValue(60);
     const newLines = Array.from({ length: 10 }, (_, i) => `New ${i + 1}`);
-    rerender(<LogViewer text={newLines.join('\n')} textWrap="wrap" />);
+    rerender(
+      <LogViewer lineLinks text={newLines.join('\n')} textWrap="wrap" />,
+    );
     expect(screen.getByText('New 10')).toBeInTheDocument();
   });
 
   it('selects the lines from the address', () => {
     window.history.replaceState(null, '', '/#lines-2');
-    render(<LogViewer text={text} />);
+    render(<LogViewer lineLinks text={text} />);
 
     expect(
       screen.getByRole('button', { name: 'Copy selected lines' }),

@@ -104,7 +104,7 @@ type LogRowData = {
   searchText: string;
   resultLine: number | undefined;
   resultLineIndex: number | undefined;
-  syncHash: boolean;
+  lineLinks: boolean;
   setRowHeight: ((lineNumber: number, size: number) => void) | undefined;
   onSelectLine: (lineNumber: number, event: LineClickEvent) => void;
   onCopySelection: (lineNumber: number) => void;
@@ -138,7 +138,7 @@ function LogRow({ index, style, data }: ListChildComponentProps<LogRowData>) {
           onPress={() => data.onCopySelection(lineNumber)}
         />
       )}
-      {data.syncHash ? (
+      {data.lineLinks ? (
         <a
           {...lineNumberProps}
           target="_self"
@@ -180,7 +180,7 @@ function LogRow({ index, style, data }: ListChildComponentProps<LogRowData>) {
  */
 export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
   (props, ref) => {
-    const { text, syncHash = true, customActions, className, style } = props;
+    const { text, lineLinks = false, customActions, className, style } = props;
     const shouldWrap = props.textWrap === 'wrap';
     const { bg } = useBgConsumer();
     const [list, setList] = useState<VariableSizeList<LogRowData> | null>(null);
@@ -303,7 +303,7 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
     const hash = selection.getHash();
     const writtenHash = useRef('');
     useEffect(() => {
-      if (!syncHash) {
+      if (!lineLinks) {
         return;
       }
       if (hash) {
@@ -321,10 +321,10 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
         );
       }
       writtenHash.current = hash;
-    }, [hash, syncHash]);
+    }, [hash, lineLinks]);
 
     useEffect(() => {
-      if (syncHash && window.location.hash) {
+      if (lineLinks && window.location.hash) {
         selectAll(window.location.hash);
         const match = window.location.hash.match(/^#lines-(\d+)/);
         linkedLine.current = match ? Number(match[1]) : undefined;
@@ -436,7 +436,7 @@ export const LogViewer = forwardRef<HTMLDivElement, LogViewerProps>(
       searchText: search.searchText,
       resultLine: search.resultLine,
       resultLineIndex: search.resultLineIndex,
-      syncHash,
+      lineLinks,
       setRowHeight: shouldWrap ? setRowHeight : undefined,
       onSelectLine: handleSelectLine,
       onCopySelection: handleCopySelection,

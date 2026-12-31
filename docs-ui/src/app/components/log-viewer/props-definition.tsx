@@ -38,11 +38,11 @@ export const logViewerPropDefs: Record<string, PropDef> = {
     description:
       'Extra controls, such as a download button, after the built-in ones.',
   },
-  syncHash: {
+  lineLinks: {
     type: 'boolean',
-    default: 'true',
+    default: 'false',
     description:
-      'Whether the selected lines are kept in the hash of the page address.',
+      'Whether lines can be linked to, through the hash of the page address.',
   },
   ...classNamePropDefs,
   ...stylePropDefs,

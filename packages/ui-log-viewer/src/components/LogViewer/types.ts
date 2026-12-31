@@ -37,13 +37,13 @@ export interface LogViewerProps {
   /** Extra controls, such as a download button, after the built-in ones. */
   customActions?: ReactNode;
   /**
-   * Whether the selected lines are kept in the hash of the page address, so that
-   * they can be linked to. Turn it off when the page has several log viewers, or
-   * uses the hash for something else.
+   * Whether lines can be linked to. The selected lines are then kept in the hash
+   * of the page address, and selected again when the page is opened. Only use it
+   * for one log viewer on a page.
    *
-   * @defaultValue true
+   * @defaultValue false
    */
-  syncHash?: boolean;
+  lineLinks?: boolean;
   className?: string;
   style?: CSSProperties;
 }

@@ -13,7 +13,7 @@ export interface LogViewerProps {
   text: string;
   textWrap?: 'wrap' | 'nowrap';
   customActions?: import('react').ReactNode;
-  syncHash?: boolean;
+  lineLinks?: boolean;
   className?: string;
   style?: import('react').CSSProperties;
 }

@@ -37,4 +37,4 @@ export const customActions = `<LogViewer
   }
 />`;
 
-export const syncHash = `<LogViewer text={log} syncHash={false} />`;
+export const lineLinks = `<LogViewer text={log} lineLinks />`;
