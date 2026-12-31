@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, numberFieldMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect, useMemo } from 'react';
 import {
   Group,
@@ -35,6 +36,7 @@ import { NumberFieldDefinition } from './definition';
  */
 export const NumberField = forwardRef<HTMLDivElement, NumberFieldProps>(
   (props, ref) => {
+    const messages = useBUIMessages(numberFieldMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       NumberFieldDefinition,
       props,
@@ -51,7 +53,7 @@ export const NumberField = forwardRef<HTMLDivElement, NumberFieldProps>(
     }, [label, restProps['aria-label'], restProps['aria-labelledby']]);
 
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? 'Required' : null);
+      secondaryLabel || (restProps.isRequired ? messages.required : null);
 
     const formatOptions = useMemo(
       () => ({
@@ -100,7 +102,7 @@ export const NumberField = forwardRef<HTMLDivElement, NumberFieldProps>(
               size={ownProps.size}
               className={classes.stepperButton}
               icon={<RiSubtractLine />}
-              aria-label="Decrease"
+              aria-label={messages.decrease}
             />
             <ButtonIcon
               slot="increment"
@@ -108,7 +110,7 @@ export const NumberField = forwardRef<HTMLDivElement, NumberFieldProps>(
               size={ownProps.size}
               className={classes.stepperButton}
               icon={<RiAddLine />}
-              aria-label="Increase"
+              aria-label={messages.increase}
             />
           </div>
         </Group>

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, selectMessages } from '@internal/ui-messages';
 import {
   Collection,
   Header,
@@ -66,10 +67,11 @@ function LoadingRows({
 }
 
 const NoResults = () => {
+  const messages = useBUIMessages(selectMessages);
   const { ownProps } = useDefinition(SelectListBoxDefinition, {});
   const { classes } = ownProps;
 
-  return <div className={classes.noResults}>No results found.</div>;
+  return <div className={classes.noResults}>{messages.noResults}</div>;
 };
 
 function PlainOptionItem({ option }: { option: NormalizedOption }) {

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, passwordFieldMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect, useState } from 'react';
 import { useId } from 'react-aria';
 import {
@@ -36,6 +37,7 @@ import { RiEyeLine, RiEyeOffLine } from '@remixicon/react';
  */
 export const PasswordField = forwardRef<HTMLDivElement, PasswordFieldProps>(
   (props, ref) => {
+    const messages = useBUIMessages(passwordFieldMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       PasswordFieldDefinition,
       props,
@@ -53,7 +55,7 @@ export const PasswordField = forwardRef<HTMLDivElement, PasswordFieldProps>(
 
     // If a secondary label is provided, use it. Otherwise, use 'Required' if the field is required.
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? 'Required' : null);
+      secondaryLabel || (restProps.isRequired ? messages.required : null);
 
     // Manage secret visibility toggle
     const [isVisible, setIsVisible] = useState(false);
@@ -96,7 +98,7 @@ export const PasswordField = forwardRef<HTMLDivElement, PasswordFieldProps>(
           <RAButton
             data-size={dataAttributes['data-size']}
             data-variant={'tertiary'}
-            aria-label={isVisible ? 'Hide value' : 'Show value'}
+            aria-label={isVisible ? messages.hideValue : messages.showValue}
             aria-controls={inputId}
             aria-expanded={isVisible}
             onPress={() => setIsVisible(v => !v)}

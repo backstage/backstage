@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { PasswordField } from '../components/PasswordField';
+import { SearchField } from '../components/SearchField';
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import {
   createVersionedContext,
@@ -29,6 +31,30 @@ import { BUIProvider } from './BUIProvider';
 import type { BUINavigation } from './BUINavigation';
 
 describe('BUIProvider', () => {
+  it('inherits host messages, keeps explicit labels and uses local defaults for missing keys', () => {
+    const swedish: Record<string, string> = {
+      'passwordField.showValue': 'Visa lösenord',
+      'searchField.placeholder': 'Sök',
+    };
+    const useTranslation = () => (key: string, fallback: string) =>
+      swedish[key] ?? fallback;
+    render(
+      <BUIProvider useTranslation={useTranslation}>
+        <BUIProvider>
+          <PasswordField label="Password" />
+          <SearchField aria-label="Search" />
+          <SearchField aria-label="Filter" placeholder="Custom" />
+        </BUIProvider>
+      </BUIProvider>,
+    );
+    expect(screen.getByPlaceholderText('Sök')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Custom')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Visa lösenord' }));
+    expect(
+      screen.getByRole('button', { name: 'Hide value' }),
+    ).toBeInTheDocument();
+  });
+
   it('publishes stable analytics and explicit host capabilities', () => {
     const captureEvent = jest.fn();
     const useProvidedAnalytics = () => ({ captureEvent });

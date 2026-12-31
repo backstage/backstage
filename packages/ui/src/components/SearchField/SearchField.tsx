@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, searchFieldMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect, useState, useRef } from 'react';
 import {
   Input,
@@ -35,9 +36,10 @@ import type { SearchFieldProps } from './types';
  */
 export const SearchField = forwardRef<HTMLDivElement, SearchFieldProps>(
   (props, ref) => {
+    const messages = useBUIMessages(searchFieldMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       SearchFieldDefinition,
-      props,
+      { ...props, placeholder: props.placeholder ?? messages.placeholder },
     );
     const {
       classes,
@@ -62,7 +64,7 @@ export const SearchField = forwardRef<HTMLDivElement, SearchFieldProps>(
 
     // If a secondary label is provided, use it. Otherwise, use 'Required' if the field is required.
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? 'Required' : null);
+      secondaryLabel || (restProps.isRequired ? messages.required : null);
 
     const handleFocusChange = (isFocused: boolean) => {
       restProps.onFocusChange?.(isFocused);

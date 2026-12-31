@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, dateRangePickerMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect } from 'react';
 import { DateRangePicker as AriaDateRangePicker } from 'react-aria-components';
 import { FieldLabel } from '../FieldLabel';
@@ -34,6 +35,7 @@ import type { DateRangePickerProps } from './types';
  */
 export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
   (props, ref) => {
+    const messages = useBUIMessages(dateRangePickerMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       DateRangePickerDefinition,
       props,
@@ -53,7 +55,7 @@ export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
     }, [label, ariaLabel, ariaLabelledBy]);
 
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? 'Required' : null);
+      secondaryLabel || (restProps.isRequired ? messages.required : null);
 
     return (
       <AriaDateRangePicker
