@@ -58,9 +58,9 @@ export const Variants = meta.story({
     },
     chromatic: {
       modes: {
-        'light spotify neutral-1': allModes['light spotify neutral-1'],
-        'light spotify neutral-2': allModes['light spotify neutral-2'],
-        'light spotify neutral-3': allModes['light spotify neutral-3'],
+        'light backstage neutral-1': allModes['light backstage neutral-1'],
+        'light backstage neutral-2': allModes['light backstage neutral-2'],
+        'light backstage neutral-3': allModes['light backstage neutral-3'],
       },
     },
   },

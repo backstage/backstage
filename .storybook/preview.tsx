@@ -107,9 +107,7 @@ export default definePreview({
     chromatic: {
       modes: {
         'light backstage': allModes['light backstage'],
-        'light spotify': allModes['light spotify'],
-        // 'dark backstage': allModes['dark backstage'],
-        // 'dark spotify': allModes['dark spotify'],
+        'dark backstage': allModes['dark backstage'],
       },
     },
 
