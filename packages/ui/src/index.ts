@@ -102,6 +102,8 @@ export type {
   OptionSection,
 } from './types/selectableCollection';
 
+export type { BUIMessages } from './messages';
+
 // Provider
 export { BUIProvider } from './provider';
 export type {
