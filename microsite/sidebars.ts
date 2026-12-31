@@ -61,6 +61,7 @@ export default {
         'getting-started/config/authentication',
         'getting-started/configure-app-with-plugins',
         'getting-started/homepage',
+        'getting-started/config/user-settings',
       ]),
       'getting-started/ci',
       sidebarElementWithIndex({ label: 'Deploying Backstage' }, [
