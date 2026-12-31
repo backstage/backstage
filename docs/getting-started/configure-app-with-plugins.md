@@ -94,3 +94,7 @@ For more details and alternative installation methods, see [Installing Plugins](
 In the new frontend system, plugins that provide a page automatically register a navigation item in the sidebar. You don't need to manually add `SidebarItem` elements for most plugins.
 
 If you want to customize sidebar behavior — for example, reordering items, grouping them, or adding custom entries — you can override the built-in `app/nav` extension. See the [migration guide's sidebar section](https://backstage.io/docs/frontend-system/building-apps/migrating.md#app-root-sidebar) for details on how to create a custom sidebar layout.
+
+## Removing existing plugins from your app
+
+Frontend and backend plugins are removed separately. If you no longer use either part, [remove the frontend plugin](https://backstage.io/docs/frontend-system/building-apps/installing-plugins.md#removing-a-plugin) and [remove the backend plugin and its modules](https://backstage.io/docs/backend-system/building-backends/index.md#removing-plugins-and-modules).

@@ -129,3 +129,7 @@ customizing the experience you can group `SidebarItems` in a `SidebarGroup`
 
 If no `SidebarGroup` is provided a default menu will display the `Sidebar`
 content.
+
+## Removing existing plugins from your app
+
+Frontend and backend plugins are removed separately. If you no longer use either part, [remove the frontend plugin](https://backstage.io/docs/frontend-system/building-apps/installing-plugins.md#removing-a-plugin) and [remove the backend plugin and its modules](https://backstage.io/docs/backend-system/building-backends/index.md#removing-plugins-and-modules).
