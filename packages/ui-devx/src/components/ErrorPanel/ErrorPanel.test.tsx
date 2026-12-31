@@ -17,13 +17,17 @@
 import { createRef } from 'react';
 import { ResponseError } from '@backstage/errors';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import copyToClipboard from 'copy-to-clipboard';
 import { ErrorPanel } from './ErrorPanel';
+
+jest.mock('copy-to-clipboard', () => jest.fn());
 
 describe('ErrorPanel', () => {
   const writeText = jest.fn();
   const clipboard = window.navigator.clipboard;
 
-  beforeAll(() => {
+  beforeEach(() => {
+    jest.mocked(copyToClipboard).mockReset();
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
       value: { writeText },
@@ -60,6 +64,7 @@ describe('ErrorPanel', () => {
     expect(ref.current).toHaveStyle({ maxWidth: '480px' });
     const trigger = screen.getByRole('button', { name: error.message });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('alert')).toHaveTextContent(error.message);
     fireEvent.click(trigger);
     expect(screen.getByText(error.name)).toBeVisible();
     expect(screen.queryByText('Stack trace')).not.toBeInTheDocument();
@@ -70,10 +75,27 @@ describe('ErrorPanel', () => {
     fireEvent.click(copy);
     expect(await screen.findByText('Copied')).toBeVisible();
     expect(writeText).toHaveBeenCalledWith(error.message);
+    expect(copyToClipboard).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('reports the fallback result when the Clipboard API is unavailable', async () => {
+    Object.defineProperty(window.navigator, 'clipboard', { value: undefined });
+    jest
+      .mocked(copyToClipboard)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false);
+    const error = new Error('Offline');
+    render(<ErrorPanel error={error} defaultExpanded />);
+    const copy = screen.getByRole('button', { name: 'Copy message' });
+    fireEvent.click(copy);
+    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(copyToClipboard).toHaveBeenCalledWith(error.message);
+    fireEvent.click(copy);
+    expect(await screen.findByText('Copy failed')).toBeVisible();
   });
 
   it('still shows a server error when optional diagnostics are malformed', async () => {
@@ -155,7 +177,10 @@ describe('ErrorPanel', () => {
     );
     expect(
       screen.getByRole('heading', { name: 'Could not load component' }),
-    ).toHaveAttribute('aria-live', 'assertive');
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not load component',
+    );
     expect(screen.getByText('404: NotFoundError')).toBeVisible();
     expect(screen.getByText('Missing component').textContent).toBe(
       'Missing\ncomponent',

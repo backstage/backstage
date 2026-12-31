@@ -7749,6 +7749,7 @@ __metadata:
     "@types/react": "npm:^18.0.0"
     "@types/react-dom": "npm:^18.0.0"
     clsx: "npm:^2.1.1"
+    copy-to-clipboard: "npm:^3.3.1"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     storybook: "npm:^10.4.0"

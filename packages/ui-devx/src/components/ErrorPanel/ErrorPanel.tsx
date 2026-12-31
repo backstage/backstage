@@ -23,8 +23,10 @@ import {
   ButtonIcon,
   Flex,
   Text,
+  VisuallyHidden,
 } from '@backstage/ui';
 import { RiErrorWarningLine, RiFileCopyLine } from '@remixicon/react';
+import copyToClipboard from 'copy-to-clipboard';
 import { createClassName } from '../../createClassName';
 import { ErrorPanelDefinition } from './definition';
 import type { ErrorPanelProps } from './types';
@@ -44,7 +46,12 @@ function Detail({ label, value }: { label: string; value: string }) {
 
   async function copy() {
     try {
-      await window.navigator.clipboard.writeText(value);
+      if (typeof window.navigator.clipboard?.writeText === 'function') {
+        await window.navigator.clipboard.writeText(value);
+      } else if (!copyToClipboard(value)) {
+        setFeedback('Copy failed');
+        return;
+      }
       setFeedback('Copied');
     } catch {
       setFeedback('Copy failed');
@@ -119,32 +126,34 @@ export const ErrorPanel = forwardRef<HTMLDivElement, ErrorPanelProps>(
   (
     { title, error, defaultExpanded, children, className, ...restProps },
     ref,
-  ) => (
-    <Accordion
-      ref={ref}
-      className={getClassName('root', className)}
-      defaultExpanded={defaultExpanded}
-      {...restProps}
-    >
-      <AccordionTrigger
-        aria-live="assertive"
-        aria-atomic="true"
-        icon={<RiErrorWarningLine color="var(--bui-fg-negative)" />}
-        title={title || error.message || error.name || 'Error'}
-      />
-      <AccordionPanel>
-        <Flex
-          direction="column"
-          align="start"
-          gap="3"
-          mt="2"
-          className={getClassName('details')}
-        >
-          <ErrorDetails error={error} />
-          {children}
-        </Flex>
-      </AccordionPanel>
-    </Accordion>
-  ),
+  ) => {
+    const summary = title || error.message || error.name || 'Error';
+    return (
+      <Accordion
+        ref={ref}
+        className={getClassName('root', className)}
+        defaultExpanded={defaultExpanded}
+        {...restProps}
+      >
+        <VisuallyHidden role="alert">{summary}</VisuallyHidden>
+        <AccordionTrigger
+          icon={<RiErrorWarningLine color="var(--bui-fg-negative)" />}
+          title={summary}
+        />
+        <AccordionPanel>
+          <Flex
+            direction="column"
+            align="start"
+            gap="3"
+            mt="2"
+            className={getClassName('details')}
+          >
+            <ErrorDetails error={error} />
+            {children}
+          </Flex>
+        </AccordionPanel>
+      </Accordion>
+    );
+  },
 );
 ErrorPanel.displayName = 'ErrorPanel';
