@@ -24,10 +24,16 @@ import type { BUINavigation } from './BUINavigation';
 /** @public */
 export type BUIProviderProps = {
   /**
-   * Supplies translations for built-in labels. Return the provided English
-   * default for unknown keys. Omit to inherit the parent provider.
+   * Translates built-in labels. Substitute named `{{values}}` in plain text
+   * and use a numeric `count` to select the language's cardinal plural form.
+   * Return the already formatted English default for unknown keys.
+   * Omit the hook to inherit the parent provider.
    */
-  useTranslation?: () => (key: string, defaultValue: string) => string;
+  useTranslation?: () => (
+    key: string,
+    defaultValue: string,
+    values?: Record<string, string | number>,
+  ) => string;
   /** Analytics hook. Inherits the enclosing provider when omitted. */
   useAnalytics?: UseAnalyticsFn;
   /**

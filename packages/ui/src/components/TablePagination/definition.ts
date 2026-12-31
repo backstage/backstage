@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { formatDefault, tablePaginationMessages } from '@internal/ui-messages';
 import { defineComponent } from '../../hooks/useDefinition';
 import type { TablePaginationOwnProps, PageSizeOption } from './types';
 import styles from './TablePagination.module.css';
@@ -21,7 +22,9 @@ import styles from './TablePagination.module.css';
 export const defaultPageSizes = [5, 10, 20, 30, 40, 50];
 const DEFAULT_PAGE_SIZE_OPTIONS: PageSizeOption[] = defaultPageSizes.map(
   value => ({
-    label: `Show ${value} results`,
+    label: formatDefault(tablePaginationMessages.messages.pageSize, {
+      count: value,
+    }),
     value,
   }),
 );

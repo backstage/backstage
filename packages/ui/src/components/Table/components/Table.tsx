@@ -93,18 +93,19 @@ function getLiveRegionLabel(
     return msg('loading');
   }
 
-  let liveRegionLabel = msg('pageLoaded') + ' ';
-
+  const loaded = msg('pageLoaded');
   if (getLabel) {
-    liveRegionLabel += getLabel({ pageSize, offset, totalCount });
-  } else if (offset !== undefined) {
-    const fromCount = offset + 1;
-    const toCount = Math.min(offset + pageSize, totalCount ?? 0);
-    liveRegionLabel += `${msg('showing')} ${fromCount} ${msg(
-      'to',
-    )} ${toCount} ${msg('of')} ${totalCount}`;
+    return `${loaded} ${getLabel({ pageSize, offset, totalCount })}`;
   }
-  return liveRegionLabel;
+  if (offset === undefined || totalCount === undefined) {
+    return loaded;
+  }
+  const range = msg('range', {
+    from: offset + 1,
+    to: Math.min(offset + pageSize, totalCount),
+    total: totalCount,
+  });
+  return `${loaded} ${range}`;
 }
 
 /**

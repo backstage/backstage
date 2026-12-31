@@ -25,16 +25,34 @@ import {
   useApi,
 } from '@backstage/frontend-plugin-api';
 import { TranslationBlueprint } from '@backstage/plugin-app-react';
-import { PasswordField } from '@backstage/ui';
+import { PasswordField, TablePagination } from '@backstage/ui';
 import { buiTranslationRef, useBuiTranslation } from './buiTranslation';
 
 function Fields() {
   const language = useApi(appLanguageApiRef);
   const translate = useBuiTranslation();
+  const pagination = {
+    pageSize: 1,
+    pageSizeOptions: [],
+    hasNextPage: false,
+    hasPreviousPage: false,
+    onNextPage: jest.fn(),
+    onPreviousPage: jest.fn(),
+  };
   return (
     <>
       <PasswordField label="Password" />
-      <button onClick={() => language.setLanguage('sv')}>Swedish</button>
+      {[1, 2, 5].map(total => (
+        <TablePagination key={total} {...pagination} totalCount={total} />
+      ))}
+      <TablePagination
+        {...pagination}
+        offset={2}
+        pageSize={2}
+        totalCount={7}
+        pageSizeOptions={[2]}
+      />
+      <button onClick={() => language.setLanguage('pl')}>Polish</button>
       <div>{translate('newComponent.futureKey', 'New default')}</div>
     </>
   );
@@ -56,10 +74,17 @@ it('loads BUI overrides on language change and falls back for unknown and untran
               resource: createTranslationResource({
                 ref: buiTranslationRef,
                 translations: {
-                  sv: async () => ({
+                  pl: async () => ({
                     default: createTranslationMessages({
                       ref: buiTranslationRef,
-                      messages: { 'passwordField.showValue': 'Visa lösenord' },
+                      messages: {
+                        'passwordField.showValue': 'Pokaż hasło',
+                        'tablePagination.items_one': '{{count}} element',
+                        'tablePagination.items_few': '{{count}} elementy',
+                        'tablePagination.items_many': '{{count}} elementów',
+                        'tablePagination.range':
+                          'Łącznie {{total}}, wyniki {{from}}–{{to}}',
+                      },
                     }),
                   }),
                 },
@@ -76,7 +101,7 @@ it('loads BUI overrides on language change and falls back for unknown and untran
           {
             'api:app/app-language': {
               config: {
-                availableLanguages: ['en', 'sv'],
+                availableLanguages: ['en', 'pl'],
                 defaultLanguage: 'en',
               },
             },
@@ -88,8 +113,18 @@ it('loads BUI overrides on language change and falls back for unknown and untran
   expect(
     await screen.findByRole('button', { name: 'Show value' }),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Swedish' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Visa lösenord' }));
+  expect(screen.getByText('1 item')).toBeInTheDocument();
+  expect(screen.getByText('2 items')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Polish' }));
+  expect(await screen.findByText('1 element')).toBeInTheDocument();
+  expect(screen.getByText('2 elementy')).toBeInTheDocument();
+  expect(screen.getByText('5 elementów')).toBeInTheDocument();
+  expect(screen.getByText('Łącznie 7, wyniki 3–4')).toBeInTheDocument();
+  // No Polish page size translation was installed.
+  expect(
+    screen.getByRole('button', { name: /Select table page size/ }),
+  ).toHaveTextContent('Show 2 results');
+  fireEvent.click(await screen.findByRole('button', { name: 'Pokaż hasło' }));
   expect(
     await screen.findByRole('button', { name: 'Hide value' }),
   ).toBeInTheDocument();

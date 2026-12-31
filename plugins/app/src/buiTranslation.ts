@@ -33,13 +33,30 @@ export const buiTranslationRef = createTranslationRef({
 
 export function useBuiTranslation() {
   const { t } = useTranslationRef(buiTranslationRef);
+  // The ref has no runtime templates to infer arguments from. BUI checks
+  // the arguments at the call site, including keys newer than this app.
+  const lookup = t as (
+    key: string,
+    options?: {
+      count?: number;
+      replace: Record<string, string | number>;
+    },
+  ) => string;
   return useCallback(
-    (key: string, defaultValue: string) => {
+    (
+      key: string,
+      defaultValue: string,
+      values?: Record<string, string | number>,
+    ) => {
       // The default translation API returns the key for a missing message.
-      // Components can request keys newer than this app's type-only catalog.
-      const translated = t(key as keyof BUIMessages);
+      const translated = values
+        ? lookup(key, {
+            count: typeof values.count === 'number' ? values.count : undefined,
+            replace: values,
+          })
+        : lookup(key);
       return translated === key ? defaultValue : translated;
     },
-    [t],
+    [lookup],
   );
 }

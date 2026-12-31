@@ -22,6 +22,35 @@ afterEach(() => {
 });
 
 describe('TablePagination', () => {
+  it('formats singular defaults and preserves caller-provided labels', () => {
+    const props = {
+      pageSize: 1,
+      totalCount: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+      onNextPage: jest.fn(),
+      onPreviousPage: jest.fn(),
+    };
+    const { rerender } = render(
+      <TablePagination {...props} pageSizeOptions={[1]} />,
+    );
+    const select = screen.getByRole('button', {
+      name: /Select table page size/,
+    });
+    expect(select).toHaveTextContent('Show 1 result');
+    expect(screen.getByText('1 item')).toBeInTheDocument();
+
+    rerender(
+      <TablePagination
+        {...props}
+        pageSizeOptions={[{ value: 1, label: 'Single' }]}
+        getLabel={() => 'Only item'}
+      />,
+    );
+    expect(select).toHaveTextContent('Single');
+    expect(screen.getByText('Only item')).toBeInTheDocument();
+  });
+
   it('keeps the page size select in sync with the pageSize prop', () => {
     const onPageSizeChange = jest.fn();
     const { rerender } = render(

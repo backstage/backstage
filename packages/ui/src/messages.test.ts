@@ -17,11 +17,17 @@
 import type * as catalog from '@internal/ui-messages';
 import type { BUIMessages } from './messages';
 
+type Plural = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
+
 type MessageKeys<Group> = Group extends {
   id: infer Id extends string;
   messages: infer Messages;
 }
-  ? `${Id}.${keyof Messages & string}`
+  ? {
+      [Key in keyof Messages & string]: Messages[Key] extends string
+        ? `${Id}.${Key}`
+        : `${Id}.${Key}_${Plural}`;
+    }[keyof Messages & string]
   : never;
 
 type InternalKeys = MessageKeys<(typeof catalog)[keyof typeof catalog]>;

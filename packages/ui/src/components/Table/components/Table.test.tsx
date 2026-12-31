@@ -78,6 +78,22 @@ function PaginationFixture({
 }
 
 describe('Table pagination', () => {
+  it('lets the host reorder the range in the live announcement', () => {
+    render(
+      <BUIProvider
+        useTranslation={() => (key, fallback, values) =>
+          key === 'table.range'
+            ? `Total ${values?.total}, rows ${values?.from}–${values?.to}`
+            : fallback}
+      >
+        <PaginationFixture />
+      </BUIProvider>,
+    );
+    expect(
+      screen.getByText('Table page loaded. Total 25, rows 1–10'),
+    ).toBeInTheDocument();
+  });
+
   it('shows first and last controls only when enabled', () => {
     const { rerender } = render(<PaginationFixture />);
     expect(

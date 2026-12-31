@@ -194,6 +194,12 @@ For example, set `'searchField.placeholder'` to `'Sök'` in your Swedish message
 Each component supplies English defaults for any keys you omit. Labels passed
 explicitly by a plugin take precedence.
 
+For table ranges, use `{{from}}`, `{{to}}`, and `{{total}}` in the order your
+language needs. The visible label uses `tablePagination.range` and the screen
+reader announcement uses `table.range`. For `tablePagination.items` and
+`tablePagination.pageSize`, supply the plural forms your language uses,
+such as `'tablePagination.items_few': '{{count}} elementy'` in Polish.
+
 ### Overriding messages
 
 To customize specific messages without adding new languages, create a translation extension using `TranslationBlueprint` from `@backstage/plugin-app-react` together with `createTranslationMessages` from `@backstage/frontend-plugin-api`:

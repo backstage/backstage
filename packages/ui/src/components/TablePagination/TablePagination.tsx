@@ -50,7 +50,7 @@ function normalizePageSizeOptions(
 ): PageSizeOption[] {
   if (isNumberArray(options)) {
     return options.map(value => ({
-      label: `${msg('show')} ${value} ${msg('results')}`,
+      label: msg('pageSize', { count: value }),
       value,
     }));
   }
@@ -114,13 +114,18 @@ export function TablePagination(props: TablePaginationProps) {
 
   const showLabel = hasItems && showPaginationLabel !== false;
 
-  let label = `${totalCount} ${msg('items')}`;
+  let label;
   if (getLabel) {
     label = getLabel({ pageSize: effectivePageSize, offset, totalCount });
-  } else if (offset !== undefined) {
-    const fromCount = offset + 1;
-    const toCount = Math.min(offset + effectivePageSize, totalCount ?? 0);
-    label = `${fromCount} - ${toCount} ${msg('of')} ${totalCount}`;
+  } else if (showLabel) {
+    label =
+      offset === undefined
+        ? msg('items', { count: totalCount })
+        : msg('range', {
+            from: offset + 1,
+            to: Math.min(offset + effectivePageSize, totalCount),
+            total: totalCount,
+          });
   }
 
   return (

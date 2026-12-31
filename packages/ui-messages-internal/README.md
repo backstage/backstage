@@ -30,15 +30,41 @@ Add the flat key (`alert.loading` here) to `BUIMessages` in
 [`messages.test.ts`](../ui/src/messages.test.ts) catches drift in either
 direction. This keeps private package references out of public declarations.
 
-Use a single level of keys within each group. Messages have no interpolation,
-plural rules, or markup. When wording depends on dynamic values, consider
-accepting a complete label or formatter from the caller.
+## Dynamic labels
+
+Use a complete message so translators can reorder values and choose spacing.
+Use simple names inside double braces. Values are strings or numbers. Reserve
+`count` for non-negative integer counts that select a cardinal plural form.
+
+```ts
+export const tablePaginationMessages = {
+  id: 'tablePagination',
+  messages: {
+    range: '{{from}} - {{to}} of {{total}}',
+    items: { one: '{{count}} item', other: '{{count}} items' },
+  },
+} as const;
+```
+
+```tsx
+const msg = useBUIMessages(tablePaginationMessages);
+msg('range', { from: 1, to: 10, total: 25 });
+msg('items', { count: 25 });
+```
+
+The lookup infers required values from the English templates. A plural message
+always requires a numeric `count`. Define only the English `one` and `other`
+forms here. Include all six suffixes in the public key type so apps can supply
+the forms their language uses. Keep keys flat and messages plain text.
+Formatting directives, nesting, and markup aren't supported.
 
 ## Host integration
 
 `BUIProvider` calls the host's optional `useTranslation` hook and shares its
 lookup function across UI packages using a versioned React context. Without
-a host, components use their own English strings.
+a host, components use their own English strings. The host receives the
+key without a plural suffix, a fully formatted English fallback, and the original values.
+It selects the target language's plural form and substitutes the values.
 
 The new frontend system exposes `buiTranslationRef` from `@backstage/plugin-app`.
 It imports only the public message type for this ref. Its runtime catalog is

@@ -522,22 +522,24 @@ export type BUIMessages = Record<
   | 'table.dataTable'
   | 'table.error'
   | 'table.loading'
-  | 'table.of'
   | 'table.pageLoaded'
+  | 'table.range'
   | 'table.rowSelection'
   | 'table.selectAll'
   | 'table.selectRow'
-  | 'table.showing'
-  | 'table.to'
   | 'tablePagination.firstTablePage'
-  | 'tablePagination.items'
   | 'tablePagination.lastTablePage'
   | 'tablePagination.nextTablePage'
-  | 'tablePagination.of'
+  | `tablePagination.${'items' | 'pageSize'}_${
+      | 'zero'
+      | 'one'
+      | 'two'
+      | 'few'
+      | 'many'
+      | 'other'}`
   | 'tablePagination.previousTablePage'
-  | 'tablePagination.results'
+  | 'tablePagination.range'
   | 'tablePagination.selectTablePageSize'
-  | 'tablePagination.show'
   | 'tabs.toolbarTabs'
   | 'textAreaField.required'
   | 'textField.required',
@@ -564,7 +566,11 @@ export function BUIProvider(
 
 // @public
 export type BUIProviderProps = {
-  useTranslation?: () => (key: string, defaultValue: string) => string;
+  useTranslation?: () => (
+    key: string,
+    defaultValue: string,
+    values?: Record<string, string | number>,
+  ) => string;
   useAnalytics?: UseAnalyticsFn;
   useNavigation?: () => BUINavigation;
   children: import('react').ReactNode;

@@ -176,9 +176,7 @@ export const tableMessages = {
     loading: 'Loading table data.',
     pageLoaded: 'Table page loaded.',
     error: 'Error:',
-    showing: 'Showing',
-    to: 'to',
-    of: 'of',
+    range: 'Showing {{from}} to {{to}} of {{total}}',
     rowSelection: 'Row selection',
     selectAll: 'Select all',
     dataTable: 'Data table',
@@ -193,10 +191,15 @@ export const tablePaginationMessages = {
     previousTablePage: 'Previous table page',
     nextTablePage: 'Next table page',
     lastTablePage: 'Last table page',
-    show: 'Show',
-    results: 'results',
-    items: 'items',
-    of: 'of',
+    pageSize: {
+      one: 'Show {{count}} result',
+      other: 'Show {{count}} results',
+    },
+    items: {
+      one: '{{count}} item',
+      other: '{{count}} items',
+    },
+    range: '{{from}} - {{to}} of {{total}}',
   },
 } as const;
 
