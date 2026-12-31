@@ -419,6 +419,7 @@ This file contains links to documentation sections following the llmstxt.org sta
 - [Getting Started (Old Frontend System)](https://backstage.io/docs/notifications/index--old.md)
 - [Getting Started](https://backstage.io/docs/notifications.md)
 - [Processors](https://backstage.io/docs/notifications/processors.md)
+- [Sending signals from the backend](https://backstage.io/docs/next/notifications/signals.md)
 - [Usage (Old Frontend System)](https://backstage.io/docs/notifications/usage--old.md)
 - [Usage](https://backstage.io/docs/notifications/usage.md)
 - [Schema-first plugins with OpenAPI (Experimental)](https://backstage.io/docs/openapi/01-getting-started.md)
