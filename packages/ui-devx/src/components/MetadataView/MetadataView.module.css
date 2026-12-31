@@ -1,0 +1,166 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@layer tokens, base, components, theme, utilities;
+
+@layer components {
+  .root {
+    display: block;
+    container-type: inline-size;
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .root > dl {
+    display: grid;
+    margin: 0;
+    grid-template-columns: fit-content(min(224px, 38cqi)) minmax(0, 1fr);
+    column-gap: var(--bui-space-4);
+  }
+
+  .root > dl > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: start;
+    row-gap: var(--bui-space-1);
+    padding-block: var(--bui-space-1_5);
+  }
+
+  .title,
+  .value {
+    margin: 0;
+    text-align: start;
+    padding: 0;
+    line-height: 1.4;
+  }
+
+  .title {
+    min-width: 112px;
+  }
+
+  .value {
+    container-type: inline-size;
+  }
+
+  .title[hidden] + .value {
+    grid-column: 1 / -1;
+  }
+
+  @container (max-width: 515px) {
+    .root > dl {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .title {
+      min-width: 0;
+    }
+  }
+
+  .list,
+  .record,
+  .chips {
+    padding: 0;
+    margin: 0;
+  }
+
+  .list {
+    display: grid;
+    gap: var(--bui-space-2);
+  }
+
+  .field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--bui-space-1) var(--bui-space-3);
+  }
+
+  .list > .field > :first-child {
+    min-width: min(64px, 100%);
+  }
+
+  .branch > .list {
+    margin-block-start: var(--bui-space-2);
+    margin-inline-start: var(--bui-space-1);
+  }
+
+  /* Connect children below a group, leaving the first level flush. */
+  .branch > .list > [role='listitem'] {
+    position: relative;
+    padding-inline-start: var(--bui-space-4);
+  }
+
+  .branch > .list > [role='listitem']::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0.7em;
+    width: var(--bui-space-3);
+    border-top: 1px solid var(--bui-border-1);
+  }
+
+  .branch > .list > [role='listitem']:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0.7em;
+    height: calc(100% + var(--bui-space-2));
+    border-inline-start: 1px solid var(--bui-border-1);
+  }
+
+  .record {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: var(--bui-space-1) var(--bui-space-4);
+    padding: var(--bui-space-0_5) var(--bui-space-2);
+    background-color: var(--bui-bg-neutral-2);
+  }
+
+  .record > .branch,
+  .record > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  @container (max-width: 290px) {
+    .record {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bui-space-2);
+  }
+
+  .chips > [role='listitem'] {
+    background-color: var(--bui-bg-neutral-1-hover);
+    border-radius: var(--bui-radius-2);
+    padding-inline: var(--bui-space-1_5);
+  }
+
+  .chips > [role='listitem'] > code {
+    font-family: var(--bui-font-monospace);
+    font-size: var(--bui-font-size-2);
+  }
+
+  .boolean {
+    display: flex;
+    align-items: center;
+    height: 1.4em;
+  }
+}

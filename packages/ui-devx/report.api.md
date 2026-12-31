@@ -19,6 +19,21 @@ export interface EmptyStateProps
 }
 
 // @public
+export function MetadataView(
+  props: MetadataViewProps,
+): import('react/jsx-runtime').JSX.Element;
+
+// @public
+export interface MetadataViewProps {
+  data: object;
+  formatKey?: (key: string) => string;
+  className?: string;
+  style?: import('react').CSSProperties;
+  'aria-label'?: string;
+  'aria-labelledby'?: string;
+}
+
+// @public
 export const Status: import('react').ForwardRefExoticComponent<
   StatusProps & import('react').RefAttributes<HTMLSpanElement>
 >;

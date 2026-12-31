@@ -218,7 +218,7 @@ describe('Stepper', () => {
 
     const onCreate = jest.fn();
 
-    const { getByRole, queryByRole } = await renderInTestApp(
+    const { getByRole, getByText, queryByText } = await renderInTestApp(
       <SecretsContextProvider>
         <Stepper
           manifest={manifest}
@@ -237,9 +237,7 @@ describe('Stepper', () => {
       fireEvent.click(getByRole('button', { name: 'Review' }));
     });
 
-    expect(
-      getByRole('cell', { name: 'My Test Description' }),
-    ).toBeInTheDocument();
+    expect(getByText('My Test Description')).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(getByRole('button', { name: 'Back' }));
@@ -250,9 +248,7 @@ describe('Stepper', () => {
       fireEvent.click(getByRole('button', { name: 'Review' }));
     });
 
-    expect(
-      queryByRole('cell', { name: 'My Test Description' }),
-    ).not.toBeInTheDocument();
+    expect(queryByText('My Test Description')).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(getByRole('button', { name: 'Create' }));
@@ -307,7 +303,7 @@ describe('Stepper', () => {
 
     const onCreate = jest.fn();
 
-    const { getByRole, queryByRole } = await renderInTestApp(
+    const { getByRole, queryByText } = await renderInTestApp(
       <SecretsContextProvider>
         <Stepper
           manifest={manifest}
@@ -358,7 +354,7 @@ describe('Stepper', () => {
       fireEvent.click(getByRole('button', { name: 'Review' }));
     });
 
-    expect(queryByRole('cell', { name: 'from-a' })).not.toBeInTheDocument();
+    expect(queryByText('from-a')).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(getByRole('button', { name: 'Create' }));
@@ -471,7 +467,7 @@ describe('Stepper', () => {
 
     const onCreate = jest.fn();
 
-    const { getByRole, queryByText, queryByRole } = await renderInTestApp(
+    const { getByRole, queryByText, getByText } = await renderInTestApp(
       <SecretsContextProvider>
         <Stepper
           manifest={manifest}
@@ -517,12 +513,10 @@ describe('Stepper', () => {
       fireEvent.click(getByRole('button', { name: 'Review' }));
     });
 
-    expect(getByRole('cell', { name: 'keep-me' })).toBeInTheDocument();
-    expect(getByRole('cell', { name: 'keep-nested' })).toBeInTheDocument();
-    expect(queryByRole('cell', { name: 'temp-desc' })).not.toBeInTheDocument();
-    expect(
-      queryByRole('cell', { name: 'drop-nested' }),
-    ).not.toBeInTheDocument();
+    expect(getByText('keep-me')).toBeInTheDocument();
+    expect(getByText('keep-nested')).toBeInTheDocument();
+    expect(queryByText('temp-desc')).not.toBeInTheDocument();
+    expect(queryByText('drop-nested')).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(getByRole('button', { name: 'Create' }));
@@ -647,7 +641,7 @@ describe('Stepper', () => {
 
     const onCreate = jest.fn();
 
-    const { getByRole, queryByRole } = await renderInTestApp(
+    const { getByRole, queryByText } = await renderInTestApp(
       <SecretsContextProvider>
         <Stepper
           manifest={manifest}
@@ -713,7 +707,7 @@ describe('Stepper', () => {
       resolveValidation();
     });
 
-    expect(queryByRole('cell', { name: 'late-edit' })).not.toBeInTheDocument();
+    expect(queryByText('late-edit')).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(getByRole('button', { name: 'Create' }));
@@ -1020,9 +1014,7 @@ describe('Stepper', () => {
       fireEvent.click(additionalRender.getByRole('button', { name: 'Review' }));
     });
 
-    expect(
-      additionalRender.getByRole('cell', { name: 'bar' }),
-    ).toBeInTheDocument();
+    expect(additionalRender.getByText('bar')).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(additionalRender.getByRole('button', { name: 'Create' }));

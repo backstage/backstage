@@ -106,6 +106,12 @@ export const components: Page[] = [
     slug: 'menu',
   },
   {
+    title: 'MetadataView',
+    slug: 'metadata-view',
+    packageName: '@backstage/ui-devx',
+    status: 'new',
+  },
+  {
     title: 'NumberField',
     slug: 'number-field',
   },

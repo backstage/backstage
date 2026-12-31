@@ -18,6 +18,13 @@ import { ReviewState } from './ReviewState';
 import { render, screen } from '@testing-library/react';
 import { ParsedTemplateSchema } from '../../hooks/useTemplateSchema';
 
+function reviewValue(label: string) {
+  const term = screen
+    .queryAllByRole('term')
+    .find(element => element.textContent === label);
+  return term?.nextElementSibling?.textContent;
+}
+
 describe('ReviewState', () => {
   it('should render the text as normal with no options', () => {
     const formState = {
@@ -25,12 +32,10 @@ describe('ReviewState', () => {
       test: 'bob',
     };
 
-    const { getByRole } = render(
-      <ReviewState formState={formState} schemas={[]} />,
-    );
+    render(<ReviewState formState={formState} schemas={[]} />);
 
-    expect(getByRole('row', { name: 'Name John Doe' })).toBeInTheDocument();
-    expect(getByRole('row', { name: 'Test bob' })).toBeInTheDocument();
+    expect(reviewValue('Name')).toBe('John Doe');
+    expect(reviewValue('Test')).toBe('bob');
   });
 
   it('should mask password ui:fields', () => {
@@ -57,11 +62,9 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { getByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(getByRole('row', { name: 'Name ******' })).toBeInTheDocument();
+    expect(reviewValue('Name')).toBe('******');
   });
 
   it('should mask fields that any step marks as secret', () => {
@@ -111,12 +114,8 @@ describe('ReviewState', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('row', { name: 'Connection > Password ******' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('row', { name: 'Connection > Host example.com' }),
-    ).toBeInTheDocument();
+    expect(reviewValue('Connection > Password')).toBe('******');
+    expect(reviewValue('Connection > Host')).toBe('example.com');
     expect(screen.queryByText('hunter2')).not.toBeInTheDocument();
 
     // The first step declaring the field no longer decides the mask
@@ -124,9 +123,7 @@ describe('ReviewState', () => {
       <ReviewState formState={formState} schemas={[openStep, secretStep]} />,
     );
 
-    expect(
-      screen.getByRole('row', { name: 'Connection > Password ******' }),
-    ).toBeInTheDocument();
+    expect(reviewValue('Connection > Password')).toBe('******');
     expect(screen.queryByText('hunter2')).not.toBeInTheDocument();
 
     // Objects shown as a whole still mask nested secrets from other steps
@@ -240,12 +237,8 @@ describe('ReviewState', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('row', { name: 'Connection > Password HIDDEN' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('row', { name: 'Connection > Host example.com' }),
-    ).toBeInTheDocument();
+    expect(reviewValue('Connection > Password')).toBe('HIDDEN');
+    expect(reviewValue('Connection > Host')).toBe('example.com');
     expect(screen.queryByText('hunter2')).not.toBeInTheDocument();
 
     // A secret that another step also hides is masked, not shown or hidden
@@ -276,9 +269,7 @@ describe('ReviewState', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('row', { name: 'Connection > Password ******' }),
-    ).toBeInTheDocument();
+    expect(reviewValue('Connection > Password')).toBe('******');
     expect(screen.queryByText('hunter2')).not.toBeInTheDocument();
   });
 
@@ -328,12 +319,10 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole, getAllByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
-    expect(getAllByRole('row').length).toEqual(1);
-    expect(queryByRole('row', { name: 'Name ******' })).not.toBeInTheDocument();
-    expect(queryByRole('row', { name: 'Foo ******' })).not.toBeInTheDocument();
+    render(<ReviewState formState={formState} schemas={schemas} />);
+    expect(screen.getAllByRole('term')).toHaveLength(1);
+    expect(reviewValue('Name')).toBeUndefined();
+    expect(reviewValue('Foo')).toBeUndefined();
   });
 
   it('should allow for masking an option with a set text', () => {
@@ -382,13 +371,11 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { getByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(getByRole('row', { name: 'Name lols' })).toBeInTheDocument();
-    expect(getByRole('row', { name: 'Test bob' })).toBeInTheDocument();
-    expect(getByRole('row', { name: 'Nest > Foo lols' })).toBeInTheDocument();
+    expect(reviewValue('Name')).toBe('lols');
+    expect(reviewValue('Test')).toBe('bob');
+    expect(reviewValue('Nest > Foo')).toBe('lols');
   });
 
   it('should display enum label from enumNames', async () => {
@@ -430,16 +417,10 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(
-      queryByRole('row', { name: 'Name Label-type2' }),
-    ).toBeInTheDocument();
-    expect(
-      queryByRole('row', { name: 'Nest > Foo Label-type2' }),
-    ).toBeInTheDocument();
+    expect(reviewValue('Name')).toBe('Label-type2');
+    expect(reviewValue('Nest > Foo')).toBe('Label-type2');
   });
 
   it('should display enum value if no corresponding enumNames', async () => {
@@ -467,11 +448,9 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(queryByRole('row', { name: 'Name type4' })).toBeInTheDocument();
+    expect(reviewValue('Name')).toBe('type4');
   });
 
   it('should display object in separate rows', async () => {
@@ -508,16 +487,10 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(
-      queryByRole('row', { name: 'Name > Foo type3' }),
-    ).toBeInTheDocument();
-    expect(
-      queryByRole('row', { name: 'Name > Bar type4' }),
-    ).toBeInTheDocument();
+    expect(reviewValue('Name > Foo')).toBe('type3');
+    expect(reviewValue('Name > Bar')).toBe('type4');
   });
 
   it('should display nested objects in separate rows', async () => {
@@ -569,22 +542,12 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(
-      queryByRole('row', { name: 'Name > Foo type3' }),
-    ).toBeInTheDocument();
-    expect(
-      queryByRole('row', { name: 'Name > Bar type4' }),
-    ).toBeInTheDocument();
-    expect(
-      queryByRole('row', { name: 'Name > Example > Test type6' }),
-    ).toBeInTheDocument();
-    expect(
-      queryByRole('row', { name: 'Name > Example > Foo type7' }),
-    ).toBeInTheDocument();
+    expect(reviewValue('Name > Foo')).toBe('type3');
+    expect(reviewValue('Name > Bar')).toBe('type4');
+    expect(reviewValue('Name > Example > Test')).toBe('type6');
+    expect(reviewValue('Name > Example > Foo')).toBe('type7');
   });
 
   it('should display partially nested objects', async () => {
@@ -637,19 +600,11 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(
-      queryByRole('row', { name: 'Name > Foo type3' }),
-    ).toBeInTheDocument();
-    expect(
-      queryByRole('row', { name: 'Name > Bar type4' }),
-    ).toBeInTheDocument();
-    expect(
-      queryByRole('row', { name: 'Name > Example > Test type6' }),
-    ).not.toBeInTheDocument();
+    expect(reviewValue('Name > Foo')).toBe('type3');
+    expect(reviewValue('Name > Bar')).toBe('type4');
+    expect(reviewValue('Name > Example > Test')).toBeUndefined();
   });
 
   it('should allow using the title property', async () => {
@@ -674,11 +629,9 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(queryByRole('row', { name: 'Test Thing test' })).toBeInTheDocument();
+    expect(reviewValue('Test Thing')).toBe('test');
   });
 
   it('should allow custom review name', async () => {
@@ -716,15 +669,11 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
-    expect(queryByRole('row', { name: 'Bar test' })).toBeInTheDocument();
-    expect(queryByRole('row', { name: 'Foo test' })).not.toBeInTheDocument();
-    expect(
-      queryByRole('row', { name: 'Provided APIs api1,api2' }),
-    ).toBeInTheDocument();
+    expect(reviewValue('Bar')).toBe('test');
+    expect(reviewValue('Foo')).toBeUndefined();
+    expect(reviewValue('Provided APIs')).toBe('api1,api2');
   });
 
   it('should handle options in multiple schemas', async () => {
@@ -815,21 +764,19 @@ describe('ReviewState', () => {
       },
     ];
 
-    const { queryByRole } = render(
-      <ReviewState formState={formState} schemas={schemas} />,
-    );
+    render(<ReviewState formState={formState} schemas={schemas} />);
 
     // handles options in first schema
-    expect(queryByRole('row', { name: 'Test 1 bar1' })).toBeInTheDocument();
+    expect(reviewValue('Test 1')).toBe('bar1');
 
     // handles options in second schema
-    expect(queryByRole('row', { name: 'Test 2 bar2' })).toBeInTheDocument();
+    expect(reviewValue('Test 2')).toBe('bar2');
 
     // handles options for nested object in second schema
-    expect(queryByRole('row', { name: 'Test 4 bar4' })).toBeInTheDocument();
+    expect(reviewValue('Test 4')).toBe('bar4');
 
     // handles options for property in dependencies in third schema
-    expect(queryByRole('row', { name: 'Test 5 bar5' })).toBeInTheDocument();
+    expect(reviewValue('Test 5')).toBe('bar5');
   });
 
   it('should mask secrets nested in arrays and unexploded objects', () => {

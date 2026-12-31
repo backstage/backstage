@@ -6733,6 +6733,7 @@ __metadata:
     "@backstage/theme": "workspace:^"
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
+    "@backstage/ui-devx": "workspace:^"
     "@backstage/version-bridge": "workspace:^"
     "@cfworker/json-schema": "npm:^4.1.7"
     "@material-ui/core": "npm:^4.12.2"

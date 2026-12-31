@@ -73,6 +73,7 @@
     "@backstage/theme": "workspace:^",
     "@backstage/types": "workspace:^",
     "@backstage/ui": "workspace:^",
+    "@backstage/ui-devx": "workspace:^",
     "@backstage/version-bridge": "workspace:^",
     "@cfworker/json-schema": "^4.1.7",
     "@material-ui/core": "^4.12.2",
