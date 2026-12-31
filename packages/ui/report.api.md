@@ -471,6 +471,80 @@ export type BoxUtilityProps = {
 export type Breakpoint = 'initial' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 // @public
+export type BUIMessages = Record<
+  | 'alert.loading'
+  | 'button.loading'
+  | 'buttonIcon.loading'
+  | 'checkboxGroup.required'
+  | 'combobox.noResults'
+  | 'combobox.required'
+  | 'datePicker.openCalendar'
+  | 'datePicker.required'
+  | 'dateRangePicker.openCalendar'
+  | 'dateRangePicker.required'
+  | 'dialog.close'
+  | 'header.contentNavigation'
+  | 'list.moreActions'
+  | 'menu.noResults'
+  | 'menu.search'
+  | 'menu.searchPlaceholder'
+  | 'metadataView.circular'
+  | 'metadataView.false'
+  | 'metadataView.true'
+  | 'numberField.decrease'
+  | 'numberField.increase'
+  | 'numberField.required'
+  | 'passwordField.hideValue'
+  | 'passwordField.required'
+  | 'passwordField.showValue'
+  | 'pluginHeader.breadcrumbs'
+  | 'pluginHeader.defaultTitle'
+  | 'pluginHeader.showMoreBreadcrumbs'
+  | 'radioGroup.required'
+  | 'searchAutocomplete.noResults'
+  | 'searchAutocomplete.noResultsAnnouncement'
+  | 'searchAutocomplete.placeholder'
+  | 'searchAutocomplete.searching'
+  | 'searchAutocomplete.searchingPlaceholder'
+  | 'searchField.placeholder'
+  | 'searchField.required'
+  | 'select.noResults'
+  | 'select.placeholder'
+  | 'select.required'
+  | 'select.searchPlaceholder'
+  | 'slider.required'
+  | 'status.aborted'
+  | 'status.danger'
+  | 'status.pending'
+  | 'status.running'
+  | 'status.success'
+  | 'status.warning'
+  | 'table.dataTable'
+  | 'table.error'
+  | 'table.loading'
+  | 'table.of'
+  | 'table.pageLoaded'
+  | 'table.rowSelection'
+  | 'table.selectAll'
+  | 'table.selectRow'
+  | 'table.showing'
+  | 'table.to'
+  | 'tablePagination.firstTablePage'
+  | 'tablePagination.items'
+  | 'tablePagination.lastTablePage'
+  | 'tablePagination.nextTablePage'
+  | 'tablePagination.of'
+  | 'tablePagination.previousTablePage'
+  | 'tablePagination.results'
+  | 'tablePagination.selectTablePageSize'
+  | 'tablePagination.show'
+  | 'tabs.toolbarTabs'
+  | 'textAreaField.required'
+  | 'textField.required',
+  string
+>;
+
+// @public
 export type BUINavigation = {
   navigate: (href: string, options?: BUINavigationOptions) => void;
   createHref: (href: string) => string;
@@ -490,6 +564,7 @@ export function BUIProvider(
 
 // @public
 export type BUIProviderProps = {
+  useTranslation?: () => (key: string, defaultValue: string) => string;
   useAnalytics?: UseAnalyticsFn;
   useNavigation?: () => BUINavigation;
   children: import('react').ReactNode;

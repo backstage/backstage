@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, dialogMessages } from '@internal/ui-messages';
 import { forwardRef } from 'react';
 import {
   Dialog as RADialog,
@@ -109,6 +110,7 @@ export const DialogHeader = forwardRef<
   React.ElementRef<'div'>,
   DialogHeaderProps
 >((props, ref) => {
+  const messages = useBUIMessages(dialogMessages);
   const { ownProps, restProps } = useDefinition(DialogHeaderDefinition, props);
   const { classes, children } = ownProps;
 
@@ -117,7 +119,12 @@ export const DialogHeader = forwardRef<
       <Heading slot="title" className={classes.title}>
         {children}
       </Heading>
-      <Button name="close" aria-label="Close" variant="tertiary" slot="close">
+      <Button
+        name="close"
+        aria-label={messages.close}
+        variant="tertiary"
+        slot="close"
+      >
         <RiCloseLine />
       </Button>
     </Flex>

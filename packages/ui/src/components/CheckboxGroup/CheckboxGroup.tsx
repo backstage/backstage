@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, checkboxGroupMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect } from 'react';
 import { CheckboxGroup as RACheckboxGroup } from 'react-aria-components';
 import type { CheckboxGroupProps } from './types';
@@ -28,6 +29,7 @@ import { FieldError } from '../FieldError';
  */
 export const CheckboxGroup = forwardRef<HTMLDivElement, CheckboxGroupProps>(
   (props, ref) => {
+    const messages = useBUIMessages(checkboxGroupMessages);
     const { ownProps, restProps } = useDefinition(
       CheckboxGroupDefinition,
       props,
@@ -54,7 +56,7 @@ export const CheckboxGroup = forwardRef<HTMLDivElement, CheckboxGroupProps>(
     }, [label, ariaLabel, ariaLabelledBy]);
 
     const secondaryLabelText =
-      secondaryLabel || (isRequired ? 'Required' : null);
+      secondaryLabel || (isRequired ? messages.required : null);
 
     return (
       <RACheckboxGroup

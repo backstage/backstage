@@ -134,6 +134,7 @@
     "@internal/scaffolder": "workspace:*",
     "@internal/secrets-node": "workspace:*",
     "@internal/techdocs-zensical": "workspace:*",
+    "@internal/ui-messages": "workspace:*",
     "@jest/environment-jsdom-abstract": "^30.5.0",
     "@octokit/rest": "^20.1.2",
     "@playwright/test": "^1.32.3",

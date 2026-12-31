@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, alertMessages } from '@internal/ui-messages';
 import { forwardRef, Ref, isValidElement, ReactElement } from 'react';
 import { ProgressBar } from 'react-aria-components';
 import {
@@ -74,6 +75,7 @@ import { AlertDefinition } from './definition';
  */
 export const Alert = forwardRef(
   (props: AlertProps, ref: Ref<HTMLDivElement>) => {
+    const messages = useBUIMessages(alertMessages);
     const { ownProps, restProps, dataAttributes, utilityStyle } = useDefinition(
       AlertDefinition,
       // Merge deprecated `loading` into `isPending` so data attributes and
@@ -143,7 +145,7 @@ export const Alert = forwardRef(
           {isPending ? (
             <div className={classes.icon}>
               <ProgressBar
-                aria-label="Loading"
+                aria-label={messages.loading}
                 isIndeterminate
                 className={classes.spinner}
               >

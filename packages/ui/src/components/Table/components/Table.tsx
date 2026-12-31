@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, tableMessages } from '@internal/ui-messages';
 import { useId } from 'react-aria';
 import {
   type Key,
@@ -67,14 +68,15 @@ function useDisabledRows<T extends TableItem>({
   }, [data, rowConfig]);
 }
 
-function useLiveRegionLabel(
+function getLiveRegionLabel(
+  messages: typeof tableMessages.messages,
   pagination: TablePaginationType,
   isStale: boolean,
   isLoading: boolean,
   hasData: boolean,
 ): string {
   if (isLoading) {
-    return 'Loading table data.';
+    return messages.loading;
   }
 
   if (!hasData || pagination.type === 'none') {
@@ -84,17 +86,17 @@ function useLiveRegionLabel(
   const { pageSize, offset, totalCount, getLabel } = pagination;
 
   if (isStale) {
-    return 'Loading table data.';
+    return messages.loading;
   }
 
-  let liveRegionLabel = 'Table page loaded. ';
+  let liveRegionLabel = messages.pageLoaded + ' ';
 
   if (getLabel) {
     liveRegionLabel += getLabel({ pageSize, offset, totalCount });
   } else if (offset !== undefined) {
     const fromCount = offset + 1;
     const toCount = Math.min(offset + pageSize, totalCount ?? 0);
-    liveRegionLabel += `Showing ${fromCount} to ${toCount} of ${totalCount}`;
+    liveRegionLabel += `${messages.showing} ${fromCount} ${messages.to} ${toCount} ${messages.of} ${totalCount}`;
   }
   return liveRegionLabel;
 }
@@ -121,6 +123,7 @@ export function Table<T extends TableItem>({
   style,
   virtualized,
 }: TableProps<T>) {
+  const messages = useBUIMessages(tableMessages);
   const pending = isPending || loading;
   const {
     ownProps: { classes },
@@ -145,12 +148,15 @@ export function Table<T extends TableItem>({
   if (error) {
     return (
       <div className={classes.root} style={style}>
-        <Text variant="body-medium">Error: {error.message}</Text>
+        <Text variant="body-medium">
+          {messages.error} {error.message}
+        </Text>
       </div>
     );
   }
 
-  const liveRegionLabel = useLiveRegionLabel(
+  const liveRegionLabel = getLiveRegionLabel(
+    messages,
     pagination,
     isStale,
     isInitialLoading,
