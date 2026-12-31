@@ -4,6 +4,21 @@
 
 ```ts
 // @public
+export const CopyTextButton: import('react').ForwardRefExoticComponent<
+  CopyTextButtonProps & import('react').RefAttributes<HTMLButtonElement>
+>;
+
+// @public
+export interface CopyTextButtonProps
+  extends Pick<import('@backstage/ui').ButtonIconProps, 'size' | 'variant'> {
+  text: string;
+  'aria-label'?: string;
+  tooltipText?: string;
+  errorTooltipText?: string;
+  tooltipDelay?: number;
+}
+
+// @public
 export const EmptyState: import('react').ForwardRefExoticComponent<
   EmptyStateProps & import('react').RefAttributes<HTMLDivElement>
 >;

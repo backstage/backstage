@@ -1,0 +1,30 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { PageTitle } from '@/components/PageTitle';
+import { copyTextButtonPropDefs } from './props-definition';
+import { defaultSnippet } from './snippets';
+import { Default } from './components';
+
+<PageTitle
+  title="CopyTextButton"
+  description="Copy text to the clipboard and announce whether the copy succeeded."
+/>
+
+<Snippet preview={<Default />} code={defaultSnippet} />
+
+## Usage
+
+Place the button next to the value it copies. Give each button a specific
+`aria-label` so screen reader users can distinguish multiple copy actions.
+Use `variant="tertiary"` for a low-emphasis action next to a label.
+
+## Migrating from `@backstage/core-components`
+
+Import `CopyTextButton` and `CopyTextButtonProps` from `@backstage/ui-devx`.
+Existing props still work. The button reports failures in the tooltip and
+announces them to screen readers without posting to the Backstage error API.
+For localized feedback, supply `aria-label`, `tooltipText`, and `errorTooltipText`.
+
+## API reference
+
+<PropsTable data={copyTextButtonPropDefs} />
