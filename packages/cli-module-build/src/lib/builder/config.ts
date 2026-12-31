@@ -277,16 +277,36 @@ export async function makeRollupConfigs(
   }
 
   if (options.outputs.has(Output.types)) {
+    const resolveDeclarationPath = (dir: string, path: string) =>
+      targetPaths.resolveInstallationRoot(
+        'dist-types',
+        relativePath(targetPaths.installationRootDir, dir),
+        path.replace(/\.[jt]sx?$/, '.d.ts'),
+      );
     const input = Object.fromEntries(
       scriptEntryPoints.map(e => [
         e.name,
-        targetPaths.resolveInstallationRoot(
-          'dist-types',
-          relativePath(targetPaths.installationRootDir, targetDir),
-          e.path.replace(/\.[jt]sx?$/, '.d.ts'),
-        ),
+        resolveDeclarationPath(targetDir, e.path),
       ]),
     );
+
+    // Resolving an inline package through its workspace link can cause the
+    // declaration bundler to include TypeScript initializers in ambient files.
+    const inlineDeclarations = new Map<string, string>();
+    for (const { dir, packageJson } of options.workspacePackages) {
+      if (!packageJson.backstage?.inline) {
+        continue;
+      }
+      for (const entry of readEntryPoints(packageJson)) {
+        if (SCRIPT_EXTS.includes(entry.ext)) {
+          const specifier = packageJson.name + entry.mount.slice(1);
+          inlineDeclarations.set(
+            specifier,
+            resolveDeclarationPath(dir, entry.path),
+          );
+        }
+      }
+    }
 
     for (const path of Object.values(input)) {
       const declarationsExist = await fs.pathExists(path);
@@ -313,7 +333,13 @@ export async function makeRollupConfigs(
         /\.(?:css|scss|sass|svg|eot|woff|woff2|ttf)$/.test(source) ||
         external(source, importer, isResolved),
       onwarn,
-      plugins: [dts({ respectExternal: true })],
+      plugins: [
+        {
+          name: 'backstage-inline-declarations',
+          resolveId: source => inlineDeclarations.get(source),
+        },
+        dts({ respectExternal: true }),
+      ],
     });
   }
 
