@@ -15,6 +15,7 @@ const allStories = isChromatic
       'packages/ui',
       'packages/ui-devx',
       'packages/core-components',
+      'packages/filter-predicates-react',
       'packages/app',
       'plugins/app',
       'plugins/org',

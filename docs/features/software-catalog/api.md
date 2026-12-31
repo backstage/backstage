@@ -291,7 +291,8 @@ expressive querying format - see below. The response format is identical.
 You can pass in a filter predicate to select a subset of entities in the
 catalog. They are comprised of an optional logical expression tree (using
 `$all`, `$any`, `$not`), ending in filter sets that can have custom matchers
-(e.g. `$exists`, `$in`, `$hasPrefix`, `$contains`).
+(e.g. `$exists`, `$in`, `$hasPrefix`, `$contains`). For the full syntax, see
+[Filter Predicates](../../filter-predicates/syntax.md).
 
 This is an example of what such a filter predicate expression might look like:
 

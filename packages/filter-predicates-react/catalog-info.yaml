@@ -1,0 +1,10 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: backstage-filter-predicates-react
+  title: '@backstage/filter-predicates-react'
+  description: React components for building and editing filter predicates
+spec:
+  lifecycle: experimental
+  type: backstage-web-library
+  owner: framework-maintainers

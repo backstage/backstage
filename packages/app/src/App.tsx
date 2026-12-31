@@ -16,6 +16,7 @@
 
 import { createApp } from '@backstage/frontend-defaults';
 import { pagesPlugin } from './examples/pagesPlugin';
+import { filterPredicatesPlugin } from './examples/filterPredicatesPlugin';
 import notFoundErrorPage from './examples/notFoundErrorPageExtension';
 import userSettingsPlugin from '@backstage/plugin-user-settings/alpha';
 import homePlugin from '@backstage/plugin-home/alpha';
@@ -87,6 +88,7 @@ const app = createApp({
   features: [
     customizedCatalog,
     pagesPlugin,
+    filterPredicatesPlugin,
     convertedTechdocsPlugin,
     userSettingsPlugin,
     homePlugin,
