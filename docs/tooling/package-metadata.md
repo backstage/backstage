@@ -267,7 +267,7 @@ export default {
 Set `publish` to `true` if you publish packages from this workspace. This enables
 repository, plugin metadata and peer module checks, equivalent to the deprecated
 `backstage-cli repo fix --publish`. For an application workspace that doesn't publish
-packages, use `publish: false`. Both modes synchronize package exports and
+packages, use `publish: false`. Both modes validate `backstage.role` when a `backstage` field is present, synchronize package exports and
 `typesVersions`, set missing `sideEffects` flags and update old ESLint factory paths.
 
 Add these scripts to the root `package.json`, replacing any `backstage-cli repo fix` script.

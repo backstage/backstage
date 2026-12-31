@@ -97,6 +97,27 @@ test('fix links workspace plugins and updates package files only in fix mode', t
   const invalid = run('--check');
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.output, /peerModules/);
+
+  // The same workspace can contain ordinary packages and Backstage packages.
+  delete mod.backstage;
+  plugin.backstage = {};
+  lib.backstage = { role: 'unknown' };
+  [mod, plugin, lib].forEach((pkg, i) => {
+    fs.writeFileSync(manifests[i], JSON.stringify(pkg));
+  });
+  const rules = pathToFileURL(require.resolve('@backstage/monorepolint-rules'));
+  for (const publish of [false, true]) {
+    fs.writeFileSync(
+      path.join(cwd, '.monorepolint.config.mjs'),
+      `import { recommended } from '${rules.href}';
+       export default { rules: recommended({ publish: ${publish} }) };`,
+    );
+    const roles = run('--check');
+    assert.notEqual(roles.status, 0);
+    assert.match(roles.output, /Set backstage.role/);
+    assert.match(roles.output, /Unknown backstage.role 'unknown'/);
+    assert.doesNotMatch(roles.output, /foo-module-bar/);
+  }
 });
 
 test('recommended requires an explicit publishing policy', async () => {
@@ -106,7 +127,7 @@ test('recommended requires an explicit publishing policy', async () => {
   const local = recommended({ publish: false });
   assert.deepEqual(
     local.map(rule => rule.name),
-    ['packageExports', 'sideEffects', 'eslintFactoryPath'],
+    ['packageRole', 'packageExports', 'sideEffects', 'eslintFactoryPath'],
   );
   assert.deepEqual(
     recommended({ publish: true })

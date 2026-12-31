@@ -35,6 +35,7 @@ export default {
 
 | Rule                | Purpose                                                     | Enabled    |
 | ------------------- | ----------------------------------------------------------- | ---------- |
+| `packageRole`       | Validate the role of packages with a `backstage` field      | Always     |
 | `packageExports`    | Synchronize `exports`, `typesVersions` and `publishConfig`  | Always     |
 | `sideEffects`       | Set missing `sideEffects` flags for web and common packages | Always     |
 | `eslintFactoryPath` | Update legacy ESLint factory paths                          | Always     |

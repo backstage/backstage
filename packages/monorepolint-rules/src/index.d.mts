@@ -24,6 +24,8 @@ export function recommended(options: {
 
 type RuleFactory = (entry: RuleEntry<void>) => RuleModule;
 
+/** Check that packages declaring Backstage metadata have a recognized role. */
+export const packageRole: RuleFactory;
 /** Synchronize exports, typesVersions and publishConfig. */
 export const packageExports: RuleFactory;
 /** Set the default sideEffects flag for web and common packages. */

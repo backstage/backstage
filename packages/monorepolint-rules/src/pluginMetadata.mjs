@@ -26,6 +26,32 @@ const patterns = new Map([
   ['node-library', /plugin-(.*)-(?:node|backend)-?/],
 ]);
 
+const packageRoles = new Set([
+  ...patterns.keys(),
+  'frontend',
+  'frontend-dynamic-container',
+  'backend',
+  'cli',
+  'cli-module',
+]);
+
+export const packageRole = createRuleFactory({
+  name: 'packageRole',
+  validateOptions() {},
+  check(ctx) {
+    const { backstage } = ctx.getPackageJson();
+    if (backstage === undefined || packageRoles.has(backstage?.role)) {
+      return;
+    }
+    ctx.addError({
+      file: ctx.getPackageJsonPath(),
+      message: backstage?.role
+        ? `Unknown backstage.role '${backstage.role}'`
+        : 'Set backstage.role when declaring Backstage metadata',
+    });
+  },
+});
+
 // Modules may target a core plugin installed from npm outside the workspace.
 const frontendPlugins = new Set([
   'app',
@@ -59,20 +85,10 @@ export const pluginMetadata = createRuleFactory({
       const child = workspace.createChildContext(dir);
       const pkg = child.getPackageJson();
       const { role, pluginId } = pkg.backstage ?? {};
-      if (
-        !pkg.backstage ||
-        ['frontend', 'backend', 'cli', 'cli-module'].includes(role)
-      ) {
+      if (!patterns.has(role)) {
         continue;
       }
       const file = child.getPackageJsonPath();
-      if (!patterns.has(role)) {
-        ctx.addError({
-          file,
-          message: `Invalid backstage.role for ${pkg.name}`,
-        });
-        continue;
-      }
       const id =
         pluginId === undefined
           ? pkg.name.match(patterns.get(role))?.[1]

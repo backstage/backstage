@@ -17,9 +17,9 @@
 import { extname, join, posix, relative } from 'node:path';
 import { createRuleFactory } from '@monorepolint/rules';
 
-import { pluginMetadata } from './pluginMetadata.mjs';
+import { packageRole, pluginMetadata } from './pluginMetadata.mjs';
 
-export { pluginMetadata };
+export { packageRole, pluginMetadata };
 
 const scriptExtensions = new Set(['.js', '.jsx', '.ts', '.tsx', '.json']);
 
@@ -233,7 +233,12 @@ export function recommended(options) {
     );
   }
 
-  const rules = [packageExports({}), sideEffects({}), eslintFactoryPath({})];
+  const rules = [
+    packageRole({}),
+    packageExports({}),
+    sideEffects({}),
+    eslintFactoryPath({}),
+  ];
   if (options.publish) {
     rules.push(
       repository({}),
