@@ -22,6 +22,8 @@
 
 export { EmptyState } from './components/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState';
+export { ErrorPanel } from './components/ErrorPanel';
+export type { ErrorPanelProps } from './components/ErrorPanel';
 export { Status } from './components/Status';
 export type { StatusProps } from './components/Status';
 export { MetadataView } from './components/MetadataView';

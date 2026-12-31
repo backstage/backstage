@@ -474,15 +474,15 @@ export function ErrorPage(
 // @public @deprecated
 export type ErrorPageClassKey = 'container' | 'title' | 'subtitle';
 
-// @public
+// @public @deprecated
 export function ErrorPanel(
   props: import('react').PropsWithChildren<ErrorPanelProps>,
 ): import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export type ErrorPanelClassKey = 'text' | 'divider';
 
-// @public
+// @public @deprecated
 export type ErrorPanelProps = {
   error: Error;
   defaultExpanded?: boolean;
@@ -943,12 +943,12 @@ export type ProxiedSignInPageProps =
     }>;
   };
 
-// Missing release tag
+// Missing release tag @deprecated
 export function ResponseErrorPanel(
   props: ErrorPanelProps,
 ): import('react/jsx-runtime').JSX.Element;
 
-// Missing release tag
+// Missing release tag @deprecated
 export type ResponseErrorPanelClassKey = 'text' | 'divider';
 
 // @public @deprecated
