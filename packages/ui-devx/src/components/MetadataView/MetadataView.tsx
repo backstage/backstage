@@ -47,18 +47,7 @@ function renderLabel(title: string, bold: boolean) {
  * @public
  */
 export function MetadataView(props: MetadataViewProps) {
-  const {
-    data,
-    formatKey = key => key,
-    className,
-    m,
-    mb,
-    ml,
-    mr,
-    mt,
-    mx,
-    my,
-  } = props;
+  const { data, formatKey = key => key, className } = props;
 
   function renderValue(
     value: unknown,
@@ -149,17 +138,7 @@ export function MetadataView(props: MetadataViewProps) {
   }
 
   return (
-    <Box
-      m={m}
-      mb={mb}
-      ml={ml}
-      mr={mr}
-      mt={mt}
-      mx={mx}
-      my={my}
-      className={clsx(styles.root, className)}
-      style={props.style}
-    >
+    <Box className={clsx(styles.root, className)} style={props.style}>
       <dl
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}

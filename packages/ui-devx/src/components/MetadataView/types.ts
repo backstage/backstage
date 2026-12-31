@@ -15,12 +15,11 @@
  */
 
 import type { CSSProperties } from 'react';
-import type { MarginProps } from '@backstage/ui';
 
 /** Properties for {@link MetadataView}.
  * @public
  */
-export interface MetadataViewProps extends MarginProps {
+export interface MetadataViewProps {
   /** One row per own enumerable string key. Values may include nested objects, arrays and React elements. */
   data: object;
   /** Format keys at every level of the tree. Defaults to preserving each key. */

@@ -24,7 +24,7 @@ export function MetadataView(
 ): import('react/jsx-runtime').JSX.Element;
 
 // @public
-export interface MetadataViewProps extends import('@backstage/ui').MarginProps {
+export interface MetadataViewProps {
   data: object;
   formatKey?: (key: string) => string;
   className?: string;

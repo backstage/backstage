@@ -16,8 +16,6 @@
 
 import {
   classNamePropDefs,
-  marginPropDefs,
-  spacingValues,
   stylePropDefs,
   type PropDef,
 } from '@/utils/propDefs';
@@ -44,7 +42,6 @@ export const metadataPropDefs: Record<string, PropDef> = {
     type: 'string',
     description: 'Space-separated IDs of elements that label the view.',
   },
-  ...marginPropDefs(spacingValues),
   ...classNamePropDefs,
   ...stylePropDefs,
 };
