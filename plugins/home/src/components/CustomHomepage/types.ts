@@ -15,14 +15,14 @@
  */
 
 import { CSSProperties, ReactElement, ReactNode } from 'react';
-import { Layout } from 'react-grid-layout';
+import { LayoutItem } from 'react-grid-layout';
 import { z } from 'zod/v3';
 import { RJSFSchema, UiSchema } from '@rjsf/utils';
 
 const RSJFTypeSchema: z.ZodType<RJSFSchema> = z.any();
 const RSJFTypeUiSchema: z.ZodType<UiSchema> = z.any();
 const ReactElementSchema: z.ZodType<ReactElement<any>> = z.any();
-const LayoutSchema: z.ZodType<Layout> = z.any();
+const LayoutSchema: z.ZodType<LayoutItem> = z.any();
 
 /**
  * Breakpoint options for <CustomHomepageGridProps/>

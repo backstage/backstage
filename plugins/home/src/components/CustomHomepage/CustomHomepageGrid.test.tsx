@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { CustomHomepageGrid } from './CustomHomepageGrid';
 import {
   renderInTestApp,
@@ -23,6 +23,7 @@ import {
 import { homePlugin } from '../../plugin';
 import {
   createComponentExtension,
+  StorageApi,
   storageApiRef,
 } from '@backstage/core-plugin-api';
 import userEvent from '@testing-library/user-event';
@@ -89,6 +90,32 @@ describe('CustomHomepageGrid', () => {
     jest.resetAllMocks();
   });
 
+  it('should show the widgets after the storage has loaded', async () => {
+    const storage = mockApis.storage();
+    const loadingStorage: StorageApi = {
+      forBucket: () => loadingStorage,
+      snapshot: key => ({ key, presence: 'unknown' }),
+      observe$: key => storage.observe$(key),
+      set: (key, value) => storage.set(key, value),
+      remove: key => storage.remove(key),
+    };
+
+    await renderInTestApp(
+      <TestApiProvider apis={[[storageApiRef, loadingStorage]]}>
+        <CustomHomepageGrid config={defaultConfig}>
+          <ComponentA />
+          <ComponentB />
+          <ComponentC />
+        </CustomHomepageGrid>
+      </TestApiProvider>,
+    );
+    expect(screen.queryByText('A')).not.toBeInTheDocument();
+
+    await act(() => storage.remove('home'));
+
+    expect(await screen.findByText('A')).toBeInTheDocument();
+  });
+
   it('should save edits', async () => {
     const mockStorage = mockApis.storage();
 
@@ -129,6 +156,98 @@ describe('CustomHomepageGrid', () => {
       presence: 'present',
       value: expect.any(String),
     });
+  });
+
+  it('should resize widgets with the keyboard', async () => {
+    const mockStorage = mockApis.storage();
+    const layout = { i: 'A', x: 0, y: 0, w: 10, h: 10, minW: 6 };
+    await mockStorage.forBucket('home.customHomepage').set(
+      'home',
+      JSON.stringify({
+        version: 1,
+        pages: { default: [{ id: 'A', layout, settings: {} }] },
+      }),
+    );
+
+    await renderInTestApp(
+      <TestApiProvider apis={[[storageApiRef, mockStorage]]}>
+        <CustomHomepageGrid>
+          <ComponentA />
+        </CustomHomepageGrid>
+      </TestApiProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    act(() => screen.getByRole('slider').focus());
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    const { value } = mockStorage
+      .forBucket('home.customHomepage')
+      .snapshot<string>('home');
+    expect(JSON.parse(value!).pages.default[0].layout).toMatchObject({
+      h: 11,
+      minW: 6,
+    });
+  });
+
+  it('should keep widgets apart on narrow screens when overlap is allowed', async () => {
+    await renderInTestApp(
+      <TestApiProvider apis={[[storageApiRef, mockApis.storage()]]}>
+        <CustomHomepageGrid
+          allowOverlap
+          config={[
+            { component: <ComponentA />, x: 0, y: 0, width: 6, height: 4 },
+            { component: <ComponentB />, x: 6, y: 0, width: 6, height: 4 },
+            { component: <ComponentC />, x: 0, y: 20, width: 6, height: 4 },
+          ]}
+        >
+          <ComponentA />
+          <ComponentB />
+          <ComponentC />
+        </CustomHomepageGrid>
+      </TestApiProvider>,
+    );
+    const getPositions = () =>
+      ['A', 'B', 'C'].map(
+        text =>
+          screen.getByText(text).closest<HTMLElement>('.react-grid-item')!.style
+            .transform,
+      );
+
+    const positions = [
+      'translate(10px,10px)',
+      'translate(10px,290px)',
+      'translate(10px,1410px)',
+    ];
+    expect(getPositions()).toEqual(positions);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(getPositions()).toEqual(positions);
+  });
+
+  it('should keep the order of the widgets on narrow screens', async () => {
+    await renderInTestApp(
+      <TestApiProvider apis={[[storageApiRef, mockApis.storage()]]}>
+        <CustomHomepageGrid
+          config={[
+            { component: <ComponentA />, x: 0, y: 2, width: 6, height: 4 },
+            { component: <ComponentB />, x: 6, y: 0, width: 6, height: 4 },
+          ]}
+        >
+          <ComponentA />
+          <ComponentB />
+        </CustomHomepageGrid>
+      </TestApiProvider>,
+    );
+
+    const [a, b] = ['A', 'B'].map(
+      text =>
+        screen.getByText(text).closest<HTMLElement>('.react-grid-item')!.style
+          .transform,
+    );
+    expect(a).toBe('translate(10px,10px)');
+    expect(b).toBe('translate(10px,290px)');
   });
 
   it('should cancel edits', async () => {

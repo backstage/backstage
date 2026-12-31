@@ -16,12 +16,19 @@
 
 import {
   isValidElement,
+  RefObject,
   useState,
   useCallback,
   useMemo,
   useEffect,
 } from 'react';
-import { Layout, Layouts, Responsive, WidthProvider } from 'react-grid-layout';
+import {
+  findOrGenerateResponsiveLayout,
+  Layout,
+  ResponsiveGridLayout,
+  ResponsiveGridLayoutProps,
+  useContainerWidth,
+} from 'react-grid-layout';
 import {
   ElementCollection,
   getComponentData,
@@ -30,7 +37,6 @@ import {
   useElementFilter,
 } from '@backstage/core-plugin-api';
 import 'react-grid-layout/css/styles.css';
-import 'react-resizable/css/styles.css';
 import Dialog from '@material-ui/core/Dialog';
 import {
   createStyles,
@@ -59,16 +65,38 @@ import {
   Widget,
   WidgetSchema,
 } from './types';
+import { createCompactor } from './createCompactor';
 import { CardConfig } from '@backstage/plugin-home-react';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { homeTranslationRef } from '../../translation';
 
-// eslint-disable-next-line new-cap
-const ResponsiveGrid = WidthProvider(Responsive);
+const dragConfig = {
+  cancel: '.overlayGridItem,.widgetSettingsDialog,.disabled',
+};
+
+const defaultCols = { xl: 12, lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 };
+
+// The width is measured when this mounts, so it can't render before the widgets are loaded
+const ResponsiveGrid = (props: Omit<ResponsiveGridLayoutProps, 'width'>) => {
+  const { width, mounted, containerRef } = useContainerWidth({
+    measureBeforeMount: true,
+  });
+  const ref = containerRef as RefObject<HTMLDivElement>;
+
+  // Measured with the same styles as the grid, since they can limit its width
+  return mounted ? (
+    <ResponsiveGridLayout {...props} width={width} innerRef={ref} />
+  ) : (
+    <div className={props.className} style={props.style} ref={ref} />
+  );
+};
 
 const useStyles = makeStyles((theme: Theme) =>
   createStyles({
     responsiveGrid: {
+      '& .react-grid-item > .react-resizable-handle': {
+        opacity: 1,
+      },
       '& .react-grid-item > .react-resizable-handle:after': {
         position: 'absolute',
         content: '""',
@@ -339,13 +367,14 @@ export const CustomHomepageGrid = (props: CustomHomepageGridProps) => {
     }
   };
 
-  const handleLayoutChange = (newLayout: Layout[], _: Layouts) => {
+  const handleLayoutChange = (newLayout: Layout) => {
     if (editMode) {
       const newWidgets = newLayout.map(l => {
         const widget = widgets.find(w => w.id === l.i);
         return {
           ...widget,
-          layout: l,
+          // The grid lowers the minimum width when there are fewer columns
+          layout: { ...l, minW: widget?.layout.minW },
         } as GridWidget;
       });
       setWidgets(newWidgets);
@@ -373,6 +402,40 @@ export const CustomHomepageGrid = (props: CustomHomepageGridProps) => {
     setWidgets(storedWidgets);
     setEditMode(false);
   };
+
+  const { compactType, allowOverlap, preventCollision } = props;
+  const compactor = useMemo(
+    () => createCompactor({ compactType, allowOverlap, preventCollision }),
+    [compactType, allowOverlap, preventCollision],
+  );
+
+  const breakpoints: Record<string, number> =
+    props.breakpoints ?? theme.breakpoints.values;
+  const cols: Record<string, number> = props.cols ?? defaultCols;
+  const layouts = useMemo(() => {
+    const saved = { xl: widgets.map(w => w.layout) };
+    // The grid would pick the topmost widget first when there are fewer columns, and
+    // let widgets cover each other with allowOverlap. This keeps the order of the
+    // widgets, and only the saved layout can have overlap.
+    const narrowCompactor = createCompactor({
+      compactType: compactType ?? null,
+    });
+    return Object.fromEntries(
+      Object.keys(breakpoints)
+        .filter(breakpoint => cols[breakpoint])
+        .map(breakpoint => [
+          breakpoint,
+          findOrGenerateResponsiveLayout(
+            saved,
+            breakpoints,
+            breakpoint,
+            breakpoint,
+            cols[breakpoint],
+            narrowCompactor,
+          ),
+        ]),
+    );
+  }, [widgets, compactType, breakpoints, cols]);
 
   if (isStorageLoading) {
     return <Progress />;
@@ -411,25 +474,16 @@ export const CustomHomepageGrid = (props: CustomHomepageGridProps) => {
       )}
       <ResponsiveGrid
         className={styles.responsiveGrid}
-        measureBeforeMount
-        compactType={props.compactType}
+        compactor={compactor}
         style={props.style}
-        allowOverlap={props.allowOverlap}
-        preventCollision={props.preventCollision ?? true}
-        draggableCancel=".overlayGridItem,.widgetSettingsDialog,.disabled"
+        dragConfig={dragConfig}
         containerPadding={props.containerPadding}
         margin={props.containerMargin}
-        breakpoints={
-          props.breakpoints ? props.breakpoints : theme.breakpoints.values
-        }
-        cols={
-          props.cols
-            ? props.cols
-            : { xl: 12, lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }
-        }
+        breakpoints={breakpoints}
+        cols={cols}
         rowHeight={props.rowHeight ?? 60}
         onLayoutChange={handleLayoutChange}
-        layouts={{ xl: widgets.map(w => w.layout) }}
+        layouts={layouts}
       >
         {widgets.map((w: GridWidget) => {
           const l = w.layout;
