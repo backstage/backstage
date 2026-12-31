@@ -119,7 +119,7 @@ For more information, see [the docs](./generate-client.md).
 
 Each `generate` command writes an `.openapi-manifest.json` file into the `src/schema/openapi/generated` directory. The manifest records the spec, the generator version and templates, and the generated files. Commit it together with the generated code.
 
-Running `yarn backstage-repo-tools repo schema openapi validate` uses the manifest to fail when the `openapi.yaml` has changed since the code was generated, or when a generated file was edited, added or removed by hand. The error includes the `generate` command that fixes it. If the directory has no manifest, or it was generated with a different generator version or templates, the command only prints a warning. Regenerate the code to clear the warning.
+Running `yarn backstage-repo-tools repo schema openapi validate` uses the manifest to fail when the `openapi.yaml` has changed since the code was generated, or when a generated file was edited, added or removed by hand. The error includes the `generate` command that fixes it. A missing manifest disables manifest-based drift checks and produces a warning; the existing spec validation still runs. A different generator version or templates also produces a warning, but does not suppress drift errors. Regenerate the code to clear these warnings.
 
 ## Validating your spec with test traffic
 
