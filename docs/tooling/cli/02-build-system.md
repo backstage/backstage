@@ -394,6 +394,31 @@ Frontend plugin packages can be built as module federation remotes, which allows
 
 More details are given in the [Module Federation](../../frontend-system/building-apps/07-module-federation.md#building-module-federation-remotes) documentation.
 
+### Stylesheets in package builds
+
+Package builds turn imported CSS files into modules that add their styles to
+the document head when they load. Files named `*.module.<extension>` are CSS
+modules. For these, the default export maps each class name in the file to a
+generated class name. For all other CSS files, the default export is the CSS
+text itself. CSS files have no named exports, so a `stylesheet` export isn't
+available.
+
+Sass, Less and Stylus files are compiled before they are processed. The build
+resolves the compiler from the location of the stylesheet, as Node.js does for
+any import, so install the compiler where that lookup finds it, such as in the
+package or at the workspace root. Sass must be version 1.45 or later, and
+`node-sass` isn't supported. If the compiler is missing, the build fails with
+an error that names it.
+
+PostCSS is applied to every stylesheet. The build looks for a PostCSS config
+file in the directory of the stylesheet and in each parent directory up to
+your home directory, and uses the first one it finds. It accepts the config
+file names that PostCSS supports, including `postcss.config.mjs` and TypeScript
+config files. The `postcss` key in `package.json` and an extensionless
+`.postcssrc` file, which must contain JSON, are also read. Plugins named in a
+config file resolve relative to that file. If no config is found, the build
+continues without PostCSS plugins.
+
 ## Bundling
 
 The goal of the bundling process is to combine multiple packages together into a
