@@ -44,7 +44,7 @@ To make sure the [Accessibility GitHub workflow](https://github.com/backstage/ba
 If you want to use the Lighthouse CLI and run the checks based on the config you can use the following command:
 
 ```shell
-yarn dlx @lhci/cli@0.11.x autorun
+yarn dlx @lhci/cli@0.18.x autorun
 ```
 
 :::note

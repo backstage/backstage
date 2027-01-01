@@ -44,6 +44,6 @@ jobs:
           cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
       - name: run Lighthouse CI
         run: |
-          yarn dlx @lhci/cli@0.11.x autorun
+          yarn dlx @lhci/cli@0.18.x autorun
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

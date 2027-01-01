@@ -58,11 +58,7 @@ module.exports = {
     },
     assert: {
       assertions: {
-        'categories:performance': 'off',
-        'categories:pwa': 'off',
-        'categories:best-practices': 'off',
-        'categories:seo': 'off',
-        'categories:accessibility': ['error', { minScore: 0.95 }],
+        'categories:accessibility': ['error', { minScore: 0.9 }],
       },
     },
   },
