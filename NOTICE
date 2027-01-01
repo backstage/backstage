@@ -6,3 +6,4 @@ Portions of this software were developed by third-party software vendors:
 - Tech Radar Plugin (https://opensource.zalando.com/tech-radar/), Copyright (c) 2017 Zalando SE
 - [Spotify ESLint configs](https://github.com/spotify/web-scripts), ported to `packages/cli/config`, Copyright 2020 Spotify AB, licensed under the Apache License, Version 2.0
 - [OpenAPI Generator Templates](./packages/repo-tools/templates), Copyright 2018 OpenAPI-Generator Contributors (https://openapi-generator.tech) Copyright 2018 SmartBear Software
+- [Random Joke widget jokes](./plugins/home/src/homePageComponents/RandomJoke/jokes.json), from official_joke_api (https://github.com/15Dkatz/official_joke_api), Copyright (c) 2022 David Katz
