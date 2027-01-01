@@ -166,9 +166,9 @@ the last definition wins. The catalog never merges fields.
 
 For example, if a parent emits `component:default/payments` with keys `a`, `b`,
 then `a`, the catalog uses the third definition, even if the stored key is `b`.
-Only the selected definition goes through the ownership check. This rule does
-not apply to provider mutations. Location dry runs still report duplicate
-nested entities as errors.
+Only the selected definition goes through the ownership check. The same rule
+applies within a [provider mutation](https://backstage.io/docs/features/software-catalog/external-integrations/entity-providers.md#location-keys).
+Location dry runs still report duplicate nested entities as errors.
 
 > Optional low level detail note: When entities are emitted, the catalog keeps
 > track of the edges between the emitting entity and the ones emitted. This
