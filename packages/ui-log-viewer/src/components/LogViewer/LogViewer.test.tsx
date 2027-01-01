@@ -14,21 +14,18 @@
  * limitations under the License.
  */
 
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LogViewer } from './LogViewer';
 
-// jsdom has no layout, so the available size has to be given
+// jsdom has no layout, so the size has to be given. The header takes 48 pixels.
 let mockResize: (height: number) => void;
-jest.mock('react-virtualized-auto-sizer', () => ({
-  __esModule: true,
-  default: function MockAutoSizer(props: {
-    children: (size: { width: number; height: number }) => ReactNode;
-  }) {
+jest.mock('./useElementSize', () => ({
+  useElementSize: () => {
     const [height, setHeight] = useState(300);
     mockResize = setHeight;
-    return <>{props.children({ width: 400, height })}</>;
+    return { width: 400, height: height - 48 };
   },
 }));
 

@@ -51,7 +51,6 @@
     "clsx": "^2.1.1",
     "copy-to-clipboard": "^3.3.1",
     "linkifyjs": "4.4.0",
-    "react-virtualized-auto-sizer": "^1.0.11",
     "react-window": "^1.8.6"
   },
   "devDependencies": {

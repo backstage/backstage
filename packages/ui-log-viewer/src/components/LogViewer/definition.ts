@@ -19,6 +19,7 @@ export const LogViewerDefinition = {
     root: 'bui-LogViewer',
     header: 'bui-LogViewerHeader',
     message: 'bui-LogViewerMessage',
+    content: 'bui-LogViewerContent',
     log: 'bui-LogViewerLog',
     line: 'bui-LogViewerLine',
     lineNumber: 'bui-LogViewerLineNumber',
