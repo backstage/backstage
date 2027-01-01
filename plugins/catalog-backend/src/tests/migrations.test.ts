@@ -1413,6 +1413,57 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     await migrateDownOnce(knex);
   });
 
+  it('scopes PostgreSQL search index and statistics migrations to current_schema()', async () => {
+    const knex = await databases.init(databaseId);
+
+    if (!knex.client.config.client.includes('pg')) {
+      return;
+    }
+
+    // Migrate the default schema through all migrations so its search indexes
+    // and extended statistics exist in the same database.
+    await knex.migrate.latest({ directory: migrationsDir });
+
+    const otherSchema = 'catalog_schema_scope_test';
+    await knex.raw(`CREATE SCHEMA "${otherSchema}"`);
+    const prevSearchPath = (
+      await knex.raw('SHOW search_path')
+    ).rows[0].search_path;
+
+    try {
+      await knex.raw(`SET search_path TO "${otherSchema}"`);
+      await knex.migrate.latest({ directory: migrationsDir });
+
+      const indexRows = await knex.raw(
+        `SELECT indexname
+         FROM pg_indexes
+         WHERE schemaname = ? AND tablename = 'search'
+         ORDER BY indexname`,
+        [otherSchema],
+      );
+      expect(indexRows.rows.map((r: { indexname: string }) => r.indexname)).toEqual([
+        'search_entity_key_value_idx',
+        'search_facets_covering_idx',
+        'search_key_value_entity_idx',
+      ]);
+
+      const statsRows = await knex.raw(
+        `SELECT s.stxname
+         FROM pg_statistic_ext s
+         JOIN pg_namespace n ON n.oid = s.stxnamespace
+         WHERE n.nspname = ?
+         ORDER BY s.stxname`,
+        [otherSchema],
+      );
+      expect(statsRows.rows.map((r: { stxname: string }) => r.stxname)).toEqual([
+        'search_key_value_stats',
+      ]);
+    } finally {
+      await knex.raw(`SET search_path TO ${prevSearchPath}`);
+      await knex.raw(`DROP SCHEMA IF EXISTS "${otherSchema}" CASCADE`);
+    }
+  });
+
   it('20260403000000_add_location_entity_ref.js', async () => {
     const knex = await databases.init(databaseId);
 
@@ -1598,7 +1649,11 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     async function statsExist(): Promise<boolean> {
       if (!isPg) return false;
       const r = await knex.raw(
-        `SELECT 1 FROM pg_statistic_ext WHERE stxname = 'search_key_value_stats'`,
+        `SELECT 1
+         FROM pg_statistic_ext s
+         JOIN pg_namespace n ON n.oid = s.stxnamespace
+         WHERE s.stxname = 'search_key_value_stats'
+           AND n.nspname = current_schema()`,
       );
       return r.rows.length > 0;
     }
