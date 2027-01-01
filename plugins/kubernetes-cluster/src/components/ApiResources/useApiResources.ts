@@ -21,8 +21,6 @@ import type { IAPIGroupList } from '@kubernetes-models/apimachinery/apis/meta/v1
 
 /**
  * Arguments for useApiResources
- *
- * @public
  */
 export interface ApiResourcesOptions {
   clusterName: string;
@@ -30,8 +28,6 @@ export interface ApiResourcesOptions {
 
 /**
  * Retrieves the logs for the given pod
- *
- * @public
  */
 export const useApiResources = ({ clusterName }: ApiResourcesOptions) => {
   const kubernetesApi = useApi(kubernetesApiRef);

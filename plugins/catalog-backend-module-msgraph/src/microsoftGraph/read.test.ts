@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import { GroupEntity, UserEntity } from '@backstage/catalog-model';
+import {
+  GroupEntity,
+  stringifyEntityRef,
+  UserEntity,
+} from '@backstage/catalog-model';
 import merge from 'lodash/merge';
 import { GroupMember, MicrosoftGraphClient } from './client';
 import {
@@ -26,6 +30,7 @@ import {
   resolveRelations,
 } from './read';
 import { mockServices } from '@backstage/backend-test-utils';
+import { defaultGroupTransformer } from './defaultTransformers';
 
 function user(data: Partial<UserEntity>): UserEntity {
   return merge(
@@ -1239,6 +1244,258 @@ describe('read microsoft graph', () => {
       // expect(client.getGroupPhotoWithSizeLimit).toBeCalledTimes(1);
       // expect(client.getGroupPhotoWithSizeLimit).toBeCalledWith('groupid', 120);
     });
+
+    it.each([false, true])(
+      'should emit one entity per Graph group across paginated memberships (reverse order: %s)',
+      async reverseOrder => {
+        const primaryGroups = [
+          { id: 'parent-a', displayName: 'Parent A' },
+          { id: 'parent-b', displayName: 'Parent B' },
+          {
+            id: 'main-child',
+            displayName: 'Main Child',
+            description: 'Authoritative description',
+          },
+        ];
+        const child: GroupMember = {
+          '@odata.type': '#microsoft.graph.group',
+          id: 'main-child',
+          displayName: 'Main Child',
+          description: 'Membership description',
+          mailNickname: 'main-alias',
+          securityEnabled: false,
+          mail: 'main@example.com',
+        };
+        const shared: GroupMember = {
+          '@odata.type': '#microsoft.graph.group',
+          id: 'shared-child',
+          displayName: 'Shared Child',
+        };
+        const memberships: Record<string, GroupMember[]> = {
+          'parent-a': [child, shared],
+          'parent-b': [shared, child],
+          'main-child': [
+            { '@odata.type': '#microsoft.graph.user', id: 'main-user' },
+            {
+              '@odata.type': '#microsoft.graph.group',
+              id: 'grandchild',
+              displayName: 'Grandchild',
+            },
+          ],
+          'shared-child': [
+            { '@odata.type': '#microsoft.graph.user', id: 'shared-user' },
+            {
+              '@odata.type': '#microsoft.graph.group',
+              id: 'deeper-child',
+              displayName: 'Deeper Child',
+            },
+          ],
+          grandchild: [
+            { '@odata.type': '#microsoft.graph.user', id: 'grandchild-user' },
+          ],
+        };
+        client.getGroups.mockImplementation(async function* () {
+          const ordered = reverseOrder
+            ? [...primaryGroups].reverse()
+            : primaryGroups;
+          yield* ordered.slice(0, 2);
+          // Allow earlier groups to start processing before the next page arrives.
+          await new Promise<void>(resolve => setImmediate(resolve));
+          yield* ordered.slice(2);
+        });
+        client.getGroupMembers.mockImplementation(async function* (id) {
+          if (id === 'shared-child') {
+            // Let both parents discover this group while its read is in flight.
+            await new Promise<void>(resolve => setImmediate(resolve));
+          }
+          yield* memberships[id];
+        });
+        client.getOrganization.mockResolvedValue({ id: 'tenantid' });
+
+        const { groups, groupMember, groupMemberOf } =
+          await readMicrosoftGraphGroups(client, 'tenantid', {
+            groupIncludeSubGroups: true,
+            groupSelect: ['id', 'displayName', 'description'],
+            organizationTransformer: async () => undefined,
+          });
+
+        expect(groups.map(g => g.metadata.name).sort()).toEqual([
+          'grandchild',
+          'main_child',
+          'parent_a',
+          'parent_b',
+          'shared_child',
+        ]);
+        const queriedChild = groups.find(g => g.metadata.name === 'main_child');
+        expect(queriedChild?.metadata.description).toBe(
+          'Authoritative description',
+        );
+        expect(queriedChild?.spec.profile?.email).toBeUndefined();
+        expect(
+          groups
+            .map(g => g.metadata.annotations?.['graph.microsoft.com/group-id'])
+            .sort(),
+        ).toEqual([
+          'grandchild',
+          'main-child',
+          'parent-a',
+          'parent-b',
+          'shared-child',
+        ]);
+        expect(client.getGroups.mock.calls[0][0]?.select).toEqual([
+          'id',
+          'displayName',
+          'description',
+        ]);
+        expect(
+          client.getGroupMembers.mock.calls.map(([id]) => id).sort(),
+        ).toEqual([
+          'grandchild',
+          'main-child',
+          'parent-a',
+          'parent-b',
+          'shared-child',
+        ]);
+        expect(groupMember.get('parent-a')).toEqual(
+          new Set(['main-child', 'shared-child']),
+        );
+        expect(groupMember.get('parent-b')).toEqual(
+          new Set(['main-child', 'shared-child']),
+        );
+        expect(groupMember.get('main-child')).toEqual(new Set(['grandchild']));
+        expect(groupMemberOf.get('main-user')).toEqual(new Set(['main-child']));
+        expect(groupMemberOf.get('shared-user')).toEqual(
+          new Set(['shared-child']),
+        );
+        expect(groupMemberOf.get('grandchild-user')).toEqual(
+          new Set(['grandchild']),
+        );
+
+        const mainUser = user({
+          metadata: {
+            name: 'main_user',
+            annotations: { 'graph.microsoft.com/user-id': 'main-user' },
+          },
+        });
+        resolveRelations(
+          undefined,
+          groups,
+          [mainUser],
+          groupMember,
+          groupMemberOf,
+        );
+        expect(mainUser.spec.memberOf).toEqual(
+          expect.arrayContaining(['group:default/main_child']),
+        );
+        expect(mainUser.spec.memberOf).not.toEqual(
+          expect.arrayContaining(['group:default/main-alias']),
+        );
+      },
+    );
+
+    it.each([
+      {
+        memberNamespace: 'engineering',
+        excludeQuery: false,
+        expectedChildren: [
+          {
+            ref: 'group:engineering/child',
+            description: 'Query',
+            email: undefined,
+          },
+        ],
+        expectedMembershipReads: ['child', 'parent'],
+      },
+      {
+        memberNamespace: 'legacy',
+        excludeQuery: false,
+        expectedChildren: [
+          {
+            ref: 'group:engineering/child',
+            description: 'Query',
+            email: undefined,
+          },
+        ],
+        expectedMembershipReads: ['child', 'parent'],
+      },
+      {
+        memberNamespace: 'legacy',
+        excludeQuery: true,
+        expectedChildren: [],
+        expectedMembershipReads: ['parent'],
+      },
+    ])(
+      'should use one queried identity per Graph ID ($memberNamespace, query excluded: $excludeQuery)',
+      async ({
+        memberNamespace,
+        excludeQuery,
+        expectedChildren,
+        expectedMembershipReads,
+      }) => {
+        client.getGroups.mockImplementation(async function* () {
+          yield { id: 'parent', displayName: 'Parent' };
+          await new Promise<void>(resolve => setImmediate(resolve));
+          yield { id: 'child', displayName: 'Child', description: 'Query' };
+        });
+        client.getGroupMembers.mockImplementation(async function* (id) {
+          if (id === 'parent') {
+            yield {
+              '@odata.type': '#microsoft.graph.group',
+              id: 'child',
+              displayName: 'Child',
+              description: 'Membership',
+              mail: 'child@example.com',
+            };
+          } else if (id === 'child') {
+            yield { '@odata.type': '#microsoft.graph.user', id: 'child-user' };
+          }
+        });
+        client.getOrganization.mockResolvedValue({ id: 'tenantid' });
+
+        const { groups } = await readMicrosoftGraphGroups(client, 'tenantid', {
+          groupIncludeSubGroups: true,
+          groupSelect: ['id', 'displayName', 'description'],
+          organizationTransformer: async () => undefined,
+          groupTransformer: async entry => {
+            if (entry.description === 'Membership') {
+              // A late membership transform must not override the queried group.
+              await new Promise<void>(resolve => setImmediate(resolve));
+            }
+            if (excludeQuery && entry.description === 'Query') {
+              return undefined;
+            }
+            const entity = await defaultGroupTransformer(entry);
+            if (entity && entry.id === 'child') {
+              entity.metadata.namespace =
+                entry.description === 'Query' ? 'engineering' : memberNamespace;
+            }
+            return entity;
+          },
+        });
+
+        const summaries = groups.map(entity => ({
+          ref: stringifyEntityRef(entity),
+          description: entity.metadata.description,
+          email: entity.spec.profile?.email,
+        }));
+        expect(summaries.sort((a, b) => a.ref.localeCompare(b.ref))).toEqual([
+          {
+            ref: 'group:default/parent',
+            description: undefined,
+            email: undefined,
+          },
+          ...expectedChildren,
+        ]);
+        expect(
+          client.getGroupMembers.mock.calls.map(([id]) => id).sort(),
+        ).toEqual(expectedMembershipReads);
+        expect(client.getGroups.mock.calls[0][0]?.select).toEqual([
+          'id',
+          'displayName',
+          'description',
+        ]);
+      },
+    );
 
     it('should read groups from different endpoints paths', async () => {
       client.getGroups.mockImplementation(getExampleGroups);

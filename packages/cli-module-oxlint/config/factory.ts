@@ -122,12 +122,6 @@ const BACKSTAGE_PLUGIN: OxlintPluginReference = {
   name: 'backstage',
   specifier: require.resolve('@backstage/eslint-plugin'),
 };
-// Loaded so packages can opt into `notice/notice` for the Apache license
-// header without declaring the plugin themselves. Not enabled by default.
-const NOTICE_PLUGIN: OxlintPluginReference = {
-  name: 'notice',
-  specifier: require.resolve('eslint-plugin-notice'),
-};
 
 type PluginEntry = OxlintPluginReference | string;
 
@@ -465,7 +459,7 @@ function buildRoleConfig(
   return {
     ...extraConfigFields,
     plugins: rolePlugins,
-    jsPlugins: withPlugins([BACKSTAGE_PLUGIN, NOTICE_PLUGIN], extraJsPlugins),
+    jsPlugins: withPlugins([BACKSTAGE_PLUGIN], extraJsPlugins),
     // The base preset mirrors the ESLint factory, which enables rules
     // explicitly instead of by category. Only the strict preset turns the
     // correctness category on.

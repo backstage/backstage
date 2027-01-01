@@ -61,6 +61,7 @@ export default {
         'getting-started/config/authentication',
         'getting-started/configure-app-with-plugins',
         'getting-started/homepage',
+        'getting-started/config/user-settings',
       ]),
       'getting-started/ci',
       sidebarElementWithIndex({ label: 'Deploying Backstage' }, [
@@ -253,6 +254,7 @@ export default {
             'notifications/index',
             'notifications/processors',
             'notifications/usage',
+            'notifications/signals',
           ],
         ),
         sidebarElementWithIndex(
@@ -348,6 +350,7 @@ export default {
                 'features/software-catalog/configuration',
                 'features/software-catalog/catalog-customization',
                 'features/software-catalog/entity-presentation',
+                'features/software-catalog/org',
               ],
             ),
             sidebarElementWithIndex(
@@ -588,6 +591,7 @@ export default {
         sidebarElementWithIndex({ label: 'Azure DevOps' }, [
           'integrations/azure/locations',
           'integrations/azure/discovery',
+          'integrations/azure/events',
         ]),
         sidebarElementWithIndex({ label: 'Microsoft Entra ID' }, [
           'integrations/azure/org',
@@ -617,6 +621,7 @@ export default {
           'integrations/gitlab/locations',
           'integrations/gitlab/discovery',
           'integrations/gitlab/org',
+          'integrations/gitlab/events',
         ]),
         sidebarElementWithIndex({ label: 'Gitea' }, [
           'integrations/gitea/locations',
@@ -755,6 +760,7 @@ export default {
                 'frontend-system/architecture/references',
                 'frontend-system/architecture/utility-apis',
                 'frontend-system/architecture/routes',
+                'frontend-system/architecture/app-history',
                 'frontend-system/architecture/naming-patterns',
                 'frontend-system/architecture/migrations',
               ],

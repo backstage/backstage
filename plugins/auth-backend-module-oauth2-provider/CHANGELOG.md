@@ -1,5 +1,13 @@
 # @backstage/plugin-auth-backend-module-oauth2-provider
 
+## 0.4.23-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-auth-node@0.8.1-next.0
+
 ## 0.4.22
 
 ### Patch Changes

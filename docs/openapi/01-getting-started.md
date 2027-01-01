@@ -68,7 +68,7 @@ yarn backstage-repo-tools repo schema openapi lint
 
 ## Generating a typed express router from a spec
 
-Run `yarn backstage-repo-tools package schema openapi generate --server` from the directory with your plugin. This will create a `router.ts` file in the `src/schema/openapi/generated` directory that contains the OpenAPI schema as well as a factory function for a generated express router with types that match your schema.
+Run `yarn backstage-repo-tools package schema openapi generate --server` from the directory with your plugin. This will create a `spec.ts` file in the `src/schema/openapi/generated` directory that contains the OpenAPI schema, and a `router.ts` file with a factory function for a generated express router with types that match your schema.
 
 You should add this command to your `package.json` for future use and you can combine both the server generation and the client generation below like so, `yarn backstage-repo-tools package schema openapi generate --server --client-package <clientPackageDirectory>`
 
@@ -114,6 +114,12 @@ usage of the types will depend on your type names.
 You should be able to use the generated `DefaultApi.client.ts` file out of the box for your API needs. For full customization, you can use a wrapper around the generated client to adjust the flavour of your clients.
 
 For more information, see [the docs](./generate-client.md).
+
+## Keeping generated code up to date
+
+Each `generate` command writes an `.openapi-manifest.json` file into the `src/schema/openapi/generated` directory. The manifest records the spec, the generator version and templates, and the generated files. Commit it together with the generated code.
+
+Running `yarn backstage-repo-tools repo schema openapi validate` uses the manifest to fail when the `openapi.yaml` has changed since the code was generated, or when a generated file was edited, added or removed by hand. The error includes the `generate` command that fixes it. A missing manifest disables manifest-based drift checks and produces a warning; the existing spec validation still runs. A different generator version or templates also produces a warning, but does not suppress drift errors. Regenerate the code to clear these warnings.
 
 ## Validating your spec with test traffic
 

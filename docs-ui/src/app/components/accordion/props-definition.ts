@@ -41,6 +41,11 @@ export const accordionTriggerPropDefs: Record<string, PropDef> = {
     type: 'string',
     description: 'Primary text displayed in the trigger.',
   },
+  icon: {
+    type: 'enum',
+    values: ['ReactElement'],
+    description: 'Decorative icon before the title.',
+  },
   subtitle: {
     type: 'string',
     description: 'Secondary text displayed next to the title.',
@@ -48,8 +53,7 @@ export const accordionTriggerPropDefs: Record<string, PropDef> = {
   children: {
     type: 'enum',
     values: ['ReactNode'],
-    description:
-      'Custom trigger content. When provided, title and subtitle are ignored.',
+    description: 'Custom content that replaces the icon, title, and subtitle.',
   },
   ...classNamePropDefs,
   ...stylePropDefs,

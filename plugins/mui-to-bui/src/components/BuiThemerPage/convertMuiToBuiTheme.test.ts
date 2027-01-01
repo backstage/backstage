@@ -116,6 +116,9 @@ describe('convertMuiToBuiTheme', () => {
     expect(result.css).toContain(':root {');
     expect(result.css).toContain('--bui-font-weight-regular: 400;');
     expect(result.css).toContain('--bui-font-weight-bold: 700;');
+    // Colors that only Backstage themes have are left out
+    expect(result.css).not.toContain('undefined');
+    expect(result.styleObject).not.toHaveProperty('--bui-fg-secondary');
     // Should have default values even when theme properties are missing
     expect(result.css).toContain('--bui-black: #000;');
     expect(result.css).toContain('--bui-white: #fff;');

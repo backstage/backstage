@@ -1,5 +1,31 @@
 # @backstage/plugin-catalog-graph
 
+## 0.7.1-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/catalog-client@1.16.6-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+
+## 0.7.1-next.0
+
+### Patch Changes
+
+- dbd136a: The `height` option of `CatalogGraphCard` and the `entity-card:catalog-graph/relations` extension is now a minimum height. The graph fills a card that is taller than this value, instead of leaving unused space below it, and a large graph still cannot stretch the card.
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+
 ## 0.7.0
 
 ### Minor Changes

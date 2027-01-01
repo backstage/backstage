@@ -25,11 +25,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { act, screen, fireEvent } from '@testing-library/react';
-import {
-  mockApis,
-  TestApiProvider,
-  withLogCollector,
-} from '@backstage/frontend-test-utils';
+import { mockApis, TestApiProvider, withLogCollector } from '../index';
 import {
   useAnalytics,
   createRouteRef,

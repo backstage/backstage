@@ -18,7 +18,6 @@ import { ConfigSources, loadConfigSchema } from '@backstage/config-loader';
 import { AppConfig, ConfigReader } from '@backstage/config';
 import { targetPaths } from '@backstage/cli-common';
 
-import { getPackages } from '@manypkg/get-packages';
 import { PackageGraph } from '@backstage/cli-node';
 import { resolve as resolvePath } from 'node:path';
 
@@ -35,8 +34,8 @@ type Options = {
 export async function loadCliConfig(options: Options) {
   const targetDir = options.targetDir ?? targetPaths.dir;
 
-  // Consider all packages in the monorepo when loading in config
-  const { packages } = await getPackages(targetDir);
+  // Consider all packages of the installation when loading in config
+  const packages = await PackageGraph.listTargetPackages();
 
   let localPackageNames;
   if (options.fromPackage) {
@@ -59,10 +58,22 @@ export async function loadCliConfig(options: Options) {
     localPackageNames = packages.map(p => p.packageJson.name);
   }
 
+  // Local packages are read from their own directories, since strict package
+  // manager layouts don't make them resolvable by name
+  const localPackageDirs = new Map(
+    packages.map(p => [p.packageJson.name, p.dir]),
+  );
+
   const schema = await loadConfigSchema({
-    dependencies: localPackageNames,
+    dependencies: localPackageNames.filter(name => !localPackageDirs.has(name)),
     // Include the package.json in the project root if it exists
-    packagePaths: [targetPaths.resolveRoot('package.json')],
+    packagePaths: [
+      targetPaths.resolveInstallationRoot('package.json'),
+      ...localPackageNames.flatMap(name => {
+        const dir = localPackageDirs.get(name);
+        return dir ? [resolvePath(dir, 'package.json')] : [];
+      }),
+    ],
     noUndeclaredProperties: options.strict,
     onSchemaError: options.strict
       ? undefined
@@ -74,7 +85,7 @@ export async function loadCliConfig(options: Options) {
     substitutionFunc: options.mockEnv
       ? async name => process.env[name] || 'x'
       : undefined,
-    rootDir: targetPaths.rootDir,
+    rootDir: targetPaths.installationRootDir,
     argv: options.args.flatMap(t => ['--config', resolvePath(targetDir, t)]),
   });
 

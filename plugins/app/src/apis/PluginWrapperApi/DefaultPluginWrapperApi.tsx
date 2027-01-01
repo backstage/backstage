@@ -27,6 +27,7 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
+  JSX,
 } from 'react';
 
 interface HookStore {

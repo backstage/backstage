@@ -54,6 +54,7 @@ extend-exclude = [
     "packages/eslint-plugin/src/no-undeclared-imports.test.ts",
     "packages/frontend-plugin-api/src/translation/TranslationResource.test.ts",
     "packages/frontend-plugin-api/src/translation/__fixtures__/",
+    "packages/ui-log-viewer/src/components/LogViewer/LogLine.test.tsx",
     "plugins/catalog-backend/src/database/operations/stitcher/buildEntitySearch.test.ts",
     "plugins/catalog-backend/src/providers/DefaultLocationStore.test.ts",
     "plugins/home/src/homePageComponents/HeaderWorldClock/HeaderWorldClock.test.tsx",

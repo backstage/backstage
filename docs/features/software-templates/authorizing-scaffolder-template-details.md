@@ -4,7 +4,7 @@ title: 'Authorizing scaffolder tasks, parameters, steps, and actions'
 description: How to authorize parts of a template and authorize scaffolder task access
 ---
 
-The scaffolder plugin integrates with the Backstage [permission framework](../../permissions/overview.md), which allows you to control access to certain parameters and steps in your templates based on the user executing the template. It also allows you to control access to scaffolder tasks.
+The [scaffolder](../../references/glossary.md#scaffolder) plugin integrates with the Backstage [permission framework](../../permissions/overview.md), which allows you to control access to certain parameters and steps in your templates based on the user executing the template. It also allows you to control access to scaffolder tasks.
 
 :::tip
 
@@ -24,7 +24,7 @@ submit inline templates. Direct dry-run requests also require
 caller's credentials. The `actionExecutePermission` permission still
 authorizes each action that a dry run executes.
 
-For example, the following policy allows only the user `alice` to submit
+For example, the following [policy](../../references/glossary.md#policy-permission-plugin) allows only the user `alice` to submit
 inline template dry runs:
 
 ```ts title="packages/backend/src/plugins/permission.ts"
@@ -142,7 +142,7 @@ class ExamplePermissionPolicy implements PermissionPolicy {
 
 In this example, the user `bob` is not authorized to read parameters or steps marked with the `secret` tag.
 
-By combining this feature with restricting the ingestion of templates in the Catalog as recommended in our threat model, you can create a solid system to restrict certain actions.
+By combining this feature with restricting the ingestion of templates in the [Catalog](../../references/glossary.md#software-catalog) as recommended in our threat model, you can create a solid system to restrict certain actions.
 
 ### Authorizing actions
 
@@ -185,7 +185,7 @@ class ExamplePermissionPolicy implements PermissionPolicy {
 
 With this permission policy, the user `alice` won't be able to execute the `debug:log` action.
 
-You can also restrict the input provided to the action by combining multiple rules.
+You can also restrict the input provided to the action by combining multiple [rules](../../references/glossary.md#rule-permission-plugin).
 In the example below, `alice` won't be able to execute `debug:log` when passing `{ "message": "not-this!" }` as action input:
 
 ```ts title="packages/backend/src/plugins/permission.ts"
@@ -231,10 +231,10 @@ class ExamplePermissionPolicy implements PermissionPolicy {
 
 The scaffolder plugin also exposes permissions that can restrict access to tasks, task logs, task creation, and task cancellation. This can be useful if you want to control who has access to these areas of the scaffolder. You can configure policies to restrict access to tasks to only their creators, while also granting specific users the permission to view all tasks.
 
-Backend modules can add custom rules for the `scaffolder-task` resource through
+Backend modules can add custom rules for the `scaffolder-task` [resource](../../references/glossary.md#resource-permission-plugin) through
 `coreServices.permissionsRegistry.addPermissionRules`. These rules are evaluated
 for individual task access and task list filtering. Registering a rule does not
-grant access - the permission policy must return a condition using that rule.
+grant access - the permission policy must return a [condition](../../references/glossary.md#condition-permission-plugin) using that rule.
 Read and cancellation permissions remain separate.
 
 The following is a simple example of how to do this:

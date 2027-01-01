@@ -1,5 +1,36 @@
 # @backstage/core-components
 
+## 0.18.18-next.1
+
+### Patch Changes
+
+- 90af2bd: Added `@backstage/frontend-plugin-api` to the dependencies. The type declarations of the package import its `TranslationRef` type, which package managers that don't hoist dependencies, such as pnpm, could not resolve.
+- 8966d24: Deprecated `EmptyState`, `EmptyStateClassKey` and `EmptyStateImageClassKey`. Use `EmptyState` from `@backstage/ui-devx` and replace the `missing` illustration with an optional `icon` element.
+- b3007ac: Deprecated `InfoCard`, `InfoCardVariants`, `InfoCardClassKey` and `CardActionsTopRightClassKey`. Use `Card`, `CardHeader`, `CardBody` and `CardFooter` from `@backstage/ui`. The new card does not provide an error boundary.
+- e5d2409: Deprecated `Progress`. In the new frontend system, use `Progress` from `@backstage/frontend-plugin-api` for indeterminate loading. For determinate progress, use a native `<progress>` element with `value` and `max`.
+- 3464a50: Fixed horizontal padding on the action buttons in `OAuthRequestDialog` so the `REJECT ALL` button is no longer flush against the right edge of the dialog.
+- e42c8c9: Deprecated `StatusOK`, `StatusWarning`, `StatusError`, `StatusPending`, `StatusRunning`, `StatusAborted`, and `StatusClassKey`. Use `Status` from `@backstage/ui-devx` with the corresponding `status` value of `success`, `warning`, `danger`, `pending`, `running`, or `aborted`.
+- 6d66ec5: Fixed `LogViewer` dropping the browser's text selection whenever the surrounding component re-rendered with the same log text. The row component was recreated on every render, which made React remount the visible rows and replace their DOM nodes. It is now defined once, so re-rendering the viewer no longer replaces the rows.
+- ef0d43e: Deprecated `ProxiedSignInPage` and `ProxiedSignInPageProps`. For the new frontend system, import them from `@backstage/plugin-auth-react` instead.
+- a9b5fb5: Deprecated `SignInPage`, `SignInProviderConfig`, `IdentityProviders`, and the sign-in page's Material UI class keys. For the new frontend system, import the component and provider types from `@backstage/plugin-auth-react` and use Backstage UI theming.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+
+## 0.18.18-next.0
+
+### Patch Changes
+
+- d86adf0: Deprecated `HorizontalScrollGrid` and `HorizontalScrollGridClassKey`. Use a flex container with `overflow-x: auto` for native horizontal scrolling.
+- 52d2b56: Deprecated `OAuthRequestDialog` and `OAuthRequestDialogClassKey`. The new frontend system provides the dialog automatically, so you can remove it from your app root when migrating.
+- 71e3f01: Fixed `LogViewer` styles not being reset by ANSI reset codes such as `ESC[0m`, which made colors leak into the following text and lines. Combined codes such as `ESC[1;31m` are now applied as well.
+- 1351e00: Updated dependency `@dagrejs/dagre` to `^3.0.0`.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.0
+
 ## 0.18.17
 
 ### Patch Changes

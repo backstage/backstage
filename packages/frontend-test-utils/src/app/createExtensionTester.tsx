@@ -27,7 +27,7 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { useRouteMatches, OpaqueExtensionDefinition } from '@internal/frontend';
 import type { AppError } from '@backstage/frontend-app-api';
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useMemo, JSX } from 'react';
 import { Config, ConfigReader } from '@backstage/config';
 import { JsonArray, JsonObject, JsonValue } from '@backstage/types';
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports

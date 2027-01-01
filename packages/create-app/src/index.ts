@@ -31,7 +31,6 @@ const main = (argv: string[]) => {
     .name('backstage-create-app')
     .version(version)
     .description('Creates a new app in a new directory or specified path')
-    .option('--legacy', 'Use the deprecated old frontend system')
     .option(
       '--path [directory]',
       'Location to store the app defaulting to a new folder with the app name',

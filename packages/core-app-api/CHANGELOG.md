@@ -1,5 +1,26 @@
 # @backstage/core-app-api
 
+## 1.20.10-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/config@1.3.13-next.0
+
+## 1.20.10-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- 1bf7bc3: Fixed an issue where completing a previously rejected OAuth popup could sign in a later request for the same provider and scopes.
+- e0e958c: Updated dependency `react-aria-components` to `~1.22.0`.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.0
+
 ## 1.20.9
 
 ### Patch Changes

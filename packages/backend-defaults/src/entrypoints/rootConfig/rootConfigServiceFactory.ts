@@ -45,6 +45,7 @@ export interface RootConfigFactoryOptions {
   watch?: boolean;
 }
 
+/** @ignore */
 export const rootConfigServiceFactoryWithOptions = (
   options?: RootConfigFactoryOptions,
 ) =>

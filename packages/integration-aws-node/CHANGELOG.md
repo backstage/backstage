@@ -1,5 +1,14 @@
 # @backstage/integration-aws-node
 
+## 0.2.6-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/config@1.3.13-next.0
+  - @backstage/connections@0.5.1-next.0
+  - @backstage/errors@1.4.2-next.0
+
 ## 0.2.5
 
 ### Patch Changes

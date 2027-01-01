@@ -1961,7 +1961,9 @@ describe('instantiateAppNodeTree', () => {
       expect(
         (
           (element as React.ReactElement<{ children: React.ReactElement }>)
-            .props.children as React.ReactElement
+            .props.children as React.ReactElement<{
+            children: React.ReactNode;
+          }>
         ).props.children,
       ).toBeNull();
     });

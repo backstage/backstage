@@ -32,13 +32,13 @@ export default defineConfig({
     ? []
     : [
         {
-          command: 'yarn start example-app',
+          command: 'node --run start -- example-app',
           port: 3000,
           reuseExistingServer: true,
           timeout: 60_000,
         },
         {
-          command: 'yarn start example-backend',
+          command: 'node --run start -- example-backend',
           port: 7007,
           reuseExistingServer: true,
           timeout: 60_000,

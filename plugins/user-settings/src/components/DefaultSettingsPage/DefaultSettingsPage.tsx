@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ReactElement } from 'react';
+import { ReactElement, JSX } from 'react';
 import { UserSettingsAuthProviders } from '../AuthProviders';
 import { UserSettingsFeatureFlags } from '../FeatureFlags';
 import { UserSettingsGeneral } from '../General';
@@ -23,9 +23,6 @@ import { SettingsLayout } from '../SettingsLayout/SettingsLayout';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { userSettingsTranslationRef } from '../../translation';
 
-/**
- * @public
- */
 export const DefaultSettingsPage = (props: {
   tabs?: ReactElement<SettingsLayoutRouteProps>[];
   providerSettings?: JSX.Element;

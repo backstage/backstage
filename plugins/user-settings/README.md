@@ -4,12 +4,14 @@ Welcome to the user-settings plugin!
 
 ## About the plugin
 
-This plugin provides two components, `<UserSettings />` is intended to be used within the [`<Sidebar>`](https://backstage.io/storybook/?path=/story/sidebar--sample-sidebar) and displays the signed-in users profile picture and name. The second component is a settings page where the user can control different settings across the App.
+This plugin provides a sidebar item that displays the signed-in user's profile picture and name, and a settings page where the user can control different settings across the app.
 
 It also provides a `UserSettingsStorage` implementation of the `StorageApi`, to
 be used in the frontend as a persistent alternative to the builtin `WebStorage`.
 Please see [the backend README](https://github.com/backstage/backstage/tree/master/plugins/user-settings-backend)
 for installation instructions.
+
+For adding tabs and customizing the settings page in the new frontend system, see the [User Settings guide](https://backstage.io/docs/getting-started/config/user-settings).
 
 ## Installation
 
@@ -70,7 +72,7 @@ const AppRoutes = () => (
   <Routes>
     <Route
       path="/settings"
-      element={<SettingsRouter providerSettings={<MyAuthProviders />} />}
+      element={<UserSettingsPage providerSettings={<MyAuthProviders />} />}
     />
   </Routes>
 );
@@ -106,7 +108,7 @@ You can take a look at
 [the example extra tab](https://github.com/backstage/backstage/blob/master/packages/app-legacy/src/components/advancedSettings/AdvancedSettings.tsx)
 we have created in Backstage's example app.
 
-To change the layout altogether, create a custom page in `packages/app/src/components/user-settings/SettingsPage.tsx`:
+To change the layout altogether, create a custom page in `packages/app/src/components/settings/settingsPage.tsx`:
 
 ```tsx
 import {

@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-module-oxlint",
-  "version": "0.1.1",
+  "version": "0.1.2-next.0",
   "description": "CLI module for oxlint integration in Backstage CLI",
   "backstage": {
     "role": "cli-module"
@@ -59,7 +59,6 @@
     "@backstage/cli-node": "workspace:^",
     "@backstage/eslint-plugin": "workspace:^",
     "cleye": "^2.7.0",
-    "eslint-plugin-notice": "^1.0.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009"
   },

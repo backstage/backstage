@@ -41,7 +41,7 @@ import {
   NotFoundErrorPage,
   ErrorDisplay,
 } from '@backstage/frontend-plugin-api';
-import { ComponentType, createElement, useMemo } from 'react';
+import { ComponentType, createElement, useMemo, JSX } from 'react';
 import { ReactNode } from 'react';
 import { toLegacyPlugin } from './BackwardsCompatProvider';
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports

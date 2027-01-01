@@ -40,7 +40,7 @@ export class CommandGraph {
       let next = current.find(node => getNodeName(node) === name);
 
       if (!next) {
-        next = OpaqueCommandTreeNode.createInstance('v1', {
+        next = OpaqueCommandTreeNode.create('v1', {
           name,
           children: [],
         });
@@ -83,7 +83,7 @@ export class CommandGraph {
     }
 
     current.push(
-      OpaqueCommandLeafNode.createInstance('v1', {
+      OpaqueCommandLeafNode.create('v1', {
         name,
         variants: [{ command, if: condition, module }],
       }),

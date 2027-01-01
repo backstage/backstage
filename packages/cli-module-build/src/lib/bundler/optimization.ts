@@ -22,6 +22,12 @@ import {
 } from '@rspack/core';
 import { STATIC_ASSET_HASH_LENGTH } from './staticAssetHash';
 
+// Matches the name of the package that a module belongs to, skipping the
+// virtual store of the pnpm isolated linker, where every path starts with
+// node_modules/.pnpm/<name>@<version>/node_modules/<name>
+const PACKAGE_PATH_PATTERN =
+  /[\\/]node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(.*?)([\\/]|$)/;
+
 export const optimization = (
   options: BundlingOptions,
 ): RspackOptionsNormalized['optimization'] => {
@@ -39,26 +45,37 @@ export const optimization = (
     type: /^(?!css\/mini-extract$)/,
   };
 
-  const MinifyPlugin = webpack
-    ? require('esbuild-loader').EsbuildPlugin
-    : SwcJsMinimizerRspackPlugin;
-
-  return {
-    minimize: !isDev,
-    minimizer: [
-      new MinifyPlugin({
+  let minimizer: RspackOptionsNormalized['optimization']['minimizer'];
+  if (webpack) {
+    const { EsbuildPlugin } =
+      require('esbuild-loader') as typeof import('esbuild-loader');
+    // With the iife format, esbuild wraps its output in a function, which would
+    // break the variable assignment in the module federation remote entry, so
+    // that file is minified separately without it.
+    minimizer = [
+      new EsbuildPlugin({
         target: 'ES2024',
         format: 'iife',
         exclude: 'remoteEntry.js',
       }),
-      // Avoid iife wrapping of module federation remote entry as it breaks the variable assignment
-      new MinifyPlugin({
+      new EsbuildPlugin({
         target: 'ES2024',
         format: undefined,
         include: 'remoteEntry.js',
       }),
-      webpack ? undefined : new LightningCssMinimizerRspackPlugin(),
-    ],
+    ];
+  } else {
+    // The SWC minimizer doesn't wrap its output, so the module federation
+    // remote entry needs no special handling.
+    minimizer = [
+      new SwcJsMinimizerRspackPlugin(),
+      new LightningCssMinimizerRspackPlugin(),
+    ];
+  }
+
+  return {
+    minimize: !isDev,
+    minimizer,
     runtimeChunk: 'single',
     splitChunks: {
       automaticNameDelimiter: '-',
@@ -82,18 +99,13 @@ export const optimization = (
             packages: {
               chunks: 'initial',
               test(module: any) {
-                return Boolean(
-                  module?.resource?.match(
-                    /[\\/]node_modules[\\/](.*?)([\\/]|$)/,
-                  ),
-                );
+                return Boolean(module?.resource?.match(PACKAGE_PATH_PATTERN));
               },
               name(module: any) {
                 // get the name. E.g. node_modules/packageName/not/this/part.js
                 // or node_modules/packageName
-                const packageName = module.resource.match(
-                  /[\\/]node_modules[\\/](.*?)([\\/]|$)/,
-                )[1];
+                const packageName =
+                  module.resource.match(PACKAGE_PATH_PATTERN)[1];
 
                 // npm package names are URL-safe, but some servers don't like @ symbols
                 return packageName.replace('@', '');

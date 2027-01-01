@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { getTitleTranslation } from '@internal/frontend';
+import { JSX } from 'react';
+import { getTitleTranslation } from './getTitleTranslation';
 import { TranslationRefTuple } from '../translation/TranslationRef';
 import { translationApiRef } from '../apis';
 import { IconElement } from '../icons/types';

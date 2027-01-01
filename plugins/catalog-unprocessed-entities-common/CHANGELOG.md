@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-unprocessed-entities-common
 
+## 0.0.21-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+
 ## 0.0.20
 
 ### Patch Changes

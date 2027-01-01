@@ -66,7 +66,7 @@ import {
   IdentityPermissionApi,
 } from '@backstage/plugin-permission-react';
 import { ToastApiMessage, toastApiRef } from '@backstage/frontend-plugin-api';
-import { isValidElement } from 'react';
+import { isValidElement, ReactNode } from 'react';
 
 const reactNodeToString = (
   node: React.ReactNode | null | undefined,
@@ -80,7 +80,7 @@ const reactNodeToString = (
   if (Array.isArray(node)) {
     return node.map(reactNodeToString).join(' ');
   }
-  if (isValidElement(node)) {
+  if (isValidElement<{ children?: ReactNode }>(node)) {
     return reactNodeToString(node.props.children);
   }
   return '';

@@ -100,5 +100,5 @@ paths, empty/query/hash targets, and external URLs.
 
 ## Documentation
 
-- [Scoped plugin routing](https://backstage.io/docs/frontend-system/architecture/routes#scoped-plugin-routing)
+- [App history and framework routing](https://backstage.io/docs/frontend-system/architecture/app-history)
 - [Backstage Documentation](https://backstage.io/docs)

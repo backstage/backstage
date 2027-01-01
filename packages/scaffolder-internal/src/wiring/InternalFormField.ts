@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { OpaqueType } from '@internal/opaque';
+import { createOpaqueType } from '@backstage/types';
 import { z } from 'zod/v3';
 
 import {
@@ -23,7 +23,7 @@ import {
 } from '@backstage/plugin-scaffolder-react/alpha';
 
 /** @alpha */
-export const OpaqueFormField = OpaqueType.create<{
+export const OpaqueFormField = createOpaqueType<{
   public: FormField;
   versions: FormFieldExtensionData<z.ZodType, z.ZodType> & {
     readonly version: 'v1';

@@ -138,25 +138,11 @@ export default async (opts: OptionValues): Promise<void> => {
     },
   ]);
 
-  if (opts.legacy && !opts.templatePath) {
-    Task.log(
-      chalk.yellow(
-        'The old frontend system is deprecated. Omit --legacy to create an app with the new frontend system.',
-      ),
-    );
-  }
-
-  // Pick the built-in template based on the --legacy flag
   /* eslint-disable-next-line no-restricted-syntax */
   const ownPaths = findOwnPaths(__dirname);
-  const builtInTemplate = opts.legacy
-    ? ownPaths.resolve('templates/legacy-app')
-    : ownPaths.resolve('templates/default-app');
-
-  // Use `--template-path` argument as template when specified. Otherwise, use the default template.
   const templateDir = opts.templatePath
     ? targetPaths.resolve(opts.templatePath)
-    : builtInTemplate;
+    : ownPaths.resolve('templates/default-app');
 
   // Use `--path` argument as application directory when specified, otherwise
   // create a directory using `answers.name`

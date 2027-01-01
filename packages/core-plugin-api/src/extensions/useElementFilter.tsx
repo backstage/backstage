@@ -31,7 +31,7 @@ function selectChildren(
   strictError?: string,
 ): Array<ReactElement<unknown>> {
   return Children.toArray(rootNode).flatMap(node => {
-    if (!isValidElement(node)) {
+    if (!isValidElement<{ children?: ReactNode }>(node)) {
       return [];
     }
 
@@ -45,7 +45,9 @@ function selectChildren(
     }
 
     if (getComponentData(node, 'core.featureFlagged')) {
-      const props = node.props as { with: string } | { without: string };
+      const props = node.props as unknown as
+        | { with: string }
+        | { without: string };
       const isEnabled =
         'with' in props
           ? featureFlagsApi.isActive(props.with)

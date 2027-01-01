@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ReactNode, useState } from 'react';
+import { ReactNode, useState, JSX } from 'react';
 import Box from '@material-ui/core/Box';
 import Button from '@material-ui/core/Button';
 import Drawer from '@material-ui/core/Drawer';
@@ -89,13 +89,26 @@ export const Content = (props: { children: ReactNode }) => {
 };
 
 /** @public */
-export const CatalogFilterLayout = (props: { children: ReactNode }) => {
-  return (
-    <Grid container style={{ position: 'relative' }}>
-      {props.children}
-    </Grid>
-  );
-};
-
-CatalogFilterLayout.Filters = Filters;
-CatalogFilterLayout.Content = Content;
+export const CatalogFilterLayout: {
+  (props: { children: ReactNode }): JSX.Element;
+  Filters: (props: {
+    children: ReactNode;
+    options?: {
+      drawerBreakpoint?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
+      drawerAnchor?: 'left' | 'right' | 'top' | 'bottom';
+    };
+  }) => JSX.Element;
+  Content: (props: { children: ReactNode }) => JSX.Element;
+} = Object.assign(
+  (props: { children: ReactNode }) => {
+    return (
+      <Grid container style={{ position: 'relative' }}>
+        {props.children}
+      </Grid>
+    );
+  },
+  {
+    Filters: Filters,
+    Content: Content,
+  },
+);

@@ -253,7 +253,7 @@ export class DefaultCatalogModelLayerBuilder
   }
 
   build(): CatalogModelLayer {
-    return OpaqueCatalogModelLayer.createInstance('v1', {
+    return OpaqueCatalogModelLayer.create('v1', {
       layerId: this.#layerId,
       ops: this.#ops.slice(),
     });

@@ -10,3 +10,6 @@
  * directives while still working correctly in the Next.js App Router.
  */
 export * from '../../../packages/ui/src/definitions';
+export { EmptyStateDefinition } from '../../../packages/ui-devx/src/components/EmptyState/definition';
+export { LogViewerDefinition } from '../../../packages/ui-log-viewer/src/components/LogViewer/definition';
+export { StatusDefinition } from '../../../packages/ui-devx/src/components/Status/definition';

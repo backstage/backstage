@@ -16,7 +16,6 @@
 
 import { Client as ElasticSearchClient } from '@elastic/elasticsearch';
 import { Client as OpenSearchClient } from '@opensearch-project/opensearch';
-import Mock from '@short.io/opensearch-mock';
 import { Readable } from 'node:stream';
 
 import { ElasticSearchClientWrapper } from './ElasticSearchClientWrapper';
@@ -228,7 +227,6 @@ describe('ElasticSearchClientWrapper', () => {
   });
 
   describe('openSearchClient', () => {
-    const mock = new Mock();
     let osOptions: ElasticSearchClientOptions;
 
     beforeEach(() => {
@@ -236,10 +234,6 @@ describe('ElasticSearchClientWrapper', () => {
         provider: 'aws',
         node: 'https://my-es-cluster.eu-west-1.es.amazonaws.com',
         region: 'eu-west-1',
-        // todo(backstage/techdocs-core): Remove the following ts-ignore when
-        // @short.io/opensearch-mock is updated to work w/opensearch >= 2.0.0
-        // @ts-ignore
-        connection: mock.getConnection(),
       };
 
       jest.clearAllMocks();
@@ -368,10 +362,6 @@ describe('ElasticSearchClientWrapper', () => {
       osOptions = {
         provider: 'opensearch',
         node: 'https://my-opensearch-instance.address.com',
-        // todo(backstage/techdocs-core): Remove the following ts-ignore when
-        // @short.io/opensearch-mock is updated to work w/opensearch >= 2.0.0
-        // @ts-ignore
-        connection: mock.getConnection(),
       };
 
       const wrapper = ElasticSearchClientWrapper.fromClientOptions(osOptions);

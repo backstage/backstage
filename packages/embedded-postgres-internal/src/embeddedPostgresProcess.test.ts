@@ -97,12 +97,15 @@ describeNonRoot('embedded Postgres helper', () => {
         import { stat, writeFile } from 'node:fs/promises';
         import { join } from 'node:path';
         export default class {
-          constructor({ databaseDir }) { this.passwordFile = join(databaseDir, 'password'); }
+          constructor({ databaseDir, autoRehydrateSymlinks }) {
+            this.passwordFile = join(databaseDir, 'password');
+            this.autoRehydrateSymlinks = autoRehydrateSymlinks;
+          }
           async initialise() {
             await writeFile(this.passwordFile, 'test');
             const disconnected = once(process, 'disconnect');
             const mode = process.platform === 'win32' ? undefined : (await stat(this.passwordFile)).mode & 0o777;
-            process.send({ initializing: true, mode });
+            process.send({ initializing: true, mode, autoRehydrateSymlinks: this.autoRehydrateSymlinks });
             await disconnected;
           }
           async start() { throw new Error('Worker already disconnected'); }
@@ -156,6 +159,7 @@ describeNonRoot('embedded Postgres helper', () => {
       expect(result).toEqual({
         [['exited', 'supervisor exit'].includes(phase) ? 'ready' : phase]: true,
         ...(checkPermissions && { mode: 0o600 }),
+        ...(phase === 'initializing' && { autoRehydrateSymlinks: true }),
       });
       const dir = (await readdir(temp.path)).find(entry =>
         entry.startsWith('backstage-embedded-db-'),

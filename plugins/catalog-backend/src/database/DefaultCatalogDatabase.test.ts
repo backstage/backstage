@@ -41,25 +41,43 @@ describe.each(databases.eachSupportedId())(
       };
     }
 
-    describe('listAncestors', () => {
-      let nextId = 1;
-      function makeEntity(ref: string) {
-        return {
-          entity_id: String(nextId++),
-          entity_ref: ref,
-          unprocessed_entity: JSON.stringify({
-            kind: 'Location',
-            apiVersion: '1.0.0',
-            metadata: {
-              name: 'xyz',
-            },
-          }),
-          errors: '[]',
-          next_update_at: '2019-01-01 23:00:00',
-          last_discovery_at: '2021-04-01 13:37:00',
-        };
-      }
+    let nextId = 1;
+    function makeEntity(ref: string) {
+      return {
+        entity_id: String(nextId++),
+        entity_ref: ref,
+        unprocessed_entity: JSON.stringify({
+          kind: 'Location',
+          apiVersion: '1.0.0',
+          metadata: {
+            name: 'xyz',
+          },
+        }),
+        errors: '[]',
+        next_update_at: '2019-01-01 23:00:00',
+        last_discovery_at: '2021-04-01 13:37:00',
+      };
+    }
 
+    it('increments only the requested entity revision on every refresh', async () => {
+      const { knex, db } = await createDatabase();
+      await knex<DbRefreshStateRow>('refresh_state').insert([
+        makeEntity('component:default/a'),
+        makeEntity('component:default/b'),
+      ]);
+
+      await db.transaction(async tx => {
+        await db.refresh(tx, { entityRef: 'Component:default/A' });
+        await db.refresh(tx, { entityRef: 'component:default/a' });
+      });
+
+      const revisions = await knex('refresh_state')
+        .orderBy('entity_ref')
+        .pluck('processing_revision');
+      expect(revisions.map(Number)).toEqual([2, 0]);
+    });
+
+    describe('listAncestors', () => {
       it('should return ancestors', async () => {
         const { knex, db } = await createDatabase();
 

@@ -16,8 +16,8 @@
 
 describe('DefaultSignInPage', () => {
   it('does not load the default sign-in component until its loader runs', () => {
-    jest.doMock('@backstage/core-components', () => {
-      throw new Error('core-components was loaded eagerly');
+    jest.doMock('@backstage/plugin-auth-react', () => {
+      throw new Error('plugin-auth-react was loaded eagerly');
     });
 
     expect(() => require('./DefaultSignInPage')).not.toThrow();

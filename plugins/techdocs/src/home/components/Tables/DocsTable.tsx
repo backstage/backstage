@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import useCopyToClipboard from 'react-use/esm/useCopyToClipboard';
 
 import {
@@ -60,8 +61,6 @@ export type DocsTableProps = {
 
 /**
  * Component which renders a table documents
- *
- * @public
  */
 const DocsTableComponent = (props: DocsTableProps): JSX.Element | null => {
   const { entities, title, loading, columns, actions, options } = props;

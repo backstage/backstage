@@ -23,10 +23,16 @@ import {
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Handler, Router } from 'express';
+import escapeRegExp from 'lodash/escapeRegExp';
 import trimEnd from 'lodash/trimEnd';
 
 function normalizePath(path: string): string {
   return `${trimEnd(path, '/')}/`.toLowerCase();
+}
+
+// Normalize each segment separately so an encoded slash stays within its segment.
+function normalizeWebSocketSegment(segment: string): string {
+  return encodeURIComponent(decodeURIComponent(segment));
 }
 
 // The Server type in @types/node lacks this property, which Node reads for
@@ -65,6 +71,14 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
   #webSocketHandlers = new Map<
     string,
     RootHttpRouterServiceWebSocketHandler['handler']
+  >();
+  #webSocketPatterns = new Map<
+    string,
+    {
+      regexp: RegExp;
+      names: string[];
+      handler: RootHttpRouterServiceWebSocketHandler['handler'];
+    }
   >();
   #webSockets = new Set<Duplex>();
   #webSocketServer?: Server;
@@ -142,13 +156,15 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
   }
 
   /**
-   * Registers an exact-path upgrade handler. Upgrades that match no registered
+   * Registers an upgrade handler. Upgrades that match no registered
    * path are left to other upgrade listeners when there are any. Otherwise,
    * they are handled as regular requests, for example by Express routes.
    * Multiple listeners produce a warning. Prefer registered routes over
    * Express routes for new upgrade handlers.
    */
-  addWebSocketHandler(input: RootHttpRouterServiceWebSocketHandler): void {
+  addWebSocketHandler<Path extends string>(
+    input: RootHttpRouterServiceWebSocketHandler<Path>,
+  ): void {
     const { path, handler } = input;
     if (
       !path.startsWith('/') ||
@@ -162,7 +178,23 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
     if (this.#webSocketsStopped) {
       throw new Error('Cannot register WebSocket handlers after shutdown');
     }
-    if (this.#webSocketHandlers.has(path)) {
+    const names: string[] = [];
+    const segments = path.split('/').map(segment => {
+      if (!segment.startsWith(':')) {
+        return normalizeWebSocketSegment(segment);
+      }
+      if (!/^:[a-zA-Z_]\w*$/.test(segment)) {
+        throw new Error(`Invalid WebSocket parameter ${segment} in ${path}`);
+      }
+      const name = segment.slice(1);
+      if (names.includes(name)) {
+        throw new Error(`Duplicate WebSocket parameter ${name} in ${path}`);
+      }
+      names.push(name);
+      return ':';
+    });
+    const key = segments.join('/');
+    if (this.#webSocketHandlers.has(key) || this.#webSocketPatterns.has(key)) {
       throw new Error(`WebSocket handler already registered for ${path}`);
     }
     if (!this.#webSocketServer) {
@@ -170,7 +202,10 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
         'WebSocket routing requires an HTTP server in the router options',
       );
     }
-    if (this.#webSocketHandlers.size === 0) {
+    if (
+      this.#webSocketHandlers.size === 0 &&
+      this.#webSocketPatterns.size === 0
+    ) {
       const server = this.#webSocketServer;
       let warnedAboutOtherListeners = false;
       const warnAboutOtherListeners = () => {
@@ -203,8 +238,8 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
         if (hasOtherListeners) {
           warnAboutOtherListeners();
         }
-        const matchedHandler = this.#findWebSocketHandler(request);
-        if (!matchedHandler && hasOtherListeners) {
+        const match = this.#findWebSocketHandler(request);
+        if (!match && hasOtherListeners) {
           return;
         }
         let handlerCompleted = false;
@@ -225,7 +260,7 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
           socket.destroy();
           return;
         }
-        if (!matchedHandler) {
+        if (!match) {
           socket.end(
             'HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n',
             () => socket.destroy(),
@@ -233,14 +268,27 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
           return;
         }
         Promise.resolve()
-          .then(() => matchedHandler({ request, socket, head }))
+          .then(() =>
+            match.handler({ request, socket, head, params: match.params }),
+          )
           .then(() => {
             handlerCompleted = true;
           })
           .catch(onError);
       });
     }
-    this.#webSocketHandlers.set(path, handler);
+    if (names.length) {
+      const pattern = segments
+        .map(segment => (segment === ':' ? '([^/]+)' : escapeRegExp(segment)))
+        .join('/');
+      this.#webSocketPatterns.set(key, {
+        regexp: new RegExp(`^${pattern}$`),
+        names,
+        handler,
+      });
+    } else {
+      this.#webSocketHandlers.set(key, handler);
+    }
   }
 
   handler(): Handler {
@@ -252,7 +300,30 @@ export class DefaultRootHttpRouter implements RootHttpRouterService {
       return undefined;
     }
     const pathName = request.url?.split('?')[0];
-    return pathName ? this.#webSocketHandlers.get(pathName) : undefined;
+    if (!pathName) {
+      return undefined;
+    }
+    let key: string;
+    try {
+      key = pathName.split('/').map(normalizeWebSocketSegment).join('/');
+    } catch {
+      // Malformed percent escapes must not throw from Node's upgrade callback.
+      return undefined;
+    }
+    const exact = this.#webSocketHandlers.get(key);
+    if (exact) {
+      return { handler: exact, params: {} };
+    }
+    for (const { regexp, names, handler } of this.#webSocketPatterns.values()) {
+      const match = regexp.exec(key);
+      if (match) {
+        const params = Object.fromEntries(
+          names.map((name, i) => [name, decodeURIComponent(match[i + 1])]),
+        );
+        return { handler, params };
+      }
+    }
+    return undefined;
   }
 
   #findConflictingPath(newPath: string): string | undefined {

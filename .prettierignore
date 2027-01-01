@@ -31,3 +31,6 @@ ADOPTERS.md
 
 # generated OpenAPI clients and routers, kept as emitted by repo-tools
 **/src/schema/openapi/generated/**
+
+# compiled by gh aw compile, keep as emitted
+.github/workflows/*.lock.yml

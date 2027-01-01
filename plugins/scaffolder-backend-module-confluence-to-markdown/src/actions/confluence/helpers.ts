@@ -45,6 +45,12 @@ export interface Results {
   results: Result[];
 }
 
+export interface ConfluencePage {
+  id: string;
+  html: string;
+  attachments: Results;
+}
+
 export type LocalConfluenceConfig = {
   baseUrl: string;
   auth: string;
@@ -136,6 +142,148 @@ export const fetchConfluence = async (
   return response.json();
 };
 
+const fetchConfluenceResponse = async (
+  relativeUrl: string,
+  config: LocalConfluenceConfig,
+) => {
+  return fetch(`${config.baseUrl}${relativeUrl}`, {
+    method: 'GET',
+    headers: {
+      Authorization: getAuthorizationHeaderValue(config),
+    },
+  });
+};
+
+type V2Attachment = {
+  id: string;
+  status: string;
+  title: string;
+  mediaType: string;
+  _links?: { webui?: string };
+};
+
+const fetchConfluencePageV1 = async (
+  spacekey: string,
+  title: string,
+  config: LocalConfluenceConfig,
+): Promise<ConfluencePage | undefined> => {
+  const doc = await fetchConfluence(
+    `/rest/api/content?title=${title}&spaceKey=${spacekey}&expand=body.export_view`,
+    config,
+  );
+  if (doc.results.length === 0) {
+    return undefined;
+  }
+  const page = doc.results[0];
+  const attachments = await fetchConfluence(
+    `/rest/api/content/${page.id}/child/attachment`,
+    config,
+  );
+  return {
+    id: page.id,
+    html: page.body.export_view.value,
+    attachments,
+  };
+};
+
+// Values are taken from the page URL path, where they may be percent-encoded
+const decodePathSegment = (segment: string) => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
+// Titles are taken from the page URL, where spaces are encoded as `+`
+const decodeTitle = (title: string) =>
+  decodePathSegment(title.replace(/\+/g, ' '));
+
+// Confluence Cloud has removed many of the v1 REST API endpoints, so the v2 API
+// is used when available. Confluence Data Center and Server only provide the v1
+// API, which is detected by the v2 space lookup returning a 404.
+export const fetchConfluencePage = async (
+  spacekey: string,
+  title: string,
+  config: LocalConfluenceConfig,
+  urlPageId?: string,
+): Promise<ConfluencePage | undefined> => {
+  const spacesResponse = await fetchConfluenceResponse(
+    `/api/v2/spaces?keys=${encodeURIComponent(decodePathSegment(spacekey))}`,
+    config,
+  );
+
+  if (spacesResponse.status === 404) {
+    return fetchConfluencePageV1(spacekey, title, config);
+  }
+  if (!spacesResponse.ok) {
+    throw await ResponseError.fromResponse(spacesResponse);
+  }
+
+  const spaces = await spacesResponse.json();
+  const spaceId = spaces.results?.[0]?.id;
+  if (!spaceId) {
+    return undefined;
+  }
+
+  // The page ID is part of `/spaces/` URLs, so it can be used directly and
+  // keeps working after the page is renamed
+  let pageId = urlPageId;
+  if (!pageId) {
+    const pages = await fetchConfluence(
+      `/api/v2/pages?space-id=${spaceId}&title=${encodeURIComponent(
+        decodeTitle(title),
+      )}`,
+      config,
+    );
+    pageId = pages.results?.[0]?.id;
+    if (!pageId) {
+      return undefined;
+    }
+  }
+
+  const page = await fetchConfluence(
+    `/api/v2/pages/${pageId}?body-format=export_view`,
+    config,
+  );
+
+  const attachments: Result[] = [];
+  let next: string | undefined = `/api/v2/pages/${pageId}/attachments`;
+  while (next) {
+    const response = await fetchConfluence(next, config);
+    for (const attachment of response.results as V2Attachment[]) {
+      attachments.push({
+        id: attachment.id,
+        type: 'attachment',
+        status: attachment.status,
+        title: attachment.title,
+        metadata: { mediaType: attachment.mediaType },
+        _links: {
+          // The download links returned by the API respond with 401 for API
+          // token authentication, see
+          // https://jira.atlassian.com/browse/CONFCLOUD-84472
+          download: `/rest/api/content/${pageId}/child/attachment/${attachment.id}/download`,
+          webui: attachment._links?.webui ?? '',
+          thumbnail: '',
+          self: '',
+        },
+      });
+    }
+    // The next link is relative to the site root and already includes the
+    // context path, for example /wiki/api/v2/...
+    const nextLink: string | undefined = response._links?.next;
+    next = nextLink
+      ? nextLink.replace(/^.*?\/api\/v2\//, '/api/v2/')
+      : undefined;
+  }
+
+  return {
+    id: page.id,
+    html: page.body.export_view.value,
+    attachments: { results: attachments },
+  };
+};
+
 export const getAndWriteAttachments = async (
   arr: Results,
   docsDir: string,
@@ -147,7 +295,12 @@ export const getAndWriteAttachments = async (
   const attachmentDir = resolveSafeChildPath(docsDir, 'img');
   await Promise.all(
     await arr.results.map(async (result: Result) => {
-      const downloadLink = result._links.download;
+      const downloadLink = result._links?.download;
+      if (!downloadLink) {
+        throw new ConflictError(
+          `No download link found for attachment '${result.title}'`,
+        );
+      }
       const downloadTitle = result.title.replace(/ /g, '-');
       if (result.metadata.mediaType !== 'application/gliffy+json') {
         productArr.push([result.title.replace(/ /g, '%20'), downloadTitle]);
@@ -185,6 +338,7 @@ export const getAndWriteAttachments = async (
 export const createConfluenceVariables = (url: string) => {
   let spacekey: string | undefined = undefined;
   let title: string | undefined = undefined;
+  let pageId: string | undefined = undefined;
   let titleWithSpaces: string | undefined = '';
   const params = new URL(url);
   const pathParts = params.pathname.split('/').filter(Boolean);
@@ -199,6 +353,10 @@ export const createConfluenceVariables = (url: string) => {
     const idx = pathParts.indexOf('spaces');
     spacekey = pathParts[idx + 1];
     title = pathParts[pathParts.length - 1];
+    const id = pathParts[idx + 3];
+    if (pathParts[idx + 2] === 'pages' && /^\d+$/.test(id ?? '')) {
+      pageId = id;
+    }
   } else {
     throw new Error(
       'The Url format for Confluence is incorrect. Acceptable format is `<CONFLUENCE_BASE_URL>/display/<SPACEKEY>/<PAGE+TITLE>` or `<CONFLUENCE_BASE_URL>/spaces/<SPACEKEY>/pages/<PAGEID>/<PAGE+TITLE>`',
@@ -206,5 +364,5 @@ export const createConfluenceVariables = (url: string) => {
   }
 
   titleWithSpaces = title?.replace(/\+/g, ' ');
-  return { spacekey, title, titleWithSpaces };
+  return { spacekey, title, titleWithSpaces, pageId };
 };

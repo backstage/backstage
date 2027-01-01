@@ -21,6 +21,7 @@ import {
   useEffect,
   useMemo,
   lazy as reactLazy,
+  JSX,
 } from 'react';
 import { AnalyticsContext, useAnalytics } from '../analytics';
 import { ErrorDisplayBoundary } from './ErrorDisplayBoundary';

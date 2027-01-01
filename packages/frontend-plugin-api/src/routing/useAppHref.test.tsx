@@ -15,7 +15,7 @@
  */
 
 import { type AppNode } from '@backstage/frontend-plugin-api';
-import { default as React, PropsWithChildren } from 'react';
+import { default as React, PropsWithChildren, JSX } from 'react';
 import { default as tlr, render, renderHook } from '@testing-library/react';
 import {
   Link as RouterLink,

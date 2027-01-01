@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-app-node",
-  "version": "0.1.52",
+  "version": "0.1.53-next.0",
   "description": "Node.js library for the app plugin",
   "backstage": {
     "role": "node-library",
@@ -38,12 +38,14 @@
   },
   "dependencies": {
     "@backstage/backend-plugin-api": "workspace:^",
+    "@backstage/cli-common": "workspace:^",
     "@backstage/config-loader": "workspace:^",
     "@types/express": "^4.17.6",
     "express": "^4.22.0",
     "fs-extra": "^11.2.0"
   },
   "devDependencies": {
+    "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^"
   }
 }

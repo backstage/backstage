@@ -654,7 +654,9 @@ error if there was no entity with that UID.
 
 ### `DELETE /entities/by-uid/<uid>`
 
-Deletes an entity by its `metadata.uid` field value.
+Deletes an entity by its `metadata.uid` field value. The catalog schedules
+updates to related entities as part of the deletion. If scheduling fails,
+the deletion is rolled back. The updates themselves happen asynchronously.
 
 > **Note:** This method of deletion is appropriate for orphaned entities, but
 > not for removal of "live" entities that are actively being updated by a

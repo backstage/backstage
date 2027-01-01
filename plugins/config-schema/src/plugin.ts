@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { JSX } from 'react';
 import { rootRouteRef } from './routes';
 
 import {
@@ -29,7 +30,7 @@ export const configSchemaPlugin = createPlugin({
 });
 
 /** @public */
-export const ConfigSchemaPage = configSchemaPlugin.provide(
+export const ConfigSchemaPage: () => JSX.Element = configSchemaPlugin.provide(
   createRoutableExtension({
     name: 'ConfigSchemaPage',
     component: () =>

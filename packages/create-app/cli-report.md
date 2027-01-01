@@ -8,7 +8,6 @@
 Usage: backstage-create-app [options]
 
 Options:
-  --legacy
   --path [directory]
   --skip-install
   --template-path [directory]

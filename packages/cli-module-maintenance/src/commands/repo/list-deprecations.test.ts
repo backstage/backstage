@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import type { CliCommandContext } from '@backstage/cli-node';
+import fs from 'fs-extra';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
 
 jest.mock('cleye', () => ({
   cli: jest.fn().mockReturnValue({ flags: { json: true } }),
@@ -69,5 +73,50 @@ describe('list-deprecations command', () => {
       }),
     ]);
     expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('works in a project that does not have the TypeScript ESLint plugin', async () => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation();
+    jest.spyOn(process, 'exit').mockImplementation((() => {}) as never);
+
+    // Outside of the repo, where the plugin can't be found
+    const dir = await fs.realpath(
+      await fs.mkdtemp(joinPath(tmpdir(), 'list-deprecations-')),
+    );
+    const targetPathsOverride = overrideTargetPaths(dir);
+    mockListTargetPackages.mockResolvedValue([
+      { dir, packageJson: { name: 'test-package', version: '1.0.0' } },
+    ]);
+
+    try {
+      await fs.writeJson(joinPath(dir, 'package.json'), { name: 'root' });
+      await fs.writeJson(joinPath(dir, 'tsconfig.json'), {
+        include: ['*.ts'],
+      });
+      await fs.writeJson(joinPath(dir, '.eslintrc.json'), {
+        root: true,
+        parser: require.resolve('@typescript-eslint/parser'),
+        parserOptions: { sourceType: 'module' },
+      });
+      await fs.writeFile(
+        joinPath(dir, 'index.ts'),
+        '/** @deprecated Use b */ export function a() {}\na();\n',
+      );
+
+      await listDeprecations({
+        args: [],
+        info: { name: 'list-deprecations', usage: 'list-deprecations' },
+      } as unknown as CliCommandContext);
+    } finally {
+      targetPathsOverride.restore();
+      await fs.remove(dir);
+    }
+
+    expect(JSON.parse(String(logSpy.mock.calls[0][0]))).toEqual([
+      expect.objectContaining({
+        path: 'index.ts',
+        message: '`a` is deprecated. Use b',
+      }),
+    ]);
   });
 });

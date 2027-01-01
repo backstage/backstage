@@ -1,5 +1,14 @@
 # @backstage/connections
 
+## 0.5.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+
 ## 0.5.0
 
 ### Minor Changes

@@ -46,6 +46,8 @@ The `baseUrl` for Confluence Cloud should include the product name which is `wik
 
 If you are using a self-hosted Confluence instance this does not apply to you. Your `baseUrl` would look something like this: `https://confluence.example.com`
 
+The action uses the Confluence REST API v2 when the instance provides it, as Confluence Cloud does. Confluence Data Center and Server don't provide the v2 API, so the action uses the v1 API for them.
+
 #### Auth Methods
 
 The default authorization method is `bearer` but `basic` and `userpass` are also supported. Here's how you would configure each of these:

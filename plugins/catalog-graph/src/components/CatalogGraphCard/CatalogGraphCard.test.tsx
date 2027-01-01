@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { Entity } from '@backstage/catalog-model';
 import { ApiProvider } from '@backstage/core-app-api';
 import { analyticsApiRef } from '@backstage/core-plugin-api';
@@ -154,6 +155,10 @@ describe('<CatalogGraphCard/>', () => {
       height: '100%',
       minHeight: '300px',
       contain: 'size',
+    });
+    // The graph is pinned to the container so it fits instead of overflowing
+    expect(graph?.querySelector(':scope > .fullscreen')).toHaveStyle({
+      position: 'absolute',
     });
   });
 

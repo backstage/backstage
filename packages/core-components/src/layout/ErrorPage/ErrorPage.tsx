@@ -34,7 +34,10 @@ interface IErrorPageProps {
   stack?: string;
 }
 
-/** @public */
+/**
+ * @public
+ * @deprecated Legacy ErrorPage styling. See {@link ErrorPage} for migration guidance.
+ */
 export type ErrorPageClassKey = 'container' | 'title' | 'subtitle';
 
 const useStyles = makeStyles(
@@ -63,7 +66,11 @@ const useStyles = makeStyles(
  * Error page with status and description
  *
  * @public
- *
+ * @deprecated In the new frontend system, use `NotFoundErrorPage` from
+ * `@backstage/frontend-plugin-api` for missing pages or `ErrorDisplay` from
+ * the same package for retryable plugin errors. Pass the plugin,
+ * error, and reset callback to `ErrorDisplay`. For other status pages,
+ * compose your own page using `@backstage/ui`.
  */
 export function ErrorPage(props: IErrorPageProps) {
   const {

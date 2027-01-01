@@ -1,5 +1,25 @@
 # @backstage/plugin-scaffolder-backend-module-bitbucket-server
 
+## 0.2.30-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/plugin-scaffolder-node@3.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/integration@2.4.1-next.0
+
+## 0.2.30-next.0
+
+### Patch Changes
+
+- ded64e9: Preserve the context path configured in `apiBaseUrl` when building the git remote URL in `publish:bitbucketServer:pull-request`.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-scaffolder-node@3.0.0-next.0
+
 ## 0.2.29
 
 ### Patch Changes
