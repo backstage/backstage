@@ -30,6 +30,9 @@ describe('preserveCopyrightYears', () => {
       'generated/b.ts': `${header('2025')}export const b = 1;\n`,
       'generated/removed.ts': `${header('2025')}export {};\n`,
       'generated/code.ts': `${header('2025')}export const copyright2025 = 1;\n`,
+      'generated/doc.ts': `${header(
+        '2025',
+      )}/**\n * Copyright 2025 data\n */\nexport type Doc = {};\n`,
       'generated/data.json': '{"year": 2025}',
     });
 
@@ -41,6 +44,9 @@ describe('preserveCopyrightYears', () => {
       'generated/b.ts': `${header('2027')}export const b = 2;\n`,
       'generated/code.ts': `${header('2027')}export const copyright2027 = 1;\n`,
       'generated/new.ts': `${header('2027')}\n//\nexport const n = 1;\n`,
+      'generated/doc.ts': `${header(
+        '2027',
+      )}/**\n * Copyright 2027 data\n */\nexport type Doc = {};\n`,
       'generated/data.json': '{"year": 2027}',
     });
 
@@ -52,6 +58,9 @@ describe('preserveCopyrightYears', () => {
         'a.ts': `${header('2025')}\nexport const a = 1;\n`,
         'b.ts': `${header('2027')}export const b = 2;\n`,
         'code.ts': `${header('2027')}export const copyright2027 = 1;\n`,
+        'doc.ts': `${header(
+          '2027',
+        )}/**\n * Copyright 2027 data\n */\nexport type Doc = {};\n`,
         'new.ts': `${header('2027')}\nexport const n = 1;\n`,
         'data.json': '{"year": 2027}',
       },

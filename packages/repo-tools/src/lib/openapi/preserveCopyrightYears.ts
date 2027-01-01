@@ -33,8 +33,8 @@ async function readTsFiles(dir: string): Promise<Map<string, string>> {
   return files;
 }
 
-// True if the only differences are years on copyright lines in the comments at
-// the top of the file, so that changes to the generated code always count
+// True if the only differences are years on copyright lines in the header
+// comment at the top of the file, so that any other change always counts
 function differsOnlyInCopyrightYear(before: string, after: string) {
   const beforeLines = before.split('\n');
   const afterLines = after.split('\n');
@@ -42,8 +42,11 @@ function differsOnlyInCopyrightYear(before: string, after: string) {
     return false;
   }
   let inHeader = true;
+  let headerEnded = false;
   return beforeLines.every((line, i) => {
-    inHeader &&= /^\s*(\/\*|\*|\/\/|$)/.test(line);
+    inHeader &&= !headerEnded && /^\s*(\/\*|\*|\/\/|$)/.test(line);
+    // The header ends with the first block comment
+    headerEnded ||= line.includes('*/');
     const other = afterLines[i];
     if (line === other) {
       return true;
