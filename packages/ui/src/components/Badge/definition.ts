@@ -32,6 +32,7 @@ export const BadgeDefinition = defineComponent<BadgeOwnProps>()({
   propDefs: {
     icon: {},
     size: { dataAttribute: true, default: 'small' },
+    status: { dataAttribute: true },
     children: {},
     className: {},
   },

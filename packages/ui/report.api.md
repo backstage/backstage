@@ -323,6 +323,9 @@ export const BadgeDefinition: {
       readonly dataAttribute: true;
       readonly default: 'small';
     };
+    readonly status: {
+      readonly dataAttribute: true;
+    };
     readonly children: {};
     readonly className: {};
   };
@@ -332,6 +335,7 @@ export const BadgeDefinition: {
 export type BadgeOwnProps = {
   icon?: React.ReactNode;
   size?: 'small' | 'medium';
+  status?: 'info' | 'success' | 'warning' | 'danger';
   children?: React.ReactNode;
   className?: string;
 };
