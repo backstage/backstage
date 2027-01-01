@@ -28,6 +28,8 @@ import { STATIC_ASSET_HASH_LENGTH } from './staticAssetHash';
 const PACKAGE_PATH_PATTERN =
   /[\\/]node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(.*?)([\\/]|$)/;
 
+const NOT_CSS_PATTERN = /^(?!css(\/|$))/;
+
 export const optimization = (
   options: BundlingOptions,
 ): RspackOptionsNormalized['optimization'] => {
@@ -40,9 +42,9 @@ export const optimization = (
     maxAsyncRequests: Infinity,
     maxInitialRequests: Infinity,
     reuseExistingChunk: true,
-    // Extracted styles retain the ordering of their importing chunks. Sharing
-    // them across unrelated lazy boundaries can introduce conflicting orders.
-    type: /^(?!css\/mini-extract$)/,
+    // Stylesheets retain the ordering of their importing chunks. Sharing them
+    // across unrelated lazy boundaries can introduce conflicting orders.
+    type: NOT_CSS_PATTERN,
   };
 
   let minimizer: RspackOptionsNormalized['optimization']['minimizer'];
@@ -98,6 +100,9 @@ export const optimization = (
             // Put large dependencies from the initial page load in individual files.
             packages: {
               chunks: 'initial',
+              // Stylesheets from dependencies all go in the vendor chunk, since
+              // splitting them up can change the order that they apply in.
+              type: NOT_CSS_PATTERN,
               test(module: any) {
                 return Boolean(module?.resource?.match(PACKAGE_PATH_PATTERN));
               },

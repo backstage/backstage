@@ -21,6 +21,7 @@ import {
   WebpackPluginInstance,
 } from '@rspack/core';
 import { STATIC_ASSET_HASH_LENGTH } from './staticAssetHash';
+import cssSyntaxLoader from './cssSyntaxLoader';
 
 type Transforms = {
   loaders: RuleSetRule[];
@@ -36,12 +37,15 @@ type TransformOptions = {
 export const transforms = (options: TransformOptions): Transforms => {
   const { isDev, isBackend, webpack } = options;
 
-  const CssExtractPlugin: typeof CssExtractRspackPlugin = webpack
+  // Only the legacy WebPack build uses the CSS loaders. Rspack parses CSS
+  // itself, and emits the stylesheets of production builds.
+  const CssExtractPlugin = webpack
     ? (require('mini-css-extract-plugin') as unknown as typeof CssExtractRspackPlugin)
-    : CssExtractRspackPlugin;
+    : undefined;
 
-  // This ensures that styles inserted from the style-loader and any
-  // async style chunks are always given lower priority than JSS styles.
+  // In the legacy WebPack build, this ensures that styles inserted from the
+  // style-loader and any async style chunks are always given lower priority
+  // than JSS styles. Rspack's built-in CSS support doesn't use it.
   // Note that this function is stringified and executed in the browser
   // after transpilation, so stick to simple syntax
   function insertBeforeJssStyles(element: any) {
@@ -160,38 +164,71 @@ export const transforms = (options: TransformOptions): Transforms => {
         filename: `static/[name].[hash:${STATIC_ASSET_HASH_LENGTH}][ext][query]`,
       },
     },
-    {
-      test: /\.css$/i,
-      use: [
-        isDev
-          ? {
-              loader: require.resolve('style-loader'),
+    CssExtractPlugin
+      ? {
+          test: /\.css$/i,
+          use: [
+            isDev
+              ? {
+                  loader: require.resolve('style-loader'),
+                  options: {
+                    insert: insertBeforeJssStyles,
+                  },
+                }
+              : CssExtractPlugin.loader,
+            {
+              loader: require.resolve('css-loader'),
               options: {
-                insert: insertBeforeJssStyles,
+                sourceMap: true,
+                // Keeps the css-loader 6 defaults: only `*.module.css` files
+                // are CSS modules, with a default export that keeps the class
+                // names as written.
+                modules: {
+                  auto: true,
+                  namedExport: false,
+                  exportLocalsConvention: 'as-is',
+                },
               },
-            }
-          : CssExtractPlugin.loader,
-        {
-          loader: require.resolve('css-loader'),
-          options: {
-            sourceMap: true,
-            // Keeps the css-loader 6 defaults: only `*.module.css` files are
-            // CSS modules, with a default export that keeps the class names
-            // as written.
-            modules: {
-              auto: true,
-              namedExport: false,
-              exportLocalsConvention: 'as-is',
             },
+          ],
+        }
+      : {
+          test: /\.css$/i,
+          // Only `*.module.css` files are CSS modules
+          type: 'css/auto',
+          use: [{ loader: cssSyntaxLoader.path }],
+          parser: {
+            // Keeps the default export of CSS modules, as in
+            // `import styles from './styles.module.css'`
+            namedExports: false,
+            // Development builds inject styles from JavaScript, while
+            // production builds emit separate stylesheets
+            exportType: isDev ? 'style' : 'link',
+            // Only rename class names, IDs and keyframes in CSS modules, like
+            // css-loader. This keeps for example custom properties global, so
+            // that they can be set from outside the module.
+            dashedIdents: false,
+            customIdents: false,
+            container: false,
+            grid: false,
+            function: false,
+          },
+          generator: {
+            // Exports the class names as written, in a plain object like
+            // css-loader, instead of a read-only module namespace object
+            exportsConvention: 'as-is',
+            esModule: false,
+            // Resolves `url()` in styles injected in development against the
+            // public path at runtime, like css-loader. Module federation
+            // remotes need this, as their public path is `auto`.
+            runtimePublicPath: true,
           },
         },
-      ],
-    },
   ];
 
   const plugins = new Array<RspackPluginInstance | WebpackPluginInstance>();
 
-  if (!isDev) {
+  if (!isDev && CssExtractPlugin) {
     plugins.push(
       new CssExtractPlugin({
         filename: `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].css`,
