@@ -110,7 +110,11 @@ export const EntityPeekAheadPopover = (props: EntityPeekAheadPopoverProps) => {
                   {entity.metadata.namespace}
                 </Text>
                 <Text as="h3" variant="title-small">
-                  <EntityDisplayName entityRef={entity} hideIcon />
+                  <EntityDisplayName
+                    entityRef={entity}
+                    hideIcon
+                    disableTooltip
+                  />
                 </Text>
                 <Text as="p" color="secondary">
                   {entity.kind}
