@@ -306,11 +306,13 @@ async function ensurePgIndex(knex, opts) {
 
   const result = await knex.raw(
     `
-    SELECT indisunique, indisvalid
-    FROM pg_index
-    WHERE indexrelid = (
-      SELECT oid FROM pg_class WHERE relname = ? AND relkind = 'i'
-    )
+    SELECT i.indisunique, i.indisvalid
+    FROM pg_index i
+    JOIN pg_class c ON c.oid = i.indexrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relname = ?
+      AND c.relkind = 'i'
+      AND n.nspname = current_schema()
   `,
     [name],
   );
@@ -338,7 +340,12 @@ async function ensurePgIndex(knex, opts) {
 async function dropPgIndexIfExists(knex, name) {
   const result = await knex.raw(
     `
-    SELECT 1 FROM pg_class WHERE relname = ? AND relkind = 'i'
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relname = ?
+      AND c.relkind = 'i'
+      AND n.nspname = current_schema()
   `,
     [name],
   );
