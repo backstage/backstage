@@ -15,9 +15,7 @@
  */
 
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
-import { targetPaths } from '@backstage/cli-common';
-import fs from 'fs-extra';
-import { resolve as resolvePath } from 'node:path';
+import { dirname, resolve as resolvePath } from 'node:path';
 
 /**
  * Resolves a path within the app package that the backend serves.
@@ -26,13 +24,11 @@ import { resolve as resolvePath } from 'node:path';
  *
  * The app package is first resolved with
  * {@link @backstage/backend-plugin-api#resolvePackagePath}, which starts from
- * the location of `@backstage/backend-plugin-api`. When that package is
- * installed outside of the project, as with the global virtual store of pnpm,
- * that lookup can't reach the `node_modules` directories of the project. The
- * app package is then looked up in the `node_modules` directory of the
- * Backstage installation root and of the workspace root, which are found from
- * the working directory. A dependency of the root `package.json` on the app
- * package links it there.
+ * the location of `@backstage/backend-plugin-api`. That package doesn't depend
+ * on the app package, so the lookup only works when the package manager hoists
+ * the app package. Otherwise, the app package is resolved from the backend
+ * package, which depends on it. The backend package is found through the entry
+ * point of the process and the working directory.
  *
  * @param appPackageName - The name of the app package, usually `app`.
  * @param paths - Path segments to resolve within the app package.
@@ -52,32 +48,36 @@ export function resolveAppPackagePath(
       throw error;
     }
 
-    // An installation in a subdirectory of a pnpm workspace has a root
-    // package.json of its own, which links its dependencies below it
-    const nodeModulesDirs = [
-      ...new Set([
-        targetPaths.resolveInstallationRoot('node_modules'),
-        targetPaths.resolveWorkspaceRoot('node_modules'),
-      ]),
-    ];
-    for (const nodeModulesDir of nodeModulesDirs) {
-      const packageJsonPath = resolvePath(
-        nodeModulesDir,
-        appPackageName,
-        'package.json',
+    const backendPaths = getBackendPaths();
+    try {
+      const packageJsonPath = require.resolve(
+        `${appPackageName}/package.json`,
+        { paths: backendPaths },
       );
-      if (fs.existsSync(packageJsonPath)) {
-        return resolvePath(fs.realpathSync(packageJsonPath), '..', ...paths);
+      return resolvePath(dirname(packageJsonPath), ...paths);
+    } catch (backendError) {
+      if (!isModuleNotFoundError(backendError)) {
+        throw backendError;
       }
+      error.message = `${
+        error.message
+      }\nThe app package was also not found from ${backendPaths.join(
+        ' or ',
+      )}. Make sure that the backend package depends on the app package.`;
+      throw error;
     }
-
-    error.message = `${
-      error.message
-    }\nThe app package was also not found in ${nodeModulesDirs.join(
-      ' or ',
-    )}. If workspace packages are not hoisted, or the package manager installs the dependencies of the backend outside of the project, add the app package to the dependencies of the root package.json, and start the backend from within the project.`;
-    throw error;
   }
+}
+
+// The lookup searches the node_modules directories from each path and upwards.
+// The main module is not set when the entry point is an ES module, so the
+// script path is also used. An entry point in an installed package, such as a
+// process manager that starts the backend, is not in the backend package.
+function getBackendPaths(): string[] {
+  const entryPoints = [require.main?.filename, process.argv[1]].filter(
+    (p): p is string => Boolean(p) && !/[/\\]node_modules[/\\]/.test(p!),
+  );
+  return [...new Set([...entryPoints, process.cwd()])];
 }
 
 // Checked by shape, since errors can come from another realm in tests
