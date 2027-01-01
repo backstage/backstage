@@ -12,6 +12,7 @@ on:
       - '.storybook/**'
       - 'packages/ui/src/**'
       - 'packages/ui-devx/src/**'
+      - 'packages/ui-log-viewer/src/**'
       - 'plugins/app/src/**'
       - '**/*.stories.tsx'
   pull_request:
@@ -22,6 +23,7 @@ on:
       - '.storybook/**'
       - 'packages/ui/src/**'
       - 'packages/ui-devx/src/**'
+      - 'packages/ui-log-viewer/src/**'
       - 'plugins/app/src/**'
       - '**/*.stories.tsx'
 
@@ -79,6 +81,7 @@ jobs:
             packages/ui/css/**
             packages/ui/src/**/*.css
             packages/ui-devx/src/**/*.css
+            packages/ui-log-viewer/src/**/*.css
 
       - name: Prepare Chromatic Message
         env:
