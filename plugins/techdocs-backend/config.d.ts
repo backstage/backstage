@@ -377,5 +377,22 @@ export interface Config {
      * the old, case-sensitive entity triplet behavior.
      */
     legacyUseCaseSensitiveTripletPaths?: boolean;
+
+    /**
+     * (Experimental) Opt in to authorizing documentation access with the
+     * dedicated `techdocs.entity.read` permission in addition to the catalog's
+     * `catalog.entity.read` permission.
+     *
+     * When enabled, documentation content requires both permissions, allowing
+     * documentation to be restricted further for users who can see the entity
+     * in the catalog. TechDocs search results are filtered by
+     * `techdocs.entity.read` instead of `catalog.entity.read`. Make sure your
+     * permission policy handles `techdocs.entity.read` before enabling this,
+     * otherwise access falls back to whatever your policy returns by default.
+     *
+     * Defaults to `false`. This flag will be removed once the behavior becomes
+     * the default.
+     */
+    experimentalTechdocsPermissions?: boolean;
   };
 }

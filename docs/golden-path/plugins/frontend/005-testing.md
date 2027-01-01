@@ -1,7 +1,7 @@
 ---
 id: testing
-sidebar_label: 005 - Testing
-title: 005 - Testing
+sidebar_label: Testing
+title: Testing
 description: How to write tests for your Backstage frontend plugin components
 ---
 

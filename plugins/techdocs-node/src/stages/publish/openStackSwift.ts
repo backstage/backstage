@@ -28,6 +28,7 @@ import {
   getFileTreeRecursively,
   getHeadersForFileExtension,
   lowerCaseEntityTripletInStoragePath,
+  validateNoExternalSymlinks,
 } from './helpers';
 import {
   PublisherBase,
@@ -151,6 +152,9 @@ export class OpenStackSwiftPublish implements PublisherBase {
 
       // Note: OpenStack Swift manages creation of parent directories if they do not exist.
       // So collecting path of only the files is good enough.
+      // Symlinks are followed when files are listed and read for upload, so
+      // reject any that resolve outside the generated directory first.
+      await validateNoExternalSymlinks(directory, directory);
       const allFilesToUpload = await getFileTreeRecursively(directory);
       const limiter = createLimiter(10);
       const uploadPromises: Array<Promise<unknown>> = [];

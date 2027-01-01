@@ -1,7 +1,7 @@
 ---
 id: persistence
-sidebar_label: 003 - Persisting your TODOs
-title: 003 - Persisting your TODOs
+sidebar_label: Persisting your TODOs
+title: Persisting your TODOs
 description: How to add database persistence to your backend plugin
 ---
 
@@ -9,9 +9,7 @@ description: How to add database persistence to your backend plugin
 
 You may have noticed that your list of TODOs disappears after you restart your Backstage backend. The general flow to restart your backend without having to rerun `yarn start` is to press ENTER on the terminal running `yarn start`. This will force the Backstage backend to restart completely, wiping out any in memory data and starting everything from scratch -- everything except your database.
 
-### Quick intro to SQLite
-
-SQLite is the default database for local development. It runs in memory (and can also run from a file on disk). It supports quick iteration cycles and can be easily deleted if anything goes wrong.
+The generated app uses a temporary PostgreSQL database for local development. Once your plugin saves TODOs to this database, they will survive backend reloads within the same `yarn start` session. Starting a new session gives you an empty database.
 
 ### What does our data look like at rest?
 
@@ -67,7 +65,7 @@ export class TodoListService {
     catalog: typeof catalogServiceRef.T;
 +    database: DatabaseService;
   }) {
-     const knex = await options.database.getClient();
++    const knex = await options.database.getClient();
 -    return new TodoListService(options.logger, options.catalog);
 +    return new TodoListService(options.logger, options.catalog, knex);
   }
@@ -114,7 +112,7 @@ Let's open that file,
  * @param { import("knex").Knex } knex
  * @returns { Promise<void> }
  */
-exports.up = async function up(knex) {
+exports.up = function up(knex) {
   // await knex.schema...
 };
 
@@ -122,7 +120,7 @@ exports.up = async function up(knex) {
  * @param { import("knex").Knex } knex
  * @returns { Promise<void> }
  */
-exports.down = async function down(knex) {
+exports.down = function down(knex) {
   // await knex.schema...
 };
 ```
@@ -132,7 +130,8 @@ You can see two functions, `up` and `down`. `up` is called to apply a migration 
 Let's create our table,
 
 ```diff
-exports.up = async function up(knex) {
+- exports.up = function up(knex) {
++ exports.up = async function up(knex) {
 +  await knex.schema.createTable('todo', table => {
 +    table.uuid('id').primary();
 +    table.string('created_by', 255).notNullable();
@@ -152,30 +151,35 @@ Let's make sure that we don't forget to add a `down` migration as well!
 /**
  * @param {import('knex').Knex} knex
  */
-exports.down = async function down(knex) {
+- exports.down = function up(knex) {
++ exports.down = async function down(knex) {
 +  await knex.schema.dropTable('todo');
 };
 ```
 
-Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function,
+Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function.
 
 ```diff title="src/plugin.ts"
 import {
-  coreServices,
-  createBackendPlugin,
-+  resolvePackagePath,
-} from '@backstage/backend-plugin-api';
+coreServices,
+createBackendPlugin,
+
++ resolvePackagePath,
+  } from '@backstage/backend-plugin-api';
 
 // ...
 
       deps: {
         httpAuth: coreServices.httpAuth,
         httpRouter: coreServices.httpRouter,
+
 +        logger: coreServices.logger,
 +        database: coreServices.database,
         todoList: todoListServiceRef,
       },
+
 -      async init({ httpAuth, httpRouter, todoList }) {
+
 +      async init({ httpAuth, logger, httpRouter, database, todoList }) {
 +        const knex = await database.getClient();
 +
@@ -198,6 +202,7 @@ import {
             todoList,
           }),
         );
+
 ```
 
 Walking through what we've written -
@@ -206,7 +211,7 @@ Walking through what we've written -
 1. `const migrationsDir = resolvePackagePath` - ensure the correct migrations directory is passed regardless of environment.
 1. `await knex.migrate.latest(` - actually run the migration, calls our `up` method we wrote above.
 
-We also need to do 1 more thing,
+We also need to do 1 more thing
 
 ```diff title="package.json"
 "files": [
@@ -246,11 +251,11 @@ Notice the change to snake case as it has to match the database schema we have a
   private constructor(
     logger: LoggerService,
     catalog: typeof catalogServiceRef.T,
-+    database: Knex,
+    database: Knex,
   ) {
     this.#logger = logger;
     this.#catalog = catalog;
-+    this.#database = database;
+    this.#database = database;
   }
 
 +  private toDatabaseRow(todo: TodoItem): TodoDatabaseRow {

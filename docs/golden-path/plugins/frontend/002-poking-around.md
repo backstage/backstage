@@ -1,7 +1,7 @@
 ---
 id: poking-around
-sidebar_label: 002 - Poking around
-title: 002 - Poking around
+sidebar_label: Poking around
+title: Poking around
 description: Exploring the default frontend plugin structure and components
 ---
 

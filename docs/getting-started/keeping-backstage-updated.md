@@ -145,16 +145,31 @@ encountered, Yarn creates a `node_modules` folder within a particular package.
 This can lead to multiple versions of the same package being installed and used
 in the same app.
 
-All Backstage core packages are implemented in such as way that package
-duplication is **not** a problem. For example, duplicate installations of
+Backstage core packages are designed to tolerate duplicate installations of
 packages like `@backstage/core-plugin-api`, `@backstage/core-components`,
-`@backstage/plugin-catalog-react`, and `@backstage/backend-plugin-api` are all
-acceptable.
+`@backstage/plugin-catalog-react`, and `@backstage/backend-plugin-api`. However,
+multiple versions can increase bundle size and installation time, and may leave
+older transitive dependencies in the lockfile.
 
-While package duplication might be acceptable in many cases, you might want to
-deduplicate packages for the purpose of optimizing bundle size and installation
-speed. We recommend using deduplication utilities such as `yarn dedupe` to trim
-down the number of duplicate packages.
+### Deduplicate with `yarn dedupe`
+
+After upgrading Backstage packages, use `yarn why` to inspect which dependencies
+require a particular package:
+
+```bash
+yarn why @backstage/plugin-techdocs-node
+```
+
+Run `yarn dedupe` to consolidate compatible dependency resolutions:
+
+```bash
+yarn dedupe
+```
+
+Yarn cannot deduplicate versions when their dependency ranges are incompatible.
+If multiple versions remain, review the dependency ranges and upgrade the
+packages that require older versions. Review the resulting lockfile changes and
+run your application's build and tests before committing them.
 
 ## Proxy
 
@@ -179,3 +194,50 @@ export YARN_HTTPS_PROXY=${HTTPS_PROXY}                        # optional
 ## Rollback migrations
 
 In some cases you could need to downgrade Backstage instance due to some problem or maybe because you are using a test environment to validate the new version of Backstage. You can check the [Manual Rollback using Knex](../tutorials/manual-knex-rollback.md) guide to know how to rollback migrations using Knex.
+
+## Upgrading a production instance
+
+The sections above explain each upgrade tool on its own. Use this checklist to
+put them together when you upgrade a Backstage instance that is running in
+production.
+
+1. Read the [release notes](https://github.com/backstage/backstage/releases)
+   for each release after your current version (shown in `backstage.json`) up to
+   and including your target version. Review the
+   [Backstage Upgrade Helper](https://backstage.github.io/upgrade-helper/) diff
+   for the same range.
+2. Create a new branch and run
+   [`versions:bump`](#updating-backstage-versions-with-backstage-cli), replacing
+   `<version>` with the target version from step 1.
+
+   ```bash
+   yarn backstage-cli versions:bump --release <version>
+   ```
+
+   Apply any required
+   [create-app template changes](#following-create-app-template-changes) and run
+   any [codemods](#applying-automated-codemods) listed for the releases you are
+   upgrading through. If they changed a `package.json` file, run `yarn install`
+   again. Then check the types, run the tests, and build the project.
+
+   ```bash
+   yarn tsc
+   yarn test:all
+   yarn build:all
+   ```
+
+3. If you have a test or staging environment, deploy the branch
+   there first. Check that the backend starts and that its database migrations
+   complete without errors.
+4. Right before you deploy, back up every database your Backstage instance
+   uses (plugins can have their own) and note which migrations each one has
+   run. Then merge the branch, deploy it to production the same way you
+   usually deploy, and check that Backstage starts and works as expected. See
+   [Deploying Backstage](../deployment/index.md) for deployment options.
+5. To roll back:
+   - If the upgrade ran no database migrations, redeploy the previous version.
+   - If it ran migrations that can be reversed, stop the new version,
+     [roll back the migrations](#rollback-migrations) using the new version's
+     migration files, and then deploy the previous version.
+   - Otherwise, stop the new version, restore the backups from step 4, and
+     then deploy the previous version. Changes made after the backups are lost.

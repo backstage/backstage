@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import { OAuthRequestDialog } from '@backstage/core-components';
 import { AppRootElementBlueprint } from '@backstage/frontend-plugin-api';
 import { z } from 'zod/v4';
+import { OAuthRequestDialog } from '../components/OAuthRequestDialog';
 import { ToastDisplay } from '../components/Toast';
 
 export const oauthRequestDialogAppRootElement = AppRootElementBlueprint.make({

@@ -29,7 +29,7 @@ import {
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import type { Cluster } from '@kubernetes/client-node';
 import { createProxyMiddleware, RequestHandler } from 'http-proxy-middleware';
-import fs from 'fs-extra';
+import fs from 'node:fs';
 
 import {
   AuthenticationStrategy,
@@ -428,7 +428,7 @@ export class KubernetesProxy {
 
     if (
       authProvider === 'serviceAccount' &&
-      fs.pathExistsSync(SERVICEACCOUNT_CA_PATH) &&
+      fs.existsSync(SERVICEACCOUNT_CA_PATH) &&
       !cluster.authMetadata.serviceAccountToken
     ) {
       const kc = new KubeConfig();

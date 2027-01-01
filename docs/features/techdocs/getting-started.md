@@ -37,7 +37,7 @@ This basic configuration allows you to get started quickly. It processes the com
 
 - **builder = local** - uses the TechDocs backend to generate the docs, publish to storage, and show the generated docs.
 - **generator.runIn = docker** - spins up the techdocs-container docker image running `mkdocs` inside it to process the documentation. The Docker image is automatically pulled by TechDocs.
-- **publisher.type = local** - stores generated documentation files locally, by default in `@backstage/plugin-techdocs-backend/static/docs`, or in the path configured by `techdocs.publisher.local.publishDirectory`.
+- **publisher.type = local** - stores generated documentation files locally, by default in `node_modules/.cache/backstage/techdocs` in the root of your Backstage project, or in the path configured by `techdocs.publisher.local.publishDirectory`.
 
 You can further refine the `generator` and `publisher` settings. **See [TechDocs Configuration Options](configuration.md) for complete configuration reference.**
 
@@ -88,7 +88,7 @@ You will have to install the `mkdocs` and `mkdocs-techdocs-core` package from pi
 
 You can do so by including the following lines right above `USER node` of your `Dockerfile`:
 
-```Dockerfile
+```dockerfile
 RUN apt-get update && \
     apt-get install -y python3 python3-pip python3-venv && \
     rm -rf /var/lib/apt/lists/*
@@ -106,7 +106,7 @@ On a Debian-based Docker container, Python packages must be either installed usi
 
 The above Dockerfile snippet installs the latest `mkdocs-techdocs-core` package. Version numbers can be found in the corresponding [changelog](https://github.com/backstage/mkdocs-techdocs-core#changelog). In case you want to pin the version, use the example below:
 
-```Dockerfile
+```dockerfile
 RUN pip3 install mkdocs-techdocs-core==1.2.3
 ```
 

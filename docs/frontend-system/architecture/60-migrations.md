@@ -13,7 +13,7 @@ This guide is intended for app and plugin authors who have already migrated thei
 
 ## 1.57
 
-This release changes how the frontend system handles routing and requires React 18 in most frontend packages. The app now owns the browser history and exposes it as `AppHistoryApi`, and each page picks its own routing library instead of sharing a single app-wide React Router. Plugins navigate through framework APIs that work the same way on every page, while pages that need a routing library's own APIs render a page-scoped adapter. For the design background, see [RFC #33603](https://github.com/backstage/backstage/issues/33603).
+This release changes how the frontend system handles routing and requires React 18 in most frontend packages. The app now owns the browser history and exposes it as `AppHistoryApi`, and each page picks its own routing library instead of sharing a single app-wide React Router. Plugins navigate through framework APIs that work the same way on every page, while pages that need a routing library's own APIs render a page router. For the design background, see [RFC #33603](https://github.com/backstage/backstage/issues/33603).
 
 If your app uses the default routing setup, the only required routing action is to remove any router overrides, as described below. The remaining routing changes affect apps that customize navigation, apps that use Backstage UI outside a Backstage app, and plugin authors that use router-specific APIs.
 
@@ -65,20 +65,20 @@ Apps that remain on the old frontend system are unaffected.
 
 ### The app owns the browser history
 
-The app creates a browser history and exposes it through `AppHistoryApi`, available as `appHistoryApiRef` and `coreApis.appHistory` from `@backstage/frontend-plugin-api`. Page adapters, navigation hooks, and navigation analytics all observe this single history, so browser Back and Forward stay in sync with route matching.
+The app creates a browser history and exposes it through `AppHistoryApi`, available as `coreApis.appHistory` from `@backstage/frontend-plugin-api`. Page routers, navigation hooks, and navigation analytics all observe this single history, so browser Back and Forward stay in sync with route matching.
 
-Destinations passed to framework navigation must be app-absolute: they start with `/` and exclude the deployment basename. `/catalog` always means that path from the app root, even inside another plugin's adapter. Empty, query-only, and hash-only targets keep the current pathname. Path-relative targets such as `details`, `.`, and `../edit` are rejected by framework navigation; a page router adapter supplies its library's relative semantics instead. External URLs use browser navigation, honoring the `replace` option. Both `navigate` and `createHref` replace executable URL schemes such as `javascript:` with `about:blank` and log a warning.
+Destinations passed to framework navigation must be app-absolute: they start with `/` and exclude the deployment basename. `/catalog` always means that path from the app root, even inside another plugin's page router. Empty, query-only, and hash-only targets keep the current pathname. Path-relative targets such as `details`, `.`, and `../edit` are rejected by framework navigation; a page router supplies its library's relative semantics instead. External URLs use browser navigation, honoring the `replace` option. Both `navigate` and `createHref` replace executable URL schemes such as `javascript:` with `about:blank` and log a warning.
 
-For hash-based deployments, embedded views, or a host application that owns navigation, register your own `AppHistoryApi` implementation for `appHistoryApiRef` through an `ApiBlueprint` factory:
+For hash-based deployments, embedded views, or a host application that owns navigation, register your own `AppHistoryApi` implementation for `coreApis.appHistory` through an `ApiBlueprint` factory:
 
 ```tsx
-import { ApiBlueprint, appHistoryApiRef } from '@backstage/frontend-plugin-api';
+import { ApiBlueprint, coreApis } from '@backstage/frontend-plugin-api';
 
 const appHistory = ApiBlueprint.make({
   name: 'app-history',
   params: defineParams =>
     defineParams({
-      api: appHistoryApiRef,
+      api: coreApis.appHistory,
       deps: {},
       factory: () => createMyAppHistory(),
     }),
@@ -87,11 +87,11 @@ const appHistory = ApiBlueprint.make({
 
 The factory must be available during app initialization. An `if` predicate on the factory's extension, or on the attachment path leading to it, is rejected with an error, because predicate context is evaluated after the app history is selected. Remove the predicate and decide inside the factory which implementation to return.
 
-In tests, replace a root `MemoryRouter` with `renderInTestApp` or `renderTestApp` from `@backstage/frontend-test-utils`, and navigate through `apis.get(appHistoryApiRef)` on the render result.
+In tests, replace a root `MemoryRouter` with `renderInTestApp` or `renderTestApp` from `@backstage/frontend-test-utils`, and navigate through `apis.get(coreApis.appHistory)` on the render result.
 
-### Page-scoped routing with adapters
+### Page-scoped routing with page routers
 
-Pages keep their existing React Router v6 nested routes, relative links, and `useParams` through an implicit compatibility layer, which logs a development warning once per extension. To migrate away from that fallback, render a page router adapter in the lazily loaded page component:
+Pages keep their existing React Router v6 nested routes, relative links, and `useParams` through an implicit compatibility layer, which logs a development warning once per extension. To migrate away from that fallback, render a page router in the lazily loaded page component:
 
 ```tsx
 import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
@@ -105,9 +105,9 @@ export function ToolsPage() {
 }
 ```
 
-Adapters are standalone libraries published as `@backstage/frontend-adapter-react-router-v6`, `@backstage/frontend-adapter-react-router-v7`, and `@backstage/frontend-adapter-tanstack-router`. Install the adapter in the package that owns the page, alongside its routing library, which is a peer dependency. A page or sub-page that declares no adapter keeps the implicit compatibility.
+Adapters are standalone libraries published as `@backstage/frontend-adapter-react-router-v6`, `@backstage/frontend-adapter-react-router-v7`, and `@backstage/frontend-adapter-tanstack-router`. Install the adapter in the package that owns the page, alongside its routing library, which is a peer dependency. A page or sub-page that declares no page router keeps the implicit compatibility.
 
-Because an adapter is declared by the page content, routers nest: a page written with one library can host a sub-page written with another. Route refs resolve against the page the anchor is written in, and app-absolute destinations work across plugins. See [choose a router for a page](../building-plugins/10-page-routers.md) for the full guide, including TanStack Router and sub-page adapters.
+Because a page router is declared by the page content, routers nest: a page written with one library can host a sub-page written with another. Route refs resolve against the page the anchor is written in, and app-absolute destinations work across plugins. See [choose a router for a page](../building-plugins/10-page-routers.md) for the full guide, including TanStack Router and routing for sub-pages.
 
 ### `useRouteRefParams` returns only declared parameters
 
@@ -130,7 +130,10 @@ If your content needs the matched tail, read it from your page router's own para
 
 Backstage UI (BUI) components now use explicit routing integration based on React Aria's native link behavior:
 
-- In Backstage apps, BUI navigation is configured automatically. BUI controls accept app-absolute destinations, query and hash targets, and external URLs. Relative targets work inside a page adapter, using that library's semantics at the control's route scope.
+- In Backstage apps, BUI navigation is configured automatically. BUI controls
+  accept app-absolute destinations, query and hash targets, and external URLs.
+  Relative targets work inside a page router, using that library's semantics at
+  the control's route scope.
 - Standalone apps that relied on ambient React Router integration must supply a `useNavigation` hook to `BUIProvider`. React Router is no longer a peer dependency of `@backstage/ui`.
 - The `routerOptions` prop is retained, but it now supports only the router-neutral `replace` and `state` fields, so library-specific options are gone. Usage stays the same:
 
@@ -154,10 +157,10 @@ Uncaught errors thrown while page content renders now use the app's error displa
 
 ### Testing navigation
 
-`renderInTestApp` from `@backstage/frontend-test-utils` matches `mountPath` through framework routing. Wrap the element in its page adapter when it needs routing-library context. Both `renderInTestApp` and `renderTestApp` return an API holder that provides access to `AppHistoryApi` for navigation and location assertions:
+`renderInTestApp` from `@backstage/frontend-test-utils` matches `mountPath` through framework routing. Wrap the element in its page router when it needs routing-library context. Both `renderInTestApp` and `renderTestApp` return an API holder that provides access to `AppHistoryApi` for navigation and location assertions:
 
 ```tsx
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { screen } from '@testing-library/react';
 
@@ -166,7 +169,7 @@ it('renders the tools page and navigates', async () => {
     extensions: [toolsPage],
     initialRouteEntries: ['/tools'],
   });
-  const appHistory = apis.get(appHistoryApiRef)!;
+  const appHistory = apis.get(coreApis.appHistory)!;
 
   expect(await screen.findByText('Tools')).toBeInTheDocument();
 

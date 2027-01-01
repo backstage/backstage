@@ -25,6 +25,8 @@ const RealLogViewer = lazy(() =>
  * The properties for the LogViewer component.
  *
  * @public
+ * @deprecated Use `LogViewer` from `@backstage/ui-log-viewer`. See the
+ * {@link https://ui.backstage.io/components/log-viewer | migration guide}.
  */
 export interface LogViewerProps {
   /**
@@ -66,6 +68,8 @@ export interface LogViewerProps {
  * with a fixed amount of space.
  *
  * @public
+ * @deprecated Use `LogViewer` from `@backstage/ui-log-viewer`. See the
+ * {@link https://ui.backstage.io/components/log-viewer | migration guide}.
  */
 export function LogViewer(props: LogViewerProps) {
   const { Progress } = useApp().getComponents();

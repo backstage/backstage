@@ -26,7 +26,10 @@ import { deleteWithEagerPruningOfChildren } from './operations/provider/deleteWi
 import { refreshByRefreshKeys } from './operations/provider/refreshByRefreshKeys';
 import { checkLocationKeyConflict } from './operations/refreshState/checkLocationKeyConflict';
 import { insertUnprocessedEntity } from './operations/refreshState/insertUnprocessedEntity';
-import { updateUnprocessedEntity } from './operations/refreshState/updateUnprocessedEntity';
+import {
+  moveOwnedEntities,
+  updateUnprocessedEntity,
+} from './operations/refreshState/updateUnprocessedEntity';
 import { DbRefreshStateReferencesRow, DbRefreshStateRow } from './tables';
 import {
   PrepareUnprocessedEntitiesOptions,
@@ -174,18 +177,16 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<void> {
     const tx = txOpaque as Knex | Knex.Transaction;
-    const { toAdd, toUpsert, toRemove } = await this.createDelta(tx, options);
-
-    if (toRemove.length) {
-      const removedCount = await deleteWithEagerPruningOfChildren({
-        knex: tx,
-        entityRefs: toRemove,
-        sourceKey: options.sourceKey,
-      });
-      this.options.logger.debug(
-        `removed, ${removedCount} entities: ${JSON.stringify(toRemove)}`,
+    if (!tx.isTransaction) {
+      await retryOnDeadlock(
+        () =>
+          tx.transaction(trx => this.replaceUnprocessedEntities(trx, options)),
+        tx,
       );
+      return;
     }
+    const { toAdd, toUpsert, keyChanges, acceptedKeys, unchangedAfterMove } =
+      await this.pruneAndPlanAdditions(tx, options);
 
     if (toAdd.length) {
       // The reason for this chunking, rather than just massively batch
@@ -197,7 +198,21 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       // chunks needs to weigh the benefit of fast successful inserts, against
       // the drawback of super slow but more rare fallbacks. There's quickly
       // diminishing returns though with turning up this value way high.
-      for (const chunk of lodash.chunk(toAdd, 50)) {
+      const deferredRefs = new Set<string>();
+      for (const batch of lodash.chunk(toAdd, 50)) {
+        // A later batch must not insert a duplicate ahead of an earlier copy
+        // waiting for the individual upsert path.
+        let chunk = batch;
+        if (deferredRefs.size) {
+          const [pending, fresh] = lodash.partition(batch, item =>
+            deferredRefs.has(item.entityRef),
+          );
+          toUpsert.push(...pending);
+          if (!fresh.length) {
+            continue;
+          }
+          chunk = fresh;
+        }
         try {
           await tx.batchInsert(
             'refresh_state',
@@ -221,6 +236,14 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             })),
             BATCH_SIZE,
           );
+          if (acceptedKeys) {
+            for (const item of chunk) {
+              acceptedKeys.set(
+                item.entityRef,
+                item.deferred.locationKey ?? null,
+              );
+            }
+          }
         } catch (error) {
           if (!isDatabaseConflictError(error)) {
             throw error;
@@ -228,6 +251,11 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             this.options.logger.debug(
               `Fast insert path failed, falling back to slow path, ${error}`,
             );
+            if (options.type === 'delta') {
+              for (const item of chunk) {
+                deferredRefs.add(item.entityRef);
+              }
+            }
             toUpsert.push(...chunk);
           }
         }
@@ -235,11 +263,48 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     }
 
     if (toUpsert.length) {
-      for (const {
-        deferred: { entity, locationKey },
-        entityRef,
-        hash,
-      } of toUpsert) {
+      const moves = new Map<string, PreparedDeferredEntity>();
+      if (keyChanges?.size) {
+        // Only the first pending copy may move a ref. Later copies still
+        // go through the accepted-key checks below.
+        for (const item of toUpsert) {
+          const { entityRef } = item;
+          if (
+            keyChanges.has(entityRef) &&
+            !acceptedKeys?.has(entityRef) &&
+            !moves.has(entityRef)
+          ) {
+            moves.set(entityRef, item);
+          }
+        }
+      }
+      const moved = await moveOwnedEntities(
+        tx,
+        { sourceKey: options.sourceKey },
+        moves,
+      );
+      for (const item of toUpsert) {
+        const {
+          deferred: { entity, locationKey },
+          entityRef,
+          hash,
+        } = item;
+        if (moved.has(item)) {
+          keyChanges?.delete(entityRef);
+          acceptedKeys?.set(entityRef, locationKey ?? null);
+          continue;
+        }
+        const acceptedKey = acceptedKeys?.get(entityRef);
+        if (
+          acceptedKey !== undefined &&
+          acceptedKey !== (locationKey ?? null)
+        ) {
+          this.options.logger.warn(
+            `Source ${options.sourceKey} detected conflicting entityRef ${entityRef} already emitted with key ${acceptedKey} and now also ${locationKey}`,
+          );
+          continue;
+        }
+        const changingKey = keyChanges?.delete(entityRef);
         try {
           let ok = await updateUnprocessedEntity({
             tx,
@@ -269,11 +334,30 @@ export class DefaultProviderDatabase implements ProviderDatabase {
               source_key: options.sourceKey,
               target_entity_ref: entityRef,
             });
+            acceptedKeys?.set(entityRef, locationKey ?? null);
           } else {
-            await tx<DbRefreshStateReferencesRow>('refresh_state_references')
-              .where('target_entity_ref', entityRef)
-              .andWhere({ source_key: options.sourceKey })
-              .delete();
+            // A rejected move relinquishes only this provider's reference.
+            // Never unlink a copy already accepted in the same delta.
+            if (
+              options.type === 'full' ||
+              (changingKey &&
+                acceptedKey === undefined &&
+                !unchangedAfterMove?.has(entityRef))
+            ) {
+              await tx<DbRefreshStateReferencesRow>('refresh_state_references')
+                .where('target_entity_ref', entityRef)
+                .andWhere({ source_key: options.sourceKey })
+                .modify(qb => {
+                  // MySQL's default collation can match a different provider.
+                  if (tx.client.config.client.includes('mysql')) {
+                    qb.whereRaw(
+                      'CAST(source_key AS BINARY) = CAST(? AS BINARY)',
+                      [options.sourceKey],
+                    );
+                  }
+                })
+                .delete();
+            }
 
             const conflictingKey = await checkLocationKeyConflict({
               tx,
@@ -287,7 +371,8 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             }
           }
         } catch (error) {
-          if (isDeadlockError(tx, error)) {
+          // A failed move must roll back the entity and its ownership together.
+          if (changingKey || isDeadlockError(tx, error)) {
             throw error;
           }
           this.options.logger.error(
@@ -320,21 +405,53 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     await refreshByRefreshKeys({ tx, keys: options.keys });
   }
 
-  private async createDelta(
-    tx: Knex | Knex.Transaction,
+  private async pruneAndPlanAdditions(
+    tx: Knex,
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<{
     toAdd: PreparedDeferredEntity[];
     toUpsert: PreparedDeferredEntity[];
-    toRemove: string[];
+    keyChanges?: Set<string>;
+    acceptedKeys?: Map<string, string | null>;
+    unchangedAfterMove?: Set<string>;
   }> {
+    const prune = async (entityRefs: string[]) => {
+      if (entityRefs.length) {
+        const removedCount = await deleteWithEagerPruningOfChildren({
+          knex: tx,
+          entityRefs,
+          sourceKey: options.sourceKey,
+        });
+        this.options.logger.debug(
+          `removed, ${removedCount} entities: ${JSON.stringify(entityRefs)}`,
+        );
+      }
+    };
+
     if (options.type === 'delta') {
       const toAdd = new Array<PreparedDeferredEntity>();
       const toUpsert = new Array<PreparedDeferredEntity>();
-      const toRemove = options.removed.map(e => e.entityRef);
-
+      const removed = new Set(options.removed.map(e => e.entityRef));
+      const keyChanges = new Set<string>();
+      const unchangedAfterMove = new Set<string>();
       const prepared =
         options.preparedItems ?? (await prepareDeferredEntities(options.added));
+      // An explicit addition wins over direct removal. Prune the remaining
+      // roots before comparing inputs: an unchanged child may disappear with
+      // its parent and need to be inserted as a provider root.
+      if (removed.size) {
+        for (const item of prepared) {
+          removed.delete(item.entityRef);
+        }
+        await prune([...removed]);
+      }
+
+      // A null key represents an accepted keyless copy, distinct from an unseen ref.
+      const acceptedKeys = prepared.some(
+        item => item.deferred.locationKey !== undefined,
+      )
+        ? new Map<string, string | null>()
+        : undefined;
 
       for (const chunk of lodash.chunk(prepared, 1_000)) {
         const entityRefs = chunk.map(item => item.entityRef);
@@ -360,17 +477,27 @@ export class DefaultProviderDatabase implements ProviderDatabase {
           } else if (
             (deferred.locationKey ?? null) !== (oldState.location_key ?? null)
           ) {
-            // Remove and then re-add any entity that exists, but with a different location key
-            toRemove.push(entityRef);
-            toAdd.push(item);
-          } else if (hash !== oldState.unprocessed_hash) {
-            // Entities with modifications should be pushed through too
+            keyChanges.add(entityRef);
             toUpsert.push(item);
+          } else if (hash !== oldState.unprocessed_hash) {
+            toUpsert.push(item);
+          } else if (keyChanges.has(entityRef)) {
+            // Don't preempt the earlier move, but retain the current reference
+            // if that move is rejected and the provider still emits this copy.
+            unchangedAfterMove.add(entityRef);
+          } else {
+            acceptedKeys?.set(entityRef, deferred.locationKey ?? null);
           }
         }
       }
 
-      return { toAdd, toUpsert, toRemove };
+      return {
+        toAdd,
+        toUpsert,
+        keyChanges,
+        acceptedKeys,
+        unchangedAfterMove,
+      };
     }
 
     const items =
@@ -429,6 +556,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
       }
     }
 
-    return { toAdd, toUpsert, toRemove };
+    await prune(toRemove);
+    return { toAdd, toUpsert };
   }
 }

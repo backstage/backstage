@@ -16,3 +16,25 @@ Example:
   }
 }
 ```
+
+## Evaluating predicates
+
+Use `evaluateFilterPredicate` to check a single value, or
+`filterPredicateToFilterFunction` to get a function you can pass to
+`Array.prototype.filter`.
+
+By default, strings are compared without regard to letter case, and numbers are
+compared with other values by their string forms. When matching values that
+must match exactly, such as identifiers in security checks, pass options that
+make the comparisons strict:
+
+```ts
+const allowed = evaluateFilterPredicate(predicate, value, {
+  case: 'strict',
+  coercion: 'strict',
+});
+```
+
+These options are set by the code that evaluates the predicate, not by the
+predicate itself, so whoever writes the predicate, for example in app config,
+can't change how it's compared.

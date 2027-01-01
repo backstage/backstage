@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { TestRouter } from '../../../testUtils/TestRouter';
 import type { Meta } from '@storybook/react-vite';
 

@@ -1,6 +1,6 @@
 {
   "name": "@internal/cli",
-  "version": "0.0.8-next.0",
+  "version": "0.0.9-next.1",
   "backstage": {
     "role": "node-library",
     "inline": true
@@ -22,9 +22,13 @@
     "test": "backstage-cli package test"
   },
   "dependencies": {
-    "@backstage/cli-node": "workspace:^"
+    "@backstage/cli-node": "workspace:^",
+    "@backstage/types": "workspace:^"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^"
+  },
+  "optionalDependencies": {
+    "@napi-rs/keyring": "^2.1.2"
   }
 }

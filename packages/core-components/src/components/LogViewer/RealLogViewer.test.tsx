@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { renderInTestApp } from '@backstage/test-utils';
 import { RealLogViewer } from './RealLogViewer';
@@ -75,6 +75,60 @@ describe('RealLogViewer', () => {
 
     expect(copyToClipboard).toHaveBeenCalledWith('Derp');
   });
+
+  it('should keep the rendered rows when the parent re-renders with unchanged text', async () => {
+    function Wrapper() {
+      const [count, setCount] = useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setCount(c => c + 1)}>
+            re-render
+          </button>
+          <span data-testid="render-count">{count}</span>
+          <RealLogViewer text={testText} />
+        </>
+      );
+    }
+
+    const rendered = await renderInTestApp(<Wrapper />);
+    const textNode = rendered.getByText('Derp');
+    const lineNumberNode = rendered.getByText('2');
+
+    await userEvent.click(rendered.getByRole('button', { name: 're-render' }));
+    expect(rendered.getByTestId('render-count')).toHaveTextContent('1');
+
+    // Remounting a row would replace its DOM nodes and drop any text
+    // selection the browser holds on them.
+    expect(rendered.getByText('Derp')).toBe(textNode);
+    expect(rendered.getByText('2')).toBe(lineNumberNode);
+  });
+
+  it.each([
+    ['in the middle of a line', 'one\ntw', 'one\ntwo'],
+    ['with a line break', 'one\n', 'one\ntwo\n'],
+  ])(
+    'should show text added to a log that ended %s',
+    async (_, firstText, secondText) => {
+      function Wrapper() {
+        const [text, setText] = useState(firstText);
+        return (
+          <>
+            <button type="button" onClick={() => setText(secondText)}>
+              add text
+            </button>
+            <RealLogViewer text={text} />
+          </>
+        );
+      }
+
+      const rendered = await renderInTestApp(<Wrapper />);
+      const firstLine = rendered.getByText('one');
+      await userEvent.click(rendered.getByRole('button', { name: 'add text' }));
+
+      expect(rendered.getByText('two')).toBeInTheDocument();
+      expect(rendered.getByText('one')).toBe(firstLine);
+    },
+  );
 
   it('should render download button when showDownloadButton is true', async () => {
     const onDownloadLog = jest.fn();

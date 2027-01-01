@@ -17,8 +17,6 @@
 /**
  * The available export formats for the catalog export.
  * Currently supports CSV and JSON.
- *
- * @public
  */
 export enum CatalogExportType {
   CSV = 'csv',

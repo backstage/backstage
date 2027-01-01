@@ -40,7 +40,7 @@ Done when: the target has the required dependencies and the app loads BUI styles
 - `Container` - Centered content container with max-width
 - `Flex` - Flex layout component
 - `FullPage` - Full-page layout wrapper
-- `Grid` - CSS Grid-based layout (`Grid.Root`, `Grid.Item`)
+- `Grid` - CSS Grid-based layout (`Grid`, `GridItem`)
 
 ### UI components
 
@@ -68,6 +68,7 @@ Done when: the target has the required dependencies and the app loads BUI styles
 - `SearchAutocomplete` - Search input with autocomplete popover (`SearchAutocomplete`, `SearchAutocompleteItem`)
 - `SearchField` - Search input
 - `Select` - Dropdown select (single and multiple selection modes)
+- `Separator` - Horizontal or vertical divider line (`orientation`, replaces MUI Divider)
 - `Skeleton` - Loading skeleton
 - `Slider` - Range slider input (`label`, `minValue`, `maxValue`, `step`)
 - `Switch` - Toggle switch
@@ -259,11 +260,12 @@ Note: BUI `Flex` uses `justify="between"` not `justify="space-between"`.
 **After (BUI Grid):**
 
 ```tsx
+import { Grid, GridItem } from '@backstage/ui';
 import styles from './MyComponent.module.css';
 
-<Grid.Root columns="12" gap="6">
-  <Grid.Item className={styles.column}>{content}</Grid.Item>
-</Grid.Root>;
+<Grid columns="12" gap="6">
+  <GridItem className={styles.column}>{content}</GridItem>
+</Grid>;
 ```
 
 ```css
@@ -475,7 +477,7 @@ import { Tabs, TabList, Tab, TabPanel } from '@backstage/ui';
 ```
 
 Preserve any additional side effects from the original change handler when
-adapting it to BUI's key-based callback.
+adapting it to the key-based callback in BUI.
 
 ### 11. Menu pattern
 
@@ -841,7 +843,31 @@ import { Slider } from '@backstage/ui';
 
 Note: BUI `Slider` `onChange` receives the new value directly. Use `minValue`/`maxValue` instead of `min`/`max`.
 
-### 22. CheckboxGroup
+### 22. Divider to Separator
+
+**Before (MUI Divider):**
+
+```tsx
+import { Divider } from '@material-ui/core';
+
+<Divider />;
+<Divider orientation="vertical" flexItem />;
+```
+
+**After (BUI Separator):**
+
+```tsx
+import { Separator } from '@backstage/ui';
+
+<Separator />;
+<Separator orientation="vertical" />;
+```
+
+A vertical `Separator` stretches to the height of its flex container, so the MUI
+`flexItem` prop has no equivalent and can be dropped. Use margin utility props
+such as `my="4"` instead of the MUI `className` or `style` spacing.
+
+### 23. CheckboxGroup
 
 **Before (MUI FormGroup with Checkboxes):**
 

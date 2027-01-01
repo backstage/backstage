@@ -24,7 +24,11 @@ import { Hash } from 'node:crypto';
 import stableStringify from 'fast-json-stable-stringify';
 import { Knex } from 'knex';
 import { trace } from '@opentelemetry/api';
-import { ProcessingDatabase, RefreshStateItem } from '../database/types';
+import {
+  ProcessingDatabase,
+  RefreshStateItem,
+  StaleProcessingError,
+} from '../database/types';
 import { createCounterMetric, createSummaryMetric } from '../util/metrics';
 import { CatalogProcessingOrchestrator, EntityProcessingResult } from './types';
 import { startTaskPipeline } from './TaskPipeline';
@@ -36,7 +40,9 @@ import {
 } from '../util/opentelemetry';
 import { deleteOrphanedEntities } from '../database/operations/util/deleteOrphanedEntities';
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
+import { createMissingStitchRepair } from '../database/operations/stitcher/repairMissingStitches';
 import { EventsService } from '@backstage/plugin-events-node';
+import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { CATALOG_ERRORS_TOPIC } from '../constants';
 import { retryOnDeadlock } from '../database/util';
 import { LoggerService, SchedulerService } from '@backstage/backend-plugin-api';
@@ -117,6 +123,14 @@ export class DefaultCatalogProcessingEngine {
       throw new Error('Processing engine is already started');
     }
 
+    // A permanent integrity sweep; see createMissingStitchRepair.
+    await this.scheduler.scheduleTask({
+      id: 'catalog_repair_missing_stitches',
+      scope: 'global',
+      frequency: { minutes: 10 },
+      timeout: { minutes: 2 },
+      fn: createMissingStitchRepair({ knex: this.knex, logger: this.logger }),
+    });
     const stopPipeline = this.startPipeline();
     const stopCleanup = this.startOrphanCleanup();
 
@@ -131,6 +145,23 @@ export class DefaultCatalogProcessingEngine {
       this.stopFunc();
       this.stopFunc = undefined;
     }
+  }
+
+  // Keep raw emissions for dry runs, which reject duplicate nested entities.
+  private normalizeChildren(parent: string, emitted: DeferredEntity[]) {
+    const children = new Map<string, DeferredEntity>();
+    for (const child of emitted) {
+      const ref = stringifyEntityRef(child.entity);
+      const key = children.get(ref)?.locationKey;
+      if (key && key !== child.locationKey) {
+        this.logger.warn(
+          `Ignoring conflicting emission of ${ref} while processing ${parent}; keeping the first location key ${key}`,
+        );
+        continue;
+      }
+      children.set(ref, child);
+    }
+    return children;
   }
 
   private startPipeline(): () => void {
@@ -161,12 +192,14 @@ export class DefaultCatalogProcessingEngine {
           try {
             const {
               id,
+              processingRevision,
               state,
               unprocessedEntity,
               entityRef,
               locationKey,
               resultHash: previousResultHash,
             } = item;
+            const claim = { id, processingRevision, locationKey };
             const result = await this.orchestrator.process({
               entity: unprocessedEntity,
               state,
@@ -182,7 +215,7 @@ export class DefaultCatalogProcessingEngine {
               ) {
                 await this.processingDatabase.transaction(async tx => {
                   await this.processingDatabase.updateEntityCache(tx, {
-                    id,
+                    ...claim,
                     state: {
                       ttl: CACHE_TTL,
                       ...result.state,
@@ -195,58 +228,74 @@ export class DefaultCatalogProcessingEngine {
               const ttl = Number.isInteger(maybeTtl) ? (maybeTtl as number) : 0;
               await this.processingDatabase.transaction(async tx => {
                 await this.processingDatabase.updateEntityCache(tx, {
-                  id,
+                  ...claim,
                   state: ttl > 0 ? { ...state, ttl: ttl - 1 } : {},
                 });
               });
             }
 
-            const location =
-              unprocessedEntity?.metadata?.annotations?.[ANNOTATION_LOCATION];
-            if (result.errors.length) {
-              this.events.publish({
-                topic: CATALOG_ERRORS_TOPIC,
-                eventPayload: {
-                  entity: entityRef,
-                  location,
-                  errors: result.errors,
-                },
-              });
-            }
+            const publishErrors = () => {
+              const location =
+                unprocessedEntity?.metadata?.annotations?.[ANNOTATION_LOCATION];
+              if (result.errors.length) {
+                this.events.publish({
+                  topic: CATALOG_ERRORS_TOPIC,
+                  eventPayload: {
+                    entity: entityRef,
+                    location,
+                    errors: result.errors,
+                  },
+                });
+              }
+            };
             const errorsString = JSON.stringify(
               result.errors.map(e => serializeError(e)),
             );
 
             let hashBuilder = this.createHash().update(errorsString);
+            let unreferencedChildren: Set<string> | undefined;
+            let deferredEntities: DeferredEntity[] = [];
 
             if (result.ok) {
-              const { entityRefs: parents } =
-                await this.processingDatabase.transaction(tx =>
-                  this.processingDatabase.listParents(tx, {
-                    entityRefs: [
-                      entityRef,
-                      ...result.deferredEntities.map(e =>
-                        stringifyEntityRef(e.entity),
-                      ),
-                    ],
-                  }),
-                );
+              const children = this.normalizeChildren(
+                entityRef,
+                result.deferredEntities,
+              );
+              deferredEntities = [...children.values()];
+              const { entityRefs: parents, unreferencedRefs } =
+                await this.processingDatabase.listParents({
+                  entityRefs: [entityRef, ...children.keys()],
+                });
+              unreferencedChildren = unreferencedRefs;
+              unreferencedChildren.delete(entityRef);
 
               hashBuilder = hashBuilder
                 .update(stableStringify({ ...result.completedEntity }))
-                .update(stableStringifyArray([...result.deferredEntities]))
+                .update(stableStringifyArray(deferredEntities))
                 .update(stableStringifyArray([...result.relations]))
                 .update(stableStringifyArray([...result.refreshKeys]))
                 .update(stableStringifyArray([...parents]));
             }
 
             const resultHash = hashBuilder.digest('hex');
+            // A location key conflict can leave a child orphaned. Deleting
+            // that orphan doesn't change the list of parents, so an unchanged
+            // result can still need to recreate the child.
             if (resultHash === previousResultHash) {
-              // If nothing changed in our produced outputs, we cannot have any
-              // significant effect on our surroundings; therefore, we just abort
-              // without any updates / stitching.
-              track.markSuccessfulWithNoChanges();
-              return;
+              const missingChildren =
+                unreferencedChildren?.size &&
+                (await this.processingDatabase.hasMissingEntities(
+                  unreferencedChildren,
+                ));
+              if (!missingChildren) {
+                // Unchanged results may have skipped all guarded writes.
+                if (result.errors.length) {
+                  await this.processingDatabase.assertProcessingClaim(claim);
+                  publishErrors();
+                }
+                track.markSuccessfulWithNoChanges();
+                return;
+              }
             }
 
             // If the result was marked as not OK, it signals that some part of the
@@ -257,6 +306,26 @@ export class DefaultCatalogProcessingEngine {
             // just store the errors and trigger a stitch so that they become visible to
             // the outside.
             if (!result.ok) {
+              await retryOnDeadlock(
+                () =>
+                  this.processingDatabase.transaction(async tx => {
+                    await this.processingDatabase.updateProcessedEntityErrors(
+                      tx,
+                      {
+                        ...claim,
+                        errors: errorsString,
+                        resultHash,
+                      },
+                    );
+                    await markForStitching({
+                      knex: tx as Knex.Transaction,
+                      entityRefs: [stringifyEntityRef(unprocessedEntity)],
+                    });
+                  }),
+                this.knex,
+              );
+
+              publishErrors();
               // notify the error listener if the entity can not be processed.
               Promise.resolve(undefined)
                 .then(() =>
@@ -273,25 +342,6 @@ export class DefaultCatalogProcessingEngine {
                   );
                 });
 
-              await retryOnDeadlock(
-                () =>
-                  this.processingDatabase.transaction(async tx => {
-                    await this.processingDatabase.updateProcessedEntityErrors(
-                      tx,
-                      {
-                        id,
-                        errors: errorsString,
-                        resultHash,
-                      },
-                    );
-                    await markForStitching({
-                      knex: tx as Knex.Transaction,
-                      entityRefs: [stringifyEntityRef(unprocessedEntity)],
-                    });
-                  }),
-                this.knex,
-              );
-
               track.markSuccessfulWithErrors();
               return;
             }
@@ -302,13 +352,12 @@ export class DefaultCatalogProcessingEngine {
                 this.processingDatabase.transaction(async tx => {
                   const { relationsChange } =
                     await this.processingDatabase.updateProcessedEntity(tx, {
-                      id,
+                      ...claim,
                       processedEntity: result.completedEntity,
                       resultHash,
                       errors: errorsString,
                       relations: result.relations,
-                      deferredEntities: result.deferredEntities,
-                      locationKey,
+                      deferredEntities,
                       refreshKeys: result.refreshKeys,
                     });
 
@@ -333,8 +382,16 @@ export class DefaultCatalogProcessingEngine {
               this.knex,
             );
 
+            publishErrors();
             track.markSuccessfulWithChanges();
           } catch (error) {
+            if (error instanceof StaleProcessingError) {
+              this.logger.debug(
+                `Discarding stale processing result for ${item.entityRef}`,
+              );
+              track.markStale();
+              return;
+            }
             track.markFailed(toError(error));
           }
         });
@@ -455,28 +512,14 @@ function progressTracker(metrics: MetricsService) {
       });
     }
 
-    function markSuccessfulWithNoChanges() {
-      endOverallTimer({ result: 'unchanged' });
-      promProcessedEntities.inc({ result: 'unchanged' }, 1);
+    function markCompleted(
+      result: 'unchanged' | 'stale' | 'errors' | 'changed',
+    ) {
+      endOverallTimer({ result });
+      promProcessedEntities.inc({ result }, 1);
 
-      processingDuration.record(endTime(), { result: 'unchanged' });
-      processedEntities.add(1, { result: 'unchanged' });
-    }
-
-    function markSuccessfulWithErrors() {
-      endOverallTimer({ result: 'errors' });
-      promProcessedEntities.inc({ result: 'errors' }, 1);
-
-      processingDuration.record(endTime(), { result: 'errors' });
-      processedEntities.add(1, { result: 'errors' });
-    }
-
-    function markSuccessfulWithChanges() {
-      endOverallTimer({ result: 'changed' });
-      promProcessedEntities.inc({ result: 'changed' }, 1);
-
-      processingDuration.record(endTime(), { result: 'changed' });
-      processedEntities.add(1, { result: 'changed' });
+      processingDuration.record(endTime(), { result });
+      processedEntities.add(1, { result });
     }
 
     function markFailed(error: Error) {
@@ -487,9 +530,10 @@ function progressTracker(metrics: MetricsService) {
 
     return {
       markProcessorsCompleted,
-      markSuccessfulWithNoChanges,
-      markSuccessfulWithErrors,
-      markSuccessfulWithChanges,
+      markSuccessfulWithNoChanges: () => markCompleted('unchanged'),
+      markSuccessfulWithErrors: () => markCompleted('errors'),
+      markSuccessfulWithChanges: () => markCompleted('changed'),
+      markStale: () => markCompleted('stale'),
       markFailed,
     };
   }

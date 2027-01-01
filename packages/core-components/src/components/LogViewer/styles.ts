@@ -19,7 +19,12 @@ import * as colors from '@material-ui/core/colors';
 
 export const HEADER_SIZE = 40;
 
-/** @public Class keys for overriding LogViewer styles */
+/**
+ * Class keys for overriding LogViewer styles
+ *
+ * @public
+ * @deprecated `LogViewer` from `@backstage/ui-log-viewer` is styled with `className` and its `bui-LogViewer` classes.
+ */
 export type LogViewerClassKey =
   | 'root'
   | 'header'

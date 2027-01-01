@@ -1,5 +1,46 @@
 # @backstage/app-defaults
 
+## 1.8.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/core-app-api@1.20.10-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+
+## 1.8.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/core-app-api@1.20.10-next.0
+
+## 1.8.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9
+  - @backstage/core-components@0.18.17
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/theme@0.7.5
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/core-plugin-api@1.13.1
+
+## 1.8.1-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/core-app-api@1.20.9-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-permission-react@0.5.8-next.1
+
 ## 1.8.1-next.1
 
 ### Patch Changes

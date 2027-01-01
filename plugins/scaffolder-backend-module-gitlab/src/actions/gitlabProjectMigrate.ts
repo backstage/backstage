@@ -26,8 +26,6 @@ import { MigrationEntityOptions } from '@gitbeaker/rest';
 
 /**
  * Create a new action that imports a gitlab project into another gitlab project (potentially from another gitlab instance).
- *
- * @public
  */
 export const createGitlabProjectMigrateAction = (options: {
   integrations: ScmIntegrationRegistry;

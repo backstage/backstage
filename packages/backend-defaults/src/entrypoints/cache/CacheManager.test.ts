@@ -247,7 +247,13 @@ it('rejects invalid defaultTtl', () => {
 });
 
 describe('CacheManager store options', () => {
-  afterEach(jest.clearAllMocks);
+  afterEach(async () => {
+    // Valkey clients connect as soon as they are created, and keep trying to
+    // reconnect after the test file is done unless they are closed
+    const stores = jest.mocked(KeyvValkey).mock.results.map(r => r.value);
+    await Promise.all(stores.map(store => store?.disconnect()));
+    jest.clearAllMocks();
+  });
 
   it('uses default options when no store-specific config exists', () => {
     const manager = CacheManager.fromConfig(

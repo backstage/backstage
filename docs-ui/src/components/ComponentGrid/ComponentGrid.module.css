@@ -1,19 +1,88 @@
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  margin-top: 1rem;
-  margin-bottom: 2rem;
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-block: 24px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--primary);
+
+  &:focus-within {
+    outline: 2px solid var(--link);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+  }
 }
 
-@media (min-width: 768px) {
-  .grid {
-    grid-template-columns: repeat(4, 1fr);
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  border-bottom: 1px solid var(--border);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 0;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    font: inherit;
+    font-size: 14px;
+    color: var(--primary);
+    cursor: pointer;
+
+    &:hover,
+    &[aria-pressed='true'] {
+      border-bottom-color: var(--link);
+    }
+
+    &[aria-pressed='true'] {
+      font-weight: var(--font-weight-bold);
+    }
   }
+
+  span {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--surface-1);
+    font-size: 12px;
+  }
+}
+
+.clear {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr));
+  column-gap: 12px;
+  margin-block: 1rem 2rem;
 }
 
 .item {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   gap: 6px;
   padding: 10px 0;
   font-size: 14px;
@@ -25,5 +94,19 @@
     color: var(--link);
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+}
+
+@media (max-width: 500px) {
+  .filters {
+    gap: 12px;
+  }
+
+  .filters button {
+    font-size: 12px;
+  }
+
+  .filters span {
+    display: none;
   }
 }

@@ -87,25 +87,37 @@ jobs:
         with:
           ref: ${{ steps.find-release.outputs.result }}
 
-      - name: Use Node.js 24.x
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
+
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
-          registry-url: https://registry.npmjs.org/ # Needed for auth
+          node-version-file: .node-pin/.node-version
 
+      - name: Read node pin
+        id: node-pin
+        run: |-
+          pin=.node-version
+          [ -f .node-pin/.node-version ] && pin=.node-pin/.node-version
+          version=$(tr -d '[:space:]' < "$pin")
+          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v24.x
+          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-
+            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-
 
       - name: build API reference
         run: yarn backstage-repo-tools package-docs
@@ -124,7 +136,7 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-${{ github.run_id }}
 
       - name: microsite yarn install
         run: yarn install --immutable
@@ -132,7 +144,7 @@ jobs:
 
       - name: build OpenAPI API docs
         working-directory: microsite
-        run: yarn docusaurus gen-api-docs all
+        run: node --run docusaurus -- gen-api-docs all
 
       - name: upload OpenAPI API docs
         uses: actions/upload-artifact@v7
@@ -160,28 +172,34 @@ jobs:
       - name: checkout master
         uses: actions/checkout@v7
 
-      - name: Use Node.js 24.x
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
-          registry-url: https://registry.npmjs.org/ # Needed for auth
+          node-version-file: .node-version
 
+      - name: Read node pin
+        id: node-pin
+        run: |-
+          pin=.node-version
+          [ -f .node-pin/.node-version ] && pin=.node-pin/.node-version
+          version=$(tr -d '[:space:]' < "$pin")
+          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v24.x
+          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-
+            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-
 
       - name: build API reference
-        run: yarn backstage-repo-tools package-docs
+        run: node --run backstage-repo-tools -- package-docs
 
       - name: upload API reference
         uses: actions/upload-artifact@v7
@@ -197,10 +215,10 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-${{ github.run_id }}
 
       - name: Build Storybook
-        run: yarn build-storybook
+        run: node --run build-storybook
 
       - name: Upload Storybook
         uses: actions/upload-artifact@v7
@@ -216,7 +234,7 @@ jobs:
 
       - name: build OpenAPI API docs
         working-directory: microsite
-        run: yarn docusaurus gen-api-docs all
+        run: node --run docusaurus -- gen-api-docs all
 
       - name: upload OpenAPI API docs
         uses: actions/upload-artifact@v7
@@ -251,11 +269,16 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Use Node.js 24.x
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
+
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
-          registry-url: https://registry.npmjs.org/ # Needed for auth
+          node-version-file: .node-pin/.node-version
 
       # Stable docs
       - name: checkout latest release
@@ -293,7 +316,7 @@ jobs:
           EOF
 
       - name: generate stable docs
-        run: yarn docusaurus docs:version stable
+        run: node --run docusaurus -- docs:version stable
         working-directory: microsite
 
       - name: clear generated docs
@@ -316,7 +339,7 @@ jobs:
           path: docs
 
       - name: build microsite
-        run: yarn build
+        run: node --run build
         working-directory: microsite
 
       - uses: actions/download-artifact@v8

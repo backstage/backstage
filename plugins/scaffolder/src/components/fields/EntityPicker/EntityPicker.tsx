@@ -63,8 +63,6 @@ export { EntityPickerSchema } from './schema';
 /**
  * The underlying component that is rendered in the form for the `EntityPicker`
  * field extension.
- *
- * @public
  */
 export const EntityPicker = (props: EntityPickerProps) => {
   const theme = useScaffolderTheme();
@@ -247,7 +245,15 @@ export const EntityPicker = (props: EntityPickerProps) => {
   );
 
   const handleBlur = useCallback(() => {
-    if (allowArbitraryValues && inputValue) {
+    // The input shows the presentation label of the selected entity,
+    // not its ref. If it still holds that label, the user has not typed
+    // a custom value, so don't re-parse the label as an entity ref --
+    // that would replace the selected ref with the label text.
+    const isLabelOfCommittedSelection = buiOptions.some(
+      o => o.value === lastCommittedRef.current && o.label === inputValue,
+    );
+
+    if (allowArbitraryValues && inputValue && !isLabelOfCommittedSelection) {
       let entityRef = inputValue;
       try {
         entityRef = stringifyEntityRef(
@@ -267,6 +273,7 @@ export const EntityPicker = (props: EntityPickerProps) => {
     defaultKind,
     defaultNamespace,
     onChange,
+    buiOptions,
   ]);
 
   // Auto-select when only one entity and required

@@ -20,13 +20,14 @@ import cookieParser from 'cookie-parser';
 import {
   AuditorService,
   AuthService,
-  DatabaseService,
   DiscoveryService,
   HttpAuthService,
+  LifecycleService,
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
 import { AuthOwnershipResolver } from '@backstage/plugin-auth-node';
+import { UserTokenClaimsProvider } from '@backstage/plugin-auth-node/alpha';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { InputError, NotFoundError } from '@backstage/errors';
 import { parseEntityRef, stringifyEntityRef } from '@backstage/catalog-model';
@@ -34,10 +35,10 @@ import { KeyStores } from '../identity/KeyStores';
 import { TokenFactory } from '../identity/TokenFactory';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import session from 'express-session';
-import connectSessionKnex from 'connect-session-knex';
 import passport from 'passport';
 import { AuthDatabase } from '../database/AuthDatabase';
 import { readBackstageTokenExpiration } from './readTokenExpiration';
+import { KnexSessionStore } from './KnexSessionStore';
 import { TokenIssuer } from '../identity/types';
 import { StaticTokenIssuer } from '../identity/StaticTokenIssuer';
 import { StaticKeyStore } from '../identity/StaticKeyStore';
@@ -71,7 +72,7 @@ const revokeOfflineSessionsRequestSchema = z.object({
 
 interface RouterOptions {
   logger: LoggerService;
-  database: DatabaseService;
+  database: AuthDatabase;
   config: RootConfigService;
   discovery: DiscoveryService;
   auth: AuthService;
@@ -81,7 +82,10 @@ interface RouterOptions {
   ownershipResolver?: AuthOwnershipResolver;
   httpAuth: HttpAuthService;
   auditor?: AuditorService;
+  userInfo: UserInfoDatabase;
   offlineAccess?: OfflineAccessService;
+  userTokenClaimsProviders?: UserTokenClaimsProvider[];
+  lifecycle?: LifecycleService;
 }
 
 export async function createRouter(
@@ -91,12 +95,14 @@ export async function createRouter(
     logger,
     config,
     discovery,
-    database: db,
+    database,
     tokenFactoryAlgorithm,
     providerFactories = {},
     httpAuth,
     auditor,
+    userInfo,
     offlineAccess,
+    userTokenClaimsProviders,
   } = options;
 
   const router = Router();
@@ -104,14 +110,9 @@ export async function createRouter(
   const appUrl = config.getString('app.baseUrl');
   const authUrl = await discovery.getExternalBaseUrl('auth');
   const backstageTokenExpiration = readBackstageTokenExpiration(config);
-  const database = AuthDatabase.create(db);
 
   const keyStore = await KeyStores.fromConfig(config, {
     logger,
-    database,
-  });
-
-  const userInfo = await UserInfoDatabase.create({
     database,
   });
 
@@ -129,16 +130,17 @@ export async function createRouter(
     tokenIssuer = new StaticTokenIssuer(
       {
         logger: logger.child({ component: 'token-factory' }),
-        issuer: authUrl,
+        discovery,
         sessionExpirationSeconds: backstageTokenExpiration,
         omitClaimsFromToken,
         includeIssuerInProof,
+        claimsProviders: userTokenClaimsProviders,
       },
       keyStore as StaticKeyStore,
     );
   } else {
     tokenIssuer = new TokenFactory({
-      issuer: authUrl,
+      discovery,
       keyStore,
       keyDurationSeconds: backstageTokenExpiration,
       logger: logger.child({ component: 'token-factory' }),
@@ -147,24 +149,26 @@ export async function createRouter(
         config.getOptionalString('auth.identityTokenAlgorithm'),
       omitClaimsFromToken,
       includeIssuerInProof,
+      claimsProviders: userTokenClaimsProviders,
     });
   }
 
   const secret = config.getOptionalString('auth.session.secret');
   if (secret) {
+    const sessionStore = new KnexSessionStore({
+      knex: await database.get(),
+      logger,
+    });
+    options.lifecycle?.addShutdownHook(() => sessionStore.close());
     router.use(cookieParser(secret));
     const enforceCookieSSL = authUrl.startsWith('https');
-    const KnexSessionStore = connectSessionKnex(session);
     router.use(
       session({
         secret,
         saveUninitialized: false,
         resave: false,
         cookie: { secure: enforceCookieSSL ? 'auto' : false },
-        store: new KnexSessionStore({
-          createtable: false,
-          knex: await database.get(),
-        }),
+        store: sessionStore,
       }),
     );
     router.use(passport.initialize());
@@ -191,7 +195,7 @@ export async function createRouter(
   const oidcRouter = OidcRouter.create({
     auth: options.auth,
     tokenIssuer,
-    baseUrl: authUrl,
+    discovery,
     appUrl,
     userInfo,
     oidc,

@@ -52,6 +52,7 @@ export type BundlingOptions = {
 };
 
 export type ServeOptions = BundlingPathsOptions & {
+  signal?: AbortSignal;
   targetDir?: string;
   checksEnabled: boolean;
   configPaths: string[];

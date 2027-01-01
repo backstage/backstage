@@ -1,6 +1,6 @@
 ---
 id: first-stakeholder-feedback
-sidebar_label: 003 - Evaluate the PoC
+sidebar_label: Evaluate the PoC
 title: Evaluate the PoC
 description: Compare a Backstage PoC with the original problem and decide what to do next
 ---

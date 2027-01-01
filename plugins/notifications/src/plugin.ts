@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { JSX } from 'react';
 import {
   createApiFactory,
   createPlugin,
@@ -24,6 +25,7 @@ import {
 import { rootRouteRef } from './routes';
 import { notificationsApiRef } from './api/NotificationsApi';
 import { NotificationsClient } from './api';
+import type { NotificationsPageProps } from './components';
 
 /** @public */
 export const notificationsPlugin = createPlugin({
@@ -42,7 +44,9 @@ export const notificationsPlugin = createPlugin({
 });
 
 /** @public */
-export const NotificationsPage = notificationsPlugin.provide(
+export const NotificationsPage: (
+  props?: NotificationsPageProps,
+) => JSX.Element = notificationsPlugin.provide(
   createRoutableExtension({
     name: 'NotificationsPage',
     component: () =>

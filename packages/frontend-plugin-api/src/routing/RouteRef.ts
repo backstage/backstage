@@ -60,7 +60,7 @@ export function createRouteRef<
 
   let id: string | undefined = undefined;
 
-  return OpaqueRouteRef.createInstance('v1', {
+  return OpaqueRouteRef.create('v1', {
     T: undefined as any,
     getParams() {
       return params;

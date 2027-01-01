@@ -24,37 +24,9 @@ backend.add(import('@backstage/plugin-signals-backend'));
 
 ## Setup app
 
-To make use of the user settings backend, replace the `WebStorage` with the
-`UserSettingsStorage` by using the `storageApiRef`.
+You don't need to set up anything in the frontend. The `@backstage/plugin-app-module-user-settings` module, which is included in new Backstage apps, configures the app to store user settings in this backend.
 
-```diff
- // packages/app/src/apis.ts
- import {
-   AnyApiFactory,
-   createApiFactory,
-+  discoveryApiRef,
-+  fetchApiRef,
-   errorApiRef,
-+  identityApiRef,
-+  storageApiRef,
- } from '@backstage/core-plugin-api';
-+import { UserSettingsStorage } from '@backstage/plugin-user-settings';
-+import { signalApiRef } from '@backstage/plugin-signals-react';
-
- export const apis: AnyApiFactory[] = [
-+  createApiFactory({
-+    api: storageApiRef,
-+    deps: {
-+      discoveryApi: discoveryApiRef,
-+      errorApi: errorApiRef,
-+      fetchApi: fetchApiRef,
-+      identityApi: identityApiRef,
-+      signalApi: signalApiRef, // Optional
-+    },
-+    factory: deps => UserSettingsStorage.create(deps),
-+  }),
- ];
-```
+For customizing the settings page, see the [User Settings guide](https://backstage.io/docs/getting-started/config/user-settings).
 
 ## Development
 
@@ -67,5 +39,5 @@ things simple, the raw `Bearer` value will directly be used as user.
 _Example:_
 
 ```bash
-curl --request GET 'http://localhost:7007/user-settings' --header 'Authorization: Bearer user:default/custom-user'
+curl --request GET 'http://localhost:7007/api/user-settings' --header 'Authorization: Bearer user:default/custom-user'
 ```

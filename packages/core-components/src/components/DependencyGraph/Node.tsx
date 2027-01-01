@@ -19,7 +19,7 @@ import makeStyles from '@material-ui/core/styles/makeStyles';
 import { DefaultNode } from './DefaultNode';
 import { DependencyGraphTypes as Types } from './types';
 import { NODE_TEST_ID } from './constants';
-import dagre from '@dagrejs/dagre';
+import type { Graph, NodeLabel } from '@dagrejs/dagre';
 
 /** @public */
 export type DependencyGraphNodeClassKey = 'node';
@@ -33,12 +33,12 @@ const useStyles = makeStyles(
   { name: 'BackstageDependencyGraphNode' },
 );
 
-export type GraphNode<T> = dagre.Node<Types.DependencyNode<T>>;
+export type GraphNode<T> = Types.DependencyNode<T> & NodeLabel;
 
 export type NodeComponentProps<T> = {
   node: GraphNode<T>;
   render?: Types.RenderNodeFunction<T>;
-  setNode: dagre.graphlib.Graph['setNode'];
+  setNode: (id: string, node: Types.DependencyNode<T>) => Graph;
 };
 
 const renderDefault = (props: Types.RenderNodeProps) => (

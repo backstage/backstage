@@ -1,0 +1,64 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { CodeBlock } from '@/components/CodeBlock';
+import { Default } from './components';
+import { logViewerPropDefs } from './props-definition';
+import { usage, preview, customActions, lineLinks } from './snippets';
+import { PageTitle } from '@/components/PageTitle';
+import { Theming } from '@/components/Theming';
+import { LogViewerDefinition } from '../../../utils/definitions';
+
+<PageTitle
+  title="LogViewer"
+  description="Show a log with line numbers, search, filtering and ANSI colors."
+/>
+
+<Snippet py={4} preview={<Default />} code={preview} />
+
+## Usage
+
+Install `@backstage/ui-log-viewer` to use this component.
+
+<CodeBlock code={usage} />
+
+Only the visible lines are rendered, so large logs stay fast. The viewer fills
+its container, so give the container a height.
+
+Select a line number to select the line, and hold Shift or Ctrl/Cmd to select
+more. The selected lines can be copied.
+
+The viewer starts at the end of the log and follows new lines while it is scrolled
+to the end. Scroll up to stay in place.
+
+## API reference
+
+### LogViewer
+
+<PropsTable data={logViewerPropDefs} />
+
+## Examples
+
+### Custom actions
+
+Add your own buttons after the built-in controls with `customActions`.
+
+<CodeBlock code={customActions} />
+
+### Links to lines
+
+Use `lineLinks` to let people share links to lines. The selected lines are added to
+the hash of the page address, and the viewer scrolls to them when the link is
+opened. Only use it for one log viewer on a page, and when the page doesn't use the
+hash for something else.
+
+<CodeBlock code={lineLinks} />
+
+## Migrating from core components
+
+Replace `LogViewer` from `@backstage/core-components` with this component. Use
+`className` instead of `classes.root` and `textWrap="wrap"` instead of `textWrap`.
+The copy button is always shown and replaces `onCopyLog`. Use `customActions`
+instead of `onDownloadLog`. Add `lineLinks` to keep links to lines. The texts are in English and can't be translated yet.
+New lines are only followed while the log is scrolled to the end.
+
+<Theming definition={LogViewerDefinition} />

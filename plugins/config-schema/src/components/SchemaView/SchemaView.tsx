@@ -17,7 +17,7 @@
 import { JsonValue } from '@backstage/types';
 import Box from '@material-ui/core/Box';
 import Chip from '@material-ui/core/Chip';
-import Divider from '@material-ui/core/Divider';
+import { Separator } from '@backstage/ui';
 import Paper from '@material-ui/core/Paper';
 import Table from '@material-ui/core/Table';
 import TableBody from '@material-ui/core/TableBody';
@@ -26,7 +26,7 @@ import TableRow from '@material-ui/core/TableRow';
 import Typography from '@material-ui/core/Typography';
 import { makeStyles } from '@material-ui/core/styles';
 import { Schema } from 'jsonschema';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, JSX } from 'react';
 import { useScrollTargets } from '../ScrollTargetsContext/ScrollTargetsContext';
 import { SchemaViewProps } from './types';
 
@@ -255,7 +255,7 @@ function ChildView({
 
   return (
     <Box paddingBottom={lastChild ? 4 : 8} display="flex" flexDirection="row">
-      <Divider orientation="vertical" flexItem />
+      <Separator orientation="vertical" />
       <Box paddingLeft={2} flex={1}>
         <Box
           display="flex"

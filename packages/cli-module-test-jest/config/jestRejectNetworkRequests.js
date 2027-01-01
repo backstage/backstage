@@ -24,16 +24,26 @@ const origHttpsAgent = https.globalAgent;
 const origFetch = global.fetch;
 const origXMLHttpRequest = global.XMLHttpRequest;
 
-http.globalAgent = new http.Agent({
-  lookup() {
-    throw new Error(errorMessage);
-  },
-});
-
-https.globalAgent = new https.Agent({
-  lookup() {
-    throw new Error(errorMessage);
-  },
+// Node.js modules are shared between all test files that run in the same worker,
+// and `afterAll` isn't called for files without any tests to run. The agents are
+// therefore replaced in `beforeAll`, which isn't called for those files either,
+// so that they are always restored.
+beforeAll(() => {
+  // Keep agents from custom setup files
+  if (http.globalAgent === origHttpAgent) {
+    http.globalAgent = new http.Agent({
+      lookup() {
+        throw new Error(errorMessage);
+      },
+    });
+  }
+  if (https.globalAgent === origHttpsAgent) {
+    https.globalAgent = new https.Agent({
+      lookup() {
+        throw new Error(errorMessage);
+      },
+    });
+  }
 });
 
 const BLOCKING_FETCH_SYMBOL = Symbol.for(

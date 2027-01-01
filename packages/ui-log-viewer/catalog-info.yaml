@@ -1,0 +1,9 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: backstage-ui-log-viewer
+  title: '@backstage/ui-log-viewer'
+spec:
+  lifecycle: experimental
+  type: backstage-web-library
+  owner: framework-maintainers

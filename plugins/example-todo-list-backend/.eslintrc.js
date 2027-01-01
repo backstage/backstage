@@ -1,3 +1,1 @@
-module.exports = {
-  extends: [require.resolve('@backstage/cli/config/eslint.backend')],
-};
+module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname);

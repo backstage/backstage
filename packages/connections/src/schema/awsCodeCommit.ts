@@ -17,7 +17,6 @@ import { withBaseUrl } from '../system/withBaseUrl';
 import { createConnectionType } from '../system/createConnectionType';
 import { z } from 'zod/v4';
 
-/** @public */
 export const AwsCodeCommitConnectionType = createConnectionType({
   type: 'aws-codecommit',
   title: 'AWS CodeCommit',

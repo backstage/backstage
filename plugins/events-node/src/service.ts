@@ -37,6 +37,7 @@ export const eventsServiceFactory = createServiceFactory({
   service: eventsServiceRef,
   deps: {
     pluginMetadata: coreServices.pluginMetadata,
+    instanceMetadata: coreServices.rootInstanceMetadata,
     rootLogger: coreServices.rootLogger,
     discovery: coreServices.discovery,
     logger: coreServices.logger,
@@ -44,8 +45,12 @@ export const eventsServiceFactory = createServiceFactory({
     auth: coreServices.auth,
     config: coreServices.rootConfig,
   },
-  async createRootContext({ rootLogger, config }) {
-    return DefaultEventsService.create({ logger: rootLogger, config });
+  async createRootContext({ rootLogger, config, instanceMetadata }) {
+    return DefaultEventsService.create({
+      logger: rootLogger,
+      config,
+      instanceId: instanceMetadata.getId(),
+    });
   },
   async factory(
     { pluginMetadata, discovery, logger, lifecycle, auth },

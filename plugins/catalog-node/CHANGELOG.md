@@ -1,5 +1,51 @@
 # @backstage/plugin-catalog-node
 
+## 5.0.0-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-permission-node@0.11.8-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/catalog-client@1.16.6-next.0
+  - @backstage/plugin-catalog-common@1.2.4-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+
+## 5.0.0-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/backend-test-utils@1.14.0-next.0
+  - @backstage/plugin-permission-node@0.11.8-next.0
+
+## 4.0.0
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/catalog-client@1.16.5
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-permission-node@0.11.7
+
+## 4.0.0-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-test-utils@1.13.0-next.2
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 3.0.1-next.0
 
 ### Patch Changes

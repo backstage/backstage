@@ -38,8 +38,10 @@ module.exports = {
         'http://localhost:3000/demos',
         /** Community */
         'http://localhost:3000/community',
-        /** Releases */
-        ...releases.map(path => `http://localhost:3000/docs/releases/${path}`),
+        /** Releases - the latest ones are enough, since they share a layout */
+        ...releases
+          .slice(0, 2)
+          .map(path => `http://localhost:3000/docs/releases/${path}`),
       ],
       settings: {
         onlyCategories: ['accessibility'],
@@ -47,9 +49,10 @@ module.exports = {
         outputPath: './.lighthouseci/reports',
         preset: 'desktop',
       },
-      // refers to root package scripts
-      startServerCommand: 'yarn run start:microsite',
-      startServerReadyPattern: 'compiled successfully',
+      // the root dependencies aren't installed, so run this in the microsite
+      startServerCommand: 'cd microsite && yarn start',
+      // The dev server colors the output, so allow for escape codes in between
+      startServerReadyPattern: 'compiled.*successfully',
       startServerReadyTimeout: 600000,
       numberOfRuns: 1,
     },

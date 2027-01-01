@@ -16,7 +16,11 @@
 /* We want to maintain the same information as an enum, so we disable the redeclaration warning */
 /* eslint-disable @typescript-eslint/no-redeclare */
 
-import { BackstagePackage, BackstagePackageJson } from '@backstage/cli-node';
+import {
+  BackstagePackage,
+  BackstagePackageJson,
+  PackageRole,
+} from '@backstage/cli-node';
 
 export const Output = {
   esm: 0,
@@ -24,14 +28,8 @@ export const Output = {
   types: 2,
 } as const;
 
-/**
- * @public
- */
 export type Output = (typeof Output)[keyof typeof Output];
 
-/**
- * @public
- */
 export namespace Output {
   export type esm = typeof Output.esm;
   export type cjs = typeof Output.cjs;
@@ -42,6 +40,8 @@ export type BuildOptions = {
   logPrefix?: string;
   targetDir?: string;
   packageJson?: BackstagePackageJson;
+  /** Overrides the manifest role for explicit or inferred builds. */
+  role?: PackageRole;
   outputs: Set<Output>;
   minify?: boolean;
   workspacePackages: BackstagePackage[];

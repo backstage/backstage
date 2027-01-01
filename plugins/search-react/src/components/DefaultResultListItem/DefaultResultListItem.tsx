@@ -44,8 +44,6 @@ export type DefaultResultListItemProps = {
 
 /**
  * A default result list item.
- *
- * @public
  */
 export const DefaultResultListItemComponent = ({
   result,

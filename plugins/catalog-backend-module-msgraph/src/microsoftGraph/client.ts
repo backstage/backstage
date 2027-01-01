@@ -17,6 +17,7 @@
 import {
   TokenCredential,
   DefaultAzureCredential,
+  ClientCertificateCredential,
   ClientSecretCredential,
 } from '@azure/identity';
 import * as MicrosoftGraph from '@microsoft/microsoft-graph-types';
@@ -89,15 +90,31 @@ export class MicrosoftGraphClient {
       tenantId: config.tenantId,
     };
 
-    const credential =
-      config.clientId && config.clientSecret
-        ? new ClientSecretCredential(
-            config.tenantId,
-            config.clientId,
-            config.clientSecret,
-            options,
-          )
-        : new DefaultAzureCredential(options);
+    let credential: TokenCredential;
+    if (config.clientId && config.clientSecret) {
+      credential = new ClientSecretCredential(
+        config.tenantId,
+        config.clientId,
+        config.clientSecret,
+        options,
+      );
+    } else if (config.clientId && config.clientCertificate) {
+      credential = new ClientCertificateCredential(
+        config.tenantId,
+        config.clientId,
+        { certificate: config.clientCertificate },
+        options,
+      );
+    } else if (config.clientId && config.clientCertificatePath) {
+      credential = new ClientCertificateCredential(
+        config.tenantId,
+        config.clientId,
+        { certificatePath: config.clientCertificatePath },
+        options,
+      );
+    } else {
+      credential = new DefaultAzureCredential(options);
+    }
 
     return new MicrosoftGraphClient(config.target, credential);
   }
@@ -453,11 +470,11 @@ export class MicrosoftGraphClient {
     const photos = result.value as MicrosoftGraph.ProfilePhoto[];
     let selectedPhoto: MicrosoftGraph.ProfilePhoto | undefined = undefined;
 
-    // Find the biggest picture that is smaller than the max size
+    // Find the biggest picture that is no larger than the max size
     for (const p of photos) {
       if (
-        !selectedPhoto ||
-        (p.height! >= selectedPhoto.height! && p.height! <= maxSize)
+        p.height! <= maxSize &&
+        (!selectedPhoto || p.height! >= selectedPhoto.height!)
       ) {
         selectedPhoto = p;
       }

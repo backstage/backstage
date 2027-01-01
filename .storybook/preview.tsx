@@ -73,6 +73,8 @@ export default definePreview({
       storySort: {
         order: [
           'Backstage UI',
+          'Backstage UI DevX',
+          'Backstage UI Log Viewer',
           'Recipes',
           'Guidelines',
           'Plugins',

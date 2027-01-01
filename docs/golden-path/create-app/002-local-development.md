@@ -1,7 +1,7 @@
 ---
 id: local-development
-sidebar_label: 002 - Run the app locally
-title: 002 - Run the app locally
+sidebar_label: Run the app locally
+title: Run the app locally
 description: Start and verify a generated Backstage app
 ---
 
@@ -54,8 +54,8 @@ the Backstage CLI compiles it again when frontend files change.
 
 The backend is a Node.js application in `packages/backend`, built with the
 [Backstage backend system](../../backend-system/index.md). The development
-process restarts it when backend files change. It uses an in-memory SQLite
-database by default, so its data does not persist after you stop the app.
+process restarts it when backend files change. The temporary PostgreSQL database
+keeps its data across backend reloads. A new `yarn start` starts with an empty database.
 
 Keep `yarn start` running for the next step. When you are finished with the
 tutorial, press **Control+C** in the terminal to stop both processes.

@@ -27,6 +27,7 @@ import {
   storageApiRef,
 } from '@backstage/core-plugin-api';
 import { translationApiRef } from '@backstage/core-plugin-api/alpha';
+import { CATALOG_FILTER_EXISTS } from '@backstage/catalog-client';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 import { TestApiProvider } from '@backstage/test-utils';
 import { mockApis } from '@backstage/frontend-test-utils';
@@ -39,6 +40,7 @@ import { catalogApiRef } from '../api';
 import { MockStarredEntitiesApi, starredEntitiesApiRef } from '../apis';
 import {
   EntityKindFilter,
+  EntityOrderFilter,
   EntityOwnerFilter,
   EntityTextFilter,
   EntityTypeFilter,
@@ -711,8 +713,7 @@ describe('<EntityListProvider pagination />', () => {
       expect(result.current.entities.length).toBe(2);
     });
     // EntityUserFilter.all() doesn't change the backend filter, so no
-    // additional list call should fire (count effect fires, but not
-    // the list fetch).
+    // additional list call should fire.
     const listCallsAfterUpdate = queryEntities.mock.calls.filter(
       (c: any) => c[0]?.totalItems === 'exclude',
     ).length;
@@ -855,6 +856,102 @@ describe('<EntityListProvider pagination />', () => {
     ).length;
 
     expect(countCallsAfter).toBe(countCallsBefore);
+  });
+
+  it('does not re-count when the backend filter is unchanged', async () => {
+    const catalogApi = catalogApiMock({ entities });
+    const queryEntities = jest.spyOn(catalogApi, 'queryEntities');
+    const { result } = renderHook(() => useEntityList(), {
+      wrapper: createWrapper({ catalogApi, pagination }),
+    });
+
+    await waitFor(() => {
+      expect(result.current.totalItems).toBe(2);
+    });
+    const countCalls = () =>
+      queryEntities.mock.calls.filter((c: any) => c[0]?.limit === 0).length;
+    const countCallsBefore = countCalls();
+
+    // Re-applying equal filters, as starring an entity does, leaves the
+    // backend filter unchanged.
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('component', 'Component'),
+      }),
+    );
+    act(() =>
+      result.current.updateFilters({
+        user: EntityUserFilter.all(),
+      }),
+    );
+    // Wait past the debounce.
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+
+    expect(countCalls()).toBe(countCallsBefore);
+    expect(result.current.totalItems).toBe(2);
+    expect(result.current.totalItemsLoading).toBe(false);
+  });
+
+  it('keeps the filter of a newer count when an older count fails', async () => {
+    const catalogApi = catalogApiMock({ entities });
+    const queryEntitiesImpl = catalogApi.queryEntities.bind(catalogApi);
+    let rejectSlowCount: (error: Error) => void = () => {};
+    const queryEntities = jest
+      .spyOn(catalogApi, 'queryEntities')
+      .mockImplementation(async (request?: any) => {
+        if (request?.limit === 0 && request?.query?.kind === 'api') {
+          return new Promise((_resolve, reject) => {
+            rejectSlowCount = reject;
+          });
+        }
+        return queryEntitiesImpl(request);
+      });
+    const countCalls = () =>
+      queryEntities.mock.calls.filter((c: any) => c[0]?.limit === 0).length;
+    const { result } = renderHook(() => useEntityList(), {
+      wrapper: createWrapper({ catalogApi, pagination }),
+    });
+
+    await waitFor(() => {
+      expect(result.current.totalItems).toBe(2);
+    });
+
+    // A count that stays pending
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.totalItemsLoading).toBe(true);
+    });
+
+    // A newer count, for another filter, that succeeds
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('component', 'Component'),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.totalItems).toBe(2);
+      expect(result.current.totalItemsLoading).toBe(false);
+    });
+
+    // The older count fails after the newer one
+    await act(async () => {
+      rejectSlowCount(new Error('count failed'));
+    });
+    const countCallsBefore = countCalls();
+
+    // An update that leaves the backend filter unchanged
+    act(() =>
+      result.current.updateFilters({
+        user: EntityUserFilter.all(),
+      }),
+    );
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+
+    expect(countCalls()).toBe(countCallsBefore);
   });
 
   it('re-fetches list and count when refresh is called', async () => {
@@ -1201,8 +1298,7 @@ describe(`<EntityListProvider pagination={{ mode: 'offset' }} />`, () => {
       expect(result.current.entities.length).toBe(2);
     });
     // EntityUserFilter.all() doesn't change the backend filter, so no
-    // additional list call should fire (count effect fires, but not
-    // the list fetch).
+    // additional list call should fire.
     const listCallsAfterUpdate = queryEntities.mock.calls.filter(
       (c: any) => c[0]?.totalItems === 'exclude',
     ).length;
@@ -1675,5 +1771,281 @@ describe('<EntityListProvider /> with predicate queries', () => {
         'production-component',
       ]);
     });
+  });
+});
+
+describe('<EntityListProvider /> total count', () => {
+  type Filters = DefaultEntityFilters & { annotated?: EntityFilter };
+  const annotated: EntityFilter = {
+    getCatalogFilters: () => ({
+      'metadata.annotations.a': CATALOG_FILTER_EXISTS,
+    }),
+  };
+  const origReplaceState = window.history.replaceState;
+
+  beforeEach(() => {
+    window.history.replaceState = jest.fn();
+  });
+  afterEach(() => {
+    window.history.replaceState = origReplaceState;
+  });
+
+  // Count requests are held until the test settles them explicitly, while
+  // list requests are served by the regular mock.
+  function setup(pagination: EntityListPagination = true) {
+    const catalogApi = catalogApiMock({ entities });
+    const queryEntitiesImpl = catalogApi.queryEntities.bind(catalogApi);
+    const counts: Array<{
+      request: any;
+      resolve: (totalItems: number) => void;
+      reject: (error: Error) => void;
+    }> = [];
+    const queryEntities = jest
+      .spyOn(catalogApi, 'queryEntities')
+      .mockImplementation(async (request?: any) => {
+        if (request?.limit === 0) {
+          return new Promise((resolve, reject) => {
+            counts.push({
+              request,
+              resolve: totalItems =>
+                resolve({ items: [], totalItems, pageInfo: {} }),
+              reject,
+            });
+          });
+        }
+        return queryEntitiesImpl(request);
+      });
+    const rendered = renderHook(() => useEntityList<Filters>(), {
+      wrapper: createWrapper({ catalogApi, pagination }),
+    });
+    const settle = () =>
+      act(() => new Promise(resolve => setTimeout(resolve, 50)));
+    const listCalls = () =>
+      queryEntities.mock.calls.filter(c => (c[0] as any)?.limit !== 0).length;
+    return { ...rendered, counts, settle, listCalls };
+  }
+
+  it('counts only when the count query changes', async () => {
+    const { result, counts, settle, listCalls } = setup();
+
+    await waitFor(() => expect(counts).toHaveLength(1));
+    await act(async () => counts[0].resolve(2));
+    expect(result.current.totalItems).toBe(2);
+    expect(result.current.totalItemsLoading).toBe(false);
+
+    // Equal filters and frontend-only filters, as when starring an entity
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('component', 'Component'),
+      }),
+    );
+    act(() => result.current.updateFilters({ user: EntityUserFilter.all() }));
+    await settle();
+    expect(counts).toHaveLength(1);
+    expect(result.current.totalItems).toBe(2);
+    expect(result.current.totalItemsLoading).toBe(false);
+
+    // Sorting re-fetches the list but can't change the count
+    const listCallsBefore = listCalls();
+    act(() =>
+      result.current.updateFilters({
+        order: new EntityOrderFilter([['metadata.title', 'desc']]),
+      }),
+    );
+    await waitFor(() => expect(listCalls()).toBe(listCallsBefore + 1));
+    await settle();
+    expect(counts).toHaveLength(1);
+    expect(result.current.totalItems).toBe(2);
+
+    // Search text changes the count, and the count is sent without sorting
+    act(() =>
+      result.current.updateFilters({ text: new EntityTextFilter('x') }),
+    );
+    await waitFor(() => expect(counts).toHaveLength(2));
+    expect(counts[1].request).toEqual({
+      query: { kind: 'component' },
+      fullTextFilter: { term: 'x', fields: expect.any(Array) },
+      limit: 0,
+    });
+    expect(result.current.totalItemsLoading).toBe(true);
+    await act(async () => counts[1].resolve(1));
+    expect(result.current.totalItems).toBe(1);
+
+    // Filters that only differ in symbol values are told apart
+    act(() => result.current.updateFilters({ annotated }));
+    await waitFor(() => expect(counts).toHaveLength(3));
+    expect(counts[2].request.filter).toEqual({
+      'metadata.annotations.a': CATALOG_FILTER_EXISTS,
+    });
+
+    // Owners are ignored for user kinds, so changing them doesn't count
+    act(() =>
+      result.current.updateFilters({
+        annotated: undefined,
+        kind: new EntityKindFilter('user', 'User'),
+      }),
+    );
+    await waitFor(() => expect(counts).toHaveLength(4));
+    act(() =>
+      result.current.updateFilters({
+        owners: new EntityOwnerFilter(['group:default/a']),
+      }),
+    );
+    await settle();
+    expect(counts).toHaveLength(4);
+
+    // Rapid changes that end where they started are debounced away
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      }),
+    );
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('user', 'User'),
+      }),
+    );
+    await settle();
+    expect(counts).toHaveLength(4);
+  });
+
+  it('only applies the result of the latest count', async () => {
+    const { result, counts, settle } = setup();
+
+    await waitFor(() => expect(counts).toHaveLength(1));
+    await act(async () => counts[0].resolve(2));
+
+    // A slow count for one filter, superseded by a count for another
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      }),
+    );
+    await waitFor(() => expect(counts).toHaveLength(2));
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('system', 'System'),
+      }),
+    );
+    await waitFor(() => expect(counts).toHaveLength(3));
+    await act(async () => counts[2].resolve(3));
+    expect(result.current.totalItems).toBe(3);
+
+    // The slow count finishing late, whether it succeeds or fails, is ignored
+    await act(async () => counts[1].resolve(99));
+    expect(result.current.totalItems).toBe(3);
+    expect(result.current.totalItemsLoading).toBe(false);
+
+    // Going back to a filter whose count was superseded counts it again
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      }),
+    );
+    await waitFor(() => expect(counts).toHaveLength(4));
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('system', 'System'),
+      }),
+    );
+    await waitFor(() => expect(counts).toHaveLength(5));
+    await act(async () => counts[3].reject(new Error('late failure')));
+    await act(async () => counts[4].resolve(4));
+    expect(result.current.totalItems).toBe(4);
+
+    // Neither late result unsettles the cached count query
+    act(() => result.current.updateFilters({ user: EntityUserFilter.all() }));
+    await settle();
+    expect(counts).toHaveLength(5);
+    expect(result.current.totalItems).toBe(4);
+  });
+
+  it('recovers from a failed count on refresh or a filter change', async () => {
+    const { result, counts, settle } = setup();
+
+    await waitFor(() => expect(counts).toHaveLength(1));
+    await act(async () => counts[0].reject(new Error('count failed')));
+    expect(result.current.totalItems).toBeUndefined();
+    expect(result.current.totalItemsLoading).toBe(false);
+    expect(result.current.error).toBeUndefined();
+
+    // Unrelated updates don't retry it
+    act(() => result.current.updateFilters({ user: EntityUserFilter.all() }));
+    await settle();
+    expect(counts).toHaveLength(1);
+
+    // A refresh retries the same query
+    act(() => result.current.refresh?.());
+    await waitFor(() => expect(counts).toHaveLength(2));
+    expect(counts[1].request).toEqual(counts[0].request);
+    await act(async () => counts[1].resolve(2));
+    expect(result.current.totalItems).toBe(2);
+
+    // A refresh also re-counts after a success
+    act(() => result.current.refresh?.());
+    await waitFor(() => expect(counts).toHaveLength(3));
+    await act(async () => counts[2].reject(new Error('count failed')));
+    expect(result.current.totalItems).toBeUndefined();
+
+    // So does a filter change
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      }),
+    );
+    await waitFor(() => expect(counts).toHaveLength(4));
+    await act(async () => counts[3].resolve(5));
+    expect(result.current.totalItems).toBe(5);
+  });
+
+  it('counts once when a refresh and a filter change coincide', async () => {
+    const { result, counts, settle } = setup();
+
+    await waitFor(() => expect(counts).toHaveLength(1));
+    await act(async () => counts[0].resolve(2));
+
+    act(() => {
+      result.current.refresh?.();
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      });
+    });
+    await settle();
+    expect(counts.map(c => c.request.query)).toEqual([
+      { kind: 'component' },
+      { kind: 'api' },
+    ]);
+  });
+
+  it('does not count when navigating pages in offset mode', async () => {
+    const { result, counts, settle, listCalls } = setup({ mode: 'offset' });
+
+    await waitFor(() => expect(counts).toHaveLength(1));
+    await act(async () => counts[0].resolve(2));
+
+    const listCallsBefore = listCalls();
+    act(() => result.current.setOffset?.(1));
+    act(() => result.current.setLimit(1));
+    await waitFor(() => expect(listCalls()).toBe(listCallsBefore + 1));
+    await settle();
+    expect(counts).toHaveLength(1);
+    expect(result.current.totalItems).toBe(2);
+  });
+
+  it('never runs a count query without pagination', async () => {
+    const { result, counts, settle } = setup(false);
+
+    await waitFor(() => expect(result.current.backendEntities).toHaveLength(2));
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      }),
+    );
+    act(() => result.current.refresh?.());
+    await settle();
+    expect(counts).toHaveLength(0);
+    // Without pagination, the total is the number of loaded entities
+    expect(result.current.totalItems).toBe(0);
+    expect(result.current.totalItemsLoading).toBe(false);
   });
 });

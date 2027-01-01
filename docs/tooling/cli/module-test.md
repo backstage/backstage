@@ -59,6 +59,94 @@ Options:
   -h, --help                  display help for command
 ```
 
+## repo run test
+
+This command is experimental. It is hidden from the help output, but can still be used.
+
+Run the tests of each package in the repository. The
+command runs `package test` in a separate process for each package, and is a
+target of `repo run`. Only packages that have `backstage-cli package test` in
+their `test` script are included, and any further arguments and environment
+variable assignments in that script are passed on.
+
+By default, half as many packages as there are CPU cores run at the same time. You can
+change this with `--concurrency` or the `BACKSTAGE_CLI_CONCURRENCY` environment
+variable. Each package gets its share of the CPU cores for Jest workers, calculated as
+the CPU count divided by the number of packages that run at the same time, so
+the machine is not oversubscribed. A `--maxWorkers` option in the `test` script
+of a package takes precedence. In a terminal the command shows a live view with the number of
+passed, failed, running and queued packages, and the packages that are running.
+Failed packages are listed as they finish, together with the last lines of their
+output, so a failure in CI shows what went wrong without `--verbose`. Without a
+terminal, such as in CI, one line is printed for each finished package. Use
+`--verbose` to turn off the live view and stream the output of each package with
+a `[package-name]` prefix. If the command is interrupted with Ctrl+C, running
+packages are stopped and shown as interrupted. The command exits with a non-zero
+code if any package failed.
+
+```sh title="Run the tests of all packages"
+yarn backstage-cli repo run test
+```
+
+```sh title="Run the tests of two packages"
+yarn backstage-cli repo run test cli-node 'plugin-catalog*'
+```
+
+To run only some packages, pass package selectors as positional arguments or
+with `-p, --package`, which can be repeated. A selector is a package name, a
+glob on the name with or without its scope such as `plugin-catalog*`, or a
+package directory relative to the current directory. Selected packages include
+their local dependents unless you pass `--no-include-dependents`, and combined
+with `--since` only packages that match both are run. A selector that matches
+no package is an error.
+
+With `--success-cache`, a package that passed before and has not changed since
+is skipped and reported as `SKIPPED`, with a count in the summary. A package
+counts as changed if its files, including files that have been deleted, the
+files of any of its local dependencies, its dependencies in `yarn.lock`, the
+arguments, including forwarded flag values, the root `package.json`, or the Node.js version changed. The files include uncommitted
+changes and files that are not ignored by Git. Only packages that passed are
+recorded, and each pass is recorded as soon as the package finishes, so an
+interrupted run keeps its progress. By default the cache is stored in
+`node_modules/.cache/backstage-cli`, and `--success-cache-dir <path>` changes
+that location. The cache also applies to the re-runs in `--watch` mode, which
+also re-runs every package when the root `package.json` or `yarn.lock` changes.
+
+Each package runs with the extra arguments from its own `test` script and the
+arguments that the target defines. The command rejects unknown options and `--`.
+Tests run once by default; use `--watch` to keep running.
+
+```text
+Usage: backstage-cli repo run test [packages...] [options]
+
+Options:
+  -p, --package <selector> Only run the matching packages, can be repeated
+  --since <ref>            Only run packages that changed since the specified ref
+  --include-dependents     Also run packages that depend on the selected packages (default: true, use --no-include-dependents to disable)
+  --watch                  Re-run packages when their files change
+  --success-cache          Skip packages that passed before and have not changed since
+  --success-cache-dir <path>  Set the success cache location (default: node_modules/.cache/backstage-cli)
+  --concurrency <n>        Maximum number of packages to run at the same time (default: half the CPU count)
+  --verbose                Stream the output of each package instead of a progress view
+  -h, --help               display help for command
+```
+
+With `--since`, only changed packages and their local dependents are run. Changes
+to the root `package.json` or files declared as shared inputs by the target also
+run the selected packages. If nothing has changed, the command prints
+`No packages changed since <ref>` and exits successfully. Use
+`--no-include-dependents` to skip the dependents.
+
+With `--watch`, the command runs the selected packages, then watches the
+files of all packages and re-runs the affected packages and their dependents.
+If you also pass `--since`, it limits the initial run only.
+Changes made while a run is in progress, including the first run,
+are queued for the next run. Output directories such as `dist`, `coverage` and
+`.cache`, and files ignored by Git, do not trigger a re-run. If any package
+fails during the session, the command exits with code 1 when it is interrupted.
+
+Run `backstage-cli repo run --help` to list all available targets.
+
 ## package test
 
 Run tests, forwarding all unknown options to Jest, and defaulting to watch mode.

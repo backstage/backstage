@@ -25,9 +25,6 @@ import { TextField as BuiTextField } from '@backstage/ui';
 /**
  * The underlying component that is rendered in the form for the `DefaultRepoBranchPicker`
  * field extension.
- *
- * @public
- *
  */
 export const DefaultRepoBranchPicker = ({
   onChange,

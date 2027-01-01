@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Children, isValidElement } from 'react';
+import { Children, isValidElement, ReactNode } from 'react';
 import {
   childDiscoverer,
   createCollector,
@@ -84,7 +84,9 @@ describe('discovery', () => {
       discoverers: [
         el =>
           Children.toArray(el.props.children).flatMap(child =>
-            isValidElement(child) ? child?.props?.children : [],
+            isValidElement<{ children?: ReactNode }>(child)
+              ? child?.props?.children
+              : [],
           ),
       ],
       collectors: {
