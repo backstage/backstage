@@ -21,6 +21,7 @@ import {
   useMemo,
   useRef,
   useState,
+  JSX,
 } from 'react';
 import useMeasure from 'react-use/esm/useMeasure';
 import classNames from 'classnames';

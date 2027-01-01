@@ -32,7 +32,7 @@ export function CookieAuthRedirect():
 // @public
 export function CookieAuthRefreshProvider(
   props: CookieAuthRefreshProviderProps,
-): JSX.Element;
+): import('react').JSX.Element;
 
 // @public
 export type CookieAuthRefreshProviderProps = {

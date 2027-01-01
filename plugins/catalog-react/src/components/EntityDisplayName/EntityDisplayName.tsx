@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { CompoundEntityRef, Entity } from '@backstage/catalog-model';
 import Box from '@material-ui/core/Box';
 import Tooltip from '@material-ui/core/Tooltip';

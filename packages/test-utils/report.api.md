@@ -23,7 +23,9 @@ export type CollectedLogs<T extends LogFuncs> = {
 // @public
 export function createTestAppWrapper(
   options?: TestAppOptions,
-): (props: { children: import('react').ReactNode }) => JSX.Element;
+): (props: {
+  children: import('react').ReactNode;
+}) => import('react').JSX.Element;
 
 // @public
 export type ErrorWithContext = {

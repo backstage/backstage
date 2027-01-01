@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ComponentType, PropsWithChildren } from 'react';
+import { ComponentType, PropsWithChildren, JSX } from 'react';
 import {
   AnyApiFactory,
   AppTheme,

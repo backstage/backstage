@@ -570,7 +570,7 @@ export type ScaffolderOutputlink =
 // @public
 export const ScaffolderPage: (
   props: import('react').PropsWithChildren<RouterProps>,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const scaffolderPlugin: import('@backstage/core-plugin-api').BackstagePlugin<

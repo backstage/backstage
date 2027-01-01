@@ -21,7 +21,7 @@ import {
 import { SwappableComponentBlueprint } from '@backstage/plugin-app-react';
 import { OpaqueSwappableComponentRef } from '@internal/frontend';
 
-import { lazy } from 'react';
+import { lazy, JSX } from 'react';
 
 /**
  * Implementation for the {@link SwappableComponentsApi}

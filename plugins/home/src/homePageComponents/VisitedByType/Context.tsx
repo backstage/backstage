@@ -21,6 +21,7 @@ import {
   useMemo,
   useState,
   useContext as useReactContext,
+  JSX,
 } from 'react';
 import { Visit } from '../../api/VisitsApi';
 import { VisitedByTypeKind } from './Content';

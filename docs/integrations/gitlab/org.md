@@ -26,10 +26,8 @@ Then add the following to your backend initialization:
 // backend.add(import('@backstage/plugin-events-backend'));
 // optional if you want to use AWS SQS instead of HTTP endpoints to receive external events
 // backend.add(import('@backstage/plugin-events-backend-module-aws-sqs'));
-// optional - event router for gitlab. See.: https://github.com/backstage/backstage/blob/master/plugins/events-backend-module-gitlab/README.md
-// backend.add(eventsModuleGitlabEventRouter);
-// optional - token validator for the gitlab topic
-// backend.add(eventsModuleGitlabWebhook);
+// optional - event router and webhook token validator for gitlab. See: https://backstage.io/docs/integrations/gitlab/events
+// backend.add(import('@backstage/plugin-events-backend-module-gitlab'));
 backend.add(import('@backstage/plugin-catalog-backend-module-gitlab-org'));
 ```
 
@@ -56,13 +54,13 @@ There are two prerequisites to use the builtin events support:
 
 #### Configure a system hook in GitLab
 
-Refer to the official docs to [configure system hooks](https://docs.gitlab.com/ee/administration/system_hooks.html).
+Refer to the official docs to [configure system hooks](https://docs.gitlab.com/administration/system_hooks/) and [GitLab Events — Configuring GitLab Webhooks](./events.md#configuring-gitlab-webhooks) for the webhook URL and secret token settings.
 
 The webhook(s) will need to be configured to react to `group_create`, `group_destroy`, `group_rename`, `user_create`, `user_destroy`, `user_add_to_group`, and `user_remove_from_group` events.
 
 #### Install and Configure GitLab Events Module
 
-Install and configure `@backstage/plugin-events-backend-module-gitlab` as described in [GitLab Discovery — Install and Configure GitLab Events Module](./discovery.md#install-and-configure-gitlab-events-module). The [gitlab events module](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-gitlab/README.md) routes received events from the generic topic `gitlab` to more specific ones based on the event type (for example, `gitlab.user_add_to_group`). These more specific events are what the builtin org events support expects.
+Install and configure `@backstage/plugin-events-backend-module-gitlab` as described in [GitLab Events](./events.md). It routes received events from the generic topic `gitlab` to more specific ones based on the event type (for example, `gitlab.user_add_to_group`). These more specific events are what the builtin org events support expects.
 
 ### Receiving events in Backstage
 

@@ -68,7 +68,7 @@ function revealActiveTab(wrapper: HTMLElement, smooth: boolean) {
  * @internal
  */
 export function useTabsOverflow(
-  ref: RefObject<HTMLElement>,
+  ref: RefObject<HTMLElement | null>,
   enabled: boolean,
 ): TabsOverflow {
   const [hasMoreStart, setHasMoreStart] = useState(false);

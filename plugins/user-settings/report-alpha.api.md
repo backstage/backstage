@@ -192,7 +192,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         icon?: import('@backstage/frontend-plugin-api').IconElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
       };
     }>;
@@ -253,7 +253,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         icon?: import('@backstage/frontend-plugin-api').IconElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
       };
     }>;
@@ -314,7 +314,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         icon?: import('@backstage/frontend-plugin-api').IconElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
       };
     }>;

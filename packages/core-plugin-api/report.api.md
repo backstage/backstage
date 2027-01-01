@@ -278,7 +278,7 @@ export function createApiRef<T>(
 
 // @public
 export function createComponentExtension<
-  T extends (props: any) => JSX.Element | null,
+  T extends (props: any) => import('react').JSX.Element | null,
 >(options: { component: ComponentLoader<T>; name?: string }): Extension<T>;
 
 // @public
@@ -305,7 +305,7 @@ export function createPlugin<
 
 // @public
 export function createReactExtension<
-  T extends (props: any) => JSX.Element | null,
+  T extends (props: any) => import('react').JSX.Element | null,
 >(options: {
   component: ComponentLoader<T>;
   data?: Record<string, unknown>;
@@ -314,7 +314,7 @@ export function createReactExtension<
 
 // @public
 export function createRoutableExtension<
-  T extends (props: any) => JSX.Element | null,
+  T extends (props: any) => import('react').JSX.Element | null,
 >(options: {
   component: () => Promise<T>;
   mountPoint: RouteRef;

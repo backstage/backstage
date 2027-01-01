@@ -21,7 +21,7 @@ import CardHeader, { CardHeaderProps } from '@material-ui/core/CardHeader';
 import { Separator } from '@backstage/ui';
 import { makeStyles, withStyles } from '@material-ui/core/styles';
 import classNames from 'classnames';
-import { ReactNode } from 'react';
+import { ReactNode, JSX } from 'react';
 import { BottomLink, BottomLinkProps } from '../BottomLink';
 import { ErrorBoundary, ErrorBoundaryProps } from '../ErrorBoundary';
 

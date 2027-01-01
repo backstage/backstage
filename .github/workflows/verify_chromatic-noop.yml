@@ -11,6 +11,7 @@ on:
       - '.storybook/**'
       - 'packages/ui/src/**'
       - 'packages/ui-devx/src/**'
+      - 'packages/ui-log-viewer/src/**'
       - 'plugins/app/src/**'
       - '**/*.stories.tsx'
 

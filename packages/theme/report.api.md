@@ -434,7 +434,7 @@ export interface UnifiedThemeOptions {
 // @public
 export function UnifiedThemeProvider(
   props: UnifiedThemeProviderProps,
-): JSX.Element;
+): import('react').JSX.Element;
 
 // @public
 export interface UnifiedThemeProviderProps {

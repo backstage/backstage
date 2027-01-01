@@ -33,6 +33,7 @@ import {
   MouseEvent as ReactMouseEvent,
   ElementType,
   forwardRef,
+  JSX,
 } from 'react';
 import {
   createRoutesFromChildren,
@@ -175,7 +176,9 @@ const getNodeText = (node: ReactNode): string => {
 
   // If the node is a react element, recurse on its children.
   if (typeof node === 'object' && node) {
-    return getNodeText((node as ReactElement)?.props?.children);
+    return getNodeText(
+      (node as ReactElement<{ children?: ReactNode }>)?.props?.children,
+    );
   }
 
   // Base case: the node is just text. Return it.

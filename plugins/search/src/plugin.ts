@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { SearchClient } from './apis';
 import { searchApiRef } from '@backstage/plugin-search-react';
 import {

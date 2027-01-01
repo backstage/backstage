@@ -59,6 +59,13 @@ describe('confluence:transform:markdown', () => {
   const workspacePath = mockDir.resolve('workspace');
 
   beforeEach(() => {
+    // Confluence Data Center and Server have no v2 API
+    worker.use(
+      http.get(
+        `${baseUrl}/api/v2/spaces`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+    );
     reader = {
       readUrl: jest.fn(),
       readTree: jest.fn().mockResolvedValue({
@@ -145,6 +152,96 @@ describe('confluence:transform:markdown', () => {
     expect(mockDir.content({ path: 'workspace/docs' })).toEqual({
       img: { 'testing.pdf': Buffer.from('hello') },
       'mkdocs.md': 'hello world',
+    });
+  });
+
+  it('should use the v2 API for Confluence Cloud', async () => {
+    const cloudBaseUrl = 'https://nodomain.atlassian.net/wiki';
+    const cloudConfig = new ConfigReader({
+      confluence: { baseUrl: cloudBaseUrl, auth: { token: 'fake_token' } },
+    });
+    const spacesSearch = jest.fn();
+    const pagesSearch = jest.fn();
+    const attachment = (id: string, title: string) => ({
+      id,
+      status: 'current',
+      title,
+      mediaType: 'application/pdf',
+      downloadLink: `/download/attachments/4444444/${title}?api=v2`,
+      _links: { download: `/download/attachments/4444444/${title}?api=v2` },
+    });
+    worker.use(
+      http.get(`${cloudBaseUrl}/api/v2/spaces`, ({ request }) => {
+        spacesSearch(new URL(request.url).searchParams.get('keys'));
+        return HttpResponse.json({ results: [{ id: '123', key: '~testing' }] });
+      }),
+      http.get(`${cloudBaseUrl}/api/v2/pages`, ({ request }) => {
+        pagesSearch(Object.fromEntries(new URL(request.url).searchParams));
+        return HttpResponse.json({ results: [{ id: '4444444' }] });
+      }),
+      http.get(`${cloudBaseUrl}/api/v2/pages/4444444`, ({ request }) => {
+        expect(new URL(request.url).searchParams.get('body-format')).toBe(
+          'export_view',
+        );
+        return HttpResponse.json({
+          id: '4444444',
+          body: { export_view: { value: '<p>hello cloud</p>' } },
+        });
+      }),
+      http.get(
+        `${cloudBaseUrl}/api/v2/pages/4444444/attachments`,
+        ({ request }) =>
+          new URL(request.url).searchParams.get('cursor')
+            ? HttpResponse.json({
+                results: [attachment('att2', 'second.pdf')],
+                _links: {},
+              })
+            : HttpResponse.json({
+                results: [attachment('att1', 'testing.pdf')],
+                _links: {
+                  // Next links include the context path
+                  next: '/wiki/api/v2/pages/4444444/attachments?cursor=abc',
+                },
+              }),
+      ),
+      http.get(
+        `${cloudBaseUrl}/rest/api/content/4444444/child/attachment/:attachmentId/download`,
+        () => HttpResponse.text('hello'),
+      ),
+    );
+
+    mockContext = createMockActionContext({
+      input: {
+        confluenceUrls: [
+          `${cloudBaseUrl}/spaces/%7Etesting/pages/4444444/my+page`,
+          `${cloudBaseUrl}/display/%7Etesting/other+page`,
+        ],
+        repoUrl:
+          'https://notreal.github.com/space/backstage/blob/main/mkdocs.yml',
+      },
+      workspacePath,
+    });
+
+    await createConfluenceToMarkdownAction({
+      reader,
+      integrations,
+      config: cloudConfig,
+    }).handler(mockContext);
+
+    expect(spacesSearch).toHaveBeenCalledWith('~testing');
+    // The page ID from the /spaces/ URL is used without a title search
+    expect(pagesSearch).toHaveBeenCalledTimes(1);
+    expect(pagesSearch).toHaveBeenCalledWith({
+      'space-id': '123',
+      title: 'other page',
+    });
+    expect(mockDir.content({ path: 'workspace/docs' })).toEqual({
+      img: {
+        'testing.pdf': Buffer.from('hello'),
+        'second.pdf': Buffer.from('hello'),
+      },
+      'my-page.md': 'hello cloud',
+      'other-page.md': 'hello cloud',
     });
   });
 
