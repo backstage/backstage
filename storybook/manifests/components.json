@@ -24828,7 +24828,7 @@
           "snippet": "const AlertApiIntegration = () => {\n  // This story demonstrates how alerts posted via the AlertApi\n  // would be displayed using the ToastDisplay component.\n  // The ToastDisplay bridges AlertApi.post() calls to the toast queue.\n\n  return (\n    <>\n      <ToastContainer queue={toastQueue} />\n      <Flex direction=\"column\" gap=\"4\">\n        <Flex direction=\"column\" gap=\"2\">\n          <Text variant=\"body-medium\" weight=\"bold\">\n            AlertApi Severity Mapping:\n          </Text>\n          <Text variant=\"body-small\">success → success (green)</Text>\n          <Text variant=\"body-small\">info → info (blue)</Text>\n          <Text variant=\"body-small\">warning → warning (orange)</Text>\n          <Text variant=\"body-small\">error → danger (red)</Text>\n          <Text variant=\"body-small\">\n            (ToastApi also supports neutral - no icon, primary color)\n          </Text>\n        </Flex>\n        <Flex gap=\"3\">\n          <Button\n            onPress={() =>\n              toastQueue.add({\n                title: 'Workspace switched',\n                status: 'neutral',\n              })\n            }\n          >\n            Neutral Toast\n          </Button>\n          <Button\n            onPress={() =>\n              toastQueue.add({\n                title: 'Entity saved successfully',\n                status: 'success',\n              })\n            }\n          >\n            Success Alert\n          </Button>\n          <Button\n            onPress={() =>\n              toastQueue.add({\n                title: 'Catalog refresh in progress',\n                status: 'info',\n              })\n            }\n          >\n            Info Alert\n          </Button>\n          <Button\n            onPress={() =>\n              toastQueue.add({\n                title: 'Entity validation has warnings',\n                status: 'warning',\n              })\n            }\n          >\n            Warning Alert\n          </Button>\n          <Button\n            onPress={() =>\n              toastQueue.add({\n                title: 'Failed to fetch entity',\n                status: 'danger',\n              })\n            }\n          >\n            Error Alert\n          </Button>\n        </Flex>\n      </Flex>\n    </>\n  );\n};"
         }
       ],
-      "import": "import { Button, Flex, Text, ToastContainer } from \"@backstage/plugin-app\";\nimport { MemoryRouter } from \"react-router-dom\";",
+      "import": "import { Button, Flex, Text } from \"@backstage/ui\";\nimport { MemoryRouter } from \"react-router-dom\";\nimport { ToastContainer } from \"@backstage/plugin-app\";",
       "jsDocTags": {
         "remarks": [
           " The ToastContainer component should typically be placed once at the root of your application. It manages the display and stacking of all toast notifications added to its queue. Toasts appear in the bottom-center with deep stacking when multiple are visible. Toast containers are ARIA landmark regions that can be navigated using F6 (forward) and Shift+F6 (backward) for keyboard accessibility."
@@ -24872,6 +24872,6 @@
   },
   "meta": {
     "docgen": "react-docgen",
-    "durationMs": 6413
+    "durationMs": 5101
   }
 }
