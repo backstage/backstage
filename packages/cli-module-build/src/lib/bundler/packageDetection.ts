@@ -104,7 +104,7 @@ async function detectPackages(
 const writeQueue = new PQueue({ concurrency: 1 });
 
 async function writeDetectedPackagesModule(
-  targetPath: string,
+  detectedModulesPath: string,
   pkgs: { name: string; export?: string; import: string }[],
 ) {
   const requirePackageScript = pkgs
@@ -117,12 +117,6 @@ async function writeDetectedPackagesModule(
     .join(',');
 
   await writeQueue.add(async () => {
-    const detectedModulesPath = joinPath(
-      targetPath,
-      'node_modules',
-      `${DETECTED_MODULES_MODULE_NAME}.js`,
-    );
-
     await fs.ensureDir(dirname(detectedModulesPath));
     await fs.writeFile(
       detectedModulesPath,
@@ -154,12 +148,18 @@ export async function createDetectedModulesEntryPoint(options: {
     await fs.remove(legacyDetectedModulesPath);
   }
 
+  const detectedModulesPath = joinPath(
+    targetPath,
+    'node_modules',
+    `${DETECTED_MODULES_MODULE_NAME}.js`,
+  );
+
   if (watch) {
     const watcher = chokidar.watch(resolvePath(targetPath, 'package.json'));
 
     watcher.on('change', async () => {
       await writeDetectedPackagesModule(
-        targetPath,
+        detectedModulesPath,
         await detectPackages(targetPath, detectionConfig),
       );
       watch();
@@ -167,9 +167,10 @@ export async function createDetectedModulesEntryPoint(options: {
   }
 
   await writeDetectedPackagesModule(
-    targetPath,
+    detectedModulesPath,
     await detectPackages(targetPath, detectionConfig),
   );
 
-  return [DETECTED_MODULES_MODULE_NAME];
+  // An absolute path, since Plug'n'Play doesn't look in `node_modules`
+  return [detectedModulesPath];
 }

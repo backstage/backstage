@@ -121,8 +121,10 @@ export class PluginScanner {
       : path.resolve(this.backstageRoot, dynamicPlugins.rootDirectory);
 
     // The shared modules are installed in the workspace root, which plugins
-    // inside of it reach through the normal node_modules lookup
+    // inside of it reach through the normal node_modules lookup. With Yarn
+    // Plug'n'Play there is no node_modules, and the module loader finds them.
     if (
+      !process.versions.pnp &&
       !path
         .dirname(dynamicPluginsRootPath)
         .startsWith(path.resolve(this.workspaceRoot))

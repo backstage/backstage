@@ -16,11 +16,14 @@
 
 import { dirname, extname, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { transformFileSync } from '@swc/core';
-import { isBuiltin } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 
 // @ts-check
+
+// An import of @swc/core isn't resolved by Yarn Plug'n'Play here, since this file
+// is loaded with require()
+const { transformFileSync } = createRequire(import.meta.url)('@swc/core');
 
 // No explicit file extension, no type in package.json
 const DEFAULT_MODULE_FORMAT = 'commonjs';

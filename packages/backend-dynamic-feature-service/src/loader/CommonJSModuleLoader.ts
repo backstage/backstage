@@ -117,6 +117,57 @@ export class CommonJSModuleLoader implements ModuleLoader {
     // This might not be necessary anymore according to future enhancements to the
     // `resolvePackagePath` feature.
     const oldResolveFileName = this.module._resolveFilename;
+    const hostDirs = [...getHostDirs(backstageRoot), module.path];
+    const resolveWithHostFallback = (
+      request: string,
+      mod: NodeModule,
+      isMain: boolean,
+      options: any,
+    ): string => {
+      if (
+        !process.versions.pnp ||
+        !dynamicPluginsPaths.some(p => mod?.filename?.startsWith(p))
+      ) {
+        return oldResolveFileName(request, mod, isMain, options);
+      }
+      // Yarn Plug'n'Play doesn't know the dependencies of dynamic plugins, so
+      // they use the regular Node.js resolution. The host has no node_modules
+      // to search, so its modules are resolved as if the host required them.
+      try {
+        return oldResolveFileName(request, mod, isMain, {
+          ...options,
+          plugnplay: false,
+        });
+      } catch (error) {
+        // Relative paths and private `#` imports belong to the plugin, and an
+        // error with another code means that it has the package itself. A
+        // bundled `@backstage/backend-plugin-api` without the host in its
+        // search paths looks for dynamic plugins first, see below. Absolute
+        // paths can point into the archives of Plug'n'Play.
+        if (
+          (error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND' ||
+          /^(?:#|\.{1,2}(?:[/\\]|$))/.test(request) ||
+          (!options?.paths && !previousSearchPaths.has(mod.paths))
+        ) {
+          throw error;
+        }
+        try {
+          return oldResolveFileName(request, mod, isMain, {
+            ...options,
+            paths:
+              options?.paths?.flatMap((from: string) =>
+                dynamicPluginsPaths.some(p => from.startsWith(p))
+                  ? hostDirs
+                  : from,
+              ) ?? hostDirs,
+          });
+        } catch (hostError) {
+          throw (hostError as NodeJS.ErrnoException).code === 'MODULE_NOT_FOUND'
+            ? error
+            : hostError;
+        }
+      }
+    };
     this.module._resolveFilename = (
       request: string,
       mod: NodeModule,
@@ -153,12 +204,12 @@ export class CommonJSModuleLoader implements ModuleLoader {
           const searchPaths = mod.paths;
           mod.paths = previousPaths;
           try {
-            return oldResolveFileName(request, mod, _, options);
+            return resolveWithHostFallback(request, mod, _, options);
           } finally {
             mod.paths = searchPaths;
           }
         }
-        return oldResolveFileName(request, mod, _, options);
+        return resolveWithHostFallback(request, mod, _, options);
       } catch (e) {
         errorToThrow = e;
         this.options.logger.debug(
@@ -211,7 +262,12 @@ export class CommonJSModuleLoader implements ModuleLoader {
       // Last, the host
       if (previousPaths) {
         try {
-          const resolvedPath = oldResolveFileName(request, mod, _, options);
+          const resolvedPath = resolveWithHostFallback(
+            request,
+            mod,
+            _,
+            options,
+          );
           this.options.logger.info(
             `Resolved '${request}' at ${resolvedPath} in the host backend`,
           );
@@ -225,7 +281,8 @@ export class CommonJSModuleLoader implements ModuleLoader {
   }
 
   async load(packagePath: string): Promise<any> {
-    return await this.module.prototype.require(packagePath);
+    // Yarn Plug'n'Play needs to know which module the plugin is required from
+    return await this.module.prototype.require.call(module, packagePath);
   }
 }
 
@@ -243,21 +300,8 @@ function getHostNodeModulesPaths(
   backstageRoot: string,
   nodeModulePaths: (from: string) => string[],
 ): string[] {
-  const dirs = new Array<string>();
-  // The main module is not set when the entry point is an ES module, so the
-  // script path is also used
-  for (const startPath of [
-    require.main?.filename,
-    process.argv[1],
-    process.cwd(),
-  ]) {
-    const dir = startPath && getDirectory(path.resolve(startPath));
-    if (dir && !isInInstalledPackage(backstageRoot, dir)) {
-      dirs.push(dir);
-    }
-  }
   const paths = new Set([
-    ...dirs.flatMap(dir => nodeModulePaths(dir)),
+    ...getHostDirs(backstageRoot).flatMap(dir => nodeModulePaths(dir)),
     // The lookup chain of this module
     ...(module.paths ?? []),
   ]);
@@ -284,6 +328,25 @@ function getHostNodeModulesPaths(
     .map(p => path.join(p, '.pnpm', 'node_modules'))
     .filter(p => fs.existsSync(p) && isWithinRoot(p));
   return Array.from(new Set([...hostPaths, ...hiddenHoistPaths]));
+}
+
+// The directories of the backend package, found through the entry point of the
+// process and the working directory
+function getHostDirs(backstageRoot: string): string[] {
+  const dirs = new Array<string>();
+  // The main module is not set when the entry point is an ES module, so the
+  // script path is also used
+  for (const startPath of [
+    require.main?.filename,
+    process.argv[1],
+    process.cwd(),
+  ]) {
+    const dir = startPath && getDirectory(path.resolve(startPath));
+    if (dir && !isInInstalledPackage(backstageRoot, dir)) {
+      dirs.push(dir);
+    }
+  }
+  return dirs;
 }
 
 // The given directory, or the directory of the given file. Paths that do not
