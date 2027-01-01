@@ -1,5 +1,11 @@
 # @backstage/plugin-api-docs-module-protoc-gen-doc
 
+## 0.1.13
+
+### Patch Changes
+
+- Deprecated this package, which will not get any more releases. It depends on `grpc-docs`, which is no longer maintained and can't be installed without a workaround. See the [README](https://github.com/backstage/backstage/blob/v1.58.1/plugins/api-docs-module-protoc-gen-doc/README.md) for alternatives.
+
 ## 0.1.12
 
 ### Patch Changes
