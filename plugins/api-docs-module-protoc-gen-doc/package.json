@@ -57,5 +57,6 @@
     "@types/react": {
       "optional": true
     }
-  }
+  },
+  "deprecated": "This package is deprecated and will not get any more releases. See the README for the reasons and alternatives."
 }
