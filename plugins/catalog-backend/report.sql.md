@@ -146,27 +146,27 @@ AS $function$
 
 ## Table `refresh_state`
 
-| Column                | Type                       | Nullable | Max Length | Default                 |
-| --------------------- | -------------------------- | -------- | ---------- | ----------------------- |
-| `ancestor_chain`      | `text`                     | false    | -          | `'[]'::text`            |
-| `bucket`              | `character varying`        | false    | 240        | `''::character varying` |
-| `cache`               | `text`                     | true     | -          | -                       |
-| `created_at`          | `timestamp with time zone` | true     | -          | -                       |
-| `entity_id`           | `character varying`        | false    | 255        | -                       |
-| `entity_ref`          | `character varying`        | false    | 255        | -                       |
-| `errors`              | `text`                     | false    | -          | -                       |
-| `input_hash`          | `text`                     | true     | -          | -                       |
-| `last_discovery_at`   | `timestamp with time zone` | false    | -          | -                       |
-| `location_key`        | `text`                     | true     | -          | -                       |
-| `next_update_at`      | `timestamp with time zone` | false    | -          | -                       |
-| `orphan`              | `boolean`                  | false    | -          | `false`                 |
-| `processed_entity`    | `text`                     | true     | -          | -                       |
-| `processing_revision` | `bigint`                   | false    | -          | `'0'::bigint`           |
-| `ready_at`            | `timestamp with time zone` | true     | -          | -                       |
-| `result_hash`         | `text`                     | true     | -          | -                       |
-| `source_key`          | `text`                     | false    | -          | -                       |
-| `source_type`         | `character varying`        | false    | 8          | -                       |
-| `unprocessed_entity`  | `text`                     | false    | -          | -                       |
+| Column                    | Type                       | Nullable | Max Length | Default                 |
+| ------------------------- | -------------------------- | -------- | ---------- | ----------------------- |
+| `ancestor_chain`          | `text`                     | false    | -          | `'[]'::text`            |
+| `bucket`                  | `character varying`        | false    | 240        | `''::character varying` |
+| `cache`                   | `text`                     | true     | -          | -                       |
+| `created_at`              | `timestamp with time zone` | true     | -          | -                       |
+| `entity_id`               | `character varying`        | false    | 255        | -                       |
+| `entity_ref`              | `character varying`        | false    | 255        | -                       |
+| `errors`                  | `text`                     | false    | -          | -                       |
+| `last_discovery_at`       | `timestamp with time zone` | false    | -          | -                       |
+| `location_key`            | `text`                     | true     | -          | -                       |
+| `next_update_at`          | `timestamp with time zone` | false    | -          | -                       |
+| `orphan`                  | `boolean`                  | false    | -          | `false`                 |
+| `processed_entity`        | `text`                     | true     | -          | -                       |
+| `processing_revision`     | `bigint`                   | false    | -          | `'0'::bigint`           |
+| `ready_at`                | `timestamp with time zone` | true     | -          | -                       |
+| `result_hash`             | `text`                     | true     | -          | -                       |
+| `source_key`              | `text`                     | false    | -          | -                       |
+| `source_type`             | `character varying`        | false    | 8          | -                       |
+| `unprocessed_entity`      | `text`                     | false    | -          | -                       |
+| `unprocessed_entity_hash` | `text`                     | true     | -          | -                       |
 
 ### Indices
 

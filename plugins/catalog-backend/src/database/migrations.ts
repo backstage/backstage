@@ -29,9 +29,16 @@ export async function applyDatabaseMigrations(knex: Knex): Promise<void> {
   // A mixed latest() batch can commit the DDL separately from its ledger
   // entry. Give each file its own batch, visiting only the pending files.
   // An empty up() result can mean another startup won just that step.
-  const [, pending]: [unknown, { file: string }[]] = await knex.migrate.list({
-    directory,
-  });
+  const [, pending]: [unknown, { file: string }[]] = await knex.transaction(
+    async tx => {
+      // list() creates the ledger and seeds the lock row before Knex can
+      // take its own lock. Serialize bootstrap, not the migration batches.
+      await tx.raw(
+        "SELECT pg_advisory_xact_lock(hashtext('backstage.catalog.migrations'))",
+      );
+      return tx.migrate.list({ directory });
+    },
+  );
   for (const { file } of pending) {
     await knex.migrate.up({
       directory,

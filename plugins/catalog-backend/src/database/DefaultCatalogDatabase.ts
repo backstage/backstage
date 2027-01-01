@@ -25,10 +25,8 @@ import {
 } from './types';
 import { DbRefreshStateRow } from './tables';
 import { rethrowError } from './conversion';
-import { processingSchedule } from './util';
+import { MAX_ANCESTOR_DEPTH, processingSchedule } from './util';
 import { LoggerService } from '@backstage/backend-plugin-api';
-
-const MAX_ANCESTOR_DEPTH = 32;
 
 export class DefaultCatalogDatabase implements CatalogDatabase {
   constructor(
@@ -71,17 +69,17 @@ export class DefaultCatalogDatabase implements CatalogDatabase {
 
     // A cached ancestor ref may now belong to a different candidate.
     let candidateId: string | undefined;
-    for (let depth = 1; depth <= MAX_ANCESTOR_DEPTH; depth += 1) {
+    for (let depth = 0; depth <= MAX_ANCESTOR_DEPTH; depth += 1) {
       const candidate = await tx<DbRefreshStateRow>('refresh_state')
         .where(
           candidateId === undefined
             ? { entity_ref: entityRef.toLowerCase() }
             : { entity_id: candidateId },
         )
-        .first('entity_ref', 'source_type', 'source_key');
+        .first('entity_ref', 'source_type', 'source_key', 'orphan');
 
       if (!candidate) {
-        if (depth === 1) {
+        if (depth === 0) {
           throw new NotFoundError(
             `Entity ${entityRef.toLowerCase()} not found`,
           );
@@ -90,16 +88,16 @@ export class DefaultCatalogDatabase implements CatalogDatabase {
           `Entity ${entityRef} has a broken parent reference chain at ${candidateId}`,
         );
       }
-      if (depth > 1) {
+      if (depth > 0) {
         entityRefs.push(candidate.entity_ref);
       }
-      if (candidate.source_type !== 'entity') {
+      if (candidate.orphan || candidate.source_type !== 'entity') {
         return { entityRefs };
       }
       candidateId = candidate.source_key;
     }
     throw new Error(
-      `Unable receive ancestors for ${entityRef}, reached maximum depth of ${MAX_ANCESTOR_DEPTH}`,
+      `Unable to retrieve ancestors for ${entityRef}, exceeded maximum depth of ${MAX_ANCESTOR_DEPTH}`,
     );
   }
 

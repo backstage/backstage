@@ -125,6 +125,43 @@ describe.each(databases.eachSupportedId())(
         };
       });
 
+      it('records only the first successful result and preserves unknown legacy times', async () => {
+        const { db, knex } = await createDatabase();
+        await insertRefreshStateRow(knex, {
+          entity_id: id,
+          entity_ref: stringifyEntityRef(processedEntity),
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: new Date(),
+          last_discovery_at: new Date(),
+        });
+        const process = () =>
+          db.transaction(tx =>
+            db.updateProcessedEntity(tx, {
+              id,
+              processingRevision: '0',
+              processedEntity,
+              resultHash: 'result',
+              relations: [],
+              deferredEntities: new Map(),
+              refreshKeys: [],
+            }),
+          );
+        const row = () => knex('refresh_state').where({ entity_id: id });
+        await process();
+        expect((await row().first()).ready_at).not.toBeNull();
+        await row().update({ ready_at: '2021-04-01 13:37:00' });
+        const first = await row().first();
+        await process();
+        expect((await row().first()).ready_at).toEqual(first.ready_at);
+        await row().update({ ready_at: null });
+        await process();
+        expect(await row().first()).toMatchObject({
+          ready_at: null,
+          created_at: null,
+        });
+      });
+
       it('fails when an entity is processed with a different locationKey', async () => {
         const { db } = await createDatabase();
         await db.transaction(async tx => {
@@ -199,7 +236,7 @@ describe.each(databases.eachSupportedId())(
             entity_ref: entityRef,
             location_key: 'A',
             unprocessed_entity: JSON.stringify(processedEntity),
-            input_hash: hash,
+            unprocessed_entity_hash: hash,
             errors: '[]',
             next_update_at: due,
             last_discovery_at: due,
@@ -429,7 +466,7 @@ describe.each(databases.eachSupportedId())(
             ),
             location_key: claim.locationKey,
             unprocessed_entity: JSON.stringify(child),
-            input_hash: generateStableHash(child),
+            unprocessed_entity_hash: generateStableHash(child),
           });
           await db.assertProcessingClaim(claim);
           await db.transaction(tx =>
@@ -482,7 +519,7 @@ describe.each(databases.eachSupportedId())(
             ancestor_chain: JSON.stringify([parentRef]),
             location_key: locationKey ?? null,
             unprocessed_entity: JSON.stringify(entity),
-            input_hash: generateStableHash(entity),
+            unprocessed_entity_hash: generateStableHash(entity),
             processing_revision: i === 0 ? '9007199254740993' : '0',
             errors: '[]',
             next_update_at: '2037-04-01 13:37:00',
@@ -559,7 +596,7 @@ describe.each(databases.eachSupportedId())(
             ).toMatchObject({
               processing_revision: i === 0 ? '9007199254740994' : '1',
               unprocessed_entity: JSON.stringify(changed[i].entity),
-              input_hash: generateStableHash(changed[i].entity),
+              unprocessed_entity_hash: generateStableHash(changed[i].entity),
               location_key: rows[i].location_key,
             });
           }
@@ -1265,7 +1302,7 @@ describe.each(databases.eachSupportedId())(
           entity_id: id,
           entity_ref: 'location:default/fakelocation',
           unprocessed_entity: '{}',
-          input_hash: generateStableHash({} as any),
+          unprocessed_entity_hash: generateStableHash({} as any),
           processed_entity: '{}',
           errors: '[]',
           next_update_at: '2021-04-01 13:37:00',

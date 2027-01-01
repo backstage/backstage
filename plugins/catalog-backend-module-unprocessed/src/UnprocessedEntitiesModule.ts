@@ -136,16 +136,16 @@ export class UnprocessedEntitiesModule {
 
   private async candidateFields() {
     // The catalog may migrate while this module is running.
-    const inputHash = await this.database.schema.hasColumn(
+    const hasCandidateOwnership = await this.database.schema.hasColumn(
       'refresh_state',
-      'input_hash',
+      'unprocessed_entity_hash',
     );
     return [
       'refresh_state.entity_id',
       'refresh_state.entity_ref',
       'refresh_state.unprocessed_entity',
-      inputHash
-        ? 'refresh_state.input_hash as unprocessed_hash'
+      hasCandidateOwnership
+        ? 'refresh_state.unprocessed_entity_hash as unprocessed_hash'
         : 'refresh_state.unprocessed_hash',
       'refresh_state.processed_entity',
       'refresh_state.result_hash',
@@ -286,7 +286,10 @@ export class UnprocessedEntitiesModule {
           }
 
           if (
-            await this.database.schema.hasColumn('refresh_state', 'input_hash')
+            await this.database.schema.hasColumn(
+              'refresh_state',
+              'unprocessed_entity_hash',
+            )
           ) {
             throw new NotAllowedError(
               'Direct deletion of unprocessed entities is disabled for this catalog schema. Remove the entity at its source instead.',

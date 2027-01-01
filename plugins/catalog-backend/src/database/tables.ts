@@ -75,12 +75,37 @@ export type DbRefreshStateRow = {
    * A stable hash of the unprocessed entity, used to detect changed/unchanged
    * data for a given entity over time.
    */
-  input_hash?: string;
+  unprocessed_entity_hash?: string;
+  /** Who emitted this candidate. Only migrated rows without a known owner use `unknown`. */
   source_type: 'provider' | 'entity' | 'unknown';
+  /**
+   * The opaque provider name, the emitting parent's candidate ID (not its
+   * ref), or this candidate's own ID for an unknown source. Retained on
+   * withdrawal so the same owner can reclaim an orphan.
+   */
   source_key: string;
+  /** Replacement scope within the source. All current emitters use the empty string. */
   bucket?: string;
-  orphan?: boolean;
+  /**
+   * No longer asserted by the source. The stitcher annotates the entity
+   * while it is retained; cleanup may delete it and its descendants.
+   * SQLite and MySQL return numeric booleans.
+   */
+  orphan?: boolean | 0 | 1;
+  /**
+   * JSON-encoded array of canonical ancestor entity refs, nearest parent
+   * first, excluding this candidate. Roots use `[]`. Used to reject cycles
+   * and emissions that would exceed the maximum depth of 32.
+   */
   ancestor_chain?: string;
+  /** When this candidate was inserted, or null if it predates ownership tracking. */
+  created_at?: string | Date | null;
+  /**
+   * First successful processing result, never reset on subsequent writes.
+   * Null for unprocessed candidates and for those already processed when
+   * tracking began. Check processed_entity to distinguish the two.
+   */
+  ready_at?: string | Date | null;
   /**
    * The JSON of the processed entity (if processing has run yet on it).
    */

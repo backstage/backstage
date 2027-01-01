@@ -80,6 +80,48 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('listAncestors', () => {
+      it('allows the full 32 ancestors without counting the requested candidate', async () => {
+        const { knex, db } = await createDatabase();
+        const rows = Array.from({ length: 33 }, (_, i) =>
+          makeEntity(`location:default/l${i}`),
+        );
+        await knex('refresh_state').insert(
+          rows.map((row, i) =>
+            i === 0
+              ? row
+              : {
+                  ...row,
+                  source_type: 'entity',
+                  source_key: rows[i - 1].entity_id,
+                },
+          ),
+        );
+        const result = await db.transaction(tx =>
+          db.listAncestors(tx, { entityRef: rows[32].entity_ref }),
+        );
+        expect(result.entityRefs).toEqual(
+          rows
+            .slice(0, 32)
+            .reverse()
+            .map(row => row.entity_ref),
+        );
+      });
+
+      it('can refresh a retained orphan whose original parent is gone', async () => {
+        const { knex, db } = await createDatabase();
+        const orphan = makeEntity('component:default/orphan');
+        await knex('refresh_state').insert({
+          ...orphan,
+          source_type: 'entity',
+          source_key: 'missing',
+          orphan: true,
+        });
+        const result = await db.transaction(tx =>
+          db.listAncestors(tx, { entityRef: orphan.entity_ref }),
+        );
+        expect(result.entityRefs).toEqual([]);
+      });
+
       it('should return ancestors', async () => {
         const { knex, db } = await createDatabase();
 

@@ -82,16 +82,17 @@ exports.up = async knex => {
   }
   await knex.raw(`CREATE TABLE catalog_bucket_conversion AS
     WITH RECURSIVE edges AS (${edges}),
-    tree(entity_id, entity_ref, source_type, source_key, chain) AS (
+    tree(entity_id, entity_ref, source_type, source_key, chain, depth) AS (
       SELECT r.entity_id, r.entity_ref,
         CASE WHEN e.provider_key IS NULL THEN 'unknown' ELSE 'provider' END,
-        COALESCE(e.provider_key, r.entity_id), ${root}
+        COALESCE(e.provider_key, r.entity_id), ${root}, 0
       FROM refresh_state r LEFT JOIN edges e ON e.target_entity_ref = r.entity_ref
       WHERE e.source_entity_ref IS NULL
       UNION ALL
-      SELECT child.entity_id, child.entity_ref, 'entity', parent.entity_id, ${prepend}
+      SELECT child.entity_id, child.entity_ref, 'entity', parent.entity_id, ${prepend}, parent.depth + 1
       FROM tree parent JOIN edges e ON e.source_entity_ref = parent.entity_ref
       JOIN refresh_state child ON child.entity_ref = e.target_entity_ref
+      WHERE parent.depth < 32
     )
     SELECT entity_id, source_type, source_key,
       ${pg ? 'array_to_json(chain)::text' : 'chain'} AS ancestor_chain
@@ -104,7 +105,9 @@ exports.up = async knex => {
   });
   if (Number(counts.visited) !== Number(counts.expected)) {
     if (mysql) await knex.schema.dropTable('catalog_bucket_conversion');
-    throw new Error('Cannot migrate catalog ownership cycle');
+    throw new Error(
+      'Cannot migrate catalog ownership cycle or ancestry exceeding the maximum depth of 32',
+    );
   }
   if (mysql) {
     const oversized = await knex('catalog_bucket_conversion')
@@ -140,12 +143,24 @@ exports.up = async knex => {
   );
   await knex.schema.renameTable('locations', 'locations_migrating');
   await knex.raw(
-    'ALTER TABLE refresh_state RENAME COLUMN unprocessed_hash TO input_hash',
+    'ALTER TABLE refresh_state RENAME COLUMN unprocessed_hash TO unprocessed_entity_hash',
   );
   await knex.schema.alterTable('refresh_state', table => {
-    table.string('source_type', 8).checkIn(['provider', 'entity', 'unknown']);
-    table.text('source_key');
-    table.string('bucket', 240).notNullable().defaultTo('');
+    // Ownership identifiers are opaque, including case, accents and trailing
+    // spaces. Never inherit a case-insensitive MySQL database default.
+    const exact = mysql
+      ? ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'
+      : '';
+    table
+      .specificType('source_type', `VARCHAR(8)${exact}`)
+      .checkIn(['provider', 'entity', 'unknown']);
+    table.specificType('source_key', `TEXT${exact}`);
+    // Keep the MySQL ownership index below InnoDB's 3072-byte limit:
+    // (8 + 255 source prefix + 240 bucket + 255 ref) * 4 bytes in utf8mb4.
+    table
+      .specificType('bucket', `VARCHAR(240)${exact}`)
+      .notNullable()
+      .defaultTo('');
     table.boolean('orphan').notNullable().defaultTo(false);
     if (mysql) {
       // Knex omits defaults for MySQL TEXT columns.
@@ -203,7 +218,7 @@ exports.down = async knex => {
     ALTER TABLE refresh_state DROP COLUMN source_type, DROP COLUMN source_key,
       DROP COLUMN bucket, DROP COLUMN orphan, DROP COLUMN ancestor_chain,
       DROP COLUMN created_at, DROP COLUMN ready_at;
-    ALTER TABLE refresh_state RENAME COLUMN input_hash TO unprocessed_hash;
+    ALTER TABLE refresh_state RENAME COLUMN unprocessed_entity_hash TO unprocessed_hash;
     ALTER TABLE refresh_state_references_legacy RENAME TO refresh_state_references;
     ALTER TABLE locations_migrating RENAME TO locations;
     DROP INDEX final_entities_winner_candidate_id_uniq;

@@ -28,8 +28,9 @@ exports.up = async knex => {
       ON r.entity_id = b.entity_id SET r.source_type = b.source_type,
       r.source_key = b.source_key, r.orphan = (b.source_type = 'unknown'),
       r.ancestor_chain = b.ancestor_chain`);
-    // Provider names are opaque, including case, accents and trailing spaces.
-    await knex.raw(`ALTER TABLE refresh_state MODIFY source_type VARCHAR(8) NOT NULL,
+    // MODIFY replaces the whole column definition, including its collation.
+    await knex.raw(`ALTER TABLE refresh_state
+      MODIFY source_type VARCHAR(8) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL,
       MODIFY source_key TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL`);
   } else {
     await knex.raw(`UPDATE refresh_state AS r SET

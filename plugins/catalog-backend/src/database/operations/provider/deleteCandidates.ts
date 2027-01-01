@@ -40,14 +40,17 @@ export async function deleteCandidates(
     }
   }
 
-  // Processing locks the parent before emitting children. Discover each
-  // generation in a fresh statement after locking the previous one.
+  // Processing locks the parent before emitting children. A recursive CTE
+  // would keep the snapshot taken before waiting for those locks, missing
+  // children committed during the wait. Read each generation in a fresh
+  // statement after locking the previous one, within the same transaction.
   let parents = [...deleted.keys()];
   while (parents.length) {
     const next: string[] = [];
     for (const batch of chunk(parents, 1000)) {
       const children = await candidates()
-        .where('source_type', 'entity')
+        // A withdrawn child retains its source key only for reclamation.
+        .where({ source_type: 'entity', orphan: false })
         .whereIn('source_key', batch);
       for (const child of children) {
         if (deleted.has(child.entity_id)) {

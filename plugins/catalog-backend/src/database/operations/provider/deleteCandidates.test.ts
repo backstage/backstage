@@ -16,6 +16,7 @@
 
 import { TestDatabases } from '@backstage/backend-test-utils';
 import { Knex } from 'knex';
+import { performance } from 'node:perf_hooks';
 import { applyDatabaseMigrations } from '../../migrations';
 import { deleteCandidates } from './deleteCandidates';
 
@@ -28,8 +29,13 @@ describe.each(databases.eachSupportedId())(
   databaseId => {
     let knex: Knex;
 
-    async function insert(ref: string, sourceType: string, sourceKey: string) {
-      await knex('refresh_state').insert({
+    async function insert(
+      ref: string,
+      sourceType: string,
+      sourceKey: string,
+      db: Knex = knex,
+    ) {
+      await db('refresh_state').insert({
         entity_id: `id-${ref}`,
         entity_ref: ref,
         source_type: sourceType,
@@ -96,6 +102,53 @@ describe.each(databases.eachSupportedId())(
         knex('stitch_queue').orderBy('entity_ref').pluck('entity_ref'),
       ).resolves.toEqual(['child', 'leaf', 'peer', 'root', 'twig']);
     });
+
+    if (databaseId.startsWith('POSTGRES')) {
+      it('includes a new descendant committed while waiting for its parent lock', async () => {
+        const processor = await knex.transaction();
+        try {
+          await processor('refresh_state')
+            .where({ entity_id: 'id-child' })
+            .forUpdate()
+            .first();
+          await insert('late', 'entity', 'id-child', processor);
+          await knex.transaction(async remover => {
+            await remover.raw("SET LOCAL lock_timeout = '10s'");
+            const {
+              rows: [{ pid }],
+            } = await remover.raw('SELECT pg_backend_pid() AS pid');
+            // Do not release the parent until the deletion has taken its snapshot.
+            async function commitWhenBlocked() {
+              const deadline = performance.now() + 5000;
+              while (performance.now() < deadline) {
+                const { rows } = await processor.raw(
+                  'SELECT pg_backend_pid() = ANY(pg_blocking_pids(?)) AS blocked',
+                  [pid],
+                );
+                if (rows[0].blocked) {
+                  await processor.commit();
+                  return;
+                }
+              }
+              throw new Error('Deletion did not wait for the parent lock');
+            }
+            const [deleted] = await Promise.all([
+              deleteCandidates(remover, ['id-root'], true),
+              commitWhenBlocked(),
+            ]);
+            expect(deleted).toBe(4);
+          });
+        } finally {
+          if (!processor.isCompleted()) await processor.rollback();
+        }
+        expect(
+          await knex('refresh_state').orderBy('entity_ref').pluck('entity_ref'),
+        ).toEqual(['other', 'peer']);
+        expect(await knex('stitch_queue').pluck('entity_ref')).toContain(
+          'late',
+        );
+      });
+    }
 
     it('does not follow a missing parent ID', async () => {
       await expect(

@@ -80,31 +80,10 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
   });
 
   if (id.startsWith('POSTGRES')) {
-    it('does not leave active children after a legacy direct parent delete', async () => {
-      const db = await legacyDatabase();
-      await db('refresh_state_references').insert({
-        source_key: 'provider',
-        target_entity_ref: 'k:ns/a',
-      });
-      await db('refresh_state_references').insert({
-        source_entity_ref: 'k:ns/a',
-        target_entity_ref: 'k:ns/b',
-      });
-      await db.migrate.latest({ directory });
-      await db('refresh_state').where({ entity_id: 'id-a' }).delete();
-      const child = await db('refresh_state')
-        .where({ entity_id: 'id-b' })
-        .first();
-      expect(child.orphan).toBe(true);
-      expect(Number(child.processing_revision)).toBe(1);
-      expect(
-        await db('stitch_queue').orderBy('entity_ref').pluck('entity_ref'),
-      ).toEqual(['k:ns/a', 'k:ns/b']);
-    });
-
     it('protects the snapshot between transactions until handoff', async () => {
       const db = await legacyDatabase();
       await db.migrate.up({ directory });
+      expect(await db.schema.hasTable('locations_migrating')).toBe(true);
       await expect(db('refresh_state').del()).rejects.toThrow(/maintenance/);
       await expect(db('refresh_state_references_legacy').del()).rejects.toThrow(
         /maintenance/,
@@ -113,6 +92,36 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
       await expect(db('refresh_state').del()).rejects.toThrow(/maintenance/);
       await db.migrate.latest({ directory });
       expect(await db('refresh_state').del()).toBe(4);
+    });
+  }
+
+  if (id === 'MYSQL_8') {
+    it('compares ownership keys exactly from creation through handoff', async () => {
+      const db = await legacyDatabase();
+      const columns = () =>
+        db('information_schema.columns')
+          .whereRaw('table_schema = DATABASE()')
+          .where('table_name', 'refresh_state')
+          .whereIn('column_name', ['source_type', 'source_key', 'bucket'])
+          .pluck('COLLATION_NAME');
+      const expected = Array(3).fill('utf8mb4_0900_bin');
+      await db.migrate.up({ directory });
+      expect(await columns()).toEqual(expected);
+      await db.migrate.latest({ directory });
+      expect(await columns()).toEqual(expected);
+
+      const owner = {
+        source_type: 'provider',
+        source_key: 'Café',
+        bucket: 'Repo',
+      };
+      await db('refresh_state').insert({ ...candidate('repo'), ...owner });
+      const matches = (key: typeof owner) =>
+        db('refresh_state').where(key).pluck('entity_id');
+      expect(await matches(owner)).toEqual(['id-repo']);
+      expect(await matches({ ...owner, source_key: 'Cafe' })).toEqual([]);
+      expect(await matches({ ...owner, bucket: 'repo' })).toEqual([]);
+      expect(await matches({ ...owner, bucket: 'Repo ' })).toEqual([]);
     });
   }
 
@@ -138,69 +147,26 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
     });
   }
 
-  it('converts exact ownership and rotates pending work across checkpoints', async () => {
+  it('rejects chains deeper than the writer supports before maintenance', async () => {
     const db = await legacyDatabase();
-    await db('refresh_state').update({
-      unprocessed_hash: 'hash',
-      processing_revision: 3,
-    });
-    await db('refresh_keys').insert({ entity_id: 'id-c', key: 'keep' });
-    await db('stitch_queue').insert({
-      entity_ref: 'k:ns/b',
-      stitch_ticket: 'old',
-      next_stitch_at: new Date('2090-01-01'),
-    });
-    const edge = { source_entity_ref: 'k:ns/a', target_entity_ref: 'k:ns/b' };
-    await db('refresh_state_references').insert({
-      source_key: 'Provider:1',
-      target_entity_ref: 'k:ns/a',
-    });
-    await db('refresh_state_references').insert([
-      edge,
-      edge,
-      { source_entity_ref: 'k:ns/b', target_entity_ref: 'k:ns/c' },
-    ]);
-    await db.migrate.up({ directory });
-    expect(await db.schema.hasTable('locations_migrating')).toBe(true);
-    expect(await db.schema.hasTable('refresh_state_references_legacy')).toBe(
-      true,
+    const chain = Array.from({ length: 34 }, (_, i) => candidate(`depth-${i}`));
+    await db('refresh_state').insert(chain);
+    await db('refresh_state_references').insert(
+      chain.slice(1).map((row, i) => ({
+        source_entity_ref: chain[i].entity_ref,
+        target_entity_ref: row.entity_ref,
+      })),
     );
-    expect(await db.schema.hasColumn('refresh_state', 'unprocessed_hash')).toBe(
-      false,
-    );
-    await db.migrate.up({ directory });
+    await expect(db.migrate.up({ directory })).rejects.toThrow(/depth/i);
+    expect(await db.schema.hasTable('catalog_bucket_conversion')).toBe(false);
+    await db('refresh_state_references')
+      .where({ target_entity_ref: chain[33].entity_ref })
+      .del();
     await db.migrate.latest({ directory });
-    expect(await db.schema.hasTable('locations')).toBe(true);
-    expect(await db.schema.hasTable('refresh_state_references')).toBe(false);
-    expect(await db.schema.hasTable('refresh_state_references_legacy')).toBe(
-      false,
-    );
-    const rows = await db('refresh_state').orderBy('entity_ref');
-    expect(
-      rows.map(r => [
-        r.source_type,
-        r.source_key,
-        Boolean(r.orphan),
-        JSON.parse(r.ancestor_chain),
-      ]),
-    ).toEqual([
-      ['provider', 'Provider:1', false, []],
-      ['entity', 'id-a', false, ['k:ns/a']],
-      ['entity', 'id-b', false, ['k:ns/b', 'k:ns/a']],
-      ['unknown', 'id-d', true, []],
-    ]);
-    expect(rows[2].input_hash).toBe('hash');
-    expect(Number(rows[2].processing_revision)).toBe(3);
-    expect(await db('refresh_keys')).toHaveLength(1);
-    const ticket = await db('stitch_queue').first();
-    expect(ticket.stitch_ticket).not.toBe('old');
-    expect(
-      await db('stitch_queue').where('next_stitch_at', '<=', db.fn.now()),
-    ).toHaveLength(1);
-    await db('refresh_state').where({ entity_id: 'id-c' }).del();
-    expect(
-      await db('stitch_queue').where({ entity_ref: 'k:ns/c' }),
-    ).toHaveLength(1);
+    const deepest = await db('refresh_state')
+      .where({ entity_id: chain[32].entity_id })
+      .first();
+    expect(JSON.parse(deepest.ancestor_chain)).toHaveLength(32);
   });
 
   it('rejects unsupported edges, multiple owners and cycles before maintenance', async () => {

@@ -27,7 +27,7 @@ request with and without a conditional permission filter are very different.
 Scenarios 1-14 and 20 have `_nop` (as written) and `_perm` variants (the same
 request with the `<permission>` predicate from scenarios 15-19 combined with
 its filter using `$all`), except scenarios 8, 9 and 11, which only have a
-`_nop` variant. Scenarios 22-24 are background operations; use only the
+`_nop` variant. Scenarios 22-26 are background operations; use only the
 read-only SQL below, without permissions or claim lists.
 
 **Use several claim lists.** Long `$in` lists are matched differently from
@@ -355,6 +355,7 @@ JOIN refresh_state AS parent ON parent.entity_id = child.source_key
 JOIN final_entities AS slot ON slot.entity_ref = parent.entity_ref
 WHERE child.entity_id = :'candidate_id'
   AND child.source_type = 'entity'
+  AND child.orphan = FALSE
   AND slot.final_entity IS NOT NULL
   AND COALESCE(slot.winner_candidate_id, slot.entity_id) = parent.entity_id;
 ```
@@ -442,11 +443,17 @@ load.
 ```sql
 SELECT entity_id
 FROM refresh_state
-WHERE orphan = TRUE;
+WHERE orphan = TRUE
+ORDER BY entity_id;
 ```
 
-**Healthy plan**: When orphans are rare, use an index to retrieve their
-candidate IDs without reading the entire catalog. Target <500ms.
+The read-only probe omits `FOR UPDATE`. On a disposable writable copy,
+compare it with the locking query in a transaction that you roll back.
+Row locks can prevent parallel scans and require heap access. Never run
+the locking variant against a live catalog or a read replica.
+
+**Healthy plan**: Check rows scanned, sort size, and heap reads when orphans
+are rare. There is currently no index on the orphan flag. Target <500ms.
 
 **Anti-patterns**:
 
@@ -1288,6 +1295,45 @@ base separately from target lookup.
 - A sequential scan of outer `refresh_state`, especially for an exact miss.
 - Work on outer `refresh_state` that grows with the catalog size rather
   than with the number of matched candidates.
+
+---
+
+## 25. Full bucket reconciliation
+
+`writeBucket` reads the current assertions before pruning omissions. Bind
+`provider` to both a large and a small provider. Compare the number of rows
+returned with the number read, and watch for sorts spilling to disk.
+
+```sql
+SELECT entity_id, entity_ref
+FROM refresh_state
+WHERE source_type = 'provider' AND source_key = :'provider'
+  AND bucket = '' AND orphan = FALSE
+ORDER BY entity_id;
+```
+
+**Healthy plan**: The ownership index should support small buckets. A scan
+may be cheaper when a provider owns a large fraction of the catalog.
+
+## 26. Child discovery during subtree deletion
+
+`deleteCandidates` looks up one generation at a time, excluding withdrawn
+children. Bind `parent_id` to a candidate ID, not an entity ref. Check a
+leaf and a high fan-out parent. For a large deletion, also use a batch of
+up to 1,000 parent IDs in the `IN` list.
+
+```sql
+SELECT entity_id, entity_ref
+FROM refresh_state
+WHERE source_type = 'entity' AND source_key IN (:'parent_id') AND orphan = FALSE
+ORDER BY entity_id;
+```
+
+**Healthy plan**: For a single parent, an index lookup using the first two
+columns of `refresh_state_bucket_uniq`, not a scan per parent.
+
+Like scenario 11, scenarios 25 and 26 omit `FOR UPDATE` for read-only use.
+They do not measure lock contention or the cost of modifying rows.
 
 ---
 

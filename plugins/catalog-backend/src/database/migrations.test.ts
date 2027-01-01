@@ -19,7 +19,7 @@ import {
   createMockDirectory,
   TestDatabases,
 } from '@backstage/backend-test-utils';
-import { Knex } from 'knex';
+import knex, { Knex } from 'knex';
 import { applyDatabaseMigrations } from './migrations';
 
 jest.mock('@backstage/backend-plugin-api', () => ({
@@ -35,8 +35,52 @@ const step = `
   exports.down = async () => {};
 `;
 
+const databases = TestDatabases.create({
+  ids: ['SQLITE_3', 'POSTGRES_14', 'POSTGRES_18'],
+});
+
+for (const [id] of databases.eachSupportedId()) {
+  if (id !== 'SQLITE_3') {
+    const directory = createMockDirectory();
+    it(`runs each checkpoint once on concurrent cold start (${id})`, async () => {
+      directory.setContent({
+        [fence]: step,
+        [convert]: `
+          exports.up = async db => db('fenced').insert({ id: 1 });
+          exports.down = async () => {};
+        `,
+      });
+      jest.mocked(resolvePackagePath).mockReturnValue(directory.path);
+      const first = await databases.init(id);
+      const second = knex(first.client.config);
+      try {
+        await Promise.all([first.raw('SELECT 1'), second.raw('SELECT 1')]);
+        const results = await Promise.allSettled([
+          applyDatabaseMigrations(first),
+          applyDatabaseMigrations(second),
+        ]);
+        expect(results).toEqual([
+          { status: 'fulfilled', value: undefined },
+          { status: 'fulfilled', value: undefined },
+        ]);
+        expect(
+          await first('knex_migrations').orderBy('id').select('name', 'batch'),
+        ).toEqual([
+          { name: fence, batch: 1 },
+          { name: convert, batch: 2 },
+        ]);
+        expect(await first('fenced')).toEqual([{ id: 1 }]);
+        expect(await first('knex_migrations_lock').pluck('is_locked')).toEqual([
+          0,
+        ]);
+      } finally {
+        await second.destroy();
+      }
+    });
+  }
+}
+
 describe('applyDatabaseMigrations', () => {
-  const databases = TestDatabases.create({ ids: ['SQLITE_3'] });
   const directory = createMockDirectory();
   let db: Knex;
   let pg: Knex;
@@ -45,7 +89,12 @@ describe('applyDatabaseMigrations', () => {
     db = await databases.init('SQLITE_3');
     jest.mocked(resolvePackagePath).mockReturnValue(directory.path);
     // Exercise the PostgreSQL runner with Knex's real migrator on local SQLite.
-    pg = { client: { config: { client: 'pg' } }, migrate: db.migrate } as Knex;
+    const migrate = db.migrate;
+    pg = {
+      client: { config: { client: 'pg' } },
+      migrate,
+      transaction: jest.fn(callback => callback({ raw: jest.fn(), migrate })),
+    } as unknown as Knex;
   });
 
   it('commits each checkpoint with its ledger entry and resumes after failure', async () => {

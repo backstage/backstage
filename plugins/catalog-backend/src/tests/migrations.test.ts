@@ -18,6 +18,7 @@ import { Knex } from 'knex';
 import { TestDatabases } from '@backstage/backend-test-utils';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
+import { applyDatabaseMigrations } from '../database/migrations';
 
 const migrationsDir = `${__dirname}/../../migrations`;
 const migrationsFiles = fs.readdirSync(migrationsDir).sort();
@@ -234,6 +235,99 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     ).toBe('0');
   });
 
+  it('20261228 bucket migrations preserve candidates, ownership and dependent data', async () => {
+    const db = await databases.init(databaseId);
+    await migrateUntilBefore(db, '20261228000000_bucket_fence.js');
+    await db('refresh_state').insert(
+      ['a', 'b', 'c', 'd'].map(name => ({
+        entity_id: `id-${name}`,
+        entity_ref: `k:ns/${name}`,
+        unprocessed_entity: '{}',
+        errors: '[]',
+        next_update_at: new Date(),
+        last_discovery_at: new Date(),
+      })),
+    );
+    await db('final_entities').insert({
+      entity_id: 'id-c',
+      entity_ref: 'k:ns/c',
+      hash: 'final',
+      final_entity: '{}',
+    });
+    await db('search').insert({ entity_id: 'id-c', key: 'kind', value: 'k' });
+    await db('refresh_state').update({
+      unprocessed_hash: 'hash',
+      processed_entity: '{}',
+      result_hash: 'result',
+      processing_revision: 3,
+    });
+    await db('refresh_keys').insert({ entity_id: 'id-c', key: 'keep' });
+    await db('stitch_queue').insert({
+      entity_ref: 'k:ns/b',
+      stitch_ticket: 'old',
+      next_stitch_at: new Date('2090-01-01'),
+    });
+    const edge = { source_entity_ref: 'k:ns/a', target_entity_ref: 'k:ns/b' };
+    await db('refresh_state_references').insert({
+      source_key: 'Provider:1',
+      target_entity_ref: 'k:ns/a',
+    });
+    await db('refresh_state_references').insert([
+      edge,
+      edge,
+      { source_entity_ref: 'k:ns/b', target_entity_ref: 'k:ns/c' },
+    ]);
+    await applyDatabaseMigrations(db);
+    expect(await db.schema.hasColumn('refresh_state', 'unprocessed_hash')).toBe(
+      false,
+    );
+    expect(await db.schema.hasTable('catalog_bucket_conversion')).toBe(false);
+    expect(await db('final_entities').first()).toMatchObject({
+      entity_id: 'id-c',
+      hash: 'final',
+      final_entity: '{}',
+    });
+    expect(await db('search').pluck('value')).toEqual(['k']);
+    expect(await db.schema.hasTable('locations')).toBe(true);
+    expect(await db.schema.hasTable('refresh_state_references')).toBe(false);
+    expect(await db.schema.hasTable('refresh_state_references_legacy')).toBe(
+      false,
+    );
+    const rows = await db('refresh_state').orderBy('entity_ref');
+    expect(
+      rows.map(r => [
+        r.source_type,
+        r.source_key,
+        Boolean(r.orphan),
+        JSON.parse(r.ancestor_chain),
+      ]),
+    ).toEqual([
+      ['provider', 'Provider:1', false, []],
+      ['entity', 'id-a', false, ['k:ns/a']],
+      ['entity', 'id-b', false, ['k:ns/b', 'k:ns/a']],
+      ['unknown', 'id-d', true, []],
+    ]);
+    expect(rows[2]).toMatchObject({
+      entity_id: 'id-c',
+      unprocessed_entity_hash: 'hash',
+      result_hash: 'result',
+      processed_entity: '{}',
+      created_at: null,
+      ready_at: null,
+    });
+    expect(Number(rows[2].processing_revision)).toBe(3);
+    expect(await db('refresh_keys')).toHaveLength(1);
+    const ticket = await db('stitch_queue').first();
+    expect(ticket.stitch_ticket).not.toBe('old');
+    expect(
+      await db('stitch_queue').where('next_stitch_at', '<=', db.fn.now()),
+    ).toHaveLength(1);
+    await db('refresh_state').where({ entity_id: 'id-c' }).del();
+    expect(
+      await db('stitch_queue').where({ entity_ref: 'k:ns/c' }),
+    ).toHaveLength(1);
+  });
+
   it('latest version correctly cascades deletions', async () => {
     const knex = await databases.init(databaseId);
     await knex.migrate.latest({ directory: migrationsDir });
@@ -284,9 +378,13 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
 
     await knex.delete().from('refresh_state').where({ entity_id: 'i1' });
 
-    await expect(knex('refresh_state').pluck('source_key')).resolves.toEqual([
-      'i1',
-    ]);
+    // Only the PostgreSQL trigger withdraws children on legacy direct deletes.
+    const withdrawsChildren = databaseId.startsWith('POSTGRES');
+    const remaining = await knex('refresh_state');
+    expect(remaining).toMatchObject([{ entity_id: 'i2', source_key: 'i1' }]);
+    const [child] = remaining;
+    expect(Boolean(child.orphan)).toBe(withdrawsChildren);
+    expect(Number(child.processing_revision)).toBe(withdrawsChildren ? 1 : 0);
     await expect(knex('relations')).resolves.toEqual([]);
     // The final row and its search rows stay until the stitcher turns them
     // into a tombstone, which the trigger asks it to do.
@@ -294,9 +392,15 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       'i1',
     ]);
     await expect(knex('search').pluck('entity_id')).resolves.toEqual(['i1']);
+    const queued = [{ entity_ref: 'k:ns/n1', failure_count: 0 }];
+    if (withdrawsChildren) {
+      queued.push({ entity_ref: 'k:ns/n2', failure_count: 0 });
+    }
     await expect(
-      knex('stitch_queue').select('entity_ref', 'failure_count'),
-    ).resolves.toEqual([{ entity_ref: 'k:ns/n1', failure_count: 0 }]);
+      knex('stitch_queue')
+        .select('entity_ref', 'failure_count')
+        .orderBy('entity_ref'),
+    ).resolves.toEqual(queued);
   });
 
   it('20221109192547_search_add_original_value_column.js', async () => {

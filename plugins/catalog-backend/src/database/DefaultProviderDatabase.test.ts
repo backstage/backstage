@@ -837,7 +837,7 @@ describe.each(databases.eachSupportedId())(
           next_update_at: new Date(),
           errors: '[]',
           unprocessed_entity: JSON.stringify(entity1Before),
-          input_hash: generateStableHash(entity1Before),
+          unprocessed_entity_hash: generateStableHash(entity1Before),
         });
 
         await insertRefreshStateRow(knex, {
@@ -849,7 +849,7 @@ describe.each(databases.eachSupportedId())(
           next_update_at: new Date(),
           errors: '[]',
           unprocessed_entity: JSON.stringify(entity2Before),
-          input_hash: generateStableHash(entity2After), // lie about the hash!
+          unprocessed_entity_hash: generateStableHash(entity2After), // lie about the hash!
         });
 
         await insertRefreshStateRow(knex, {
@@ -861,7 +861,7 @@ describe.each(databases.eachSupportedId())(
           next_update_at: new Date(),
           errors: '[]',
           unprocessed_entity: JSON.stringify(entity4),
-          input_hash: generateStableHash(entity4),
+          unprocessed_entity_hash: generateStableHash(entity4),
         });
 
         await insertRefreshStateRow(knex, {
@@ -873,7 +873,7 @@ describe.each(databases.eachSupportedId())(
           next_update_at: new Date(),
           errors: '[]',
           unprocessed_entity: JSON.stringify(entity5),
-          input_hash: generateStableHash(entity5),
+          unprocessed_entity_hash: generateStableHash(entity5),
         });
 
         await insertRefreshStateRow(knex, {
@@ -885,7 +885,7 @@ describe.each(databases.eachSupportedId())(
           next_update_at: new Date(),
           errors: '[]',
           unprocessed_entity: JSON.stringify(entity6),
-          input_hash: generateStableHash(entity6),
+          unprocessed_entity_hash: generateStableHash(entity6),
           location_key: 'old',
         });
 
@@ -913,7 +913,7 @@ describe.each(databases.eachSupportedId())(
           .select([
             'entity_ref',
             'unprocessed_entity',
-            'input_hash',
+            'unprocessed_entity_hash',
             'location_key',
           ])
           .orderBy('entity_ref');
@@ -922,32 +922,32 @@ describe.each(databases.eachSupportedId())(
           {
             entity_ref: stringifyEntityRef(entity1After),
             unprocessed_entity: JSON.stringify(entity1After),
-            input_hash: generateStableHash(entity1After),
+            unprocessed_entity_hash: generateStableHash(entity1After),
             location_key: null,
           },
           {
             entity_ref: stringifyEntityRef(entity2After),
             unprocessed_entity: JSON.stringify(entity2Before), // didn't change
-            input_hash: generateStableHash(entity2After),
+            unprocessed_entity_hash: generateStableHash(entity2After),
             location_key: null,
           },
           {
             entity_ref: stringifyEntityRef(entity3),
             unprocessed_entity: JSON.stringify(entity3),
-            input_hash: generateStableHash(entity3),
+            unprocessed_entity_hash: generateStableHash(entity3),
             location_key: null,
           },
           // entity4 was deleted here
           {
             entity_ref: stringifyEntityRef(entity5),
             unprocessed_entity: JSON.stringify(entity5),
-            input_hash: generateStableHash(entity5),
+            unprocessed_entity_hash: generateStableHash(entity5),
             location_key: 'new', // permitted to change, because it was null before
           },
           {
             entity_ref: stringifyEntityRef(entity6),
             unprocessed_entity: JSON.stringify(entity6),
-            input_hash: generateStableHash(entity6),
+            unprocessed_entity_hash: generateStableHash(entity6),
             location_key: 'new', // managed to update only the location key
           },
         ]);
@@ -1400,7 +1400,7 @@ describe.each(databases.eachSupportedId())(
         const rows = await knex('refresh_state').select(
           'location_key',
           'unprocessed_entity',
-          'input_hash',
+          'unprocessed_entity_hash',
         );
         expect(rows).toHaveLength(120);
         for (const row of rows) {
@@ -1408,7 +1408,7 @@ describe.each(databases.eachSupportedId())(
           const i = Number(entity.metadata.name.slice(1));
           expect(entity.metadata.title).toBe('new');
           expect(row.location_key).toBe(i % 2 ? `new-${i}` : null);
-          expect(row.input_hash).toBe(generateStableHash(entity));
+          expect(row.unprocessed_entity_hash).toBe(generateStableHash(entity));
         }
       });
 
@@ -1444,7 +1444,11 @@ describe.each(databases.eachSupportedId())(
         });
 
         const state = await knex<DbRefreshStateRow>('refresh_state')
-          .select(['entity_ref', 'unprocessed_entity', 'input_hash'])
+          .select([
+            'entity_ref',
+            'unprocessed_entity',
+            'unprocessed_entity_hash',
+          ])
           .orderBy('entity_ref');
 
         expect(state).toHaveLength(count);
@@ -1454,7 +1458,7 @@ describe.each(databases.eachSupportedId())(
             ...entities[0].entity,
             apiVersion: '2',
           }),
-          input_hash: generateStableHash({
+          unprocessed_entity_hash: generateStableHash({
             ...entities[0].entity,
             apiVersion: '2',
           }),

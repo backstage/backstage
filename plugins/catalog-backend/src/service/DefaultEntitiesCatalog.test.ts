@@ -188,6 +188,32 @@ describe.each(databases.eachSupportedId())(
         );
       });
 
+      it('does not expose a withdrawn parent as current ancestry', async () => {
+        await createDatabase();
+        const parent = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'parent' },
+        };
+        const child = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'child' },
+        };
+        await addEntity(parent);
+        const uid = await addEntity(child, parent);
+        await knex('refresh_state')
+          .where({ entity_id: uid })
+          .update({ orphan: true });
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+        expect((await catalog.entityAncestry('k:default/child')).items).toEqual(
+          [{ entity: child, parentEntityRefs: [] }],
+        );
+      });
+
       it('should throw error if the entity does not exist', async () => {
         await createDatabase();
         const catalog = new DefaultEntitiesCatalog({

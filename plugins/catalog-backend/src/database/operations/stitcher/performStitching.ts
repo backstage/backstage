@@ -195,10 +195,9 @@ export async function performStitching(options: {
     // Grab the processed entity and stitch all of the relevant data into
     // it
     const entity = JSON.parse(processedEntity) as AlphaEntity;
-    const isOrphan = Number(orphan) === 1;
     let statusItems: EntityStatusItem[] = [];
 
-    if (isOrphan) {
+    if (orphan) {
       logger.debug(`${entityRef} is an orphan`);
       entity.metadata.annotations = {
         ...entity.metadata.annotations,

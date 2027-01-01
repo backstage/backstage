@@ -87,6 +87,11 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       refreshKeys,
     } = options;
     await this.updateProcessingState(tx, options, {
+      // MySQL evaluates assignments left to right. Inspect the old value
+      // before replacing it, preserving null for already-processed legacy rows.
+      ready_at: tx.raw(
+        'CASE WHEN processed_entity IS NULL THEN CURRENT_TIMESTAMP ELSE ready_at END',
+      ),
       processed_entity: JSON.stringify(processedEntity),
       result_hash: resultHash,
       errors,
@@ -210,7 +215,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
   private async updateProcessingState(
     txOpaque: Transaction,
     claim: ProcessingClaim,
-    changes: Partial<DbRefreshStateRow>,
+    changes: Knex.DbRecord<DbRefreshStateRow>,
   ): Promise<void> {
     const updated = await this.currentClaim(
       txOpaque as Knex.Transaction,

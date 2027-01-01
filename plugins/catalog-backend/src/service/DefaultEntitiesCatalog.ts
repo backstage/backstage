@@ -37,11 +37,10 @@ import {
 import {
   DbFinalEntitiesRow,
   DbPageInfo,
-  DbRefreshStateRow,
   DbSearchRow,
 } from '../database/tables';
-import { deleteCandidates } from '../database/operations/provider/deleteCandidates';
-import { processingSchedule, retryOnDeadlock } from '../database/util';
+import { removeEntityByUid } from '../database/operations/refreshState/removeEntityByUid';
+import { retryOnDeadlock } from '../database/util';
 
 import {
   isQueryEntitiesCursorRequest,
@@ -702,29 +701,8 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
   }
 
   async removeEntityByUid(uid: string): Promise<void> {
-    const remove = async (tx: Knex.Transaction) => {
-      // Wait for any processor replacing this candidate's relations before
-      // establishing MySQL's repeatable-read snapshot.
-      const candidate = await tx<DbRefreshStateRow>('refresh_state')
-        .where('entity_id', uid)
-        .forUpdate()
-        .first('source_type', 'source_key');
-
-      // Force the parent to emit its children again even if its output is
-      // unchanged, so an accidental deletion can heal.
-      if (candidate?.source_type === 'entity') {
-        await tx<DbRefreshStateRow>('refresh_state')
-          .where('entity_id', candidate.source_key)
-          .update({
-            result_hash: 'child-was-deleted',
-            ...processingSchedule(tx),
-          });
-      }
-
-      await deleteCandidates(tx, [uid]);
-    };
     await retryOnDeadlock(
-      () => this.database.transaction(remove),
+      () => this.database.transaction(tx => removeEntityByUid(tx, uid)),
       this.database,
     );
   }
@@ -765,6 +743,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         )
         .where('child.entity_id', candidateId)
         .where('child.source_type', 'entity')
+        .where('child.orphan', false)
         .whereNotNull('slot.final_entity')
         .whereRaw(
           'COALESCE(slot.winner_candidate_id, slot.entity_id) = parent.entity_id',

@@ -223,7 +223,7 @@ describe('UnprocessedEntitiesModule', () => {
 
   async function migrateCandidates() {
     await db.schema.alterTable('refresh_state', table => {
-      table.renameColumn('unprocessed_hash', 'input_hash');
+      table.renameColumn('unprocessed_hash', 'unprocessed_entity_hash');
       table.string('source_key').defaultTo('internal');
     });
   }

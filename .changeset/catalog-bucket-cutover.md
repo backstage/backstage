@@ -2,4 +2,21 @@
 '@backstage/plugin-catalog-backend': major
 ---
 
-**BREAKING**: The catalog now tracks ownership directly on each entity. The database upgrade requires a backup, a pause in catalog writes and additional startup time. It rejects cycles and entities with multiple distinct sources. SQLite requires version 3.53 or newer. See [Upgrading catalog ownership storage](https://backstage.io/docs/features/software-catalog/configuration/#upgrading-catalog-ownership-storage) before deploying.
+**BREAKING**: The catalog now records which provider or parent entity supplied each entity. The database migration preserves `metadata.uid` and rejects invalid source references, multiple distinct sources for one entity, cycles in the source hierarchy, and entities with more than 32 ancestors. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`. SQLite requires version 3.53 or later.
+
+**Before upgrading**
+
+Schedule a maintenance window instead of a rolling upgrade. For large catalogs, rehearse the migration and restore on an isolated copy of the database to estimate downtime and disk space for data conversion and index creation.
+
+**Deployment sequence**
+
+1. Pause traffic, scheduled jobs, and autoscaling. Scale all Backstage pods to zero and wait for them to stop. In a split deployment, you can leave pods running only if they neither write to the catalog database nor run its migrations. Stop all catalog writers, including ingestion, processing, and stitching workers. `catalog.readonly` alone does not stop writes.
+2. Take a consistent backup of the catalog database and verify that you can restore it.
+3. Start **one** upgraded catalog writer with migrations enabled and its usual providers configured. Allow enough time for the migration in database statement timeouts, startup probes, and deployment deadlines. Keep other writers stopped.
+4. Confirm that migrations completed and the writer is healthy. Check representative entities and their `metadata.uid` values. Then scale up the remaining pods on the new version and resume jobs, traffic, and autoscaling.
+
+**Recovery**
+
+If migration fails, keep other writers stopped. PostgreSQL commits the ownership migration in stages. Correct the cause and restart the upgraded writer to resume from the last completed stage. On MySQL, a failed schema change can leave a stage partially applied. Restore the backup before retrying in that case.
+
+To roll back, stop all catalog pods and restore the pre-upgrade backup **before** starting the previous version. Do not roll back the application alone. Restoring the backup discards writes made after it was taken.
