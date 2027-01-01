@@ -36,7 +36,6 @@
   .bui-ToggleButtonGroup > :global(.bui-ToggleButton) {
     border-radius: 0;
     margin: 0;
-    box-shadow: none;
     border: 0;
   }
 

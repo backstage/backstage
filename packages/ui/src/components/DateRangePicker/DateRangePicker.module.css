@@ -389,6 +389,11 @@
     &[data-selection-start],
     &[data-selection-end] {
       color: var(--bui-fg-solid);
+
+      /* The circle has the same color as the ring */
+      &[data-focus-visible] {
+        outline-color: var(--bui-fg-solid);
+      }
     }
   }
 
