@@ -599,6 +599,7 @@ export default {
         sidebarElementWithIndex({ label: 'Bitbucket Cloud' }, [
           'integrations/bitbucketCloud/locations',
           'integrations/bitbucketCloud/discovery',
+          'integrations/bitbucketCloud/client',
         ]),
         sidebarElementWithIndex({ label: 'Bitbucket Server' }, [
           'integrations/bitbucketServer/locations',
