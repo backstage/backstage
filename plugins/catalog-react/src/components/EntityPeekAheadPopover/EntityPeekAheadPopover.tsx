@@ -67,6 +67,11 @@ function PeekAheadTrigger({ children }: PropsWithChildren<{}>) {
 /**
  * Shows an interactive entity preview on hover or keyboard focus.
  *
+ * @remarks
+ *
+ * The entity title is resolved via {@link EntityPresentationApi} using
+ * {@link EntityDisplayName}.
+ *
  * @public
  */
 export const EntityPeekAheadPopover = (props: EntityPeekAheadPopoverProps) => {
