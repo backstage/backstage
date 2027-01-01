@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Knex } from 'knex';
+import knexFactory, { Knex } from 'knex';
 import { TestDatabases } from '@backstage/backend-test-utils';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -1426,28 +1426,30 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
 
     const otherSchema = 'catalog_schema_scope_test';
     await knex.raw(`CREATE SCHEMA "${otherSchema}"`);
-    const prevSearchPath = (
-      await knex.raw('SHOW search_path')
-    ).rows[0].search_path;
+    const otherKnex = knexFactory({
+      ...knex.client.config,
+      searchPath: [otherSchema],
+    });
 
     try {
-      await knex.raw(`SET search_path TO "${otherSchema}"`);
-      await knex.migrate.latest({ directory: migrationsDir });
+      await otherKnex.migrate.latest({ directory: migrationsDir });
 
-      const indexRows = await knex.raw(
+      const indexRows = await otherKnex.raw(
         `SELECT indexname
          FROM pg_indexes
          WHERE schemaname = ? AND tablename = 'search'
          ORDER BY indexname`,
         [otherSchema],
       );
-      expect(indexRows.rows.map((r: { indexname: string }) => r.indexname)).toEqual([
+      expect(
+        indexRows.rows.map((r: { indexname: string }) => r.indexname),
+      ).toEqual([
         'search_entity_key_value_idx',
         'search_facets_covering_idx',
         'search_key_value_entity_idx',
       ]);
 
-      const statsRows = await knex.raw(
+      const statsRows = await otherKnex.raw(
         `SELECT s.stxname
          FROM pg_statistic_ext s
          JOIN pg_namespace n ON n.oid = s.stxnamespace
@@ -1455,11 +1457,11 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
          ORDER BY s.stxname`,
         [otherSchema],
       );
-      expect(statsRows.rows.map((r: { stxname: string }) => r.stxname)).toEqual([
-        'search_key_value_stats',
-      ]);
+      expect(statsRows.rows.map((r: { stxname: string }) => r.stxname)).toEqual(
+        ['search_key_value_stats'],
+      );
     } finally {
-      await knex.raw(`SET search_path TO ${prevSearchPath}`);
+      await otherKnex.destroy();
       await knex.raw(`DROP SCHEMA IF EXISTS "${otherSchema}" CASCADE`);
     }
   });
