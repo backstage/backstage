@@ -25,36 +25,16 @@ import { Remote } from '../models/Remote.model';
 import { pluginId } from '../pluginId';
 import { DiscoveryApi } from '../types/discovery';
 import { FetchApi } from '../types/fetch';
+import { GetRemotes,RequestOptions,TypedResponse } from './Api.types';
 
 /**
- * Wraps the Response type to convey a type on the json call.
+ * A client that works in both the frontend and the backend. It resolves the
+ * base URL through discovery, and only authenticates when a token is passed in
+ * the request options.
  *
  * @public
  */
-export type TypedResponse<T> = Omit<Response, 'json'> & {
-  json: () => Promise<T>;
-};
-
-/**
- * Options you can pass into a request for additional information.
- *
- * @public
- */
-export interface RequestOptions {
-  token?: string;
-  /** Cancels this request when aborted. */
-  signal?: AbortSignal;
-}
-/**
-  * @public
-  */
-export type GetRemotes = {
-}
-
-/**
- * @public
- */
-export class DefaultApiClient {
+export class BackstageDynamicFeaturesClient {
     private readonly discoveryApi: DiscoveryApi;
     private readonly fetchApi: FetchApi;
 
@@ -71,26 +51,28 @@ export class DefaultApiClient {
      * Get the Module Federation remote definitions.
      */
     public async getRemotes(
-        // @ts-ignore
-        request: GetRemotes,
+        _request: GetRemotes,
         options?: RequestOptions
     ): Promise<TypedResponse<Array<Remote> >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/remotes`;
 
         const uri = parser.parse(uriTemplate).expand({
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
 }

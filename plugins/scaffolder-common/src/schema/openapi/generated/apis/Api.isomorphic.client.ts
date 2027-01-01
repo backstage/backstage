@@ -23,136 +23,27 @@ import crossFetch from 'cross-fetch';
 import * as parser from 'uri-template';
 import { Action } from '../models/Action.model';
 import { Autocomplete200Response } from '../models/Autocomplete200Response.model';
-import { AutocompleteRequest } from '../models/AutocompleteRequest.model';
 import { CancelTask200Response } from '../models/CancelTask200Response.model';
 import { DryRun200Response } from '../models/DryRun200Response.model';
-import { DryRunRequest } from '../models/DryRunRequest.model';
 import { ListTasksResponse } from '../models/ListTasksResponse.model';
 import { ListTemplatingExtensionsResponse } from '../models/ListTemplatingExtensionsResponse.model';
-import { RetryRequest } from '../models/RetryRequest.model';
 import { Scaffold201Response } from '../models/Scaffold201Response.model';
-import { ScaffolderScaffoldOptions } from '../models/ScaffolderScaffoldOptions.model';
 import { SerializedTask } from '../models/SerializedTask.model';
 import { SerializedTaskEvent } from '../models/SerializedTaskEvent.model';
 import { TemplateParameterSchema } from '../models/TemplateParameterSchema.model';
 import { pluginId } from '../pluginId';
 import { DiscoveryApi } from '../types/discovery';
 import { FetchApi } from '../types/fetch';
+import { Autocomplete,CancelTask,DryRun,GetTask,GetTemplateParameterSchema,ListActions,ListTasks,ListTemplatingExtensions,RequestOptions,Retry,Scaffold,StreamLogsPolling,TypedResponse } from './Api.types';
 
 /**
- * Wraps the Response type to convey a type on the json call.
+ * A client that works in both the frontend and the backend. It resolves the
+ * base URL through discovery, and only authenticates when a token is passed in
+ * the request options.
  *
  * @public
  */
-export type TypedResponse<T> = Omit<Response, 'json'> & {
-  json: () => Promise<T>;
-};
-
-/**
- * Options you can pass into a request for additional information.
- *
- * @public
- */
-export interface RequestOptions {
-  token?: string;
-  /** Cancels this request when aborted. */
-  signal?: AbortSignal;
-}
-/**
-  * @public
-  */
-export type ListActions = {
-}
-/**
-  * @public
-  */
-export type Autocomplete = {
-    path: {
-            provider: string,
-            resource: string,
-    },
-        body: AutocompleteRequest,
-}
-/**
-  * @public
-  */
-export type CancelTask = {
-    path: {
-            taskId: string,
-    },
-}
-/**
-  * @public
-  */
-export type GetTask = {
-    path: {
-            taskId: string,
-    },
-}
-/**
-  * @public
-  */
-export type ListTasks = {
-    query: {
-        createdBy?: Array<string>,
-        limit?: number,
-        offset?: number,
-        order?: Array<string>,
-        status?: Array<string>,
-    },
-}
-/**
-  * @public
-  */
-export type Retry = {
-    path: {
-            taskId: string,
-    },
-        body: RetryRequest,
-}
-/**
-  * @public
-  */
-export type Scaffold = {
-        body: ScaffolderScaffoldOptions,
-}
-/**
-  * @public
-  */
-export type StreamLogsPolling = {
-    path: {
-            taskId: string,
-    },
-    query: {
-        after?: number,
-    },
-}
-/**
-  * @public
-  */
-export type DryRun = {
-        body: DryRunRequest,
-}
-/**
-  * @public
-  */
-export type GetTemplateParameterSchema = {
-    path: {
-            namespace: string,
-            kind: string,
-            name: string,
-    },
-}
-/**
-  * @public
-  */
-export type ListTemplatingExtensions = {
-}
-
-/**
- * @public
- */
-export class DefaultApiClient {
+export class ScaffolderClient {
     private readonly discoveryApi: DiscoveryApi;
     private readonly fetchApi: FetchApi;
 
@@ -169,26 +60,28 @@ export class DefaultApiClient {
      * Returns a list of all installed actions.
      */
     public async listActions(
-        // @ts-ignore
-        request: ListActions,
+        _request: ListActions,
         options?: RequestOptions
     ): Promise<TypedResponse<Array<Action> >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/actions`;
 
         const uri = parser.parse(uriTemplate).expand({
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
 
@@ -199,12 +92,12 @@ export class DefaultApiClient {
      * @param autocompleteRequest - 
      */
     public async autocomplete(
-        // @ts-ignore
         request: Autocomplete,
         options?: RequestOptions
     ): Promise<TypedResponse<Autocomplete200Response >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/autocomplete/{provider}/{resource}`;
 
         const uri = parser.parse(uriTemplate).expand({
@@ -212,15 +105,17 @@ export class DefaultApiClient {
             resource: request.path.resource,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
             signal: options?.signal,
              body: JSON.stringify(request.body), 
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
 
@@ -229,27 +124,29 @@ export class DefaultApiClient {
      * @param taskId - 
      */
     public async cancelTask(
-        // @ts-ignore
         request: CancelTask,
         options?: RequestOptions
     ): Promise<TypedResponse<CancelTask200Response >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/tasks/{taskId}/cancel`;
 
         const uri = parser.parse(uriTemplate).expand({
             taskId: request.path.taskId,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
     /**
@@ -257,27 +154,29 @@ export class DefaultApiClient {
      * @param taskId - 
      */
     public async getTask(
-        // @ts-ignore
         request: GetTask,
         options?: RequestOptions
     ): Promise<TypedResponse<SerializedTask >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/tasks/{taskId}`;
 
         const uri = parser.parse(uriTemplate).expand({
             taskId: request.path.taskId,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
     /**
@@ -289,27 +188,29 @@ export class DefaultApiClient {
      * @param status - Status
      */
     public async listTasks(
-        // @ts-ignore
         request: ListTasks,
         options?: RequestOptions
     ): Promise<TypedResponse<ListTasksResponse >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/tasks{?createdBy*,limit,offset,order*,status*}`;
 
         const uri = parser.parse(uriTemplate).expand({
             ...request.query,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
     /**
@@ -318,27 +219,29 @@ export class DefaultApiClient {
      * @param retryRequest - 
      */
     public async retry(
-        // @ts-ignore
         request: Retry,
         options?: RequestOptions
     ): Promise<TypedResponse<Scaffold201Response >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/tasks/{taskId}/retry`;
 
         const uri = parser.parse(uriTemplate).expand({
             taskId: request.path.taskId,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
             signal: options?.signal,
              body: JSON.stringify(request.body), 
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
     /**
@@ -346,26 +249,28 @@ export class DefaultApiClient {
      * @param scaffolderScaffoldOptions - 
      */
     public async scaffold(
-        // @ts-ignore
         request: Scaffold,
         options?: RequestOptions
     ): Promise<TypedResponse<Scaffold201Response >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/tasks`;
 
         const uri = parser.parse(uriTemplate).expand({
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
             signal: options?.signal,
              body: JSON.stringify(request.body), 
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
     /**
@@ -374,12 +279,12 @@ export class DefaultApiClient {
      * @param after - Offset event ID to stream events after.
      */
     public async streamLogsPolling(
-        // @ts-ignore
         request: StreamLogsPolling,
         options?: RequestOptions
     ): Promise<TypedResponse<Array<SerializedTaskEvent> >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/tasks/{taskId}/events{?after}`;
 
         const uri = parser.parse(uriTemplate).expand({
@@ -387,15 +292,17 @@ export class DefaultApiClient {
             ...request.query,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
 
@@ -404,26 +311,28 @@ export class DefaultApiClient {
      * @param dryRunRequest - 
      */
     public async dryRun(
-        // @ts-ignore
         request: DryRun,
         options?: RequestOptions
     ): Promise<TypedResponse<DryRun200Response >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/dry-run`;
 
         const uri = parser.parse(uriTemplate).expand({
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
             signal: options?.signal,
              body: JSON.stringify(request.body), 
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
     /**
@@ -433,12 +342,12 @@ export class DefaultApiClient {
      * @param name - 
      */
     public async getTemplateParameterSchema(
-        // @ts-ignore
         request: GetTemplateParameterSchema,
         options?: RequestOptions
     ): Promise<TypedResponse<TemplateParameterSchema >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/templates/{namespace}/{kind}/{name}/parameter-schema`;
 
         const uri = parser.parse(uriTemplate).expand({
@@ -447,15 +356,17 @@ export class DefaultApiClient {
             name: request.path.name,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
 
@@ -463,26 +374,28 @@ export class DefaultApiClient {
      * Returns a structure describing the available templating extensions.
      */
     public async listTemplatingExtensions(
-        // @ts-ignore
-        request: ListTemplatingExtensions,
+        _request: ListTemplatingExtensions,
         options?: RequestOptions
     ): Promise<TypedResponse<ListTemplatingExtensionsResponse >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/v2/templating-extensions`;
 
         const uri = parser.parse(uriTemplate).expand({
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
 }

@@ -7,8 +7,8 @@
   },
   "generator": {
     "openapiGenerator": "7.18.0",
-    "templateSha256": "9abbd38f3c962a29d5f264f41984445ef2a0386042ab5e9b0b5789fd4abbae15"
+    "templateSha256": "a18baca2eb8ab1655e0156f42df4a0a8c8c16ece0ff484504d923065492526eb"
   },
-  "additionalProperties": null,
-  "filesSha256": "751912519db773f05eecd5700c47b1fb46634c79de901a976bd4126237919674"
+  "additionalProperties": "generateBackendClient=true",
+  "filesSha256": "7a39d08ec9d867e7cf7320c72a1f1430f8432b9346a2d0592e366045b0f960e2"
 }

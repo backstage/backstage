@@ -20,7 +20,11 @@ import { loadYaml } from '../yaml';
 import { cloneDeep } from 'lodash';
 import { targetPaths } from '@backstage/cli-common';
 import { resolve } from 'node:path';
-import { YAML_SCHEMA_PATH } from './constants';
+import {
+  CLIENT_RUNTIME_FILES,
+  ClientRuntime,
+  YAML_SCHEMA_PATH,
+} from './constants';
 
 export const getPathToFile = async (directory: string, filename: string) => {
   return resolve(directory, filename);
@@ -69,6 +73,55 @@ export function toGeneratorAdditionalProperties({
   return Object.entries(parsed)
     .map(([key, value]) => `${key}=${value}`)
     .join(',');
+}
+
+/**
+ * Parses the comma-separated value of `--client-runtimes`. An absent or empty
+ * value means that only the isomorphic client is generated.
+ */
+export function parseClientRuntimes(value?: string): ClientRuntime[] {
+  const names = (value ?? '')
+    .split(',')
+    .map(name => name.trim())
+    .filter(Boolean);
+  const supported = Object.keys(CLIENT_RUNTIME_FILES);
+  const unknown = names.filter(name => !supported.includes(name));
+  if (unknown.length > 0) {
+    throw new Error(
+      `Unknown client runtime ${unknown
+        .map(name => `'${name}'`)
+        .join(
+          ', ',
+        )} in --client-runtimes, expected a comma-separated list of: ${supported.join(
+        ', ',
+      )}`,
+    );
+  }
+  return [...new Set(names)] as ClientRuntime[];
+}
+
+/** The generated files that are not wanted for the selected runtimes. */
+export function getDisabledClientRuntimeFiles(
+  clientRuntimes: ClientRuntime[],
+): string[] {
+  return (Object.keys(CLIENT_RUNTIME_FILES) as ClientRuntime[])
+    .filter(runtime => !clientRuntimes.includes(runtime))
+    .map(runtime => CLIENT_RUNTIME_FILES[runtime]);
+}
+
+/**
+ * The mustache flags for the selected runtimes. Only enabled runtimes are
+ * included, since mustache treats the string "false" as truthy.
+ */
+export function getClientRuntimeProperties(
+  clientRuntimes: ClientRuntime[],
+): Record<string, boolean> {
+  return Object.fromEntries(
+    clientRuntimes.map(runtime => [
+      `generate${runtime[0].toUpperCase()}${runtime.slice(1)}Client`,
+      true,
+    ]),
+  );
 }
 
 export async function getOpenApiGeneratorKey(

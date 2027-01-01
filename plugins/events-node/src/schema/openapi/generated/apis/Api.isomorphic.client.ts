@@ -22,59 +22,19 @@
 import crossFetch from 'cross-fetch';
 import * as parser from 'uri-template';
 import { GetSubscriptionEvents200Response } from '../models/GetSubscriptionEvents200Response.model';
-import { PostEventRequest } from '../models/PostEventRequest.model';
-import { PutSubscriptionRequest } from '../models/PutSubscriptionRequest.model';
 import { pluginId } from '../pluginId';
 import { DiscoveryApi } from '../types/discovery';
 import { FetchApi } from '../types/fetch';
+import { GetSubscriptionEvents,PostEvent,PutSubscription,RequestOptions,TypedResponse } from './Api.types';
 
 /**
- * Wraps the Response type to convey a type on the json call.
+ * A client that works in both the frontend and the backend. It resolves the
+ * base URL through discovery, and only authenticates when a token is passed in
+ * the request options.
  *
  * @public
  */
-export type TypedResponse<T> = Omit<Response, 'json'> & {
-  json: () => Promise<T>;
-};
-
-/**
- * Options you can pass into a request for additional information.
- *
- * @public
- */
-export interface RequestOptions {
-  token?: string;
-  /** Cancels this request when aborted. */
-  signal?: AbortSignal;
-}
-/**
-  * @public
-  */
-export type GetSubscriptionEvents = {
-    path: {
-            subscriptionId: string,
-    },
-}
-/**
-  * @public
-  */
-export type PostEvent = {
-        body: PostEventRequest,
-}
-/**
-  * @public
-  */
-export type PutSubscription = {
-    path: {
-            subscriptionId: string,
-    },
-        body: PutSubscriptionRequest,
-}
-
-/**
- * @public
- */
-export class DefaultApiClient {
+export class EventsClient {
     private readonly discoveryApi: DiscoveryApi;
     private readonly fetchApi: FetchApi;
 
@@ -92,27 +52,29 @@ export class DefaultApiClient {
      * @param subscriptionId - 
      */
     public async getSubscriptionEvents(
-        // @ts-ignore
         request: GetSubscriptionEvents,
         options?: RequestOptions
     ): Promise<TypedResponse<void | GetSubscriptionEvents200Response >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/bus/v1/subscriptions/{subscriptionId}/events`;
 
         const uri = parser.parse(uriTemplate).expand({
             subscriptionId: request.path.subscriptionId,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
             signal: options?.signal,
             
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
     /**
@@ -120,26 +82,28 @@ export class DefaultApiClient {
      * @param postEventRequest - 
      */
     public async postEvent(
-        // @ts-ignore
         request: PostEvent,
         options?: RequestOptions
     ): Promise<TypedResponse<void >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/bus/v1/events`;
 
         const uri = parser.parse(uriTemplate).expand({
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
             signal: options?.signal,
              body: JSON.stringify(request.body), 
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
     /**
@@ -148,27 +112,29 @@ export class DefaultApiClient {
      * @param putSubscriptionRequest - 
      */
     public async putSubscription(
-        // @ts-ignore
         request: PutSubscription,
         options?: RequestOptions
     ): Promise<TypedResponse<void >> {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
+        const token = options?.token;
         const uriTemplate = `/bus/v1/subscriptions/{subscriptionId}`;
 
         const uri = parser.parse(uriTemplate).expand({
             subscriptionId: request.path.subscriptionId,
         })
 
-        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+        const init: RequestInit = {
             headers: {
                 'Content-Type': 'application/json',
-                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+                ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'PUT',
             signal: options?.signal,
              body: JSON.stringify(request.body), 
-        });
+        };
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, init);
     }
 
 }
