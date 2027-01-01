@@ -23941,6 +23941,106 @@
         }
       }
     },
+    "backstage-ui-log-viewer-logviewer": {
+      "id": "backstage-ui-log-viewer-logviewer",
+      "name": "LogViewer",
+      "path": "./packages/ui-log-viewer/src/components/LogViewer/LogViewer.stories.tsx",
+      "stories": [
+        {
+          "id": "backstage-ui-log-viewer-logviewer--default",
+          "name": "Default",
+          "snippet": "const Default = () => <LogViewer text={exampleLog} />;"
+        },
+        {
+          "id": "backstage-ui-log-viewer-logviewer--text-wrap",
+          "name": "Text Wrap",
+          "snippet": "const TextWrap = () => <LogViewer text={exampleLog} textWrap=\"wrap\" />;"
+        },
+        {
+          "id": "backstage-ui-log-viewer-logviewer--custom-actions",
+          "name": "Custom Actions",
+          "snippet": "const CustomActions = () => <LogViewer\n    text={exampleLog}\n    customActions={(<ButtonIcon\n      size=\"small\"\n      variant=\"tertiary\"\n      aria-label=\"Download log\"\n      icon={<RiDownloadLine />}\n    />)} />;"
+        },
+        {
+          "id": "backstage-ui-log-viewer-logviewer--colors",
+          "name": "Colors",
+          "snippet": "const Colors = () => <LogViewer text={colorLog} />;"
+        }
+      ],
+      "import": "import { BUIProvider, ButtonIcon } from \"@backstage/ui\";\nimport { LogViewer } from \"@backstage/ui-log-viewer\";\nimport { RiDownloadLine } from \"@remixicon/react\";",
+      "jsDocTags": {
+        "remarks": [
+          " Only the visible lines are rendered, so the viewer fills its container instead of growing with the log. Place it in a container with a height."
+        ],
+        "public": [
+          " "
+        ]
+      },
+      "description": "Shows a log with line numbers, search, filtering and ANSI colors.",
+      "reactDocgen": {
+        "description": "Shows a log with line numbers, search, filtering and ANSI colors.\n\n@remarks\n\nOnly the visible lines are rendered, so the viewer fills its container\ninstead of growing with the log. Place it in a container with a height.\n\n@public",
+        "methods": [],
+        "displayName": "LogViewer",
+        "definedInFile": "/home/runner/work/backstage/backstage/packages/ui-log-viewer/src/components/LogViewer/LogViewer.tsx",
+        "actualName": "LogViewer",
+        "exportName": "LogViewer",
+        "props": {
+          "text": {
+            "required": true,
+            "tsType": {
+              "name": "string"
+            },
+            "description": "The log to display, which can contain ANSI color codes. Appending to the\nend of the text is fast, also for large logs. The viewer follows the end of\nthe log while it is scrolled to the end."
+          },
+          "textWrap": {
+            "required": false,
+            "tsType": {
+              "name": "union",
+              "raw": "'wrap' | 'nowrap'",
+              "elements": [
+                {
+                  "name": "literal",
+                  "value": "'wrap'"
+                },
+                {
+                  "name": "literal",
+                  "value": "'nowrap'"
+                }
+              ]
+            },
+            "description": "Whether long lines wrap or scroll sideways.\n\n@defaultValue 'nowrap'"
+          },
+          "customActions": {
+            "required": false,
+            "tsType": {
+              "name": "ReactNode"
+            },
+            "description": "Extra controls, such as a download button, after the built-in ones."
+          },
+          "lineLinks": {
+            "required": false,
+            "tsType": {
+              "name": "boolean"
+            },
+            "description": "Whether lines can be linked to. The selected lines are then kept in the hash\nof the page address, and selected again when the page is opened. Only use it\nfor one log viewer on a page.\n\n@defaultValue false"
+          },
+          "className": {
+            "required": false,
+            "tsType": {
+              "name": "string"
+            },
+            "description": ""
+          },
+          "style": {
+            "required": false,
+            "tsType": {
+              "name": "CSSProperties"
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "recipes-cards-with-list": {
       "id": "recipes-cards-with-list",
       "name": "CardswithList",
@@ -24772,6 +24872,6 @@
   },
   "meta": {
     "docgen": "react-docgen",
-    "durationMs": 6286
+    "durationMs": 6135
   }
 }
