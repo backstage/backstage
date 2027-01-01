@@ -17,6 +17,12 @@ export type AppError =
 
 // @public
 export type AppErrorTypes = {
+  EXTENSION_CONFIG_INVALID: {
+    context: {
+      configPath: string;
+      extensionId?: string;
+    };
+  };
   EXTENSION_IGNORED: {
     context: {
       plugin: import('@backstage/frontend-plugin-api').FrontendPlugin;
