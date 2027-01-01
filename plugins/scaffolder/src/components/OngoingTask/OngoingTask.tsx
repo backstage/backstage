@@ -406,14 +406,25 @@ function OngoingTaskContent(props: {
   const scaffolderApi = useApi(scaffolderApiRef);
   const taskStream = useTaskEventStream(taskId!);
   const classes = useStyles();
-  const steps = useMemo(
-    () =>
-      taskStream.task?.spec.steps.map(step => ({
-        ...step,
-        ...taskStream?.steps?.[step.id],
-      })) ?? [],
-    [taskStream],
-  );
+  const steps = useMemo(() => {
+    // No step event is logged when a task parks. Steps run one at a time, so
+    // the step still processing is the one that is waiting.
+    const isWaiting =
+      taskStream.task?.status === 'waiting' &&
+      !taskStream.completed &&
+      !taskStream.cancelled;
+    return (
+      taskStream.task?.spec.steps.map(step => {
+        const state = taskStream?.steps?.[step.id];
+        return {
+          ...step,
+          ...state,
+          ...(isWaiting &&
+            state?.status === 'processing' && { status: 'waiting' as const }),
+        };
+      }) ?? []
+    );
+  }, [taskStream]);
   const { t } = useTranslationRef(scaffolderTranslationRef);
 
   const [logsVisibleLocal, setLogVisibleStateLocal] = useState(false);

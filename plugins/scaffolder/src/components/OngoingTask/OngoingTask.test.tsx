@@ -117,6 +117,45 @@ describe('OngoingTask', () => {
     },
   );
 
+  it.each([
+    ['waiting', {}, 1],
+    ['waiting', { completed: true }, 0],
+    ['waiting', { cancelled: true }, 0],
+    ['processing', {}, 0],
+  ] as const)(
+    'marks only the processing step of a %s task %o as waiting',
+    async (status, streamState, waitingLabels) => {
+      jest.mocked(useTaskEventStream).mockReturnValue({
+        ...initialTaskStream,
+        ...streamState,
+        loading: false,
+        steps: {
+          prepare: { id: 'prepare', status: 'completed' },
+          approval: { id: 'approval', status: 'processing' },
+        },
+        task: {
+          ...initialTaskStream.task!,
+          status,
+          spec: {
+            ...initialTaskStream.task!.spec,
+            steps: [
+              { id: 'prepare', name: 'Prepare', action: 'debug:log' },
+              { id: 'approval', name: 'Request approval', action: 'debug:log' },
+            ],
+          },
+        },
+      });
+
+      const rendered = await render();
+      const [prepare, approval] = await rendered.findAllByTestId('step-label');
+
+      expect(prepare).not.toHaveTextContent('Waiting');
+      expect(within(approval).queryAllByText('Waiting')).toHaveLength(
+        waitingLabels,
+      );
+    },
+  );
+
   it('keeps create permission checks on completed tasks', async () => {
     const stream = jest.mocked(useTaskEventStream);
     const initial = stream('my-task');

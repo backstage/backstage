@@ -23,6 +23,7 @@ import PanoramaFishEyeIcon from '@material-ui/icons/PanoramaFishEye';
 import classNames from 'classnames';
 import CheckCircleOutline from '@material-ui/icons/CheckCircleOutline';
 import ErrorOutline from '@material-ui/icons/ErrorOutline';
+import PauseCircleOutline from '@material-ui/icons/PauseCircleOutline';
 
 const useStepIconStyles = makeStyles(theme => ({
   root: {
@@ -37,12 +38,19 @@ const useStepIconStyles = makeStyles(theme => ({
 }));
 
 export const StepIcon = (
-  props: StepIconProps & { skipped: boolean; cancelled: boolean },
+  props: StepIconProps & {
+    skipped: boolean;
+    cancelled: boolean;
+    waiting: boolean;
+  },
 ) => {
   const classes = useStepIconStyles();
-  const { active, completed, error, skipped, cancelled } = props;
+  const { active, completed, error, skipped, cancelled, waiting } = props;
 
   const getMiddle = () => {
+    if (waiting) {
+      return <PauseCircleOutline />;
+    }
     if (active) {
       return <CircularProgress size="20px" />;
     }

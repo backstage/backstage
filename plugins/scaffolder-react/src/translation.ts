@@ -51,6 +51,9 @@ export const scaffolderReactTranslationRef = createTranslationRef({
     templateOutputs: {
       title: 'Text Output',
     },
+    taskSteps: {
+      waitingLabel: 'Waiting',
+    },
     workflow: {
       noDescription: 'No description',
     },

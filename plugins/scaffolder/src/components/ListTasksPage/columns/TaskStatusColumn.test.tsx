@@ -34,4 +34,11 @@ describe('<TaskStatusColumn />', () => {
       expect(text).toBeDefined();
     },
   );
+
+  it('should render waiting tasks as pending', async () => {
+    const screen = await renderInTestApp(<TaskStatusColumn status="waiting" />);
+
+    expect(screen.getByText('waiting')).toBeInTheDocument();
+    expect(screen.getByTestId('status-pending')).toBeInTheDocument();
+  });
 });
