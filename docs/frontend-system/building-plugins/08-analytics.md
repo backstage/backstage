@@ -52,7 +52,7 @@ learn how to contribute the integration yourself!
 [newrelic-browser]: https://github.com/backstage/community-plugins/blob/main/workspaces/analytics/plugins/analytics-module-newrelic-browser/README.md
 [qm]: https://github.com/quantummetric/analytics-module-qm/blob/main/README.md
 [matomo]: https://github.com/backstage/community-plugins/blob/main/workspaces/analytics/plugins/analytics-module-matomo/README.md
-[add-tool]: https://github.com/backstage/community-plugins/issues/new/choose
+[add-tool]: https://github.com/backstage/community-plugins/issues/new?template=3-plugin.yaml
 [int-howto]: #writing-integrations
 [analytics-api-type]: https://backstage.io/api/stable/types/_backstage_frontend-plugin-api.index.AnalyticsApi.html
 [generic-http]: https://github.com/pfeifferj/backstage-plugin-analytics-generic/blob/main/README.md

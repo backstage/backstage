@@ -219,6 +219,6 @@ Choose the correct next steps for your user role, if you're likely to be deployi
 
 Share your experiences, comments, or suggestions with us:
 [on discord](https://discord.gg/backstage-687207715902193673), file issues for any
-[feature](https://github.com/backstage/backstage/issues/new/choose)
+[feature](https://github.com/backstage/backstage/issues/new?template=03_suggestion.yaml)
 or
 [plugin suggestions](https://github.com/backstage/community-plugins/issues/new/choose)
