@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-api-docs-module-protoc-gen-doc",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Additional functionalities for the api-docs plugin that renders the output of the protoc-gen-doc",
   "backstage": {
     "role": "frontend-plugin-module",
@@ -57,5 +57,6 @@
     "@types/react": {
       "optional": true
     }
-  }
+  },
+  "deprecated": "This package is deprecated and will not get any more releases. See the README for the reasons and alternatives."
 }
