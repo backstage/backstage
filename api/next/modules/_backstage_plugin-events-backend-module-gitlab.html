@@ -15,70 +15,13 @@
 adding an event router and token validator for GitLab.</p>
 </div></section>
 <section class="tsd-panel tsd-typography"><h1 id="events-backend-module-gitlab" class="tsd-anchor-link">events-backend-module-gitlab<a href="#events-backend-module-gitlab" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
-<p>Welcome to the <code>events-backend-module-gitlab</code> backend module!</p>
-<p>This package is a module for the <code>events-backend</code> backend plugin
-and extends the event system with an <code>GitlabEventRouter</code>.</p>
-<p>The event router will subscribe to the topic <code>gitlab</code>
-and route the events to more concrete topics based on the value
-of the provided <code>$.event_name</code> payload field.</p>
-<p>Examples:</p>
-<table>
-<thead>
-<tr>
-<th><code>$.event_name</code></th>
-<th>topic</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>push</code></td>
-<td><code>gitlab.push</code></td>
-</tr>
-<tr>
-<td><code>merge_request</code></td>
-<td><code>gitlab.merge_request</code></td>
-</tr>
-</tbody>
-</table>
-<p>Please find all possible webhook event types at the
-<a href="https://docs.gitlab.com/ee/user/project/integrations/webhook_events.html">official documentation</a>.</p>
+<p>This module routes GitLab events to event-specific topics in the Backstage events backend and provides token validation for GitLab webhooks.</p>
 <h2 id="installation" class="tsd-anchor-link">Installation<a href="#installation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <pre><code class="bash"><span class="hl-0"># From your Backstage root directory</span><br/><span class="hl-1">yarn</span><span class="hl-2"> </span><span class="hl-3">--cwd</span><span class="hl-2"> </span><span class="hl-4">packages/backend</span><span class="hl-2"> </span><span class="hl-4">add</span><span class="hl-2"> </span><span class="hl-4">@backstage/plugin-events-backend-module-gitlab</span>
 </code><button type="button">Copy</button></pre>
 
-<h3 id="event-router" class="tsd-anchor-link">Event Router<a href="#event-router" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-0">// packages/backend/src/index.ts</span><br/><span class="hl-8">import</span><span class="hl-2"> { </span><span class="hl-6">eventsModuleGitlabEventRouter</span><span class="hl-2"> } </span><span class="hl-8">from</span><span class="hl-2"> </span><span class="hl-4">&#39;@backstage/plugin-events-backend-module-gitlab/alpha&#39;</span><span class="hl-2">;</span><br/><span class="hl-0">// ...</span><br/><span class="hl-6">backend</span><span class="hl-2">.</span><span class="hl-1">add</span><span class="hl-2">(</span><span class="hl-6">eventsModuleGitlabEventRouter</span><span class="hl-2">);</span>
-</code><button type="button">Copy</button></pre>
-
-<h4 id="legacy-backend-system" class="tsd-anchor-link">Legacy Backend System<a href="#legacy-backend-system" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
-<pre><code class="ts"><span class="hl-0">// packages/backend/src/plugins/events.ts</span><br/><span class="hl-3">const</span><span class="hl-2"> </span><span class="hl-5">eventRouter</span><span class="hl-2"> = </span><span class="hl-3">new</span><span class="hl-2"> </span><span class="hl-1">GitlabEventRouter</span><span class="hl-2">({ </span><span class="hl-6">events:</span><span class="hl-2"> </span><span class="hl-6">env</span><span class="hl-2">.</span><span class="hl-6">events</span><span class="hl-2"> });</span><br/><span class="hl-8">await</span><span class="hl-2"> </span><span class="hl-6">eventRouter</span><span class="hl-2">.</span><span class="hl-1">subscribe</span><span class="hl-2">();</span>
-</code><button type="button">Copy</button></pre>
-
-<h3 id="token-validator" class="tsd-anchor-link">Token Validator<a href="#token-validator" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="ts"><span class="hl-0">// packages/backend/src/index.ts</span><br/><span class="hl-8">import</span><span class="hl-2"> { </span><span class="hl-6">eventsModuleGitlabWebhook</span><span class="hl-2"> } </span><span class="hl-8">from</span><span class="hl-2"> </span><span class="hl-4">&#39;@backstage/plugin-events-backend-module-gitlab/alpha&#39;</span><span class="hl-2">;</span><br/><span class="hl-0">// ...</span><br/><span class="hl-6">backend</span><span class="hl-2">.</span><span class="hl-1">add</span><span class="hl-2">(</span><span class="hl-6">eventsModuleGitlabWebhook</span><span class="hl-2">);</span>
-</code><button type="button">Copy</button></pre>
-
-<h4 id="legacy-backend-system-1" class="tsd-anchor-link">Legacy Backend System<a href="#legacy-backend-system-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
-<p>Add the token validator for the topic <code>gitlab</code>:</p>
-<pre><code class="diff"><span class="hl-2">// packages/backend/src/plugins/events.ts</span><br/><span class="hl-7">+ import { createGitlabTokenValidator } from &#39;@backstage/plugin-events-backend-module-gitlab&#39;;</span><br/><span class="hl-2">  // [...]</span><br/><span class="hl-2">    const http = HttpPostIngressEventPublisher.fromConfig({</span><br/><span class="hl-2">      config: env.config,</span><br/><span class="hl-2">      events: env.events,</span><br/><span class="hl-2">      ingresses: {</span><br/><span class="hl-7">+       gitlab: {</span><br/><span class="hl-7">+         validator: createGitlabTokenValidator(env.config, env.logger),</span><br/><span class="hl-7">+       },</span><br/><span class="hl-2">     },</span><br/><span class="hl-2">     logger: env.logger,</span><br/><span class="hl-2">  });</span>
-</code><button type="button">Copy</button></pre>
-
-<h2 id="configuration" class="tsd-anchor-link">Configuration<a href="#configuration" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>Webhook authentication is secure by default. Requests to the module's endpoint <code>/api/events/http/gitlab</code> without a configured <code>webhookSecret</code> return an HTTP 403 Forbidden status.</p>
-<p>This only covers the module's own endpoint. Routes created solely through <code>events.http.topics</code> have no validator attached and still accept unauthenticated requests.</p>
-<p>Add the following to your <code>app-config.yaml</code>:</p>
-<pre><code class="yaml"><span class="hl-10">events</span><span class="hl-2">:</span><br/><span class="hl-2">  </span><span class="hl-10">modules</span><span class="hl-2">:</span><br/><span class="hl-2">    </span><span class="hl-10">gitlab</span><span class="hl-2">:</span><br/><span class="hl-2">      </span><span class="hl-10">webhookSecret</span><span class="hl-2">: </span><span class="hl-11">your-secret-token</span>
-</code><button type="button">Copy</button></pre>
-
-<p>For more details on securing webhooks on GitLab, see the <a href="https://docs.gitlab.com/ee/user/project/integrations/webhooks.html#validate-payloads-by-using-a-secret-token">GitLab documentation</a>.</p>
-<h3 id="development-and-testing" class="tsd-anchor-link">Development and testing<a href="#development-and-testing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<p>For development or testing environments where a webhook secret cannot be configured, you can set <code>dangerouslyAllowUnauthenticatedEvents: true</code> as an explicit escape hatch under the module configuration:</p>
-<pre><code class="yaml"><span class="hl-10">events</span><span class="hl-2">:</span><br/><span class="hl-2">  </span><span class="hl-10">modules</span><span class="hl-2">:</span><br/><span class="hl-2">    </span><span class="hl-10">gitlab</span><span class="hl-2">:</span><br/><span class="hl-2">      </span><span class="hl-10">dangerouslyAllowUnauthenticatedEvents</span><span class="hl-2">: </span><span class="hl-3">true</span>
-</code><button type="button">Copy</button></pre>
-
-<div class="tsd-alert tsd-alert-warning"><div class="tsd-alert-title"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="../assets/icons.svg#icon-alertWarning"></use></svg><span>Warning</span></div><p>
-Only use <code>dangerouslyAllowUnauthenticatedEvents: true</code> for development or testing. Never enable this option in production environments.</p>
-</div>
+<h2 id="documentation" class="tsd-anchor-link">Documentation<a href="#documentation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>See <a href="https://backstage.io/docs/integrations/gitlab/events">GitLab Events</a> for backend setup, token validator configuration, and routing details.</p>
 </section>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Classes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="classes">Classes<a href="#classes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary><dl class="tsd-member-summaries"><dt class="tsd-member-summary" id="gitlabeventrouter"><span class="tsd-member-summary-name"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Class"><use href="../assets/icons.svg#icon-128"></use></svg><a href="../classes/_backstage_plugin-events-backend-module-gitlab.GitlabEventRouter.html">GitlabEventRouter</a><a href="#gitlabeventrouter" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></span></dt><dd class="tsd-member-summary"></dd></dl></details>
@@ -103,20 +46,7 @@ Only use <code>dangerouslyAllowUnauthenticatedEvents: true</code> for developmen
 <div class="tsd-accordion-details"><a href="#events-backend-module-gitlab"><span>events-<wbr/>backend-<wbr/>module-<wbr/>gitlab</span></a>
 <ul>
 <li><a href="#installation"><span>Installation</span></a></li>
-<li>
-<ul>
-<li><a href="#event-router"><span>Event <wbr/>Router</span></a></li>
-<li>
-<ul>
-<li><a href="#legacy-backend-system"><span>Legacy <wbr/>Backend <wbr/>System</span></a></li></ul></li>
-<li><a href="#token-validator"><span>Token <wbr/>Validator</span></a></li>
-<li>
-<ul>
-<li><a href="#legacy-backend-system-1"><span>Legacy <wbr/>Backend <wbr/>System</span></a></li></ul></li></ul></li>
-<li><a href="#configuration"><span>Configuration</span></a></li>
-<li>
-<ul>
-<li><a href="#development-and-testing"><span>Development and testing</span></a></li></ul></li></ul>
+<li><a href="#documentation"><span>Documentation</span></a></li></ul>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Classes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Classes</summary>
 <div><a href="#gitlabeventrouter"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Class"><use href="../assets/icons.svg#icon-128"></use></svg><span>Gitlab<wbr/>Event<wbr/>Router</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Variables"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Variables</summary>

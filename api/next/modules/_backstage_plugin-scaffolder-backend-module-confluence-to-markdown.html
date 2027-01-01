@@ -35,6 +35,7 @@
 <h4 id="base-url" class="tsd-anchor-link">Base URL<a href="#base-url" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <p>The <code>baseUrl</code> for Confluence Cloud should include the product name which is <code>wiki</code> by default but can be something else if your Org has changed it. An example <code>baseUrl</code> for Confluence Cloud would look like this: <code>https://example.atlassian.net/wiki</code></p>
 <p>If you are using a self-hosted Confluence instance this does not apply to you. Your <code>baseUrl</code> would look something like this: <code>https://confluence.example.com</code></p>
+<p>The action uses the Confluence REST API v2 when the instance provides it, as Confluence Cloud does. Confluence Data Center and Server don't provide the v2 API, so the action uses the v1 API for them.</p>
 <h4 id="auth-methods" class="tsd-anchor-link">Auth Methods<a href="#auth-methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4>
 <p>The default authorization method is <code>bearer</code> but <code>basic</code> and <code>userpass</code> are also supported. Here's how you would configure each of these:</p>
 <p>For <code>bearer</code>:</p>
