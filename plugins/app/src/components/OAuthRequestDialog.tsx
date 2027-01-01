@@ -101,7 +101,7 @@ function LoginSession({ requests }: { requests: PendingOAuthRequest[] }) {
   const dialogs = useApi(coreApis.dialog);
   const config = useApi(coreApis.config);
   const { t } = useTranslationRef(coreComponentsTranslationRef);
-  const handle = useRef<DialogApiDialog>();
+  const handle = useRef<DialogApiDialog | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState(() => new Map<string, string>());
 

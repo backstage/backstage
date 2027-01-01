@@ -32,7 +32,7 @@ import {
   OpaqueFrontendPlugin,
 } from '@internal/frontend';
 import { createOpaqueType } from '@backstage/types';
-import { ComponentType, ReactNode } from 'react';
+import { ComponentType, ReactNode, JSX } from 'react';
 
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import {

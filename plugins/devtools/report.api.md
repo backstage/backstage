@@ -23,7 +23,9 @@ export type DevToolsLayoutProps = {
 };
 
 // @public
-export const DevToolsPage: (props: DevToolsPageProps) => JSX.Element;
+export const DevToolsPage: (
+  props: DevToolsPageProps,
+) => import('react').JSX.Element;
 
 // @public
 export interface DevToolsPageContent {
@@ -76,7 +78,7 @@ export const ScheduledTasksContent: () => import('react/jsx-runtime').JSX.Elemen
 export type SubRoute = {
   path: string;
   title: string;
-  children: JSX.Element;
+  children: import('react').JSX.Element;
   tabProps?: import('@material-ui/core/Tab').TabProps<
     import('react').ElementType,
     {

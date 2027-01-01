@@ -59,7 +59,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -117,7 +117,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'entity-card';
       name: 'members-list';
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -177,7 +177,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'entity-card';
       name: 'ownership';
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -235,7 +235,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'entity-card';
       name: 'user-profile';
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate

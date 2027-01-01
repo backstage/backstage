@@ -27,7 +27,7 @@ export interface DefaultUserAvatarProps {
 // @public
 export const EntityGroupProfileCard: (props: {
   showLinks?: boolean;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export const EntityMembersListCard: (props: {
@@ -37,7 +37,7 @@ export const EntityMembersListCard: (props: {
   relationType?: string;
   relationsType?: EntityRelationAggregation;
   relationAggregation?: EntityRelationAggregation;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export const EntityOwnershipCard: (props: {
@@ -46,7 +46,7 @@ export const EntityOwnershipCard: (props: {
   relationsType?: EntityRelationAggregation;
   relationAggregation?: EntityRelationAggregation;
   entityLimit?: number;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export type EntityRelationAggregation = 'direct' | 'aggregated';
@@ -56,7 +56,7 @@ export const EntityUserProfileCard: (props: {
   showLinks?: boolean;
   maxRelations?: number;
   hideIcons?: boolean;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export const GroupProfileCard: (props: {
@@ -140,7 +140,7 @@ export type OwnershipCardClassKey = 'grid';
 
 // @public
 export const UserAvatar: {
-  (props: UserAvatarProps): JSX.Element | null;
+  (props: UserAvatarProps): import('react').JSX.Element | null;
   ref: import('@backstage/frontend-plugin-api').SwappableComponentRef<
     DefaultUserAvatarProps,
     UserAvatarProps

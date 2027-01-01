@@ -46,15 +46,15 @@ export type CardSettings = {
 
 // @public
 export type ComponentParts = {
-  Content: (props?: any) => JSX.Element;
-  Actions?: () => JSX.Element;
-  Settings?: () => JSX.Element;
-  ContextProvider?: (props: any) => JSX.Element;
+  Content: (props?: any) => import('react').JSX.Element;
+  Actions?: () => import('react').JSX.Element;
+  Settings?: () => import('react').JSX.Element;
+  ContextProvider?: (props: any) => import('react').JSX.Element;
 };
 
 // @public
 export type ComponentRenderer = {
-  Renderer?: (props: RendererProps) => JSX.Element;
+  Renderer?: (props: RendererProps) => import('react').JSX.Element;
 };
 
 // @public
@@ -108,6 +108,6 @@ export const SettingsModal: (props: {
   open: boolean;
   close: Function;
   componentName?: string;
-  children: JSX.Element;
+  children: import('react').JSX.Element;
 }) => import('react/jsx-runtime').JSX.Element;
 ```

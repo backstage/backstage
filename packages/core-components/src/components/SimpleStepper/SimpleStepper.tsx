@@ -78,7 +78,7 @@ export function SimpleStepper(props: PropsWithChildren<StepperProps>) {
   const steps: ReactNode[] = [];
   let endStep;
   Children.forEach(children, child => {
-    if (isValidElement(child)) {
+    if (isValidElement<{ end?: boolean }>(child)) {
       if (child.props.end) {
         endStep = child;
       } else {

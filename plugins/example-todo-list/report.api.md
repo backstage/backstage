@@ -4,7 +4,7 @@
 
 ```ts
 // @public
-export const TodoListPage: () => JSX.Element;
+export const TodoListPage: () => import('react').JSX.Element;
 
 // @public
 export const todoListPlugin: import('@backstage/core-plugin-api').BackstagePlugin<

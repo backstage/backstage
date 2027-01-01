@@ -16,7 +16,14 @@
 
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { useAsyncEntity } from '@backstage/plugin-catalog-react';
-import { ReactNode, ReactElement, useEffect, useMemo, useRef } from 'react';
+import {
+  ReactNode,
+  ReactElement,
+  useEffect,
+  useMemo,
+  useRef,
+  JSX,
+} from 'react';
 import {
   attachComponentData,
   useApiHolder,

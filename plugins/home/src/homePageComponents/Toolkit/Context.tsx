@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ReactNode, useState, useContext, createContext } from 'react';
+import { ReactNode, useState, useContext, createContext, JSX } from 'react';
 
 /** @public */
 export type Tool = {

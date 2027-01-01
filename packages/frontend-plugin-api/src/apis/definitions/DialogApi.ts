@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import type { CoreApis } from './coreApis';
 import { createApiRef } from '../system';
 

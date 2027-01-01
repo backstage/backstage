@@ -89,7 +89,7 @@ const ApiExplorerPage_2: (
 // @public
 export const ApiExplorerPage: (
   props: DefaultApiExplorerPageProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const ApiTypeTitle: (props: {
@@ -185,32 +185,32 @@ export type DefaultApiExplorerPageProps = {
 export function defaultDefinitionWidgets(): ApiDefinitionWidget[];
 
 // @public
-export const EntityApiDefinitionCard: () => JSX.Element;
+export const EntityApiDefinitionCard: () => import('react').JSX.Element;
 
 // @public
 export const EntityConsumedApisCard: (
   props: ConsumedApisCardProps | ConsumedApisCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityConsumingComponentsCard: (
   props: ConsumingComponentsCardProps | ConsumingComponentsCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityHasApisCard: (
   props: HasApisCardProps | HasApisCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityProvidedApisCard: (
   props: ProvidedApisCardProps | ProvidedApisCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityProvidingComponentsCard: (
   props: ProvidingComponentsCardProps | ProvidingComponentsCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const GraphQlDefinitionWidget: (

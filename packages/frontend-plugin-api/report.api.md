@@ -257,7 +257,7 @@ export interface AppNodeSpec {
 export const AppRootElementBlueprint: ExtensionBlueprint<{
   kind: 'app-root-element';
   params: {
-    element: JSX.Element;
+    element: import('react').JSX.Element;
   };
   output: ExtensionDataRef<
     import('react').JSX.Element,
@@ -283,7 +283,9 @@ export type AppTheme = {
   title: string;
   variant: 'light' | 'dark';
   icon?: React.ReactElement;
-  Provider(props: { children: import('react').ReactNode }): JSX.Element | null;
+  Provider(props: {
+    children: import('react').ReactNode;
+  }): import('react').JSX.Element | null;
 };
 
 // @public
@@ -899,7 +901,7 @@ export function createSwappableComponent<
     TExternalComponentProps
   >,
 ): {
-  (props: TExternalComponentProps): JSX.Element | null;
+  (props: TExternalComponentProps): import('react').JSX.Element | null;
   ref: SwappableComponentRef<TInnerComponentProps, TExternalComponentProps>;
 };
 
@@ -910,8 +912,12 @@ export type CreateSwappableComponentOptions<
 > = {
   id: string;
   loader?:
-    | (() => (props: TInnerComponentProps) => JSX.Element | null)
-    | (() => Promise<(props: TInnerComponentProps) => JSX.Element | null>);
+    | (() => (
+        props: TInnerComponentProps,
+      ) => import('react').JSX.Element | null)
+    | (() => Promise<
+        (props: TInnerComponentProps) => import('react').JSX.Element | null
+      >);
   transformProps?: (props: TExternalComponentProps) => TInnerComponentProps;
 };
 
@@ -964,8 +970,10 @@ export function createTranslationResource<
 export interface DialogApi {
   open<TResult = void>(
     elementOrComponent:
-      | JSX.Element
-      | ((props: { dialog: DialogApiDialog<TResult> }) => JSX.Element),
+      | import('react').JSX.Element
+      | ((props: {
+          dialog: DialogApiDialog<TResult>;
+        }) => import('react').JSX.Element),
   ): DialogApiDialog<TResult>;
 }
 
@@ -976,8 +984,10 @@ export interface DialogApiDialog<TResult = void> {
   ): void;
   update(
     elementOrComponent:
-      | JSX.Element
-      | ((props: { dialog: DialogApiDialog<TResult> }) => JSX.Element),
+      | import('react').JSX.Element
+      | ((props: {
+          dialog: DialogApiDialog<TResult>;
+        }) => import('react').JSX.Element),
   ): void;
   result(): Promise<TResult>;
 }
@@ -1025,7 +1035,7 @@ export const errorApiRef: ApiRef<ErrorApi, 'core.error'> & {
 
 // @public
 export const ErrorDisplay: {
-  (props: ErrorDisplayProps): JSX.Element | null;
+  (props: ErrorDisplayProps): import('react').JSX.Element | null;
   ref: SwappableComponentRef<ErrorDisplayProps, ErrorDisplayProps>;
 };
 
@@ -1202,12 +1212,12 @@ export function ExtensionBoundary(
 export namespace ExtensionBoundary {
   function lazy(
     appNode: AppNode,
-    loader: () => Promise<JSX.Element>,
-  ): JSX.Element;
+    loader: () => Promise<import('react').JSX.Element>,
+  ): import('react').JSX.Element;
   function lazyComponent<TProps extends {}>(
     appNode: AppNode,
-    loader: () => Promise<(props: TProps) => JSX.Element>,
-  ): (props: TProps) => JSX.Element;
+    loader: () => Promise<(props: TProps) => import('react').JSX.Element>,
+  ): (props: TProps) => import('react').JSX.Element;
 }
 
 // @public
@@ -1545,7 +1555,7 @@ export const microsoftAuthApiRef: ApiRef<
 
 // @public
 export const NotFoundErrorPage: {
-  (props: NotFoundErrorPageProps): JSX.Element | null;
+  (props: NotFoundErrorPageProps): import('react').JSX.Element | null;
   ref: SwappableComponentRef<NotFoundErrorPageProps, NotFoundErrorPageProps>;
 };
 
@@ -1867,7 +1877,7 @@ export const PageBlueprint: ExtensionBlueprint<{
 
 // @public
 export const PageLayout: {
-  (props: PageLayoutProps): JSX.Element | null;
+  (props: PageLayoutProps): import('react').JSX.Element | null;
   ref: SwappableComponentRef<PageLayoutProps, PageLayoutProps>;
 };
 
@@ -1877,7 +1887,7 @@ export interface PageLayoutProps {
   icon?: IconElement;
   noHeader?: boolean;
   titleLink?: string;
-  headerActions?: Array<JSX.Element | null>;
+  headerActions?: Array<import('react').JSX.Element | null>;
   tabs?: PageLayoutTab[];
   children?: import('react').ReactNode;
 }
@@ -1901,7 +1911,7 @@ export type PendingOAuthRequest = {
 export const PluginHeaderActionBlueprint: ExtensionBlueprint<{
   kind: 'plugin-header-action';
   params: {
-    loader: () => Promise<JSX.Element>;
+    loader: () => Promise<import('react').JSX.Element>;
   };
   output: ExtensionDataRef<
     import('react').JSX.Element,
@@ -2005,7 +2015,7 @@ export type ProfileInfoApi = {
 
 // @public
 export const Progress: {
-  (props: {}): JSX.Element | null;
+  (props: {}): import('react').JSX.Element | null;
   ref: SwappableComponentRef<{}, {}>;
 };
 
@@ -2146,7 +2156,7 @@ export const SubPageBlueprint: ExtensionBlueprint<{
     path: string;
     title: string | TranslationRefTuple<undefined>;
     icon?: IconElement;
-    loader: () => Promise<JSX.Element>;
+    loader: () => Promise<import('react').JSX.Element>;
     routeRef?: RouteRef;
   };
   output:
@@ -2213,7 +2223,7 @@ export interface SwappableComponentsApi {
     TExternalComponentProps extends {} = TInnerComponentProps,
   >(
     ref: SwappableComponentRef<TInnerComponentProps, TExternalComponentProps>,
-  ): (props: TInnerComponentProps) => JSX.Element | null;
+  ): (props: TInnerComponentProps) => import('react').JSX.Element | null;
 }
 
 // @public @deprecated

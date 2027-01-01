@@ -147,7 +147,7 @@ const DesktopSidebar = (props: DesktopSidebarProps) => {
   const [state, setState] = useState<(typeof State)[keyof typeof State]>(
     State.Closed,
   );
-  const hoverTimerRef = useRef<number>();
+  const hoverTimerRef = useRef<number | undefined>(undefined);
   const { isPinned, toggleSidebarPinState } = useSidebarPinState();
 
   const handleOpen = () => {

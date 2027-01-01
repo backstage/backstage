@@ -4,7 +4,7 @@
 
 ```ts
 // @public
-export const BuiThemerPage: () => JSX.Element;
+export const BuiThemerPage: () => import('react').JSX.Element;
 
 // @public
 export const buiThemerPlugin: import('@backstage/core-plugin-api').BackstagePlugin<

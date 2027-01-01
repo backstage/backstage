@@ -34,7 +34,7 @@ export const CatalogGraphPage: (
       curve?: 'curveStepBefore' | 'curveMonotoneX';
     };
   } & Partial<EntityRelationsGraphProps>,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const catalogGraphPlugin: import('@backstage/core-plugin-api').BackstagePlugin<
@@ -152,7 +152,7 @@ export const EntityCatalogGraphCard: (
     title?: string;
     action?: import('react').ReactNode;
   },
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export type EntityEdge =

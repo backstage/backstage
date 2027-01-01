@@ -20,6 +20,7 @@ import {
   ReactElement,
   ReactNode,
   createElement,
+  JSX,
 } from 'react';
 import { MemoryRouter, Route } from 'react-router-dom';
 import { themes, UnifiedThemeProvider } from '@backstage/theme';

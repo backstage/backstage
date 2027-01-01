@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import SearchIcon from '@material-ui/icons/Search';
 import { z } from 'zod/v4';
 

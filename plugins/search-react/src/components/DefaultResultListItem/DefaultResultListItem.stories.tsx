@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { LinkButton } from '@backstage/core-components';
 import { lightTheme } from '@backstage/theme';
 import Grid from '@material-ui/core/Grid';
