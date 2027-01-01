@@ -16,19 +16,28 @@ CREATE OR REPLACE FUNCTION public.catalog_enqueue_stitch_for_deleted_refresh_sta
  LANGUAGE plpgsql
  SET search_path TO 'public'
 AS $function$
-    BEGIN
-      INSERT INTO stitch_queue (entity_ref, stitch_ticket, failure_count, next_stitch_at)
-      SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
-      FROM deleted_rows
-      ORDER BY entity_ref
-      ON CONFLICT (entity_ref) DO UPDATE
-        SET stitch_ticket = EXCLUDED.stitch_ticket,
-            failure_count = 0,
-            next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
-              THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
-              ELSE stitch_queue.next_stitch_at END;
-      RETURN NULL;
-    END $function$
+      BEGIN
+        WITH withdrawn AS (
+          UPDATE refresh_state AS child
+          SET orphan = true, next_update_at = CURRENT_TIMESTAMP,
+              processing_revision = child.processing_revision + 1
+          FROM deleted_rows AS parent
+          WHERE child.source_type = 'entity' AND child.source_key = parent.entity_id
+            AND NOT child.orphan
+          RETURNING child.entity_ref
+        ), affected AS (
+          SELECT entity_ref FROM deleted_rows UNION SELECT entity_ref FROM withdrawn
+        )
+        INSERT INTO stitch_queue (entity_ref, stitch_ticket, failure_count, next_stitch_at)
+        SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
+        FROM affected ORDER BY entity_ref
+        ON CONFLICT (entity_ref) DO UPDATE SET
+          stitch_ticket = EXCLUDED.stitch_ticket, failure_count = 0,
+          next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
+            THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
+            ELSE stitch_queue.next_stitch_at END;
+        RETURN NULL;
+      END $function$
 ```
 
 ### `final_entities_assign_generation_at_commit()`

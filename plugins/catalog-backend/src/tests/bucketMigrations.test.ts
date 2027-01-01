@@ -80,6 +80,28 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
   });
 
   if (id.startsWith('POSTGRES')) {
+    it('does not leave active children after a legacy direct parent delete', async () => {
+      const db = await legacyDatabase();
+      await db('refresh_state_references').insert({
+        source_key: 'provider',
+        target_entity_ref: 'k:ns/a',
+      });
+      await db('refresh_state_references').insert({
+        source_entity_ref: 'k:ns/a',
+        target_entity_ref: 'k:ns/b',
+      });
+      await db.migrate.latest({ directory });
+      await db('refresh_state').where({ entity_id: 'id-a' }).delete();
+      const child = await db('refresh_state')
+        .where({ entity_id: 'id-b' })
+        .first();
+      expect(child.orphan).toBe(true);
+      expect(Number(child.processing_revision)).toBe(1);
+      expect(
+        await db('stitch_queue').orderBy('entity_ref').pluck('entity_ref'),
+      ).toEqual(['k:ns/a', 'k:ns/b']);
+    });
+
     it('protects the snapshot between transactions until handoff', async () => {
       const db = await legacyDatabase();
       await db.migrate.up({ directory });

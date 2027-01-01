@@ -25,6 +25,40 @@ jest.setTimeout(60_000);
 const databases = TestDatabases.create();
 
 it.each(databases.eachSupportedId())(
+  'keeps case-distinct provider buckets separate on %p',
+  async id => {
+    const db = await databases.init(id);
+    await applyDatabaseMigrations(db);
+    const emit = (key: string, ...names: string[]) =>
+      db.transaction(tx =>
+        writeBucket(
+          tx,
+          { type: 'provider', key },
+          {
+            type: 'full',
+            items: names.map(name =>
+              prepareDeferredEntity(name, {
+                entity: {
+                  apiVersion: 'v1',
+                  kind: 'Component',
+                  metadata: { name },
+                },
+              }),
+            ),
+          },
+        ),
+      );
+    await emit('Foo', 'a');
+    await emit('foo', 'b');
+    expect(
+      await db('refresh_state').orderBy('entity_ref').pluck('source_key'),
+    ).toEqual(['Foo', 'foo']);
+    await emit('Foo');
+    expect(await db('refresh_state').pluck('entity_ref')).toEqual(['b']);
+  },
+);
+
+it.each(databases.eachSupportedId())(
   'updates descendant chains when moving an existing subtree on %p',
   async id => {
     const db = await databases.init(id);
