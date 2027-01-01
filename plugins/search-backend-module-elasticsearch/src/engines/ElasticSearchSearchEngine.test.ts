@@ -16,7 +16,6 @@
 
 import { ConfigReader } from '@backstage/config';
 import { errors } from '@elastic/elasticsearch';
-import Mock from '@elastic/elasticsearch-mock';
 import { ElasticSearchClientWrapper } from './ElasticSearchClientWrapper';
 import {
   ElasticSearchConcreteQuery,
@@ -26,6 +25,7 @@ import {
 } from './ElasticSearchSearchEngine';
 import { ElasticSearchSearchEngineIndexer } from './ElasticSearchSearchEngineIndexer';
 import { mockServices } from '@backstage/backend-test-utils';
+import { MockElasticsearch } from '../__testUtils__/MockElasticsearch';
 
 jest.mock('node:crypto', () => ({
   ...jest.requireActual('node:crypto'),
@@ -38,7 +38,7 @@ class ElasticSearchSearchEngineForTranslatorTests extends ElasticSearchSearchEng
   }
 }
 
-const mock = new Mock();
+const mock = new MockElasticsearch();
 const options = {
   node: 'http://localhost:9200',
   Connection: mock.getConnection(),
@@ -518,7 +518,7 @@ describe('ElasticSearchSearchEngine', () => {
       mock.add(
         {
           method: 'POST',
-          path: ['/_bulk'],
+          path: '/_bulk',
         },
         () => ({
           took: 30,
