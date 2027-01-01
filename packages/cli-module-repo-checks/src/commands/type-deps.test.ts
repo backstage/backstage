@@ -19,6 +19,11 @@ import os from 'node:os';
 import { dirname, join as joinPath } from 'node:path';
 import typeDeps from './type-deps';
 
+const context = {
+  args: [],
+  info: { usage: 'backstage-repo-tools type-deps', name: 'type-deps' },
+} as unknown as Parameters<typeof typeDeps>[0];
+
 type InstalledPackage = {
   manifest: Record<string, unknown>;
   files?: Record<string, string>;
@@ -121,7 +126,7 @@ describe('type-deps', () => {
   }
 
   it('fails if there are no built packages to check, and passes otherwise', async () => {
-    await typeDeps();
+    await typeDeps(context);
 
     expect(exit).toHaveBeenCalledWith(1);
     expect(error).toHaveBeenCalledWith(
@@ -132,7 +137,7 @@ describe('type-deps', () => {
     error.mockClear();
     writeFixture({ distFiles: { 'index.d.ts': 'export {};\n' } });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -167,7 +172,7 @@ describe('type-deps', () => {
       },
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -179,7 +184,7 @@ describe('type-deps', () => {
     exit.mockClear();
     error.mockClear();
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining('Missing a type dependency: @fake/esm-only'),
@@ -208,7 +213,7 @@ describe('type-deps', () => {
       },
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -239,7 +244,7 @@ describe('type-deps', () => {
       },
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining(
@@ -271,7 +276,7 @@ describe('type-deps', () => {
       },
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining(
@@ -315,7 +320,7 @@ describe('type-deps', () => {
       },
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -349,7 +354,7 @@ describe('type-deps', () => {
       },
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -366,7 +371,7 @@ describe('type-deps', () => {
     exit.mockClear();
     error.mockClear();
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining(
@@ -410,7 +415,7 @@ describe('type-deps', () => {
       },
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -422,7 +427,7 @@ describe('type-deps', () => {
     exit.mockClear();
     error.mockClear();
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining('Missing a type dependency: @fake/esm-only/sub'),
@@ -463,7 +468,7 @@ describe('type-deps', () => {
       },
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -494,7 +499,7 @@ describe('type-deps', () => {
     // hoisting, but only some of it is declared
     writeFixture({ deps: { '@fake/dep': '1.0.0' }, distFiles, installed });
 
-    await typeDeps();
+    await typeDeps(context);
 
     const output = error.mock.calls.map(args => args.join(' ')).join('\n');
     for (const name of ['@fake/peer', '@fake/dev', '@fake/augmented']) {
@@ -517,7 +522,7 @@ describe('type-deps', () => {
     exit.mockClear();
     error.mockClear();
 
-    await typeDeps();
+    await typeDeps(context);
 
     const movedOutput = error.mock.calls.map(args => args.join(' ')).join('\n');
     expect(movedOutput).toMatch(
@@ -572,7 +577,7 @@ describe('type-deps', () => {
       packageImports,
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -584,7 +589,7 @@ describe('type-deps', () => {
       packageImports,
     });
 
-    await typeDeps();
+    await typeDeps(context);
 
     const output = error.mock.calls.map(args => args.join(' ')).join('\n');
     for (const name of Object.keys(typesDeps)) {

@@ -26,19 +26,6 @@ import packageJson from '../package.json';
  */
 export const LEGACY_COMMANDS: Array<Omit<CliCommand, 'execute'>> = [
   {
-    path: ['type-deps'],
-    description: 'Find inconsistencies in types of all packages and plugins',
-  },
-  {
-    path: ['peer-deps'],
-    description:
-      'Ensure your packages are using the correct peer dependency format.',
-  },
-  {
-    path: ['generate-catalog-info'],
-    description: 'Create or fix info yaml files for all backstage packages',
-  },
-  {
     path: ['knip-reports'],
     description: 'Generate a knip report for selected packages',
   },
@@ -88,11 +75,6 @@ export const LEGACY_COMMANDS: Array<Omit<CliCommand, 'execute'>> = [
     path: ['repo', 'schema', 'openapi', 'diff'],
     description:
       'Diff all OpenAPI specs in the repository against a specific ref.',
-  },
-  {
-    path: ['lint', 'legacy-backend-exports'],
-    description:
-      'Lint backend plugin packages for legacy exports and make sure it conforms to the new export pattern',
   },
 ];
 

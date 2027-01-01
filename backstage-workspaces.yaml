@@ -90,6 +90,7 @@ groups:
       - packages/cli-module-package-manager-patch
       - packages/cli-module-package-manager-yarn
       - packages/cli-module-plugin-analyzer
+      - packages/cli-module-repo-checks
       - packages/cli-module-report-api
       - packages/cli-module-scaffolder
       - packages/cli-module-search
