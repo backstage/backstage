@@ -64,13 +64,14 @@ const apis = TestApiRegistry.from([catalogApiRef, mockCatalogApi]);
 describe('<GroupListPicker />', () => {
   it('can choose a group', async () => {
     const user = userEvent.setup();
+    const onChange = jest.fn();
 
-    const { findByText, getByTestId } = await renderInTestApp(
+    const { findByText, findByRole, getByTestId } = await renderInTestApp(
       <ApiProvider apis={apis}>
         <GroupListPicker
           placeholder="Search"
           groupTypes={['org', 'department']}
-          onChange={() => {}}
+          onChange={onChange}
         />
       </ApiProvider>,
     );
@@ -80,8 +81,45 @@ describe('<GroupListPicker />', () => {
     const input = getByTestId('group-list-picker-input').querySelector('input');
     await user.type(input as HTMLElement, 'GR');
 
-    await user.click(await findByText('Group A'));
+    await user.click(await findByRole('option', { name: 'Group A' }));
 
+    expect(onChange).toHaveBeenCalledWith(mockGroups[0]);
     await expect(findByText('Group A')).resolves.toBeInTheDocument();
+  });
+
+  it('groups options by type', async () => {
+    const user = userEvent.setup();
+
+    const { findByText, getByTestId } = await renderInTestApp(
+      <ApiProvider apis={apis}>
+        <GroupListPicker
+          groupTypes={['org', 'department']}
+          onChange={() => {}}
+        />
+      </ApiProvider>,
+    );
+
+    await user.click(getByTestId('group-list-picker-button'));
+    const input = getByTestId('group-list-picker-input').querySelector('input');
+    await user.click(input as HTMLElement);
+
+    await expect(findByText('department')).resolves.toBeInTheDocument();
+    await expect(findByText('org')).resolves.toBeInTheDocument();
+  });
+
+  it('shows an error when the groups fail to load', async () => {
+    const failingApi = catalogApiMock.mock({
+      getEntities: jest.fn(() => Promise.reject(new Error('catalog is down'))),
+    });
+
+    const { findByRole } = await renderInTestApp(
+      <ApiProvider apis={TestApiRegistry.from([catalogApiRef, failingApi])}>
+        <GroupListPicker groupTypes={['org']} onChange={() => {}} />
+      </ApiProvider>,
+    );
+
+    const alert = await findByRole('alert');
+    expect(alert).toHaveTextContent('Failed to load groups');
+    expect(alert).toHaveTextContent('Error: catalog is down');
   });
 });
