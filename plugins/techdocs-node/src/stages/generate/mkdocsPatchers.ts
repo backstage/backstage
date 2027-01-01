@@ -16,6 +16,7 @@
 import fs from 'fs-extra';
 import * as yaml from 'js-yaml';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { ParsedLocationAnnotation } from '../../helpers';
 import {
   ALLOWED_MKDOCS_KEYS,
@@ -246,7 +247,7 @@ type MkDocsObject = {
 const patchMkdocsFile = async (
   mkdocsYmlPath: string,
   logger: LoggerService,
-  updateAction: (mkdocsYml: MkDocsObject) => boolean,
+  updateAction: (mkdocsYml: MkDocsObject, source: string) => boolean,
   options?: { failOnError?: boolean },
 ) => {
   // We only want to override the mkdocs.yml if it has actually changed. This is relevant if
@@ -289,7 +290,7 @@ const patchMkdocsFile = async (
     return;
   }
 
-  didEdit = updateAction(mkdocsYml);
+  didEdit = updateAction(mkdocsYml, mkdocsYmlFileString);
 
   try {
     if (didEdit) {
@@ -315,7 +316,7 @@ const patchMkdocsFile = async (
 const patchMkdocsFileOrThrow = async (
   mkdocsYmlPath: string,
   logger: LoggerService,
-  updateAction: (mkdocsYml: MkDocsObject) => boolean,
+  updateAction: (mkdocsYml: MkDocsObject, source: string) => boolean,
 ) =>
   patchMkdocsFile(mkdocsYmlPath, logger, updateAction, {
     failOnError: true,
@@ -455,6 +456,31 @@ export const patchMkdocsYmlWithFontDisabled = async (
   });
 };
 
+// js-yaml, which sanitizes here, and PyYAML, which MkDocs loads with, do not
+// agree on every YAML construct: with duplicate merge keys js-yaml takes the
+// first mapping and PyYAML the last, so a file can sanitize clean here and
+// still load different content in MkDocs. Rewriting such a file makes MkDocs
+// read exactly what was validated. A false positive only costs a rewrite,
+// while a false negative lets unvalidated config through, so anchors, aliases
+// and merge keys are matched eagerly. Tags are matched where YAML can start
+// one: at the beginning of the source, or after whitespace or a flow
+// indicator, which is what the prefix class below captures.
+// A source of plain printable ASCII, apart from tab, carriage return and newline, is
+// read the same way by js-yaml and by the PyYAML that MkDocs loads with. Anything else
+// may not be: PyYAML follows YAML 1.1 and treats U+0085, U+2028 and U+2029 as line
+// breaks where js-yaml does not, so a comment carrying one of them hides the rest of
+// its line from the sanitizer while MkDocs reads what follows as a key of its own.
+// Rather than name every such difference, only a source both parsers certainly agree
+// on is left alone.
+const isPlainAscii = (source: string): boolean =>
+  /^[\t\r\n\x20-\x7E]*$/.test(source);
+
+const usesYamlFeatures = (source: string): boolean =>
+  /(^|[\s[{,:])\?/.test(source) ||
+  /(^|[\s[{,:])[&*]\S/.test(source) ||
+  /<<\s*:/.test(source) ||
+  /(^|[\s[{,:])!/.test(source);
+
 /**
  * Sanitize mkdocs.yml by keeping only allowed configuration keys.
  *
@@ -463,8 +489,10 @@ export const patchMkdocsYmlWithFontDisabled = async (
  * discarding everything else. This approach ensures that any unknown
  * or potentially dangerous configuration options are not passed to MkDocs.
  *
- * The file is always rewritten to ensure YAML features like merge keys
- * and anchors are resolved into plain configuration.
+ * The file keeps its comments and key order only when sanitization leaves the
+ * parsed configuration unchanged and the source is plain printable ASCII that
+ * uses none of YAML's anchors, aliases, merge keys, tags or explicit keys.
+ * Everything else, including a config that only needed normalizing, is rewritten.
  *
  * @param mkdocsYmlPath - Absolute path to mkdocs.yml or equivalent of a docs site
  * @param logger - A logger instance
@@ -480,7 +508,7 @@ export const sanitizeMkdocsYml = async (
   additionalAllowedPlugins?: string[],
   additionalAllowedExtensions?: string[],
 ) => {
-  await patchMkdocsFileOrThrow(mkdocsYmlPath, logger, mkdocsYml => {
+  await patchMkdocsFileOrThrow(mkdocsYmlPath, logger, (mkdocsYml, source) => {
     // Combine default allowed keys with additional keys
     const allowedKeys = new Set(ALLOWED_MKDOCS_KEYS);
     if (additionalAllowedKeys && additionalAllowedKeys.length > 0) {
@@ -577,6 +605,10 @@ export const sanitizeMkdocsYml = async (
         // Check every key, not just the first, so that a multi-key mapping
         // cannot smuggle a dangerous name past the filter.
         const extensionEntries = Object.entries(ext);
+        if (extensionEntries.length === 0) {
+          removedEntries.push('malformed extension declaration');
+          return [];
+        }
         const dangerousNames = extensionEntries
           .map(([extensionName]) => extensionName)
           .filter(
@@ -714,7 +746,19 @@ export const sanitizeMkdocsYml = async (
       }
     }
 
-    // Always rewrite to ensure clean YAML output (resolves merge keys, anchors, etc.)
-    return true;
+    // The file is left as it is only when the sanitizer changed nothing and the
+    // source is one both parsers certainly read the same way. Comparing the sanitized
+    // configuration with a fresh parse catches every change, including the
+    // normalizations that remove nothing and so warn about nothing.
+    if (
+      !isDeepStrictEqual(
+        mkdocsYml,
+        yaml.load(source, { schema: MKDOCS_SCHEMA }),
+      )
+    ) {
+      return true;
+    }
+
+    return !isPlainAscii(source) || usesYamlFeatures(source);
   });
 };
