@@ -2,4 +2,4 @@
 '@backstage/monorepolint-rules': minor
 ---
 
-Added Monorepolint rules for Backstage workspaces. Use `recommended({ publish: false })` for application workspaces or `recommended({ publish: true })` to also check publishing metadata.
+Added Monorepolint rules for Backstage workspaces. Use `recommended()` to check package metadata and plugin relationships in both private and published packages.

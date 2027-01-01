@@ -299,7 +299,7 @@ describe('tasks', () => {
       expect(fs.existsSync('templatedApp/.dockerignore')).toBe(true);
       await expect(
         fs.readFile('templatedApp/.monorepolint.config.mjs', 'utf8'),
-      ).resolves.toContain('recommended({ publish: false })');
+      ).resolves.toContain('recommended()');
       await expect(fs.readJson('templatedApp/backstage.json')).resolves.toEqual(
         {
           version: '1.2.3',

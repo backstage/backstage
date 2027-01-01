@@ -136,8 +136,9 @@ export const repository = createRuleFactory({
   validateOptions() {},
   check(ctx) {
     const root = ctx.getWorkspaceContext();
-    const repo = root.getPackageJson().repository;
-    if (!repo) return;
+    const rootRepo = root.getPackageJson().repository;
+    const repo = typeof rootRepo === 'string' ? { url: rootRepo } : rootRepo;
+    if (!repo?.url) return;
     const pkg = ctx.getPackageJson();
     const type = repo.type || 'git';
     const directory = posix.join(
@@ -226,25 +227,14 @@ export const eslintFactoryPath = createRuleFactory({
   },
 });
 
-export function recommended(options) {
-  if (typeof options?.publish !== 'boolean') {
-    throw new TypeError(
-      'Set publish to true or false in recommended({ publish })',
-    );
-  }
-
-  const rules = [
+export function recommended() {
+  return [
     packageRole({}),
     packageExports({}),
     sideEffects({}),
     eslintFactoryPath({}),
+    repository({}),
+    pluginMetadata({ includeWorkspaceRoot: true }),
+    peerModules({}),
   ];
-  if (options.publish) {
-    rules.push(
-      repository({}),
-      pluginMetadata({ includeWorkspaceRoot: true }),
-      peerModules({}),
-    );
-  }
-  return rules;
 }

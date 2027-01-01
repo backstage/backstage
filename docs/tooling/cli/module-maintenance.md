@@ -11,7 +11,7 @@ package issues and tracks deprecations across the project.
 
 Deprecated. [Set up Monorepolint](../package-metadata.md#metadata-for-published-packages)
 and use `mrl check --fix` to apply fixes or `mrl check` to check without writing.
-Set `publish` to `true` if you previously passed `--publish` and to `false` otherwise.
+The recommended rules include the checks that previously required `--publish`.
 
 Automatically fix packages in the project. This command scans all packages and
 applies automated fixes for common issues such as missing or incorrect

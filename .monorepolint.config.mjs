@@ -17,5 +17,5 @@
 import { recommended } from '@backstage/monorepolint-rules';
 
 export default {
-  rules: recommended({ publish: true }),
+  rules: recommended(),
 };

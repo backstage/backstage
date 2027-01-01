@@ -17,10 +17,7 @@
 import type { RuleEntry, RuleModule } from '@monorepolint/config';
 
 /** The recommended rules for a Backstage workspace. */
-export function recommended(options: {
-  /** Enable additional metadata checks for workspaces that publish packages. */
-  publish: boolean;
-}): RuleModule[];
+export function recommended(): RuleModule[];
 
 type RuleFactory = (entry: RuleEntry<void>) => RuleModule;
 

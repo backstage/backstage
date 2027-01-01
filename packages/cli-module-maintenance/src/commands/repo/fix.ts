@@ -46,12 +46,10 @@ export default async ({
   );
 
   console.warn(
-    `The repo fix command is deprecated. Use @backstage/monorepolint-rules with recommended({ publish: ${Boolean(
-      publish,
-    )} }). See https://backstage.io/docs/tooling/package-metadata/#metadata-for-published-packages`,
+    'The repo fix command is deprecated. Use recommended() from @backstage/monorepolint-rules. See https://backstage.io/docs/tooling/package-metadata/#metadata-for-published-packages',
   );
 
-  const [{ recommended }, { WorkspaceContextImpl }, { SimpleHost }, packages] =
+  const [backstage, { WorkspaceContextImpl }, { SimpleHost }, packages] =
     await Promise.all([
       import('@backstage/monorepolint-rules'),
       import('@monorepolint/core'),
@@ -67,7 +65,15 @@ export default async ({
     }
   }
 
-  const rules = recommended({ publish: Boolean(publish) });
+  // Preserve the original opt-in checks for callers of the deprecated command.
+  const rules = publish
+    ? backstage.recommended()
+    : [
+        backstage.packageRole({}),
+        backstage.packageExports({}),
+        backstage.sideEffects({}),
+        backstage.eslintFactoryPath({}),
+      ];
   const workspace = new InstallationContext(
     targetPaths.installationRootDir,
     { rules, fix: !check },

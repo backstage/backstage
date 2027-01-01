@@ -37,7 +37,7 @@ test('fix links workspace plugins and updates package files only in fix mode', t
       name: 'root',
       private: true,
       workspaces: ['plugins/*'],
-      repository: { type: 'git', url: 'https://example.com/repo' },
+      repository: 'https://example.com/repo',
     }),
   );
   const manifests = [
@@ -53,6 +53,7 @@ test('fix links workspace plugins and updates package files only in fix mode', t
       JSON.stringify({
         name: `@test/plugin-${name}`,
         version: '1.0.0',
+        private: true,
         backstage: { role },
         exports: './src/index.ts',
         scripts: {},
@@ -85,13 +86,31 @@ test('fix links workspace plugins and updates package files only in fix mode', t
   assert.equal(plugin.backstage.pluginId, 'foo');
   assert.deepEqual(plugin.backstage.pluginPackages, [plugin.name, lib.name]);
   assert.equal(plugin.sideEffects, false);
-  assert.equal(plugin.repository.directory, 'plugins/foo');
+  assert.deepEqual(plugin.repository, {
+    type: 'git',
+    url: 'https://example.com/repo',
+    directory: 'plugins/foo',
+  });
   assert.deepEqual(plugin.typesVersions, {
     '*': { 'package.json': ['package.json'] },
   });
   assert.match(fixed[3], /cli-module-eslint\/config\/factory/);
   const clean = run('--check');
   assert.equal(clean.status, 0, clean.output);
+  // A workspace without a repository still gets plugin metadata.
+  const rootFile = path.join(cwd, 'package.json');
+  const root = JSON.parse(fs.readFileSync(rootFile, 'utf8'));
+  delete root.repository;
+  fs.writeFileSync(rootFile, JSON.stringify(root));
+  delete plugin.repository;
+  delete plugin.backstage.pluginId;
+  fs.writeFileSync(manifests[1], JSON.stringify(plugin));
+  const local = run();
+  assert.equal(local.status, 0, local.output);
+  const updated = JSON.parse(fs.readFileSync(manifests[1], 'utf8'));
+  assert.equal(updated.repository, undefined);
+  assert.equal(updated.backstage.pluginId, 'foo');
+
   lib.backstage.peerModules = ['invalid'];
   fs.writeFileSync(manifests[2], JSON.stringify(lib));
   const invalid = run('--check');
@@ -105,34 +124,9 @@ test('fix links workspace plugins and updates package files only in fix mode', t
   [mod, plugin, lib].forEach((pkg, i) => {
     fs.writeFileSync(manifests[i], JSON.stringify(pkg));
   });
-  const rules = pathToFileURL(require.resolve('@backstage/monorepolint-rules'));
-  for (const publish of [false, true]) {
-    fs.writeFileSync(
-      path.join(cwd, '.monorepolint.config.mjs'),
-      `import { recommended } from '${rules.href}';
-       export default { rules: recommended({ publish: ${publish} }) };`,
-    );
-    const roles = run('--check');
-    assert.notEqual(roles.status, 0);
-    assert.match(roles.output, /Set backstage.role/);
-    assert.match(roles.output, /Unknown backstage.role 'unknown'/);
-    assert.doesNotMatch(roles.output, /foo-module-bar/);
-  }
-});
-
-test('recommended requires an explicit publishing policy', async () => {
-  const { recommended } = await import('@backstage/monorepolint-rules');
-  assert.throws(() => recommended(), /publish/);
-  assert.throws(() => recommended({ publish: 'false' }), /publish/);
-  const local = recommended({ publish: false });
-  assert.deepEqual(
-    local.map(rule => rule.name),
-    ['packageRole', 'packageExports', 'sideEffects', 'eslintFactoryPath'],
-  );
-  assert.deepEqual(
-    recommended({ publish: true })
-      .slice(local.length)
-      .map(rule => rule.name),
-    ['repository', 'pluginMetadata', 'peerModules'],
-  );
+  const roles = run('--check');
+  assert.notEqual(roles.status, 0);
+  assert.match(roles.output, /Set backstage.role/);
+  assert.match(roles.output, /Unknown backstage.role 'unknown'/);
+  assert.doesNotMatch(roles.output, /foo-module-bar/);
 });

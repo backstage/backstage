@@ -8,17 +8,14 @@ in the workspace root, then add `.monorepolint.config.mjs` there.
 import { recommended } from '@backstage/monorepolint-rules';
 
 export default {
-  rules: recommended({ publish: false }),
+  rules: recommended(),
 };
 ```
 
-Set `publish` to `true` if you publish packages from this workspace. The option
-is required. It selects additional checks and never publishes anything.
-
 Run `mrl check` from the workspace root to report violations and `mrl check --fix`
-to apply fixes. If you used `backstage-cli repo fix --publish`, choose
-`publish: true`. For `backstage-cli repo fix` without that flag, choose `false`.
-Replace `--check` in CI with the read-only `mrl check` command.
+to apply fixes. The recommended rules link plugins, libraries and modules even
+in private workspaces. The repository rule skips workspaces without a root
+`repository` field.
 
 ## Individual rules
 
@@ -33,15 +30,15 @@ export default {
 };
 ```
 
-| Rule                | Purpose                                                     | Enabled    |
-| ------------------- | ----------------------------------------------------------- | ---------- |
-| `packageRole`       | Validate the role of packages with a `backstage` field      | Always     |
-| `packageExports`    | Synchronize `exports`, `typesVersions` and `publishConfig`  | Always     |
-| `sideEffects`       | Set missing `sideEffects` flags for web and common packages | Always     |
-| `eslintFactoryPath` | Update legacy ESLint factory paths                          | Always     |
-| `repository`        | Set repository directories using the root repository field  | Publishing |
-| `pluginMetadata`    | Infer plugin IDs and link plugins, libraries and modules    | Publishing |
-| `peerModules`       | Validate plugin peer module declarations                    | Publishing |
+| Rule                | Purpose                                                     |
+| ------------------- | ----------------------------------------------------------- |
+| `packageRole`       | Validate the role of packages with a `backstage` field      |
+| `packageExports`    | Synchronize `exports`, `typesVersions` and `publishConfig`  |
+| `sideEffects`       | Set missing `sideEffects` flags for web and common packages |
+| `eslintFactoryPath` | Update legacy ESLint factory paths                          |
+| `repository`        | Set repository directories using the root repository field  |
+| `pluginMetadata`    | Infer plugin IDs and link plugins, libraries and modules    |
+| `peerModules`       | Validate plugin peer module declarations                    |
 
 See [Package Metadata](https://backstage.io/docs/tooling/package-metadata/) for
 the meaning of each field. Standalone packages must maintain these fields manually.
