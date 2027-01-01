@@ -257,7 +257,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | keyof typeof import('@backstage/plugin-catalog-react/alpha').defaultEntityContentGroups
           | (string & {});
         icon?: string | import('react').ReactElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
         filter?:
           | string
@@ -569,7 +569,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'search-filter-result-type:techdocs': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{

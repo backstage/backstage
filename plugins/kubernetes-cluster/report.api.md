@@ -6,7 +6,7 @@
 // @public
 export const EntityKubernetesClusterContent: (
   props: EntityKubernetesClusterContentProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export type EntityKubernetesClusterContentProps = {};

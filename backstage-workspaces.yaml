@@ -5,7 +5,6 @@ groups:
   api-docs:
     packages:
       - plugins/api-docs
-      - plugins/api-docs-module-protoc-gen-doc
   auth:
     packages:
       - plugins/auth
@@ -296,6 +295,7 @@ groups:
       - docs-ui
       - packages/ui
       - packages/ui-devx
+      - packages/ui-log-viewer
       - plugins/mui-to-bui
   user-settings:
     packages:

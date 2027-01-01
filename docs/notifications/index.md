@@ -124,9 +124,11 @@ Once installed, the signals plugin is automatically available in your app throug
 
 ### User-specific notification settings
 
-The notifications plugin provides a way for users to manage their notification settings. To enable this, you can create a frontend module that adds a settings tab to the user-settings plugin using the `SubPageBlueprint`:
+The notifications plugin provides a `UserNotificationSettingsCard` component where users can manage their notification settings. To show it in your app, add it as a tab of the settings page, as described in [adding a settings tab](../getting-started/config/user-settings.md#adding-a-settings-tab).
 
-```tsx title="packages/app/src/modules/NotificationSettingsPage.tsx"
+For example, use the following component as the content of a `notifications` tab:
+
+```tsx title="packages/app/src/modules/userSettings/NotificationSettingsPage.tsx"
 import { Content } from '@backstage/core-components';
 import { UserNotificationSettingsCard } from '@backstage/plugin-notifications';
 
@@ -140,30 +142,6 @@ export function NotificationSettingsPage() {
   );
 }
 ```
-
-```tsx title="packages/app/src/modules/notificationSettings.tsx"
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
-import { SubPageBlueprint } from '@backstage/frontend-plugin-api';
-
-export const notificationSettingsModule = createFrontendModule({
-  pluginId: 'user-settings',
-  extensions: [
-    SubPageBlueprint.make({
-      name: 'notifications',
-      params: {
-        path: 'notifications',
-        title: 'Notifications',
-        loader: () =>
-          import('./NotificationSettingsPage').then(m => (
-            <m.NotificationSettingsPage />
-          )),
-      },
-    }),
-  ],
-});
-```
-
-Then install the module in your app by adding it to the features array of `createApp`, or through default feature discovery if your app is set up for it.
 
 ![Notification Settings](notificationSettings.png)
 
@@ -326,5 +304,5 @@ Sources of the notifications and signals plugins:
 - [notifications-node](https://github.com/backstage/backstage/blob/master/plugins/notifications-node)
 - [signals-backend](https://github.com/backstage/backstage/blob/master/plugins/signals-backend)
 - [signals](https://github.com/backstage/backstage/blob/master/plugins/signals)
-- [signals-node](https://github.com/backstage/backstage/blob/master/plugins/signals-node)
+- [signals-node](./signals.md)
 - [signals-react](https://github.com/backstage/backstage/blob/master/plugins/signals-react)

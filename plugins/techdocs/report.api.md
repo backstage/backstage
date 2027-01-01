@@ -73,7 +73,7 @@ export type DocsGroupConfig = {
 
 // @public
 export const DocsTable: {
-  (props: DocsTableProps): JSX.Element | null;
+  (props: DocsTableProps): import('react').JSX.Element | null;
   columns: DocsTableColumnFactories;
   actions: DocsTableActionFactories;
 };
@@ -156,7 +156,7 @@ export type EntityListDocsGridPageProps = {
 
 // @public
 export const EntityListDocsTable: {
-  (props: EntityListDocsTableProps): JSX.Element | null;
+  (props: EntityListDocsTableProps): import('react').JSX.Element | null;
   columns: DocsTableColumnFactories;
   actions: DocsTableActionFactories;
 };
@@ -173,7 +173,7 @@ export const EntityTechdocsContent: (
   props: import('react').PropsWithChildren<{
     withSearch?: boolean;
   }>,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const InfoCardGrid: (
@@ -186,7 +186,7 @@ export type InfoCardGridClassKey = 'linkSpacer' | 'readMoreLink';
 // @public
 export type InfoCardGridProps = {
   entities: import('@backstage/catalog-model').Entity[] | undefined;
-  linkContent?: string | JSX.Element;
+  linkContent?: string | import('react').JSX.Element;
   linkDestination?: (
     entity: import('@backstage/catalog-model').Entity,
   ) => string | undefined;
@@ -212,7 +212,7 @@ export interface PanelConfig {
 // @public
 export interface PanelProps {
   options?: import('@backstage/core-components').TableOptions<DocsTableRow>;
-  linkContent?: string | JSX.Element;
+  linkContent?: string | import('react').JSX.Element;
   linkDestination?: (
     entity: import('@backstage/catalog-model').Entity,
   ) => string | undefined;
@@ -312,7 +312,7 @@ export class TechDocsClient
 // @public
 export const TechDocsCustomHome: (
   props: TechDocsCustomHomeProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export type TechDocsCustomHomeProps = {
@@ -326,7 +326,9 @@ type DeprecatedTechDocsEntityMetadata =
   import('@backstage/plugin-techdocs-react').TechDocsEntityMetadata;
 
 // @public
-export const TechDocsIndexPage: (props: TechDocsIndexPageProps) => JSX.Element;
+export const TechDocsIndexPage: (
+  props: TechDocsIndexPageProps,
+) => import('react').JSX.Element;
 
 // @public
 export type TechDocsIndexPageProps = {
@@ -345,7 +347,7 @@ type DeprecatedTechDocsMetadata =
   import('@backstage/plugin-techdocs-react').TechDocsMetadata;
 
 // @public
-export const TechdocsPage: () => JSX.Element;
+export const TechdocsPage: () => import('react').JSX.Element;
 
 // @public
 export const TechDocsPageWrapper: (
@@ -377,7 +379,7 @@ export type TechDocsReaderLayoutProps = {
 // @public
 export const TechDocsReaderPage: (
   props: TechDocsReaderPageProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const TechDocsReaderPageContent: (
@@ -427,7 +429,7 @@ export type TechDocsReaderPageRenderFunction = (options: {
   entityRef: import('@backstage/catalog-model').CompoundEntityRef;
   /** @deprecated */
   onReady?: () => void;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export const TechDocsReaderPageSubheader: (props: {
@@ -447,7 +449,7 @@ export type TechDocsReaderProviderProps = {
 // @public
 export type TechDocsReaderProviderRenderFunction = (
   value: ReaderState,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const TechDocsSearch: (
@@ -465,7 +467,7 @@ export type TechDocsSearchProps = {
 // @public
 export const TechDocsSearchResultListItem: (
   props: import('@backstage/plugin-search-react').SearchResultListItemExtensionProps<TechDocsSearchResultListItemProps>,
-) => JSX.Element | null;
+) => import('react').JSX.Element | null;
 
 // @public
 export type TechDocsSearchResultListItemProps = {

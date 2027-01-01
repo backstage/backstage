@@ -37,7 +37,7 @@ import {
   NavContentNavItems,
 } from '@backstage/plugin-app-react';
 import { Sidebar, SidebarItem } from '@backstage/core-components';
-import { useMemo } from 'react';
+import { useMemo, JSX } from 'react';
 
 class NavItemBag implements NavContentNavItems {
   readonly #items: NavContentNavItem[];

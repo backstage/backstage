@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { coreExtensionData } from './coreExtensionData';
 import {
   createExtensionBlueprint,

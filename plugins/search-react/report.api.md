@@ -15,7 +15,7 @@ export const CheckboxFilter: (
 
 // @public
 export const createSearchResultListItemExtension: <
-  Component extends (props: any) => JSX.Element | null,
+  Component extends (props: any) => import('react').JSX.Element | null,
 >(
   options: SearchResultListItemExtensionOptions<Component>,
 ) => import('@backstage/core-plugin-api').Extension<Component>;
@@ -93,7 +93,7 @@ export const SearchAutocomplete: SearchAutocompleteComponent;
 // @public
 export type SearchAutocompleteComponent = <Option>(
   props: SearchAutocompleteProps<Option>,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const SearchAutocompleteDefaultOption: (
@@ -264,7 +264,7 @@ export const SearchFilterResultTypeBlueprint: import('@backstage/frontend-plugin
 export interface SearchFilterResultTypeBlueprintParams {
   value: string;
   name: string;
-  icon: JSX.Element;
+  icon: import('react').JSX.Element;
 }
 
 // @public
@@ -354,7 +354,7 @@ export const SearchResult: (
 // @public
 export const SearchResultApi: (
   props: SearchResultApiProps,
-) => JSX.Element | null;
+) => import('react').JSX.Element | null;
 
 // @public
 export type SearchResultApiProps = SearchResultContextProps & {
@@ -369,7 +369,7 @@ export const SearchResultComponent: (
 // @public
 export const SearchResultContext: (
   props: SearchResultContextProps,
-) => JSX.Element | null;
+) => import('react').JSX.Element | null;
 
 // @public
 export type SearchResultContextProps = {
@@ -378,7 +378,7 @@ export type SearchResultContextProps = {
       import('@backstage/plugin-search-common').SearchResultSet
     >,
     query: Partial<import('@backstage/plugin-search-common').SearchQuery>,
-  ) => JSX.Element | null;
+  ) => import('react').JSX.Element | null;
 };
 
 // @public
@@ -415,7 +415,7 @@ export type SearchResultGroupLayoutProps<FilterOption> =
   import('@material-ui/core/List').ListProps & {
     error?: Error;
     loading?: boolean;
-    icon: JSX.Element;
+    icon: import('react').JSX.Element;
     title: import('react').ReactNode;
     titleProps?: Partial<
       import('@material-ui/core/Typography').TypographyProps
@@ -427,15 +427,15 @@ export type SearchResultGroupLayoutProps<FilterOption> =
       value: FilterOption,
       index: number,
       array: FilterOption[],
-    ) => JSX.Element | null;
+    ) => import('react').JSX.Element | null;
     filterFields?: string[];
-    renderFilterField?: (key: string) => JSX.Element | null;
+    renderFilterField?: (key: string) => import('react').JSX.Element | null;
     resultItems?: import('@backstage/plugin-search-common').SearchResult[];
     renderResultItem?: (
       value: import('@backstage/plugin-search-common').SearchResult,
       index: number,
       array: import('@backstage/plugin-search-common').SearchResult[],
-    ) => JSX.Element | null;
+    ) => import('react').JSX.Element | null;
     noResultsComponent?: import('react').ReactNode;
     disableRenderingWithNoResults?: boolean;
   };
@@ -477,7 +477,7 @@ export const SearchResultList: (
 
 // @public
 export type SearchResultListItemExtensionOptions<
-  Component extends (props: any) => JSX.Element | null,
+  Component extends (props: any) => import('react').JSX.Element | null,
 > = {
   name: string;
   component: () => Promise<Component>;
@@ -524,7 +524,7 @@ export type SearchResultListLayoutProps =
       value: import('@backstage/plugin-search-common').SearchResult,
       index: number,
       array: import('@backstage/plugin-search-common').SearchResult[],
-    ) => JSX.Element | null;
+    ) => import('react').JSX.Element | null;
     noResultsComponent?: import('react').ReactNode;
     disableRenderingWithNoResults?: boolean;
   };
@@ -543,8 +543,8 @@ export type SearchResultProps = Pick<SearchResultStateProps, 'query'> &
       | import('react').ReactNode
       | ((
           resultSet: import('@backstage/plugin-search-common').SearchResultSet,
-        ) => JSX.Element);
-    noResultsComponent?: JSX.Element;
+        ) => import('react').JSX.Element);
+    noResultsComponent?: import('react').JSX.Element;
   };
 
 // @public

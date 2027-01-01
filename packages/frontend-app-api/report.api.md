@@ -159,7 +159,7 @@ export type AppErrorTypes = {
 // @public
 export type BootstrapSpecializedApp = {
   apis: import('@backstage/frontend-plugin-api').ApiHolder;
-  element: JSX.Element;
+  element: import('react').JSX.Element;
   tree: import('@backstage/frontend-plugin-api').AppTree;
 };
 
@@ -198,7 +198,7 @@ export type ExtensionFactoryMiddleware = (
 // @public
 export type FinalizedSpecializedApp = {
   apis: import('@backstage/frontend-plugin-api').ApiHolder;
-  element: JSX.Element;
+  element: import('react').JSX.Element;
   sessionState: SpecializedAppSessionState;
   tree: import('@backstage/frontend-plugin-api').AppTree;
   errors?: AppError[];

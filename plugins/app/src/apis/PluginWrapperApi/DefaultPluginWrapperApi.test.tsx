@@ -17,7 +17,7 @@
 import { render, screen } from '@testing-library/react';
 import { DefaultPluginWrapperApi } from './DefaultPluginWrapperApi';
 import { PluginWrapperDefinition } from '@backstage/frontend-plugin-api';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useState, JSX } from 'react';
 import userEvent from '@testing-library/user-event';
 
 type TestInc = { count: number; increment: () => void };

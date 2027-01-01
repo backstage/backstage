@@ -87,15 +87,17 @@ export type CatalogAutocompleteProps<
 
 // @public
 export const CatalogFilterLayout: {
-  (props: { children: import('react').ReactNode }): JSX.Element;
+  (props: { children: import('react').ReactNode }): import('react').JSX.Element;
   Filters: (props: {
     children: import('react').ReactNode;
     options?: {
       drawerBreakpoint?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
       drawerAnchor?: 'left' | 'right' | 'top' | 'bottom';
     };
-  }) => JSX.Element;
-  Content: (props: { children: import('react').ReactNode }) => JSX.Element;
+  }) => import('react').JSX.Element;
+  Content: (props: {
+    children: import('react').ReactNode;
+  }) => import('react').JSX.Element;
 };
 
 // @public
@@ -252,7 +254,7 @@ export const columnFactories: Readonly<{
   createEntityRelationColumn<
     T extends import('@backstage/catalog-model').Entity,
   >(options: {
-    title: string | JSX.Element;
+    title: string | import('react').JSX.Element;
     relation: string;
     defaultKind?: string;
     filter?: {
@@ -419,7 +421,9 @@ export type EntityContextMenuItemUseProps = () =>
     };
 
 // @public
-export const EntityDisplayName: (props: EntityDisplayNameProps) => JSX.Element;
+export const EntityDisplayName: (
+  props: EntityDisplayNameProps,
+) => import('react').JSX.Element;
 
 // @public
 export type EntityDisplayNameProps = {
@@ -689,7 +693,9 @@ export interface EntityProviderProps {
 }
 
 // @public
-export const EntityRefLink: (props: EntityRefLinkProps) => JSX.Element;
+export const EntityRefLink: (
+  props: EntityRefLinkProps,
+) => import('react').JSX.Element;
 
 // @public
 export type EntityRefLinkProps = {
@@ -795,7 +801,7 @@ export const EntityTable: (<
     createEntityRelationColumn<
       T extends import('@backstage/catalog-model').Entity,
     >(options: {
-      title: string | JSX.Element;
+      title: string | import('react').JSX.Element;
       relation: string;
       defaultKind?: string;
       filter?: {

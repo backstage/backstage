@@ -83,7 +83,7 @@ export const SearchFilterResultTypeBlueprint: import('@backstage/frontend-plugin
 export interface SearchFilterResultTypeBlueprintParams {
   value: string;
   name: string;
-  icon: JSX.Element;
+  icon: import('react').JSX.Element;
 }
 
 // @alpha @deprecated

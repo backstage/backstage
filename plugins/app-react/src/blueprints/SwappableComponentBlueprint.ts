@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { SwappableComponentRef } from '@backstage/frontend-plugin-api';
 import {
   createExtensionBlueprint,

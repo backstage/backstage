@@ -21,7 +21,7 @@ class DevAppBuilder {
     factory: import('@backstage/core-plugin-api').ApiFactory<Api, Impl, Deps>,
   ): DevAppBuilder;
   addRootChild(node: import('react').ReactNode): DevAppBuilder;
-  addSidebarItem(sidebarItem: JSX.Element): DevAppBuilder;
+  addSidebarItem(sidebarItem: import('react').JSX.Element): DevAppBuilder;
   addPage(opts: DevAppPageOptions): DevAppBuilder;
   addThemes(themes: import('@backstage/core-plugin-api').AppTheme[]): this;
   addSignInProvider(
@@ -39,8 +39,8 @@ class DevAppBuilder {
 // @public
 export type DevAppPageOptions = {
   path?: string;
-  element: JSX.Element;
-  children?: JSX.Element;
+  element: import('react').JSX.Element;
+  children?: import('react').JSX.Element;
   title?: string;
   icon?: import('@backstage/core-plugin-api').IconComponent;
 };
@@ -53,7 +53,7 @@ export const EntityGridItem: (
   > & {
     entity: import('@backstage/catalog-model').Entity;
   },
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const SidebarLanguageSwitcher: () =>

@@ -241,11 +241,11 @@ export const TabList = (props: TabListProps) => {
 
   // Clone children with additional props for hover and ref management
   const enhancedChildren = Children.map(children as ReactNode, child => {
-    if (isValidElement(child)) {
+    if (isValidElement<AriaTabProps>(child)) {
       return cloneElement(child, {
         onHoverStart: () => handleHover(child.props.id as string),
         onHoverEnd: () => handleHover(null),
-      } as Partial<AriaTabProps>);
+      });
     }
     return child;
   });

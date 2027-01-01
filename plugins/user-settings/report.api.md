@@ -31,7 +31,7 @@ export const ProviderSettingsItem: (props: {
 
 // @public
 const SettingsPage: (props: {
-  providerSettings?: JSX.Element;
+  providerSettings?: import('react').JSX.Element;
 }) => import('react/jsx-runtime').JSX.Element;
 
 // @public
@@ -57,7 +57,7 @@ export type SettingsLayoutProps = {
 export type SettingsLayoutRouteProps = {
   path: string;
   title: string;
-  children: JSX.Element;
+  children: import('react').JSX.Element;
   tabProps?: import('@material-ui/core/Tab').TabProps<
     import('react').ElementType,
     {
@@ -74,7 +74,7 @@ export const UserSettingsAppearanceCard: () => import('react/jsx-runtime').JSX.E
 
 // @public
 export const UserSettingsAuthProviders: (props: {
-  providerSettings?: JSX.Element;
+  providerSettings?: import('react').JSX.Element;
 }) => import('react/jsx-runtime').JSX.Element;
 
 // @public
@@ -96,8 +96,8 @@ export const UserSettingsMenu: () => import('react/jsx-runtime').JSX.Element;
 
 // @public
 export const UserSettingsPage: (props: {
-  providerSettings?: JSX.Element;
-}) => JSX.Element;
+  providerSettings?: import('react').JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export const UserSettingsPinToggle: () => import('react/jsx-runtime').JSX.Element;

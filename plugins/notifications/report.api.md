@@ -37,7 +37,7 @@ export type GetTopicsResponse = {
 
 // @public
 export const NotificationDescription: {
-  (props: NotificationDescriptionProps): JSX.Element | null;
+  (props: NotificationDescriptionProps): import('react').JSX.Element | null;
   ref: import('@backstage/frontend-plugin-api').SwappableComponentRef<
     NotificationDescriptionProps,
     NotificationDescriptionProps
@@ -129,7 +129,9 @@ export type NotificationSnackbarProperties = {
 };
 
 // @public
-export const NotificationsPage: (props?: NotificationsPageProps) => JSX.Element;
+export const NotificationsPage: (
+  props?: NotificationsPageProps,
+) => import('react').JSX.Element;
 
 // @public
 export type NotificationsPageProps = {

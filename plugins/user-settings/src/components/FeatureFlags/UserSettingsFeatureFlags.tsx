@@ -46,7 +46,7 @@ export const sortFlags = (
 /** @public */
 export const UserSettingsFeatureFlags = () => {
   const featureFlagsApi = useApi(featureFlagsApiRef);
-  const inputRef = useRef<HTMLElement>();
+  const inputRef = useRef<HTMLElement | undefined>(undefined);
 
   const initialFeatureFlags = featureFlagsApi.getRegisteredFlags();
   const initialFeatureFlagsSorted = sortFlags(

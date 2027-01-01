@@ -61,6 +61,13 @@ describe('confluence:transform:markdown examples', () => {
   const workspacePath = mockDir.resolve('workspace');
 
   beforeEach(() => {
+    // Confluence Data Center and Server have no v2 API
+    worker.use(
+      http.get(
+        `${baseUrl}/api/v2/spaces`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+    );
     reader = {
       readUrl: jest.fn(),
       readTree: jest.fn().mockResolvedValue({

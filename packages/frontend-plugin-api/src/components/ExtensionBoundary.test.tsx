@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useEffect, ReactNode } from 'react';
+import { useEffect, ReactNode, JSX } from 'react';
 import { act, screen, waitFor } from '@testing-library/react';
 import { withLogCollector } from '@backstage/test-utils';
 import { ExtensionBoundary } from './ExtensionBoundary';

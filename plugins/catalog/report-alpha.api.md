@@ -339,7 +339,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'catalog-filter';
       name: 'kind';
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'catalog-filter:catalog/lifecycle': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -354,7 +354,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'catalog-filter:catalog/list': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -373,7 +373,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'catalog-filter';
       name: 'list';
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'catalog-filter:catalog/mode': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -392,7 +392,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'catalog-filter';
       name: 'mode';
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'catalog-filter:catalog/namespace': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -407,7 +407,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'catalog-filter:catalog/processing-status': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -422,7 +422,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'catalog-filter:catalog/tag': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -437,7 +437,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'catalog-filter:catalog/type': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -452,7 +452,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'entity-card:catalog/about': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -528,7 +528,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'entity-card';
       name: 'about';
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -582,7 +582,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -636,7 +636,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -690,7 +690,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -744,7 +744,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -798,7 +798,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -852,7 +852,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -906,7 +906,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -960,7 +960,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -1014,7 +1014,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -1068,7 +1068,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate
@@ -1238,7 +1238,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | keyof typeof import('@backstage/plugin-catalog-react/alpha').defaultEntityContentGroups
           | (string & {});
         icon?: string | import('react').ReactElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
         filter?:
           | string

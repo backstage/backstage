@@ -26,8 +26,10 @@ import {
 describe('createConfluenceVariables', () => {
   it('should return values for Confluence Url', () => {
     const url = 'https://confluence.example.com/display/SPACEKEY/Page+Title';
-    const { spacekey, title, titleWithSpaces } = createConfluenceVariables(url);
+    const { spacekey, title, titleWithSpaces, pageId } =
+      createConfluenceVariables(url);
 
+    expect(pageId).toBeUndefined();
     expect(spacekey).toEqual('SPACEKEY');
     expect(title).toEqual('Page+Title');
     expect(titleWithSpaces).toEqual('Page Title');
@@ -47,8 +49,10 @@ describe('createConfluenceVariables', () => {
     const url =
       'https://example.atlassian.net/wiki/spaces/CLOUDSPACEKEY/pages/1234567/Cloud+Page+Title';
 
-    const { spacekey, title, titleWithSpaces } = createConfluenceVariables(url);
+    const { spacekey, title, titleWithSpaces, pageId } =
+      createConfluenceVariables(url);
 
+    expect(pageId).toEqual('1234567');
     expect(spacekey).toEqual('CLOUDSPACEKEY');
     expect(title).toEqual('Cloud+Page+Title');
     expect(titleWithSpaces).toEqual('Cloud Page Title');

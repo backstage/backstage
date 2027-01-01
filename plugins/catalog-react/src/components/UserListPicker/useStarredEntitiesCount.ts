@@ -29,7 +29,9 @@ export function useStarredEntitiesCount() {
   const { filters } = useEntityList();
   const { starredEntities } = useStarredEntities();
 
-  const prevRequest = useRef<QueryEntitiesInitialRequest>();
+  const prevRequest = useRef<QueryEntitiesInitialRequest | undefined>(
+    undefined,
+  );
   const request = useMemo(() => {
     const { user, ...allFilters } = filters;
     const compacted = compact(Object.values(allFilters));

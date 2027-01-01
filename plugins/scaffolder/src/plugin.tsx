@@ -85,7 +85,7 @@ import {
   RepoOwnerPicker,
   RepoOwnerPickerSchema,
 } from './components/fields/RepoOwnerPicker';
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, JSX } from 'react';
 import type { RouterProps } from './components';
 
 /**

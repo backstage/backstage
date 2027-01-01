@@ -36,7 +36,7 @@ import {
 } from '@backstage/filter-predicates';
 import { resolveEntityFilterData } from './resolveEntityFilterData';
 import { Entity } from '@backstage/catalog-model';
-import { ReactElement } from 'react';
+import { ReactElement, JSX } from 'react';
 import { z } from 'zod/v4';
 
 /**

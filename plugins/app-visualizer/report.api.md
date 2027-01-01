@@ -143,7 +143,7 @@ const visualizerPlugin: import('@backstage/frontend-plugin-api').OverridableFron
       >;
       inputs: {};
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
       };
     }>;
     'sub-page:app-visualizer/details': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -203,7 +203,7 @@ const visualizerPlugin: import('@backstage/frontend-plugin-api').OverridableFron
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         icon?: import('@backstage/frontend-plugin-api').IconElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
       };
     }>;
@@ -264,7 +264,7 @@ const visualizerPlugin: import('@backstage/frontend-plugin-api').OverridableFron
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         icon?: import('@backstage/frontend-plugin-api').IconElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
       };
     }>;
@@ -325,7 +325,7 @@ const visualizerPlugin: import('@backstage/frontend-plugin-api').OverridableFron
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         icon?: import('@backstage/frontend-plugin-api').IconElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
       };
     }>;

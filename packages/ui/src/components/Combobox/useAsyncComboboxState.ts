@@ -114,7 +114,7 @@ export function useAsyncComboboxState<T extends CollectionItem>(
     ? getAsyncComboboxItemTextValue(selectedItem)
     : undefined;
   const previousSelectedId = useRef<Key | null>(null);
-  const previousSelectedTextValue = useRef<string>();
+  const previousSelectedTextValue = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!isEnabled) {
