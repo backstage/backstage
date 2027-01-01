@@ -47,7 +47,12 @@
     "yargs": "^16.2.0"
   },
   "devDependencies": {
-    "@backstage/cli": "workspace:^"
+    "@backstage/cli": "workspace:^",
+    "@jest/types": "^30.5.0",
+    "@types/yargs": "^17.0.35",
+    "jest": "^30.5.0",
+    "jest-cli": "^30.5.0",
+    "jest-runtime": "^30.5.0"
   },
   "peerDependencies": {
     "@jest/environment-jsdom-abstract": "^30.0.0",

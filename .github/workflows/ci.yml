@@ -120,6 +120,9 @@ jobs:
       - name: verify create-app templates
         run: node scripts/verify-create-app-templates.js
 
+      - name: verify that all used dependencies are declared
+        run: node scripts/verify-undeclared-dependencies.js
+
       - name: verify peer dependency ranges
         run: node --run lint:peer-deps
 

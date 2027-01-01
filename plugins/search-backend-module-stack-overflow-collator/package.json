@@ -44,6 +44,7 @@
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
+    "@types/qs": "^6.9.6",
     "msw": "^3.0.4"
   },
   "configSchema": "config.d.ts"

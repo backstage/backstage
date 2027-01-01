@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
+    "@types/fs-extra": "^11.0.0",
     "@types/node": "^24.0.0"
   }
 }

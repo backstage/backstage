@@ -42,6 +42,7 @@
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
-    "@backstage/test-utils": "workspace:^"
+    "@backstage/test-utils": "workspace:^",
+    "@types/ms": "^0.7.31"
   }
 }

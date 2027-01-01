@@ -64,9 +64,13 @@
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
+    "@testing-library/dom": "^10.0.0",
     "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/react": "^16.0.0",
     "@types/jest": "*",
     "@types/react": "^18.0.0",
+    "@types/react-dom": "^18.0.0",
+    "@types/zen-observable": "^0.8.0",
     "msw": "^3.0.4",
     "react": "^18.0.2",
     "react-dom": "^18.0.2",

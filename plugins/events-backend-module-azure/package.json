@@ -56,6 +56,7 @@
     "@backstage/cli": "workspace:^",
     "@backstage/plugin-events-backend": "workspace:^",
     "@backstage/plugin-events-backend-test-utils": "workspace:^",
+    "@types/supertest": "^2.0.8",
     "supertest": "^7.0.0"
   },
   "configSchema": "config.d.ts"
