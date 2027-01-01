@@ -219,7 +219,10 @@ export const scaffolderReactTranslationRef: import('@backstage/frontend-plugin-a
     readonly 'stepper.createButtonText': 'Create';
     readonly 'stepper.nextButtonText': 'Next';
     readonly 'stepper.reviewButtonText': 'Review';
+    readonly 'stepper.reviewRevalidated': 'Validation passed. Review the parameters and confirm again to continue.';
     readonly 'stepper.stepIndexLabel': 'Step {{index, number}}';
+    readonly 'stepper.stepLabel': '{{title}}, Step {{index, number}}';
+    readonly 'stepper.validationInterrupted': 'The form changed during validation. Check your changes and continue again.';
     readonly 'templateCard.chooseButtonText': 'Choose';
     readonly 'templateCard.noDescription': 'No description';
     readonly 'templateCategoryPicker.title': 'Categories';
