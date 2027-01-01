@@ -1,0 +1,42 @@
+{
+  "@graphiql/react@<0.30.0-0": {
+    "peerDependencies": {
+      "graphql-ws": ">=4.5.0"
+    },
+    "peerDependenciesMeta": {
+      "graphql-ws": {
+        "optional": true
+      }
+    }
+  },
+  "@rjsf/utils@<7.0.0-0": {
+    "dependencies": {
+      "@types/json-schema": "^7.0.0"
+    }
+  },
+  "@swaggerexpert/json-pointer@^2.0.0": {
+    "peerDependencies": {
+      "@swagger-api/apidom-core": "^1.0.0"
+    },
+    "peerDependenciesMeta": {
+      "@swagger-api/apidom-core": {
+        "optional": true
+      }
+    }
+  },
+  "graphiql@<4.0.0-0": {
+    "peerDependencies": {
+      "graphql-ws": ">=4.5.0"
+    },
+    "peerDependenciesMeta": {
+      "graphql-ws": {
+        "optional": true
+      }
+    }
+  },
+  "swagger-ui-react@^5.28.0": {
+    "dependencies": {
+      "to-buffer": "^1.2.0"
+    }
+  }
+}

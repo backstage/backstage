@@ -131,6 +131,20 @@ The `backstage-cli versions:bump` command documented above will detect the
 installation of the yarn plugin, and when it's installed, will automatically
 migrate dependencies across the monorepo to use it.
 
+### Missing dependencies of third-party packages
+
+The plugin also adds dependencies that some third-party packages use but don't
+declare. They would otherwise fail when dependencies aren't hoisted, for example
+with `nodeLinker: pnpm`. Run `yarn install` after you import or update the plugin,
+and commit the updated `yarn.lock`.
+
+If the `packageExtensions` setting in your `.yarnrc.yml` has an entry for one of
+these packages, the plugin leaves that package alone.
+
+If you use pnpm, install the
+[Backstage pnpm plugin](https://github.com/backstage/backstage/tree/master/packages/pnpm-plugin-backstage)
+to get the same fix.
+
 ## More information on dependency mismatches
 
 Backstage is structured as a monorepo with

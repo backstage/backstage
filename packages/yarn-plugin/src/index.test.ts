@@ -229,6 +229,52 @@ describe('Backstage yarn plugin', () => {
       ).resolves.toEqual(initialLockFileContent);
     });
 
+    it('adds missing dependencies of third-party packages', async () => {
+      const yarnRcPath = joinPath(mockDir.path, '.yarnrc.yml');
+      const yarnRc = await fs.readFile(yarnRcPath, 'utf-8');
+      mockDir.addContent({
+        'packages/a/package.json': JSON.stringify({
+          name: 'a',
+          dependencies: { '@rjsf/utils': '5.24.13' },
+        }),
+      });
+
+      const installAndGetDescriptors = async () => {
+        await runYarnInstall();
+        const lockFileContent = await fs.readFile(
+          joinPath(mockDir.path, 'yarn.lock'),
+          'utf-8',
+        );
+        return Object.keys(yaml.parse(lockFileContent)).flatMap(entry =>
+          entry.split(', '),
+        );
+      };
+
+      await expect(installAndGetDescriptors()).resolves.toContain(
+        '@types/json-schema@npm:^7.0.0',
+      );
+
+      // Packages that the project extends itself are left alone
+      try {
+        await fs.writeFile(
+          yarnRcPath,
+          yaml.stringify({
+            ...yaml.parse(yarnRc),
+            packageExtensions: {
+              '@rjsf/utils@*': {
+                dependencies: { '@types/json-schema': '7.0.14' },
+              },
+            },
+          }),
+        );
+        const descriptors = await installAndGetDescriptors();
+        expect(descriptors).toContain('@types/json-schema@npm:7.0.14');
+        expect(descriptors).not.toContain('@types/json-schema@npm:^7.0.0');
+      } finally {
+        await fs.writeFile(yarnRcPath, yarnRc);
+      }
+    });
+
     describe('with backstage:^ dependencies', () => {
       beforeEach(async () => {
         mockDir.addContent({

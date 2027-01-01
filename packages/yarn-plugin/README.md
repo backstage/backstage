@@ -25,6 +25,10 @@ The yarn plugin recognizes the version string `"backstage:^"`, and replaces it
 with the appropriate version based on the overall Backstage version in
 backstage.json.
 
+It also adds dependencies that some third-party packages use but don't declare,
+so that they work when dependencies aren't hoisted. The list is shared with the
+[Backstage pnpm plugin](../pnpm-plugin-backstage/README.md#package-extensions).
+
 ### Configuration
 
 The plugin functionality can be configured with environment variables:
@@ -97,6 +101,11 @@ specific Backstage repository. As such, when publishing packages, all
 `backstage:^` versions should be removed from the package.json and replaced with
 the appropriate npm version ranges. This is handled by the
 `beforeWorkspacePacking` hook.
+
+### `registerPackageExtensions` hook
+
+_Adds the missing dependencies that are listed in
+`package-extensions.json` in `@backstage/pnpm-plugin-backstage`_
 
 ### `afterWorkspaceDependencyAddition` hook
 

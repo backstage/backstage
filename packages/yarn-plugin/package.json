@@ -32,6 +32,7 @@
   "dependencies": {
     "@backstage/cli-common": "workspace:^",
     "@backstage/errors": "workspace:^",
+    "@backstage/pnpm-plugin-backstage": "workspace:^",
     "@backstage/release-manifests": "workspace:^",
     "@yarnpkg/core": "^4.9.3",
     "@yarnpkg/fslib": "^3.1.2",

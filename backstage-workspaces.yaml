@@ -101,6 +101,7 @@ groups:
       - packages/e2e-test
       - packages/e2e-test-utils
       - packages/eslint-plugin
+      - packages/pnpm-plugin-backstage
       - packages/release-manifests
       - packages/repo-tools
       - packages/repo-tools-defaults
