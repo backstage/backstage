@@ -118,7 +118,7 @@ class ExtensionTester<
   >(
     extension: import('@backstage/frontend-plugin-api').ExtensionDefinition<T>,
   ): ExtensionQuery<NonNullable<T['output']>>;
-  reactElement(): JSX.Element;
+  reactElement(): import('react').JSX.Element;
   snapshot(): ExtensionSnapshotNode;
 }
 
@@ -527,7 +527,7 @@ export type MockWithApiFactory<TApi> = TApi & {
 
 // @public
 export function renderInTestApp<const TApiPairs extends any[] = any[]>(
-  element: JSX.Element,
+  element: import('react').JSX.Element,
   options?: TestAppOptions<TApiPairs>,
 ): TestAppRenderResult;
 
@@ -571,7 +571,7 @@ export type TestApiPairs<TApiPairs> = {
 // @public
 export function TestApiProvider<const TApiPairs extends any[]>(
   props: TestApiProviderProps<TApiPairs>,
-): JSX.Element;
+): import('react').JSX.Element;
 
 // @public
 export type TestApiProviderProps<TApiPairs extends any[]> = {

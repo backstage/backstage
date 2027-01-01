@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, JSX } from 'react';
 
 import { useLocation } from 'react-router-dom';
 

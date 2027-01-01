@@ -101,7 +101,7 @@ export class CatalogImportClient implements CatalogImportApi {
 }
 
 // @public
-export const CatalogImportPage: () => JSX.Element;
+export const CatalogImportPage: () => import('react').JSX.Element;
 
 // @public
 export const catalogImportPlugin: import('@backstage/core-plugin-api').BackstagePlugin<

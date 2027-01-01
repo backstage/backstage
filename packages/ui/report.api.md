@@ -440,7 +440,7 @@ export const BoxDefinition: {
 
 // @public
 export type BoxOwnProps = {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof import('react').JSX.IntrinsicElements;
   bg?: Responsive<ProviderBg>;
   children: import('react').ReactNode;
   className?: string;
@@ -4003,7 +4003,7 @@ export const Slider: (<T extends number | number[]>(
   props: SliderProps<T> & {
     ref?: React.ForwardedRef<HTMLDivElement>;
   },
-) => JSX.Element) & {
+) => import('react').JSX.Element) & {
   displayName: string;
 };
 

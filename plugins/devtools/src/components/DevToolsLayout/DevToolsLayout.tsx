@@ -20,7 +20,7 @@ import {
   useElementFilter,
 } from '@backstage/core-plugin-api';
 import { TabProps } from '@material-ui/core/Tab';
-import { ElementType, ReactNode } from 'react';
+import { ElementType, ReactNode, JSX } from 'react';
 
 /** @public */
 export type SubRoute = {

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { screen } from '@testing-library/react';
 import { EntityTabs, useSelectedSubRoute } from './EntityTabs';
 import { EntityTabsList } from './EntityTabsList';

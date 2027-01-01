@@ -1,6 +1,7 @@
 {
   "name": "@internal/ui-messages",
   "version": "0.0.0",
+  "description": "Shared messages for Backstage UI components",
   "backstage": {
     "role": "web-library",
     "inline": true
@@ -40,6 +41,5 @@
     "@types/react": {
       "optional": true
     }
-  },
-  "description": "Shared messages for Backstage UI components"
+  }
 }

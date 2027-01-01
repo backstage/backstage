@@ -930,8 +930,10 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
             {
               ref: import('@backstage/frontend-plugin-api').SwappableComponentRef;
               loader:
-                | (() => (props: {}) => JSX.Element | null)
-                | (() => Promise<(props: {}) => JSX.Element | null>);
+                | (() => (props: {}) => import('react').JSX.Element | null)
+                | (() => Promise<
+                    (props: {}) => import('react').JSX.Element | null
+                  >);
             },
             'core.swappableComponent',
             {}
@@ -1121,7 +1123,7 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
       kind: 'app-root-element';
       name: 'alert-display';
       params: {
-        element: JSX.Element;
+        element: import('react').JSX.Element;
       };
     }>;
     'app-root-element:app/dialog-display': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -1136,7 +1138,7 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
       kind: 'app-root-element';
       name: 'dialog-display';
       params: {
-        element: JSX.Element;
+        element: import('react').JSX.Element;
       };
     }>;
     'app-root-element:app/oauth-request-dialog': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -1151,7 +1153,7 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
       >;
       inputs: {};
       params: {
-        element: JSX.Element;
+        element: import('react').JSX.Element;
       };
     }>;
     'app/layout': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -1285,7 +1287,7 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
           import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
             (props: {
               children: import('react').ReactNode;
-            }) => JSX.Element | null,
+            }) => import('react').JSX.Element | null,
             'app.root.wrapper',
             {}
           >,
@@ -1363,8 +1365,10 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         {
           ref: import('@backstage/frontend-plugin-api').SwappableComponentRef;
           loader:
-            | (() => (props: {}) => JSX.Element | null)
-            | (() => Promise<(props: {}) => JSX.Element | null>);
+            | (() => (props: {}) => import('react').JSX.Element | null)
+            | (() => Promise<
+                (props: {}) => import('react').JSX.Element | null
+              >);
         },
         'core.swappableComponent',
         {}
@@ -1379,16 +1383,22 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         >
           ? {
               ref: Ref;
-            } & ((props: IExternalComponentProps) => JSX.Element | null)
+            } & ((
+              props: IExternalComponentProps,
+            ) => import('react').JSX.Element | null)
           : never;
         loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
           infer IInnerComponentProps,
           any
         >
           ?
-              | (() => (props: IInnerComponentProps) => JSX.Element | null)
+              | (() => (
+                  props: IInnerComponentProps,
+                ) => import('react').JSX.Element | null)
               | (() => Promise<
-                  (props: IInnerComponentProps) => JSX.Element | null
+                  (
+                    props: IInnerComponentProps,
+                  ) => import('react').JSX.Element | null
                 >)
           : never;
       }) => import('@backstage/frontend-plugin-api').ExtensionBlueprintParams<{
@@ -1398,16 +1408,22 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         >
           ? {
               ref: Ref;
-            } & ((props: IExternalComponentProps) => JSX.Element | null)
+            } & ((
+              props: IExternalComponentProps,
+            ) => import('react').JSX.Element | null)
           : never;
         loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
           infer IInnerComponentProps,
           any
         >
           ?
-              | (() => (props: IInnerComponentProps) => JSX.Element | null)
+              | (() => (
+                  props: IInnerComponentProps,
+                ) => import('react').JSX.Element | null)
               | (() => Promise<
-                  (props: IInnerComponentProps) => JSX.Element | null
+                  (
+                    props: IInnerComponentProps,
+                  ) => import('react').JSX.Element | null
                 >)
           : never;
       }>;
@@ -1421,8 +1437,10 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         {
           ref: import('@backstage/frontend-plugin-api').SwappableComponentRef;
           loader:
-            | (() => (props: {}) => JSX.Element | null)
-            | (() => Promise<(props: {}) => JSX.Element | null>);
+            | (() => (props: {}) => import('react').JSX.Element | null)
+            | (() => Promise<
+                (props: {}) => import('react').JSX.Element | null
+              >);
         },
         'core.swappableComponent',
         {}
@@ -1437,16 +1455,22 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         >
           ? {
               ref: Ref;
-            } & ((props: IExternalComponentProps) => JSX.Element | null)
+            } & ((
+              props: IExternalComponentProps,
+            ) => import('react').JSX.Element | null)
           : never;
         loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
           infer IInnerComponentProps,
           any
         >
           ?
-              | (() => (props: IInnerComponentProps) => JSX.Element | null)
+              | (() => (
+                  props: IInnerComponentProps,
+                ) => import('react').JSX.Element | null)
               | (() => Promise<
-                  (props: IInnerComponentProps) => JSX.Element | null
+                  (
+                    props: IInnerComponentProps,
+                  ) => import('react').JSX.Element | null
                 >)
           : never;
       }) => import('@backstage/frontend-plugin-api').ExtensionBlueprintParams<{
@@ -1456,16 +1480,22 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         >
           ? {
               ref: Ref;
-            } & ((props: IExternalComponentProps) => JSX.Element | null)
+            } & ((
+              props: IExternalComponentProps,
+            ) => import('react').JSX.Element | null)
           : never;
         loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
           infer IInnerComponentProps,
           any
         >
           ?
-              | (() => (props: IInnerComponentProps) => JSX.Element | null)
+              | (() => (
+                  props: IInnerComponentProps,
+                ) => import('react').JSX.Element | null)
               | (() => Promise<
-                  (props: IInnerComponentProps) => JSX.Element | null
+                  (
+                    props: IInnerComponentProps,
+                  ) => import('react').JSX.Element | null
                 >)
           : never;
       }>;
@@ -1479,8 +1509,10 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         {
           ref: import('@backstage/frontend-plugin-api').SwappableComponentRef;
           loader:
-            | (() => (props: {}) => JSX.Element | null)
-            | (() => Promise<(props: {}) => JSX.Element | null>);
+            | (() => (props: {}) => import('react').JSX.Element | null)
+            | (() => Promise<
+                (props: {}) => import('react').JSX.Element | null
+              >);
         },
         'core.swappableComponent',
         {}
@@ -1495,16 +1527,22 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         >
           ? {
               ref: Ref;
-            } & ((props: IExternalComponentProps) => JSX.Element | null)
+            } & ((
+              props: IExternalComponentProps,
+            ) => import('react').JSX.Element | null)
           : never;
         loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
           infer IInnerComponentProps,
           any
         >
           ?
-              | (() => (props: IInnerComponentProps) => JSX.Element | null)
+              | (() => (
+                  props: IInnerComponentProps,
+                ) => import('react').JSX.Element | null)
               | (() => Promise<
-                  (props: IInnerComponentProps) => JSX.Element | null
+                  (
+                    props: IInnerComponentProps,
+                  ) => import('react').JSX.Element | null
                 >)
           : never;
       }) => import('@backstage/frontend-plugin-api').ExtensionBlueprintParams<{
@@ -1514,16 +1552,22 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         >
           ? {
               ref: Ref;
-            } & ((props: IExternalComponentProps) => JSX.Element | null)
+            } & ((
+              props: IExternalComponentProps,
+            ) => import('react').JSX.Element | null)
           : never;
         loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
           infer IInnerComponentProps,
           any
         >
           ?
-              | (() => (props: IInnerComponentProps) => JSX.Element | null)
+              | (() => (
+                  props: IInnerComponentProps,
+                ) => import('react').JSX.Element | null)
               | (() => Promise<
-                  (props: IInnerComponentProps) => JSX.Element | null
+                  (
+                    props: IInnerComponentProps,
+                  ) => import('react').JSX.Element | null
                 >)
           : never;
       }>;
@@ -1537,8 +1581,10 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         {
           ref: import('@backstage/frontend-plugin-api').SwappableComponentRef;
           loader:
-            | (() => (props: {}) => JSX.Element | null)
-            | (() => Promise<(props: {}) => JSX.Element | null>);
+            | (() => (props: {}) => import('react').JSX.Element | null)
+            | (() => Promise<
+                (props: {}) => import('react').JSX.Element | null
+              >);
         },
         'core.swappableComponent',
         {}
@@ -1553,16 +1599,22 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         >
           ? {
               ref: Ref;
-            } & ((props: IExternalComponentProps) => JSX.Element | null)
+            } & ((
+              props: IExternalComponentProps,
+            ) => import('react').JSX.Element | null)
           : never;
         loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
           infer IInnerComponentProps,
           any
         >
           ?
-              | (() => (props: IInnerComponentProps) => JSX.Element | null)
+              | (() => (
+                  props: IInnerComponentProps,
+                ) => import('react').JSX.Element | null)
               | (() => Promise<
-                  (props: IInnerComponentProps) => JSX.Element | null
+                  (
+                    props: IInnerComponentProps,
+                  ) => import('react').JSX.Element | null
                 >)
           : never;
       }) => import('@backstage/frontend-plugin-api').ExtensionBlueprintParams<{
@@ -1572,16 +1624,22 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         >
           ? {
               ref: Ref;
-            } & ((props: IExternalComponentProps) => JSX.Element | null)
+            } & ((
+              props: IExternalComponentProps,
+            ) => import('react').JSX.Element | null)
           : never;
         loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
           infer IInnerComponentProps,
           any
         >
           ?
-              | (() => (props: IInnerComponentProps) => JSX.Element | null)
+              | (() => (
+                  props: IInnerComponentProps,
+                ) => import('react').JSX.Element | null)
               | (() => Promise<
-                  (props: IInnerComponentProps) => JSX.Element | null
+                  (
+                    props: IInnerComponentProps,
+                  ) => import('react').JSX.Element | null
                 >)
           : never;
       }>;

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
+
 let ReactDOMPromise: Promise<
   typeof import('react-dom') | typeof import('react-dom/client')
 >;

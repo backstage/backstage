@@ -16,14 +16,14 @@
 
 import { isValidElement, ReactNode, ReactElement, Children } from 'react';
 
-export type Discoverer = (element: ReactElement) => ReactNode;
+export type Discoverer = (element: ReactElement<any>) => ReactNode;
 
 export type Collector<Result, Context> = () => {
   accumulator: Result;
   visit(
     accumulator: Result,
-    element: ReactElement,
-    parent: ReactElement | undefined,
+    element: ReactElement<any>,
+    parent: ReactElement<any> | undefined,
     context: Context,
   ): Context;
 };
@@ -51,7 +51,7 @@ export function traverseElementTree<Results>(options: {
   // Internal representation of an element in the tree that we're iterating over
   type QueueItem = {
     node: ReactNode;
-    parent: ReactElement | undefined;
+    parent: ReactElement<any> | undefined;
     contexts: { [name in string]: unknown };
   };
 
@@ -70,7 +70,7 @@ export function traverseElementTree<Results>(options: {
     // have been validated and are known to be React elements, the child nodes
     // emitted by the discoverers are not.
     Children.forEach(node, element => {
-      if (!isValidElement(element)) {
+      if (!isValidElement<any>(element)) {
         return;
       }
 
@@ -117,11 +117,11 @@ export function createCollector<Result, Context>(
   return () => ({ accumulator: accumulatorFactory(), visit });
 }
 
-export function childDiscoverer(element: ReactElement): ReactNode {
+export function childDiscoverer(element: ReactElement<any>): ReactNode {
   return element.props?.children;
 }
 
-export function routeElementDiscoverer(element: ReactElement): ReactNode {
+export function routeElementDiscoverer(element: ReactElement<any>): ReactNode {
   if (element.props?.path && element.props?.element) {
     return element.props?.element;
   }

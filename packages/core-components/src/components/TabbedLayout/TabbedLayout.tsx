@@ -22,6 +22,7 @@ import {
   isValidElement,
   PropsWithChildren,
   ReactNode,
+  JSX,
 } from 'react';
 import { RoutedTabs } from './RoutedTabs';
 import { TabProps } from '@material-ui/core/Tab';
@@ -51,7 +52,7 @@ export function createSubRoutesFromChildren(
   ).type;
 
   return Children.toArray(childrenProps).flatMap(child => {
-    if (!isValidElement(child)) {
+    if (!isValidElement<SubRoute>(child)) {
       return [];
     }
 

@@ -40,7 +40,7 @@ export const permissionApiRef: import('@backstage/core-plugin-api').ApiRef<Permi
 // @public
 export function RequirePermission(
   props: RequirePermissionProps,
-): JSX.Element | null;
+): import('react').JSX.Element | null;
 
 // @public
 export type RequirePermissionProps = (

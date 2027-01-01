@@ -176,7 +176,7 @@ export type FormFieldExtensionData<
       import('zod/v3').z.output<TReturnValue>,
       import('zod/v3').z.output<TUiOptions>
     >,
-  ) => JSX.Element | null;
+  ) => import('react').JSX.Element | null;
   validation?: import('@backstage/plugin-scaffolder-react').CustomFieldValidator<
     import('zod/v3').z.output<TReturnValue>,
     import('zod/v3').z.output<TUiOptions>
@@ -440,7 +440,9 @@ export type StepperProps = {
     ReviewStepComponent?: import('react').ComponentType<
       import('@backstage/plugin-scaffolder-react').ReviewStepProps
     >;
-    ReviewStateComponent?: (props: ReviewStateProps) => JSX.Element;
+    ReviewStateComponent?: (
+      props: ReviewStateProps,
+    ) => import('react').JSX.Element;
     backButtonText?: import('react').ReactNode;
     createButtonText?: import('react').ReactNode;
     reviewButtonText?: import('react').ReactNode;
@@ -471,7 +473,7 @@ export interface TaskStepsProps {
 
 // @alpha
 export const TemplateCard: {
-  (props: TemplateCardComponentProps): JSX.Element | null;
+  (props: TemplateCardComponentProps): import('react').JSX.Element | null;
   ref: import('@backstage/frontend-plugin-api').SwappableComponentRef<
     TemplateCardComponentProps,
     TemplateCardComponentProps
@@ -593,7 +595,9 @@ export const useTemplateSchema: (
 };
 
 // @alpha
-export const Workflow: (workflowProps: WorkflowProps) => JSX.Element | null;
+export const Workflow: (
+  workflowProps: WorkflowProps,
+) => import('react').JSX.Element | null;
 
 // @alpha
 export type WorkflowProps = {
@@ -606,7 +610,7 @@ export type WorkflowProps = {
       import('@backstage/plugin-scaffolder-react').ReviewStepProps
     >;
   };
-  onError(error: Error | undefined): JSX.Element | null;
+  onError(error: Error | undefined): import('react').JSX.Element | null;
 } & Pick<
   StepperProps,
   | 'extensions'

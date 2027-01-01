@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { getTitleTranslation } from './getTitleTranslation';
 import { TranslationRefTuple } from '../translation/TranslationRef';
 import { translationApiRef } from '../apis';

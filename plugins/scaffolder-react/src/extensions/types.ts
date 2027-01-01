@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { ApiHolder } from '@backstage/core-plugin-api';
-import { PropsWithChildren } from 'react';
+import { PropsWithChildren, JSX } from 'react';
 import { JsonObject } from '@backstage/types';
 import type { JSONSchema7 } from 'json-schema';
 import { UiSchema, UIOptionsType, FieldValidation } from '@rjsf/utils';

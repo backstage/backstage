@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useState, Suspense } from 'react';
+import { useState, Suspense, JSX } from 'react';
 import CircularProgress from '@material-ui/core/CircularProgress';
 import IconButton from '@material-ui/core/IconButton';
 import SettingsIcon from '@material-ui/icons/Settings';

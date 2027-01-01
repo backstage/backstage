@@ -16,7 +16,7 @@ export type CatalogUnprocessedEntitiesApiResponse =
   import('@backstage/plugin-catalog-unprocessed-entities-common').CatalogUnprocessedEntitiesApiResponse;
 
 // @public
-export const CatalogUnprocessedEntitiesPage: () => JSX.Element;
+export const CatalogUnprocessedEntitiesPage: () => import('react').JSX.Element;
 
 // @public
 export const catalogUnprocessedEntitiesPlugin: import('@backstage/core-plugin-api').BackstagePlugin<
@@ -236,7 +236,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         icon?: import('@backstage/frontend-plugin-api').IconElement;
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
       };
     }>;

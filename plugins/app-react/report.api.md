@@ -53,10 +53,12 @@ export const AppRootWrapperBlueprint: import('@backstage/frontend-plugin-api').E
     Component?: [error: 'Use the `component` parameter instead'];
     component: (props: {
       children: import('react').ReactNode;
-    }) => JSX.Element | null;
+    }) => import('react').JSX.Element | null;
   };
   output: import('@backstage/frontend-plugin-api').ExtensionDataRef<
-    (props: { children: import('react').ReactNode }) => JSX.Element | null,
+    (props: {
+      children: import('react').ReactNode;
+    }) => import('react').JSX.Element | null,
     'app.root.wrapper',
     {}
   >;
@@ -65,7 +67,9 @@ export const AppRootWrapperBlueprint: import('@backstage/frontend-plugin-api').E
   configInput: {};
   dataRefs: {
     component: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
-      (props: { children: import('react').ReactNode }) => JSX.Element | null,
+      (props: {
+        children: import('react').ReactNode;
+      }) => import('react').JSX.Element | null,
       'app.root.wrapper',
       {}
     >;
@@ -127,7 +131,7 @@ export const NavContentBlueprint: import('@backstage/frontend-plugin-api').Exten
 // @public
 export type NavContentComponent = (
   props: NavContentComponentProps,
-) => JSX.Element | null;
+) => import('react').JSX.Element | null;
 
 // @public
 export interface NavContentComponentProps {
@@ -155,8 +159,8 @@ export interface NavContentNavItems {
 
 // @public
 export interface NavContentNavItemsWithComponent {
-  take(id: string): JSX.Element | null;
-  rest(options?: { sortBy?: 'title' }): JSX.Element[];
+  take(id: string): import('react').JSX.Element | null;
+  rest(options?: { sortBy?: 'title' }): import('react').JSX.Element[];
 }
 
 // @public
@@ -202,15 +206,23 @@ export const SwappableComponentBlueprint: import('@backstage/frontend-plugin-api
     >
       ? {
           ref: Ref;
-        } & ((props: IExternalComponentProps) => JSX.Element | null)
+        } & ((
+          props: IExternalComponentProps,
+        ) => import('react').JSX.Element | null)
       : never;
     loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
       infer IInnerComponentProps,
       any
     >
       ?
-          | (() => (props: IInnerComponentProps) => JSX.Element | null)
-          | (() => Promise<(props: IInnerComponentProps) => JSX.Element | null>)
+          | (() => (
+              props: IInnerComponentProps,
+            ) => import('react').JSX.Element | null)
+          | (() => Promise<
+              (
+                props: IInnerComponentProps,
+              ) => import('react').JSX.Element | null
+            >)
       : never;
   }) => import('@backstage/frontend-plugin-api').ExtensionBlueprintParams<{
     component: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
@@ -219,23 +231,31 @@ export const SwappableComponentBlueprint: import('@backstage/frontend-plugin-api
     >
       ? {
           ref: Ref;
-        } & ((props: IExternalComponentProps) => JSX.Element | null)
+        } & ((
+          props: IExternalComponentProps,
+        ) => import('react').JSX.Element | null)
       : never;
     loader: Ref extends import('@backstage/frontend-plugin-api').SwappableComponentRef<
       infer IInnerComponentProps,
       any
     >
       ?
-          | (() => (props: IInnerComponentProps) => JSX.Element | null)
-          | (() => Promise<(props: IInnerComponentProps) => JSX.Element | null>)
+          | (() => (
+              props: IInnerComponentProps,
+            ) => import('react').JSX.Element | null)
+          | (() => Promise<
+              (
+                props: IInnerComponentProps,
+              ) => import('react').JSX.Element | null
+            >)
       : never;
   }>;
   output: import('@backstage/frontend-plugin-api').ExtensionDataRef<
     {
       ref: import('@backstage/frontend-plugin-api').SwappableComponentRef;
       loader:
-        | (() => (props: {}) => JSX.Element | null)
-        | (() => Promise<(props: {}) => JSX.Element | null>);
+        | (() => (props: {}) => import('react').JSX.Element | null)
+        | (() => Promise<(props: {}) => import('react').JSX.Element | null>);
     },
     'core.swappableComponent',
     {}
@@ -248,8 +268,8 @@ export const SwappableComponentBlueprint: import('@backstage/frontend-plugin-api
       {
         ref: import('@backstage/frontend-plugin-api').SwappableComponentRef;
         loader:
-          | (() => (props: {}) => JSX.Element | null)
-          | (() => Promise<(props: {}) => JSX.Element | null>);
+          | (() => (props: {}) => import('react').JSX.Element | null)
+          | (() => Promise<(props: {}) => import('react').JSX.Element | null>);
       },
       'core.swappableComponent',
       {}
