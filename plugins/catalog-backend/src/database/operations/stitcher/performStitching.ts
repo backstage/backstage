@@ -99,21 +99,14 @@ export async function performStitching(options: {
     // must not rely on that.
     const [processedResult, slotResult, relationsResult] = await Promise.all([
       knex
-        .with('incoming_references', function incomingReferences(builder) {
-          return builder
-            .from('refresh_state_references')
-            .where({ target_entity_ref: entityRef })
-            .count({ count: '*' });
-        })
         .select({
           candidateId: 'refresh_state.entity_id',
           processedEntity: 'refresh_state.processed_entity',
           errors: 'refresh_state.errors',
-          incomingReferenceCount: 'incoming_references.count',
+          orphan: 'refresh_state.orphan',
         })
         .from('refresh_state')
-        .where({ 'refresh_state.entity_ref': entityRef })
-        .crossJoin(knex.raw('incoming_references')),
+        .where({ 'refresh_state.entity_ref': entityRef }),
       knex<DbFinalEntitiesRow>('final_entities')
         .where('entity_ref', entityRef)
         .select({
@@ -167,8 +160,7 @@ export async function performStitching(options: {
       return outcome;
     }
 
-    const { candidateId, processedEntity, errors, incomingReferenceCount } =
-      processedResult[0];
+    const { candidateId, processedEntity, errors, orphan } = processedResult[0];
 
     // If there was no processed entity in place, the target hasn't been
     // through the processing steps yet. It's safe to ignore this stitch
@@ -203,7 +195,7 @@ export async function performStitching(options: {
     // Grab the processed entity and stitch all of the relevant data into
     // it
     const entity = JSON.parse(processedEntity) as AlphaEntity;
-    const isOrphan = Number(incomingReferenceCount) === 0;
+    const isOrphan = Number(orphan) === 1;
     let statusItems: EntityStatusItem[] = [];
 
     if (isOrphan) {

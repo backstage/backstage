@@ -36,6 +36,8 @@ describe.each(databases.eachSupportedId())('syncRelations, %p', databaseId => {
     await knex<DbRefreshStateRow>('refresh_state').insert({
       entity_id: entityId,
       entity_ref: `component:default/${entityId}`,
+      source_type: 'provider',
+      source_key: 'relations',
       unprocessed_entity: '{}',
       errors: '[]',
       next_update_at: '2021-04-01 13:37:00',

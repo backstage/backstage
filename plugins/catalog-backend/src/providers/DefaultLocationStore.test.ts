@@ -207,6 +207,8 @@ describe.each(databases.eachSupportedId())(
         await knex<DbRefreshStateRow>('refresh_state').insert({
           entity_id: entityId,
           entity_ref: entityRef,
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: '{}',
           errors: '[]',
           next_update_at: oldDate,
@@ -381,6 +383,8 @@ describe.each(databases.eachSupportedId())(
         await knex<DbRefreshStateRow>('refresh_state').insert({
           entity_id: entityId,
           entity_ref: 'k:ns/n',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: '{}',
           errors: '[]',
           next_update_at: new Date(),
@@ -436,6 +440,8 @@ describe.each(databases.eachSupportedId())(
         await knex<DbRefreshStateRow>('refresh_state').insert({
           entity_id: 'new-candidate',
           entity_ref: 'k:ns/n',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: '{}',
           errors: '[]',
           next_update_at: new Date(),

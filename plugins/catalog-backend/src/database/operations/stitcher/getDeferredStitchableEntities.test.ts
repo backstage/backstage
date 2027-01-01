@@ -75,6 +75,8 @@ describe.each(databases.eachSupportedId())(
           ['updated', 'deleted'].map(ref => ({
             entity_ref: ref,
             entity_id: ref,
+            source_type: 'provider',
+            source_key: 'test',
             unprocessed_entity: '{}',
             errors: '[]',
             next_update_at: knex.fn.now(),

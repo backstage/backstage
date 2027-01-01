@@ -193,6 +193,20 @@ which operate in a service context. Grant the permission to users who should be
 able to inspect those sources, and keep `backend.reading.allow` scoped according
 to the [Backstage threat model](../../overview/threat-model.md#common-backend-configuration).
 
+## Upgrading catalog ownership storage
+
+The catalog records which provider or parent entity supplied each entity.
+The upgrade preserves each entity's `metadata.uid` and rejects ambiguous ownership or cycles
+rather than choosing a source. Entities without a recorded source are marked
+as orphans and follow `catalog.orphanStrategy`.
+
+Back up the database and stop existing catalog writers before upgrading.
+Allow extra startup time and disk space for converting existing entities and
+building indexes. On PostgreSQL the conversion commits in stages. If a stage
+fails, correct the problem and restart the upgrading backend. Do not start an
+older backend against a partially upgraded database. To revert a populated
+catalog, restore its backup. SQLite requires version 3.53 or newer.
+
 ## Automatic removal of orphaned entities
 
 Entities can become orphaned through multiple means, such as when a catalog-info YAML file is moved from one place to another in the version control system without updating the registration in the catalog. The default behavior is to automatically remove orphaned entities. You can read more about orphaned entities [here](life-of-an-entity.md#orphaning).

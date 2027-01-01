@@ -61,6 +61,8 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
     await knex('refresh_state').insert({
       entity_id: 'e1',
       entity_ref: 'component:default/test',
+      source_type: 'provider',
+      source_key: 'test',
       unprocessed_entity: '{}',
       errors: '[]',
       next_update_at: knex.fn.now(),

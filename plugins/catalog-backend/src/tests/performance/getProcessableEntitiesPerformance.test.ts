@@ -50,6 +50,8 @@ async function setupDatabase(knex: Knex): Promise<void> {
       new Array(100).fill(null).map((_, j) => ({
         entity_id: `id-${i}-${j}`,
         entity_ref: `entity-${i}-${j}`,
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: largeEntity,
         processed_entity: largeEntity,
         errors: '{}',

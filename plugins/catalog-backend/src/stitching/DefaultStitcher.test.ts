@@ -20,7 +20,6 @@ import { applyDatabaseMigrations } from '../database/migrations';
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
 import {
   DbFinalEntitiesRow,
-  DbRefreshStateReferencesRow,
   DbRefreshStateRow,
   DbRelationsRow,
   DbSearchRow,
@@ -101,6 +100,8 @@ describe.each(databases.eachSupportedId())('Stitcher, %p', databaseId => {
       {
         entity_id: 'my-id',
         entity_ref: 'k:ns/n',
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: JSON.stringify({}),
         processed_entity: JSON.stringify({
           apiVersion: 'a',
@@ -117,9 +118,6 @@ describe.each(databases.eachSupportedId())('Stitcher, %p', databaseId => {
         next_update_at: db.fn.now(),
         last_discovery_at: db.fn.now(),
       },
-    ]);
-    await db<DbRefreshStateReferencesRow>('refresh_state_references').insert([
-      { source_key: 'a', target_entity_ref: 'k:ns/n' },
     ]);
     await db<DbRelationsRow>('relations').insert([
       {

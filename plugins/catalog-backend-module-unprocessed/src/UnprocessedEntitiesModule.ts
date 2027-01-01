@@ -134,6 +134,29 @@ export class UnprocessedEntitiesModule {
     return columns;
   }
 
+  private async candidateFields() {
+    // The catalog may migrate while this module is running.
+    const inputHash = await this.database.schema.hasColumn(
+      'refresh_state',
+      'input_hash',
+    );
+    return [
+      'refresh_state.entity_id',
+      'refresh_state.entity_ref',
+      'refresh_state.unprocessed_entity',
+      inputHash
+        ? 'refresh_state.input_hash as unprocessed_hash'
+        : 'refresh_state.unprocessed_hash',
+      'refresh_state.processed_entity',
+      'refresh_state.result_hash',
+      'refresh_state.cache',
+      'refresh_state.next_update_at',
+      'refresh_state.last_discovery_at',
+      'refresh_state.errors',
+      'refresh_state.location_key',
+    ];
+  }
+
   /** The candidate that a final row was last published for. */
   private finalEntityOwner(winner: boolean): string {
     return winner
@@ -144,55 +167,27 @@ export class UnprocessedEntitiesModule {
   private async pending(owner?: string): Promise<HydratedRefreshState[]> {
     const columns = await this.finalEntityColumns();
     const db = this.database;
-    // A candidate is pending until a live final row is published for it. A
-    // final row left by an earlier deletion of the same ref does not count:
-    // neither a tombstone, nor a body that is still published for a deleted
-    // predecessor.
-    //
-    // A row is published for a candidate either through its own slot (no
-    // winner recorded) or by naming it as the winner. The winner always has
-    // the same ref as the row, so matching on IDs alone is enough. Keeping
-    // each match a separate NOT EXISTS lets the database plan them as
-    // anti-joins on the primary keys; a single join with OR conditions has to
-    // read every candidate row instead.
-    //
-    // The pending IDs are found first and the candidate rows read afterwards,
-    // so that only the few pending rows are read in full.
-    const pendingIds = db('refresh_state as candidate')
-      .select('candidate.entity_id')
-      .whereNotExists(
-        db('final_entities')
-          .select(db.raw('1'))
-          .whereRaw('final_entities.entity_id = candidate.entity_id')
-          .modify(q => {
-            if (columns.deletedAt) {
-              q.whereNull('final_entities.deleted_at');
-            }
-            if (columns.winner) {
-              q.whereNull('final_entities.winner_candidate_id');
-            }
-          }),
+    // A live winner covers all siblings of the same ref. A tombstone or
+    // a publication left behind by a deleted predecessor does not.
+    const published = db('final_entities')
+      .select(db.raw('1'))
+      .innerJoin(
+        'refresh_state as winner',
+        db.raw(`winner.entity_id = ${this.finalEntityOwner(columns.winner)}`),
       )
+      .whereRaw('final_entities.entity_ref = candidate.entity_ref')
       .modify(q => {
-        if (columns.winner) {
-          q.whereNotExists(
-            db('final_entities')
-              .select(db.raw('1'))
-              .whereRaw(
-                'final_entities.winner_candidate_id = candidate.entity_id',
-              )
-              .modify(inner => {
-                if (columns.deletedAt) {
-                  inner.whereNull('final_entities.deleted_at');
-                }
-              }),
-          );
+        if (columns.deletedAt) {
+          q.whereNull('final_entities.deleted_at');
         }
       });
+    const pendingIds = db('refresh_state as candidate')
+      .select('candidate.entity_id')
+      .whereNotExists(published);
 
     const res = (
       await db('refresh_state')
-        .select('refresh_state.*')
+        .select(await this.candidateFields())
         .whereIn('refresh_state.entity_id', pendingIds)
     ).map(this.hydrateRefreshState);
     if (owner) {
@@ -206,8 +201,7 @@ export class UnprocessedEntitiesModule {
     const columns = await this.finalEntityColumns();
     const res: HydratedRefreshState[] = (
       await this.database('refresh_state')
-        // Only candidate columns; final_entities shares some column names.
-        .select('refresh_state.*')
+        .select(await this.candidateFields())
         .innerJoin(
           'final_entities',
           'final_entities.entity_ref',
@@ -291,8 +285,20 @@ export class UnprocessedEntitiesModule {
             throw new NotAllowedError('Unauthorized');
           }
 
+          if (
+            await this.database.schema.hasColumn('refresh_state', 'input_hash')
+          ) {
+            throw new NotAllowedError(
+              'Direct deletion of unprocessed entities is disabled for this catalog schema. Remove the entity at its source instead.',
+            );
+          }
+
           await this.database('refresh_state')
             .where({ entity_id: request.params.entity_id })
+            // Require the legacy column even if migration raced the check above.
+            .whereRaw(
+              '(refresh_state.unprocessed_hash IS NULL OR refresh_state.unprocessed_hash IS NOT NULL)',
+            )
             .delete();
 
           response.status(204).send();

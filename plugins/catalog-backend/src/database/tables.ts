@@ -75,7 +75,12 @@ export type DbRefreshStateRow = {
    * A stable hash of the unprocessed entity, used to detect changed/unchanged
    * data for a given entity over time.
    */
-  unprocessed_hash?: string;
+  input_hash?: string;
+  source_type: 'provider' | 'entity' | 'unknown';
+  source_key: string;
+  bucket?: string;
+  orphan?: boolean;
+  ancestor_chain?: string;
   /**
    * The JSON of the processed entity (if processing has run yet on it).
    */
@@ -131,12 +136,6 @@ export type DbRefreshStateRow = {
 export type DbRefreshKeysRow = {
   entity_id: string;
   key: string;
-};
-
-export type DbRefreshStateReferencesRow = {
-  source_key?: string;
-  source_entity_ref?: string;
-  target_entity_ref: string;
 };
 
 export type DbRelationsRow = {

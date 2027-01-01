@@ -72,6 +72,8 @@ describe('GenericScmEventRefreshProvider', () => {
     await knex<DbRefreshStateRow>('refresh_state').insert({
       entity_id: id,
       entity_ref: `k:ns/${id}`,
+      source_type: 'provider',
+      source_key: 'test',
       unprocessed_entity: '{}',
       processed_entity: '{}',
       errors: '[]',
@@ -194,6 +196,8 @@ describe('GenericScmEventRefreshProvider', () => {
         await knex<DbRefreshStateRow>('refresh_state').insert({
           entity_id: 'new-candidate',
           entity_ref: 'k:ns/recreated',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: '{}',
           processed_entity: '{}',
           errors: '[]',

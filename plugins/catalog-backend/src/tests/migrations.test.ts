@@ -135,6 +135,8 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       await knex.raw('DROP INDEX CONCURRENTLY final_entities_generation_idx');
       await knex('refresh_state').insert(
         ['one', 'two'].map(id => ({
+          source_type: 'provider',
+          source_key: 'generation',
           entity_id: id,
           entity_ref: `k:ns/${id}`,
           unprocessed_entity: '{}',
@@ -238,6 +240,8 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
 
     await knex
       .insert({
+        source_type: 'provider',
+        source_key: 'fixture',
         entity_id: 'i1',
         entity_ref: 'k:ns/n1',
         unprocessed_entity: '{}',
@@ -248,6 +252,8 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       .into('refresh_state');
     await knex
       .insert({
+        source_type: 'entity',
+        source_key: 'i1',
         entity_id: 'i2',
         entity_ref: 'k:ns/n2',
         unprocessed_entity: '{}',
@@ -269,12 +275,6 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       .into('search');
     await knex
       .insert({
-        source_entity_ref: 'k:ns/n1',
-        target_entity_ref: 'k:ns/n2',
-      })
-      .into('refresh_state_references');
-    await knex
-      .insert({
         originating_entity_id: 'i1',
         source_entity_ref: 'k:ns/n1',
         target_entity_ref: 'k:ns/n2',
@@ -284,7 +284,9 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
 
     await knex.delete().from('refresh_state').where({ entity_id: 'i1' });
 
-    await expect(knex('refresh_state_references')).resolves.toEqual([]);
+    await expect(knex('refresh_state').pluck('source_key')).resolves.toEqual([
+      'i1',
+    ]);
     await expect(knex('relations')).resolves.toEqual([]);
     // The final row and its search rows stay until the stitcher turns them
     // into a tombstone, which the trigger asks it to do.

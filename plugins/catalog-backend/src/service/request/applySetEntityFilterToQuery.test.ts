@@ -124,6 +124,8 @@ describe.each(databases.eachSupportedId())(
         await knex<DbRefreshStateRow>('refresh_state').insert({
           entity_id: id,
           entity_ref: entityRef,
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: json,
           errors: '[]',
           next_update_at: '2031-01-01 23:00:00',

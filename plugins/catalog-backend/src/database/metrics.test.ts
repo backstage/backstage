@@ -39,6 +39,8 @@ describe.each(databases.eachSupportedId())('metrics, %p', databaseId => {
   ): Promise<void> {
     const entityId = uuid();
     await knex<DbRefreshStateRow>('refresh_state').insert({
+      source_type: 'provider',
+      source_key: 'metrics',
       entity_id: entityId,
       entity_ref: options.entityRef,
       unprocessed_entity: '{}',

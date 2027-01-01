@@ -40,6 +40,8 @@ describe.each(databases.eachSupportedId())(
       const eid1 = uuid();
       await knex<DbRefreshStateRow>('refresh_state').insert({
         entity_id: eid1,
+        source_type: 'provider',
+        source_key: 'keys',
         entity_ref: 'k:ns/n1',
         unprocessed_entity: '{}',
         processed_entity: '{}',
@@ -51,6 +53,8 @@ describe.each(databases.eachSupportedId())(
       const eid2 = uuid();
       await knex<DbRefreshStateRow>('refresh_state').insert({
         entity_id: eid2,
+        source_type: 'provider',
+        source_key: 'keys',
         entity_ref: 'k:ns/n2',
         unprocessed_entity: '{}',
         processed_entity: '{}',

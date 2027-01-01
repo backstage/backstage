@@ -17,7 +17,7 @@
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { DefaultCatalogDatabase } from './DefaultCatalogDatabase';
 import { applyDatabaseMigrations } from './migrations';
-import { DbRefreshStateReferencesRow, DbRefreshStateRow } from './tables';
+import { DbRefreshStateRow } from './tables';
 import { LoggerService } from '@backstage/backend-plugin-api';
 
 jest.setTimeout(60_000);
@@ -46,6 +46,8 @@ describe.each(databases.eachSupportedId())(
       return {
         entity_id: String(nextId++),
         entity_ref: ref,
+        source_type: 'provider' as const,
+        source_key: 'test',
         unprocessed_entity: JSON.stringify({
           kind: 'Location',
           apiVersion: '1.0.0',
@@ -81,34 +83,26 @@ describe.each(databases.eachSupportedId())(
       it('should return ancestors', async () => {
         const { knex, db } = await createDatabase();
 
-        await knex<DbRefreshStateRow>('refresh_state').insert(
-          makeEntity('location:default/root-1'),
-        );
-        await knex<DbRefreshStateRow>('refresh_state').insert(
-          makeEntity('location:default/root-2'),
-        );
-        await knex<DbRefreshStateRow>('refresh_state').insert(
-          makeEntity('component:default/foobar'),
-        );
-
-        await knex<DbRefreshStateReferencesRow>(
-          'refresh_state_references',
-        ).insert({
-          source_key: 'source',
-          target_entity_ref: 'location:default/root-2',
-        });
-        await knex<DbRefreshStateReferencesRow>(
-          'refresh_state_references',
-        ).insert({
-          source_entity_ref: 'location:default/root-2',
-          target_entity_ref: 'location:default/root-1',
-        });
-        await knex<DbRefreshStateReferencesRow>(
-          'refresh_state_references',
-        ).insert({
-          source_entity_ref: 'location:default/root-1',
-          target_entity_ref: 'component:default/foobar',
-        });
+        const grandparent = makeEntity('location:default/root-2');
+        const parent = makeEntity('location:default/root-1');
+        await knex<DbRefreshStateRow>('refresh_state').insert([
+          { ...grandparent, ancestor_chain: '[]' },
+          {
+            ...parent,
+            source_type: 'entity',
+            source_key: grandparent.entity_id,
+            ancestor_chain: JSON.stringify([grandparent.entity_ref]),
+          },
+          {
+            ...makeEntity('component:default/foobar'),
+            source_type: 'entity',
+            source_key: parent.entity_id,
+            ancestor_chain: JSON.stringify([
+              parent.entity_ref,
+              grandparent.entity_ref,
+            ]),
+          },
+        ]);
 
         const result = await db.transaction(tx =>
           db.listAncestors(tx, {

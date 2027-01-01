@@ -210,13 +210,81 @@ describe('UnprocessedEntitiesModule', () => {
       ) => {
         const status =
           err.statusCode ?? (err.name === 'NotAllowedError' ? 403 : 500);
-        res.status(status).json({ error: { name: err.name } });
+        res
+          .status(status)
+          .json({ error: { name: err.name, message: err.message } });
       },
     );
   });
 
   afterEach(async () => {
     await db.destroy();
+  });
+
+  async function migrateCandidates() {
+    await db.schema.alterTable('refresh_state', table => {
+      table.renameColumn('unprocessed_hash', 'input_hash');
+      table.string('source_key').defaultTo('internal');
+    });
+  }
+
+  it.each(['pending', 'failed'])(
+    'keeps the %s response stable across migration',
+    async reason => {
+      mockPermissions.authorize.mockResolvedValue([
+        { result: AuthorizeResult.ALLOW },
+      ]);
+      await db.schema.alterTable('refresh_state', table => {
+        table.integer('processing_revision').defaultTo(1);
+      });
+      await db('refresh_state').update({ unprocessed_hash: 'hash' });
+      const get = () =>
+        request(app)
+          .get(`/entities/unprocessed/${reason}`)
+          .auth(mockCredentials.user.token(), { type: 'bearer' })
+          .expect(200);
+
+      const before = await get();
+      await migrateCandidates();
+      const after = await get();
+      expect(after.body).toEqual(before.body);
+      expect(after.body.entities).toContainEqual({
+        entity_id: `${reason}-entity`,
+        entity_ref: `component:default/${reason}`,
+        unprocessed_entity: expect.objectContaining({
+          metadata: { name: reason },
+        }),
+        unprocessed_hash: 'hash',
+        processed_entity: null,
+        result_hash: null,
+        cache: null,
+        errors: reason === 'failed' ? [{ message: 'something broke' }] : null,
+        location_key: null,
+        next_update_at: expect.any(String),
+        last_discovery_at: expect.any(String),
+      });
+    },
+  );
+
+  it('does not report a sibling of a published candidate as pending', async () => {
+    mockPermissions.authorize.mockResolvedValue([
+      { result: AuthorizeResult.ALLOW },
+    ]);
+    await migrateCandidates();
+    await db('refresh_state').insert({
+      entity_id: 'revived-slot',
+      entity_ref: 'component:default/revived',
+      unprocessed_entity: '{}',
+    });
+    const response = await request(app)
+      .get('/entities/unprocessed/pending')
+      .auth(mockCredentials.user.token(), { type: 'bearer' })
+      .expect(200);
+    const ids = response.body.entities.map(
+      (e: { entity_id: string }) => e.entity_id,
+    );
+    expect(ids).not.toContain('revived-slot');
+    expect(ids).toContain('recreated-stale-entity');
   });
 
   describe('GET /entities/unprocessed/pending', () => {
@@ -347,6 +415,21 @@ describe('UnprocessedEntitiesModule', () => {
   });
 
   describe('DELETE /entities/unprocessed/delete/:entity_id', () => {
+    it('rejects direct deletion after migration even when authorized', async () => {
+      mockPermissions.authorize.mockResolvedValue([
+        { result: AuthorizeResult.ALLOW },
+      ]);
+      await migrateCandidates();
+      const response = await request(app)
+        .delete('/entities/unprocessed/delete/failed-entity')
+        .auth(mockCredentials.user.token(), { type: 'bearer' })
+        .expect(403);
+      expect(response.body.error.message).toMatch(/direct deletion/i);
+      expect(
+        await db('refresh_state').where({ entity_id: 'failed-entity' }).first(),
+      ).toBeDefined();
+    });
+
     it('deletes entity when authorized', async () => {
       mockPermissions.authorize.mockResolvedValue([
         { result: AuthorizeResult.ALLOW },

@@ -29,7 +29,6 @@ import { markForStitching } from './operations/stitcher/markForStitching';
 import { DefaultProviderDatabase } from './DefaultProviderDatabase';
 import {
   DbRefreshKeysRow,
-  DbRefreshStateReferencesRow,
   DbRefreshStateRow,
   DbRelationsRow,
   DbStitchQueueRow,
@@ -72,14 +71,16 @@ describe.each(databases.eachSupportedId())(
       };
     }
 
-    const insertRefRow = async (db: Knex, ref: DbRefreshStateReferencesRow) => {
-      return db<DbRefreshStateReferencesRow>('refresh_state_references').insert(
-        ref,
-      );
-    };
-
-    const insertRefreshStateRow = async (db: Knex, ref: DbRefreshStateRow) => {
-      await db<DbRefreshStateRow>('refresh_state').insert(ref);
+    const insertRefreshStateRow = async (
+      db: Knex,
+      row: Omit<DbRefreshStateRow, 'source_type' | 'source_key'> &
+        Partial<Pick<DbRefreshStateRow, 'source_type' | 'source_key'>>,
+    ) => {
+      await db<DbRefreshStateRow>('refresh_state').insert({
+        source_type: 'provider',
+        source_key: 'provider',
+        ...row,
+      });
     };
 
     it('validates the revision and location key for unchanged errors', async () => {
@@ -198,14 +199,10 @@ describe.each(databases.eachSupportedId())(
             entity_ref: entityRef,
             location_key: 'A',
             unprocessed_entity: JSON.stringify(processedEntity),
-            unprocessed_hash: hash,
+            input_hash: hash,
             errors: '[]',
             next_update_at: due,
             last_discovery_at: due,
-          });
-          await insertRefRow(knex, {
-            source_key: 'provider',
-            target_entity_ref: entityRef,
           });
 
           const claim = async () => {
@@ -340,8 +337,16 @@ describe.each(databases.eachSupportedId())(
         await emit('second', child);
         expect(await row().first()).toEqual(before);
         expect(
-          await knex('refresh_state_references').pluck('target_entity_ref'),
+          await knex('refresh_state')
+            .where({ source_type: 'entity', source_key: id, orphan: false })
+            .pluck('entity_ref'),
         ).toEqual([stringifyEntityRef(child)]);
+        expect(
+          await knex('refresh_state')
+            .where({ orphan: true })
+            .pluck('entity_ref'),
+        ).toEqual([stringifyEntityRef(sibling)]);
+        const grandchild = { ...child, metadata: { name: 'grandchild' } };
         await db.transaction(tx =>
           db.updateProcessedEntity(tx, {
             id: claim.id,
@@ -352,9 +357,21 @@ describe.each(databases.eachSupportedId())(
             errors: '[]',
             relations: [],
             refreshKeys: [],
-            deferredEntities: new Map(),
+            deferredEntities: byRef([{ entity: grandchild }]),
           }),
         );
+        expect(
+          await knex('refresh_state')
+            .where({ entity_ref: stringifyEntityRef(grandchild) })
+            .first(),
+        ).toMatchObject({
+          source_type: 'entity',
+          source_key: claim.id,
+          ancestor_chain: JSON.stringify([
+            stringifyEntityRef(child),
+            stringifyEntityRef(processedEntity),
+          ]),
+        });
         await emit('third', {
           ...child,
           metadata: { name: 'child', title: 'changed' },
@@ -362,7 +379,7 @@ describe.each(databases.eachSupportedId())(
         expect(String((await row().first()).processing_revision)).toBe('1');
       });
 
-      it.each(['orphan', 'different parent', 'shared with a provider'])(
+      it.each(['orphan', 'different parent', 'provider'])(
         'reschedules an identical child when taking ownership from: %s',
         async scenario => {
           const { knex, db } = await createDatabase();
@@ -386,35 +403,34 @@ describe.each(databases.eachSupportedId())(
             entity_ref: parentRef,
             unprocessed_entity: JSON.stringify(processedEntity),
           });
+          const otherId = uuid();
+          if (scenario === 'different parent') {
+            await insertRefreshStateRow(knex, {
+              ...scheduled,
+              entity_id: otherId,
+              entity_ref: otherRef,
+              unprocessed_entity: '{}',
+            });
+          }
+          const fromProvider = scenario === 'provider';
+          const previousParent =
+            scenario === 'orphan'
+              ? { id, ref: parentRef }
+              : { id: otherId, ref: otherRef };
           await insertRefreshStateRow(knex, {
             ...scheduled,
             entity_id: claim.id,
             entity_ref: childRef,
+            source_type: fromProvider ? 'provider' : 'entity',
+            source_key: fromProvider ? 'provider' : previousParent.id,
+            orphan: scenario === 'orphan',
+            ancestor_chain: JSON.stringify(
+              fromProvider ? [] : [previousParent.ref],
+            ),
             location_key: claim.locationKey,
             unprocessed_entity: JSON.stringify(child),
-            unprocessed_hash: generateStableHash(child),
+            input_hash: generateStableHash(child),
           });
-          if (scenario === 'different parent') {
-            await insertRefreshStateRow(knex, {
-              ...scheduled,
-              entity_id: uuid(),
-              entity_ref: otherRef,
-              unprocessed_entity: '{}',
-            });
-            await insertRefRow(knex, {
-              source_entity_ref: otherRef,
-              target_entity_ref: childRef,
-            });
-          } else if (scenario === 'shared with a provider') {
-            await insertRefRow(knex, {
-              source_entity_ref: parentRef,
-              target_entity_ref: childRef,
-            });
-            await insertRefRow(knex, {
-              source_key: 'provider',
-              target_entity_ref: childRef,
-            });
-          }
           await db.assertProcessingClaim(claim);
           await db.transaction(tx =>
             db.updateProcessedEntity(tx, {
@@ -434,10 +450,15 @@ describe.each(databases.eachSupportedId())(
             StaleProcessingError,
           );
           expect(
-            await knex('refresh_state_references')
-              .where('target_entity_ref', childRef)
-              .select('source_entity_ref', 'source_key'),
-          ).toEqual([{ source_entity_ref: parentRef, source_key: null }]);
+            await knex('refresh_state')
+              .where({ entity_ref: childRef, orphan: false })
+              .first(),
+          ).toMatchObject({
+            entity_id: claim.id,
+            source_type: 'entity',
+            source_key: id,
+            ancestor_chain: JSON.stringify([parentRef]),
+          });
           const { items } = await db.transaction(tx =>
             db.getProcessableEntities(tx, { processBatchSize: 1 }),
           );
@@ -446,7 +467,7 @@ describe.each(databases.eachSupportedId())(
       );
 
       if (databaseId.startsWith('POSTGRES')) {
-        it('batches changed child inputs without rewriting retained references', async () => {
+        it('batches changed child inputs without rewriting retained ownership', async () => {
           const { knex, db } = await createDatabase();
           const parentRef = stringifyEntityRef(processedEntity);
           const children = Array.from({ length: 1_002 }, (_, i) => ({
@@ -456,9 +477,12 @@ describe.each(databases.eachSupportedId())(
           const rows = children.map(({ entity, locationKey }, i) => ({
             entity_id: uuid(),
             entity_ref: stringifyEntityRef(entity),
+            source_type: 'entity',
+            source_key: id,
+            ancestor_chain: JSON.stringify([parentRef]),
             location_key: locationKey ?? null,
             unprocessed_entity: JSON.stringify(entity),
-            unprocessed_hash: generateStableHash(entity),
+            input_hash: generateStableHash(entity),
             processing_revision: i === 0 ? '9007199254740993' : '0',
             errors: '[]',
             next_update_at: '2037-04-01 13:37:00',
@@ -473,17 +497,17 @@ describe.each(databases.eachSupportedId())(
             last_discovery_at: '2021-04-01 13:37:00',
           });
           await knex.batchInsert('refresh_state', rows, 500);
-          await knex.batchInsert(
-            'refresh_state_references',
-            rows.map(row => ({
-              source_entity_ref: parentRef,
-              target_entity_ref: row.entity_ref,
-            })),
-            500,
-          );
-          const edges = () =>
-            knex('refresh_state_references').orderBy('id').pluck('id');
-          const before = await edges();
+          const ownership = () =>
+            knex('refresh_state')
+              .orderBy('entity_ref')
+              .select(
+                'entity_id',
+                'entity_ref',
+                'source_type',
+                'source_key',
+                'ancestor_chain',
+              );
+          const before = await ownership();
           const changed = children.map(({ entity, locationKey }, i) => ({
             entity:
               i === 1
@@ -510,9 +534,9 @@ describe.each(databases.eachSupportedId())(
               deferredEntities: byRef(changed),
             });
           });
-          // One parent update and two batches of changed children.
-          expect(writes).toHaveLength(3);
-          expect(await edges()).toEqual(before);
+          // One parent update and three batches of up to 500 children.
+          expect(writes).toHaveLength(4);
+          expect(await ownership()).toEqual(before);
           const claim = {
             id: rows[0].entity_id,
             processingRevision: rows[0].processing_revision,
@@ -535,7 +559,7 @@ describe.each(databases.eachSupportedId())(
             ).toMatchObject({
               processing_revision: i === 0 ? '9007199254740994' : '1',
               unprocessed_entity: JSON.stringify(changed[i].entity),
-              unprocessed_hash: generateStableHash(changed[i].entity),
+              input_hash: generateStableHash(changed[i].entity),
               location_key: rows[i].location_key,
             });
           }
@@ -1215,7 +1239,16 @@ describe.each(databases.eachSupportedId())(
           .where({ entity_ref: stringifyEntityRef(deferredEntities[0].entity) })
           .select();
 
-        expect(refreshStateEntries).toHaveLength(1);
+        expect(refreshStateEntries).toMatchObject([
+          {
+            source_type: 'entity',
+            source_key: id,
+            bucket: '',
+            ancestor_chain: JSON.stringify([
+              stringifyEntityRef(processedEntity),
+            ]),
+          },
+        ]);
       });
 
       it('updates unprocessed entities with varying location keys', async () => {
@@ -1232,7 +1265,7 @@ describe.each(databases.eachSupportedId())(
           entity_id: id,
           entity_ref: 'location:default/fakelocation',
           unprocessed_entity: '{}',
-          unprocessed_hash: generateStableHash({} as any),
+          input_hash: generateStableHash({} as any),
           processed_entity: '{}',
           errors: '[]',
           next_update_at: '2021-04-01 13:37:00',
@@ -1362,25 +1395,22 @@ describe.each(databases.eachSupportedId())(
             const entity = JSON.parse(unprocessed.unprocessed_entity) as Entity;
             expect(entity.spec?.type).toEqual(step.expectedTestKey);
 
-            await expect(
-              knexTx<DbRefreshStateReferencesRow>(
-                'refresh_state_references',
-              ).select(),
-            ).resolves.toEqual([
-              expect.objectContaining({
-                source_entity_ref: 'location:default/fakelocation',
-                target_entity_ref: 'component:default/1',
-              }),
-            ]);
+            expect(unprocessed).toMatchObject({
+              source_type: 'entity',
+              source_key: id,
+              ancestor_chain: JSON.stringify([
+                stringifyEntityRef(processedEntity),
+              ]),
+            });
 
             expect(mockLogger.error).not.toHaveBeenCalled();
           }
         });
       });
 
-      const otherSource = { source_entity_ref: 'location:default/other' };
-      const provider = { source_key: 'provider' };
-      const sameSource = { source_entity_ref: 'location:default/fakelocation' };
+      const otherSource = 'other parent';
+      const provider = 'provider';
+      const sameSource = 'same parent';
       it.each([
         { source: otherSource, locationKey: 'new', expectedKey: 'old' },
         { source: otherSource, locationKey: undefined, expectedKey: 'old' },
@@ -1388,7 +1418,7 @@ describe.each(databases.eachSupportedId())(
         { source: provider, locationKey: undefined, expectedKey: 'old' },
         { source: sameSource, locationKey: 'new', expectedKey: 'new' },
       ])(
-        'stores $expectedKey when emitting $locationKey with a second edge from $source',
+        'stores $expectedKey when emitting $locationKey for a child owned by $source',
         async ({ source, locationKey, expectedKey }) => {
           const { knex, db } = await createDatabase();
           const parentRef = stringifyEntityRef(processedEntity);
@@ -1401,11 +1431,13 @@ describe.each(databases.eachSupportedId())(
             next_update_at: '2021-04-01 13:37:00',
             last_discovery_at: '2021-04-01 13:37:00',
           };
+          const otherId = uuid();
+          const otherRef = 'location:default/other';
           await insertRefreshStateRow(knex, parent);
           await insertRefreshStateRow(knex, {
             ...parent,
-            entity_id: uuid(),
-            entity_ref: otherSource.source_entity_ref,
+            entity_id: otherId,
+            entity_ref: otherRef,
           });
 
           const emit = (key: string | undefined, type: string) => {
@@ -1429,8 +1461,23 @@ describe.each(databases.eachSupportedId())(
           };
 
           await emit('old', 'old');
-          const secondRef = { ...source, target_entity_ref: childRef };
-          await insertRefRow(knex, secondRef);
+          const owner =
+            source === provider
+              ? {
+                  source_type: 'provider',
+                  source_key: 'provider',
+                  ancestor_chain: '[]',
+                }
+              : {
+                  source_type: 'entity',
+                  source_key: source === sameSource ? id : otherId,
+                  ancestor_chain: JSON.stringify([
+                    source === sameSource ? parentRef : otherRef,
+                  ]),
+                };
+          await knex('refresh_state')
+            .where({ entity_ref: childRef })
+            .update(owner);
           await emit(locationKey, 'new');
 
           const child = await knex<DbRefreshStateRow>('refresh_state')
@@ -1439,11 +1486,7 @@ describe.each(databases.eachSupportedId())(
           expect(child?.location_key).toBe(expectedKey);
           const entity = JSON.parse(child!.unprocessed_entity) as Entity;
           expect(entity.spec?.type).toBe(expectedKey);
-          await expect(
-            knex<DbRefreshStateReferencesRow>('refresh_state_references')
-              .where({ target_entity_ref: childRef })
-              .select(),
-          ).resolves.toEqual([expect.objectContaining(secondRef)]);
+          expect(child).toMatchObject(owner);
         },
       );
 
@@ -1617,7 +1660,7 @@ describe.each(databases.eachSupportedId())(
           },
         } as Entity);
 
-        await knex<DbRefreshStateRow>('refresh_state').insert({
+        await insertRefreshStateRow(knex, {
           entity_id: '2',
           entity_ref: 'location:default/new-root',
           unprocessed_entity: entity,
@@ -1626,7 +1669,7 @@ describe.each(databases.eachSupportedId())(
           last_discovery_at: '2021-04-01 13:37:00',
         });
 
-        await knex<DbRefreshStateRow>('refresh_state').insert({
+        await insertRefreshStateRow(knex, {
           entity_id: '1',
           entity_ref: 'location:default/foobar',
           unprocessed_entity: entity,
@@ -1730,7 +1773,7 @@ describe.each(databases.eachSupportedId())(
             name: 'xyz',
           },
         } as Entity);
-        await knex<DbRefreshStateRow>('refresh_state').insert({
+        await insertRefreshStateRow(knex, {
           entity_id: '2',
           entity_ref: 'location:default/new-root',
           unprocessed_entity: entity,
@@ -1755,11 +1798,16 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('listParents', () => {
-      let nextId = 1;
-      function makeEntity(ref: string) {
+      function makeEntity(
+        ref: string,
+        ancestors: DbRefreshStateRow[] = [],
+      ): DbRefreshStateRow {
         return {
-          entity_id: String(nextId++),
+          entity_id: uuid(),
           entity_ref: ref,
+          source_type: ancestors.length ? 'entity' : 'provider',
+          source_key: ancestors[0]?.entity_id ?? 'source',
+          ancestor_chain: JSON.stringify(ancestors.map(row => row.entity_ref)),
           unprocessed_entity: JSON.stringify({
             kind: 'Location',
             apiVersion: '1.0.0',
@@ -1776,41 +1824,23 @@ describe.each(databases.eachSupportedId())(
       it('returns parents in one statement', async () => {
         const { knex, db } = await createDatabase();
 
-        await knex<DbRefreshStateRow>('refresh_state').insert(
-          makeEntity('location:default/root-1'),
-        );
-        await knex<DbRefreshStateRow>('refresh_state').insert(
-          makeEntity('location:default/root-2'),
-        );
-        await knex<DbRefreshStateRow>('refresh_state').insert(
-          makeEntity('component:default/foobar'),
-        );
-
-        await insertRefRow(knex, {
-          source_key: 'source',
-          target_entity_ref: 'location:default/root-2',
-        });
-        await insertRefRow(knex, {
-          source_entity_ref: 'location:default/root-2',
-          target_entity_ref: 'location:default/root-1',
-        });
-        await insertRefRow(knex, {
-          source_entity_ref: 'location:default/root-1',
-          target_entity_ref: 'component:default/foobar',
-        });
-        await insertRefRow(knex, {
-          source_entity_ref: 'location:default/root-2',
-          target_entity_ref: 'component:default/foobar',
-        });
+        const root = makeEntity('location:default/root-2');
+        const parent = makeEntity('location:default/root-1', [root]);
+        const child = makeEntity('component:default/foobar', [parent, root]);
+        await knex<DbRefreshStateRow>('refresh_state').insert([
+          root,
+          parent,
+          child,
+        ]);
 
         const onQuery = jest.fn();
         knex.on('query', onQuery);
         const result1 = await db.listParents({
-          entityRefs: ['component:default/foobar'],
+          entityRefs: [child.entity_ref, parent.entity_ref],
         });
         knex.off('query', onQuery);
         expect(onQuery).toHaveBeenCalledTimes(1);
-        expect(result1.entityRefs).toEqual([
+        expect(result1.entityRefs.sort()).toEqual([
           'location:default/root-1',
           'location:default/root-2',
         ]);
@@ -1831,7 +1861,13 @@ describe.each(databases.eachSupportedId())(
         const { knex, db } = await createDatabase();
         const orphan = 'component:default/orphan';
         const missing = 'component:default/missing';
-        await insertRefreshStateRow(knex, makeEntity(orphan));
+        const retained = makeEntity(orphan);
+        await insertRefreshStateRow(knex, {
+          ...retained,
+          source_type: 'unknown',
+          source_key: retained.entity_id,
+          orphan: true,
+        });
 
         const { unreferencedRefs } = await db.listParents({
           entityRefs: [orphan, missing, orphan],
