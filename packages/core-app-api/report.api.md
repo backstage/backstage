@@ -276,7 +276,7 @@ export type BackstageApp = {
     key: string,
   ): import('@backstage/core-plugin-api').IconComponent | undefined;
   createRoot(
-    element: JSX.Element,
+    element: import('react').JSX.Element,
   ): import('react').ComponentType<import('react').PropsWithChildren<{}>>;
   /** @deprecated */
   getProvider(): import('react').ComponentType<
@@ -423,7 +423,9 @@ export class FetchMiddlewares {
 }
 
 // @public
-export const FlatRoutes: (props: FlatRoutesProps) => JSX.Element | null;
+export const FlatRoutes: (
+  props: FlatRoutesProps,
+) => import('react').JSX.Element | null;
 
 // @public
 export type FlatRoutesProps = {

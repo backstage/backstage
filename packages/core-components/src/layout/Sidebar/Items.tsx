@@ -54,6 +54,7 @@ import {
   ReactElement,
   createElement,
   TouchEvent,
+  JSX,
 } from 'react';
 
 import {
@@ -541,7 +542,7 @@ const SidebarItemWithSubmenu = ({
   const isSmallScreen = useMediaQuery((theme: Theme) =>
     theme.breakpoints.down('sm'),
   );
-  const closeTimerRef = useRef<number>();
+  const closeTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     return () => {

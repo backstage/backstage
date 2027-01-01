@@ -43,7 +43,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'app-root-element';
       name: 'auto-logout';
       params: {
-        element: JSX.Element;
+        element: import('react').JSX.Element;
       };
     }>;
     'page:auth': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{

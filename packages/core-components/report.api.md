@@ -29,7 +29,9 @@ export type AppIconProps = IconComponentProps & {
 };
 
 // @public @deprecated
-export const AutoLogout: (props: AutoLogoutProps) => JSX.Element | null;
+export const AutoLogout: (
+  props: AutoLogoutProps,
+) => import('react').JSX.Element | null;
 
 // @public @deprecated
 export type AutoLogoutProps = {
@@ -110,7 +112,7 @@ export function BrokenImageIcon(
 ): import('react/jsx-runtime').JSX.Element;
 
 // @public @deprecated
-export const Button: (props: LinkButtonProps) => JSX.Element;
+export const Button: (props: LinkButtonProps) => import('react').JSX.Element;
 
 // @public @deprecated
 export type ButtonProps = LinkButtonProps;
@@ -307,7 +309,7 @@ export interface DependencyGraphProps<NodeData, EdgeData>
   renderEdge?: DependencyGraphTypes.RenderEdgeFunction<EdgeData>;
   renderNode?: DependencyGraphTypes.RenderNodeFunction<NodeData>;
   renderLabel?: DependencyGraphTypes.RenderLabelFunction<EdgeData>;
-  defs?: JSX.Element | JSX.Element[];
+  defs?: import('react').JSX.Element | import('react').JSX.Element[];
   zoom?: 'enabled' | 'disabled' | 'enable-on-click';
   curve?: 'curveStepBefore' | 'curveMonotoneX';
   showArrowHeads?: boolean;
@@ -712,7 +714,7 @@ export type IconLinkVerticalProps = {
 export type IdentityProviders = ('guest' | 'custom' | SignInProviderConfig)[];
 
 // @public @deprecated
-export function InfoCard(props: Props_10): JSX.Element;
+export function InfoCard(props: Props_10): import('react').JSX.Element;
 
 // @public @deprecated
 export type InfoCardClassKey =
@@ -778,10 +780,12 @@ export function LinearGauge(
 ): import('react/jsx-runtime').JSX.Element | null;
 
 // Missing release tag @deprecated
-export const Link: (props: LinkProps) => JSX.Element;
+export const Link: (props: LinkProps) => import('react').JSX.Element;
 
 // @public @deprecated
-export const LinkButton: (props: LinkButtonProps) => JSX.Element;
+export const LinkButton: (
+  props: LinkButtonProps,
+) => import('react').JSX.Element;
 
 // @public @deprecated
 export type LinkButtonProps = import('@material-ui/core/Button').ButtonProps &
@@ -802,12 +806,12 @@ export type LinkProps = Omit<import('@material-ui/core/Link').LinkProps, 'to'> &
 // Missing release tag
 export type LoginRequestListItemClassKey = 'root';
 
-// @public
+// @public @deprecated
 export function LogViewer(
   props: LogViewerProps,
 ): import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export type LogViewerClassKey =
   | 'root'
   | 'header'
@@ -840,7 +844,7 @@ export type LogViewerClassKey =
   | 'modifierBackgroundWhite'
   | 'modifierBackgroundGrey';
 
-// @public
+// @public @deprecated
 export interface LogViewerProps {
   onDownloadLog?: () => void;
   onCopyLog?: () => void | Promise<void>;
@@ -1049,7 +1053,9 @@ export interface SidebarGroupProps
 }
 
 // Missing release tag
-export const SidebarItem: (props: SidebarItemProps) => JSX.Element;
+export const SidebarItem: (
+  props: SidebarItemProps,
+) => import('react').JSX.Element;
 
 // @public
 export type SidebarItemClassKey =
@@ -1666,16 +1672,16 @@ type Props_3 = {
 // Warning: missing export
 type Props_4 = {
   title: string;
-  description?: string | JSX.Element;
+  description?: string | import('react').JSX.Element;
   missing:
     | 'field'
     | 'info'
     | 'content'
     | 'data'
     | {
-        customImage: JSX.Element;
+        customImage: import('react').JSX.Element;
       };
-  action?: JSX.Element;
+  action?: import('react').JSX.Element;
 };
 
 // Warning: missing export
@@ -1864,7 +1870,7 @@ type PageWithHeaderProps = import('react').ComponentProps<typeof Header> & {
 type SubRoute = {
   path: string;
   title: string;
-  children: JSX.Element;
+  children: import('react').JSX.Element;
   tabProps?: import('@material-ui/core/Tab').TabProps<
     import('react').ElementType,
     {
@@ -1953,7 +1959,7 @@ type Props_18 = {
 type SubRoute_2 = {
   path: string;
   title: string;
-  children: JSX.Element;
+  children: import('react').JSX.Element;
   tabProps?: import('@material-ui/core/Tab').TabProps<
     import('react').ElementType,
     {
@@ -1996,7 +2002,7 @@ type ContentHeaderDescriptionProps = {
 type HeaderLabelContentProps = import('react').PropsWithChildren<{
   value: import('react').ReactNode;
   className: string;
-  typographyRootComponent?: keyof JSX.IntrinsicElements;
+  typographyRootComponent?: keyof import('react').JSX.IntrinsicElements;
 }>;
 
 // Not exported

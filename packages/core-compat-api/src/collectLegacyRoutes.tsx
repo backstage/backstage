@@ -33,7 +33,7 @@ import {
   FrontendModule,
   createFrontendModule,
 } from '@backstage/frontend-plugin-api';
-import { Children, ReactNode, isValidElement } from 'react';
+import { Children, ReactNode, isValidElement, JSX } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import {
   convertLegacyRouteRef,
@@ -121,7 +121,7 @@ export function visitRouteChildren(options: {
   const { pluginId, extensions, getUniqueName, discoverPlugin } = context;
 
   Children.forEach(children, node => {
-    if (!isValidElement(node)) {
+    if (!isValidElement<{ path?: string; children?: ReactNode }>(node)) {
       return;
     }
 
@@ -130,7 +130,7 @@ export function visitRouteChildren(options: {
       node,
       'core.mountPoint',
     );
-    const routePath: string | undefined = node.props?.path;
+    const routePath = node.props?.path;
 
     if (plugin) {
       // We just mark the plugin as discovered, but don't change the context
@@ -193,7 +193,13 @@ export function collectLegacyRoutes(
       return;
     }
     // TODO(freben): Handle feature flag and permissions framework wrapper elements
-    if (!isValidElement(route)) {
+    if (
+      !isValidElement<{
+        path?: string;
+        element?: ReactNode;
+        children?: ReactNode;
+      }>(route)
+    ) {
       throw new Error(
         `Invalid element inside FlatRoutes, expected Route but found element of type ${typeof route}.`,
       );
@@ -204,7 +210,7 @@ export function collectLegacyRoutes(
       );
     }
     const routeElement = route.props.element;
-    const path: string | undefined = route.props.path;
+    const path = route.props.path;
     const plugin =
       getComponentData<LegacyBackstagePlugin>(routeElement, 'core.plugin') ??
       orphanRoutesPlugin;

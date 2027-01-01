@@ -32,7 +32,7 @@ import {
 import { rootRouteRef } from './routes';
 import { VisitsStorageApi, visitsApiRef } from './api';
 import { StarredEntitiesProps } from './homePageComponents/StarredEntities/Content';
-import type { ReactNode } from 'react';
+import type { ReactNode, JSX } from 'react';
 import type {
   WelcomeTitleLanguageProps,
   ClockConfig,

@@ -37,7 +37,7 @@ import {
   SearchResultListItemExtensionProps,
 } from '@backstage/plugin-search-react';
 import { TechDocsSearchResultListItemProps } from './search/components/TechDocsSearchResultListItem';
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, JSX } from 'react';
 import type { TechDocsCustomHomeProps, TechDocsIndexPageProps } from './home';
 import type { TechDocsReaderPageProps } from './reader';
 

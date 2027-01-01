@@ -222,7 +222,7 @@ export function HorizontalScrollGrid(props: PropsWithChildren<Props>) {
     ...otherProps
   } = props;
   const classes = useStyles(props);
-  const ref = useRef<HTMLElement>();
+  const ref = useRef<HTMLElement | undefined>(undefined);
 
   const [scrollLeft, scrollRight] = useScrollDistance(ref);
   const setScrollTarget = useSmoothScroll(ref, scrollSpeed, minScrollDistance);

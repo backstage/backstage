@@ -17,7 +17,7 @@
 import MaterialButton, {
   ButtonProps as MaterialButtonProps,
 } from '@material-ui/core/Button';
-import { forwardRef } from 'react';
+import { forwardRef, JSX } from 'react';
 import { UnstyledLink, LinkProps } from '../Link/Link';
 
 /**

@@ -4,13 +4,15 @@
 
 ```ts
 // @public
-export const ExpandableNavigation: () => JSX.Element | null;
+export const ExpandableNavigation: () => import('react').JSX.Element | null;
 
 // @public
-export const LightBox: () => JSX.Element | null;
+export const LightBox: () => import('react').JSX.Element | null;
 
 // @public
-export const ReportIssue: (props: ReportIssueProps) => JSX.Element | null;
+export const ReportIssue: (
+  props: ReportIssueProps,
+) => import('react').JSX.Element | null;
 
 // @public
 export type ReportIssueProps = {
@@ -36,5 +38,5 @@ export const techdocsModuleAddonsContribPlugin: import('@backstage/core-plugin-a
 >;
 
 // @public
-export const TextSize: () => JSX.Element | null;
+export const TextSize: () => import('react').JSX.Element | null;
 ```

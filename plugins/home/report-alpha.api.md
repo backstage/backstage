@@ -47,7 +47,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       >;
       inputs: {};
       params: {
-        element: JSX.Element;
+        element: import('react').JSX.Element;
       };
     }>;
     'home-page-widget:home/most-visited': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{

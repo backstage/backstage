@@ -40,7 +40,7 @@ export type BackstageOverrides =
 export type Breakpoint = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 // @public
-export const CatalogEntityPage: () => JSX.Element;
+export const CatalogEntityPage: () => import('react').JSX.Element;
 
 // @public
 export const CatalogExportConfigBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
@@ -100,7 +100,9 @@ export interface CatalogExportSettingsColumn {
 }
 
 // @public
-export const CatalogIndexPage: (props: DefaultCatalogPageProps) => JSX.Element;
+export const CatalogIndexPage: (
+  props: DefaultCatalogPageProps,
+) => import('react').JSX.Element;
 
 // @public @deprecated
 export function CatalogKindHeader(
@@ -153,7 +155,7 @@ export const catalogPlugin: import('@backstage/core-plugin-api').BackstagePlugin
 // @public
 export const CatalogSearchResultListItem: (
   props: import('@backstage/plugin-search-react').SearchResultListItemExtensionProps<CatalogSearchResultListItemProps>,
-) => JSX.Element | null;
+) => import('react').JSX.Element | null;
 
 // @public
 export type CatalogSearchResultListItemClassKey =
@@ -490,7 +492,7 @@ export interface DependsOnResourcesCardProps {
 }
 
 // @public
-export const EntityAboutCard: () => JSX.Element;
+export const EntityAboutCard: () => import('react').JSX.Element;
 
 // @public
 export type EntityContextMenuClassKey = 'button';
@@ -500,45 +502,47 @@ export const EntityDependencyOfComponentsCard: (
   props:
     | DependencyOfComponentsCardProps
     | DependencyOfComponentsCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityDependsOnComponentsCard: (
   props: DependsOnComponentsCardProps | DependsOnComponentsCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityDependsOnResourcesCard: (
   props: DependsOnResourcesCardProps | DependsOnResourcesCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityHasComponentsCard: (
   props: HasComponentsCardProps | HasComponentsCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityHasResourcesCard: (
   props: HasResourcesCardProps | HasResourcesCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityHasSubcomponentsCard: (
   props: HasSubcomponentsCardProps | HasSubcomponentsCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityHasSubdomainsCard: (
   props: HasSubdomainsCardProps | HasSubdomainsCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export const EntityHasSystemsCard: (
   props: HasSystemsCardProps | HasSystemsCardLegacyProps,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
-export const EntityLabelsCard: (props: EntityLabelsCardProps) => JSX.Element;
+export const EntityLabelsCard: (
+  props: EntityLabelsCardProps,
+) => import('react').JSX.Element;
 
 // @public
 export interface EntityLabelsCardProps {
@@ -568,7 +572,7 @@ export interface EntityLayoutProps {
 export type EntityLayoutRouteProps = {
   path: string;
   title: string;
-  children: JSX.Element;
+  children: import('react').JSX.Element;
   if?: (entity: import('@backstage/catalog-model').Entity) => boolean;
   tabProps?: import('@material-ui/core/Tab').TabProps<
     import('react').ElementType,
@@ -579,7 +583,9 @@ export type EntityLayoutRouteProps = {
 };
 
 // @public
-export const EntityLinksCard: (props: EntityLinksCardProps) => JSX.Element;
+export const EntityLinksCard: (
+  props: EntityLinksCardProps,
+) => import('react').JSX.Element;
 
 // @public
 export interface EntityLinksCardProps {
@@ -612,7 +618,9 @@ export function EntityRelationWarning():
   | null;
 
 // @public
-export const EntitySwitch: ((props: EntitySwitchProps) => JSX.Element) & {
+export const EntitySwitch: ((
+  props: EntitySwitchProps,
+) => import('react').JSX.Element) & {
   Case: (props: EntitySwitchCaseProps) => null;
 };
 
@@ -639,7 +647,7 @@ export const FilterContainer: typeof import('@backstage/plugin-catalog-react').C
 // @public @deprecated
 export const FilteredEntityLayout: (props: {
   children: React.ReactNode;
-}) => JSX.Element;
+}) => import('react').JSX.Element;
 
 // @public
 export function hasCatalogProcessingErrors(
@@ -809,7 +817,7 @@ export const RelatedEntitiesCard: <
   T extends import('@backstage/catalog-model').Entity,
 >(
   props: RelatedEntitiesCardProps<T>,
-) => JSX.Element;
+) => import('react').JSX.Element;
 
 // @public
 export type RelatedEntitiesCardProps<

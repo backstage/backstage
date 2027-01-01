@@ -42,6 +42,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  JSX,
 } from 'react';
 
 import { scaffolderReactTranslationRef } from '../../../translation';

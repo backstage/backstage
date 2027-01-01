@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { forwardRef, useEffect, useId } from 'react';
+import { forwardRef, useEffect, useId, JSX } from 'react';
 import {
   Slider as AriaSlider,
   SliderTrack,

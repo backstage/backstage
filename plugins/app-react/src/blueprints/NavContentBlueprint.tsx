@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ComponentType } from 'react';
+import { ComponentType, JSX } from 'react';
 import {
   AppNode,
   ExtensionBoundary,

@@ -148,7 +148,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       kind: 'entity-card';
       name: 'relations';
       params: {
-        loader: () => Promise<JSX.Element>;
+        loader: () => Promise<import('react').JSX.Element>;
         filter?:
           | string
           | import('@backstage/filter-predicates').FilterPredicate

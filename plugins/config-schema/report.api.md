@@ -12,7 +12,7 @@ export interface ConfigSchemaApi {
 export const configSchemaApiRef: import('@backstage/frontend-plugin-api').ApiRef<ConfigSchemaApi>;
 
 // @public
-export const ConfigSchemaPage: () => JSX.Element;
+export const ConfigSchemaPage: () => import('react').JSX.Element;
 
 // @public
 export const configSchemaPlugin: import('@backstage/core-plugin-api').BackstagePlugin<

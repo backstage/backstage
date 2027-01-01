@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 The Backstage Authors
+ * Copyright 2026 The Backstage Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,16 +13,4 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-import { GRPCSelfGeneratedAPIReference } from 'grpc-docs';
-
-/**
- * @public
- */
-export const grpcDocsApiWidget = {
-  type: 'grpc-docs',
-  title: 'gRPC',
-  component: (definition: string) => (
-    <GRPCSelfGeneratedAPIReference definition={definition || ''} />
-  ),
-};
+import '@testing-library/jest-dom';

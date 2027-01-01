@@ -126,7 +126,7 @@ function entriesToItems(entries: [string, string][]) {
 function CopyButton({ text, label }: { text: string; label: string }) {
   const { t } = useTranslationRef(catalogReactTranslationRef);
   const [copied, setCopied] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 

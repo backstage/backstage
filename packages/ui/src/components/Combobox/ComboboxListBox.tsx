@@ -161,9 +161,9 @@ function ComboboxCollection<T extends CollectionItem>({
 
   if (items) {
     const renderItemWithTextValue = (item: T) => {
-      let renderedItem: React.ReactElement;
+      let renderedItem: React.ReactElement<{ textValue?: string }>;
       if (typeof children === 'function') {
-        renderedItem = children(item);
+        renderedItem = children(item) as typeof renderedItem;
       } else {
         renderedItem = (
           <ComboboxOptionItem option={item as unknown as NormalizedOption} />

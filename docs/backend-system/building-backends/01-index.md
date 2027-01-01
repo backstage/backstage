@@ -240,3 +240,24 @@ backend:
             # Override the default boot failure behavior for this specific plugin module.
             onPluginModuleBootFailure: abort # or continue
 ```
+
+## Removing plugins and modules
+
+1. Remove the plugin registration from your backend package, typically in `packages/backend/src/index.ts`. Remove any modules that target the plugin as well, since a module cannot be installed without its target plugin:
+
+   ```diff
+   -backend.add(import('@backstage/plugin-scaffolder-backend'));
+   -backend.add(import('@backstage/plugin-scaffolder-backend-module-github'));
+   ```
+
+1. Remove the plugin and module packages from your backend package:
+
+   ```bash title="From your Backstage root directory"
+   yarn --cwd packages/backend remove @backstage/plugin-scaffolder-backend @backstage/plugin-scaffolder-backend-module-github
+   ```
+
+1. Remove any configuration that only the removed plugin or module used. If your installation is split into multiple backend packages, repeat these steps for each backend package where the plugin is installed.
+
+:::note
+Removing a plugin does not remove data that it already stored, such as database tables or entities ingested into the Software Catalog. Clean up that data separately if it is no longer needed.
+:::

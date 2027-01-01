@@ -16,7 +16,7 @@
 
 import { OpaqueSwappableComponentRef } from '@internal/frontend';
 import { swappableComponentsApiRef, useApi } from '../apis';
-import { lazy, useMemo } from 'react';
+import { lazy, useMemo, JSX } from 'react';
 
 /** @public */
 export type SwappableComponentRef<

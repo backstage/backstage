@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { lazy as reactLazy } from 'react';
+import { lazy as reactLazy, JSX } from 'react';
 import { ExtensionBoundary } from '../components';
 import { coreExtensionData, createExtensionBlueprint } from '../wiring';
 

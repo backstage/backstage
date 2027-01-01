@@ -20,7 +20,7 @@ import {
 import { catalogGraphPlugin } from './plugin';
 import { catalogGraphRouteRef } from './routes';
 import type { EntityRelationsGraphProps } from './components';
-import type { ReactNode } from 'react';
+import type { ReactNode, JSX } from 'react';
 import type { Direction } from './lib/types';
 
 /**

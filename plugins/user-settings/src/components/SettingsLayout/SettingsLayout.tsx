@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ElementType, ReactNode } from 'react';
+import { ElementType, ReactNode, JSX } from 'react';
 import { TabProps } from '@material-ui/core/Tab';
 import {
   Header,
