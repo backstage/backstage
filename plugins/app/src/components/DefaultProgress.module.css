@@ -1,0 +1,57 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.track {
+  direction: ltr;
+  height: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--bui-accent-bg) 18%, transparent);
+}
+
+.track::after {
+  content: '';
+  display: block;
+  width: 72%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--bui-accent-bg) 69% 86%,
+    transparent
+  );
+  animation: glide 1.4s cubic-bezier(0.32, 0.08, 0.68, 0.92) infinite;
+}
+
+@keyframes glide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(139%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track::after {
+    animation: none;
+    width: 100%;
+    background: repeating-linear-gradient(
+      120deg,
+      var(--bui-accent-bg) 0 8px,
+      transparent 8px 12px
+    );
+  }
+}

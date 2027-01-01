@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import {
   createPlugin,
   createRoutableExtension,
@@ -33,7 +34,9 @@ export const userSettingsPlugin = createPlugin({
 });
 
 /** @public */
-export const UserSettingsPage = userSettingsPlugin.provide(
+export const UserSettingsPage: (props: {
+  providerSettings?: JSX.Element;
+}) => JSX.Element = userSettingsPlugin.provide(
   createRoutableExtension({
     name: 'UserSettingsPage',
     component: () =>

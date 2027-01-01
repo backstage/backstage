@@ -79,6 +79,15 @@ async function connectWebSocket(
 }
 
 describe('signals framework router', () => {
+  it('fails plugin startup if the signals subscription fails', async () => {
+    const events = mockServices.events.mock();
+    events.subscribe.mockRejectedValue(new Error('Subscription failed'));
+
+    await expect(
+      startTestBackend({ features: [signalsPlugin, events.factory] }),
+    ).rejects.toThrow('Subscription failed');
+  });
+
   it('accepts the first WebSocket connection, authenticates users, and preserves protocol compatibility', async () => {
     const userInfo = mockServices.userInfo.mock({
       getUserInfo: async () => ({
@@ -233,13 +242,12 @@ describe('signals framework router', () => {
     const userInfo = mockServices.userInfo.mock({
       getUserInfo: () => identity,
     });
-    createRouter({
+    await createRouter({
       logger: mockServices.logger.mock(),
       events: mockServices.events(),
       httpRouter,
       config: mockServices.rootConfig(),
       lifecycle,
-      instanceMetadata: mockServices.rootInstanceMetadata(),
       userInfo,
       auth: mockServices.auth(),
     });
@@ -256,6 +264,7 @@ describe('signals framework router', () => {
       request: upgradeRequest,
       socket,
       head: Buffer.alloc(0),
+      params: {},
       credentials: mockCredentials.user(),
     });
     expect(userInfo.getUserInfo).toHaveBeenCalledTimes(1);

@@ -26,7 +26,7 @@ backend.start();
 
 ## AiResource Entity Kind
 
-The `AiResource` entity kind represents contextual information consumed by AI coding tools, such as skills and governance rules. The `spec.type` field determines which additional spec fields are available.
+The `AiResource` entity kind represents contextual information consumed by AI coding tools, such as skills and governance rules, along with the plugins and marketplaces used to package and distribute them. The `spec.type` field determines which additional spec fields are available.
 
 ### Skill
 
@@ -51,6 +51,9 @@ spec:
     - claude-code
   dependsOn:
     - airesource:default/base-coding-standards
+  allowedTools: Read Edit Bash(git:*)
+  license: Apache-2.0
+  compatibility: Node.js 20+, macOS/Linux
 ```
 
 Skill-specific fields:
@@ -59,6 +62,9 @@ Skill-specific fields:
 - `categories` (optional): A list of categories for organizing skills.
 - `agents` (optional): A list of AI agents the skill is designed for.
 - `dependsOn` (optional): References to other `AiResource` entities this skill depends on.
+- `allowedTools` (optional): A space-separated list of tools the skill is pre-approved to use, such as `Read Edit Bash(git:*)`, as defined by the [Agent Skills specification](https://agentskills.io).
+- `license` (optional): An [SPDX license identifier](https://spdx.org/licenses/), such as `MIT` or `Apache-2.0`, or a free-text license for the skill content.
+- `compatibility` (optional): The environment the skill needs, such as required products, system packages, or network access. At most 500 characters.
 
 ### Rule
 
@@ -86,14 +92,82 @@ Rule-specific fields:
 - `rationale` (required): An explanation of why the rule exists.
 - `disciplines` (optional): A list of disciplines the rule applies to.
 
+### Plugin
+
+Plugins package a set of skills so they can be distributed and installed as a unit, following the plugin pattern used by AI coding tools such as Claude Code, Codex, and Cursor.
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: code-review-plugin
+  description: A plugin for automated code review
+spec:
+  type: plugin
+  lifecycle: production
+  owner: team-developer-tools
+  system: ai-tooling
+  skills:
+    - airesource:default/typescript-best-practices
+    - airesource:default/security-review
+  version: '1.0.0'
+```
+
+Plugin-specific fields:
+
+- `skills` (required): References to the `AiResource` skill entities that the plugin contains.
+- `version` (optional): The version of the plugin, such as `1.0.0`.
+
+### Marketplace
+
+Marketplaces are curated registries of plugins that teams can discover and install from.
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: company-ai-tools
+  description: Company marketplace for AI coding tools
+spec:
+  type: marketplace
+  lifecycle: production
+  owner: ai-platform-team
+  system: ai-tooling
+  plugins:
+    - airesource:default/code-review-plugin
+    - airesource:default/testing-plugin
+  version: '1.0.0'
+```
+
+Marketplace-specific fields:
+
+- `plugins` (required): References to the `AiResource` plugin entities available in the marketplace.
+- `version` (optional): The version of the marketplace, such as `1.0.0`.
+
+Together, marketplaces, plugins, and skills form a hierarchy: a marketplace lists plugins, and each plugin lists the skills it contains.
+
 ### Base Fields
 
 All `AiResource` entities share these spec fields regardless of type:
 
-- `type` (required): The type of AI resource. Supported values are `skill` and `rule`, but any string is accepted.
+- `type` (required): The type of AI resource. Supported values are `skill`, `rule`, `plugin`, and `marketplace`. Any other string is accepted, but only the base fields are validated for it.
 - `lifecycle` (required): The lifecycle stage of the resource, such as `experimental` or `production`.
 - `owner` (required): A reference to the owning entity, typically a group or user.
 - `system` (optional): A reference to the system this resource belongs to.
+
+### Relations
+
+The catalog creates these relations from `AiResource` spec fields. References without a kind default to the kind shown, and references without a namespace use the namespace of the entity.
+
+| Field            | Applies to    | Relation    | Reverse relation | Default kind |
+| ---------------- | ------------- | ----------- | ---------------- | ------------ |
+| `spec.owner`     | All types     | `ownedBy`   | `ownerOf`        | `Group`      |
+| `spec.system`    | All types     | `partOf`    | `hasPart`        | `System`     |
+| `spec.dependsOn` | `skill`       | `dependsOn` | `dependencyOf`   | `AiResource` |
+| `spec.skills`    | `plugin`      | `hasPart`   | `partOf`         | `AiResource` |
+| `spec.plugins`   | `marketplace` | `hasPart`   | `partOf`         | `AiResource` |
+
+`spec.owner` accepts `Group` and `User` references. The other reference fields accept only the default kind.
 
 ### Accessing Skill and Rule Content
 

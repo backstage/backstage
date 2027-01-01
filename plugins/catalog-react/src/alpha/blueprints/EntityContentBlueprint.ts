@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { getTitleTranslation } from '@internal/frontend';
 import {
   coreExtensionData,
   createExtensionBlueprint,
@@ -36,7 +35,7 @@ import {
 } from '@backstage/filter-predicates';
 import { resolveEntityFilterData } from './resolveEntityFilterData';
 import { Entity } from '@backstage/catalog-model';
-import { ReactElement } from 'react';
+import { ReactElement, JSX } from 'react';
 import { z } from 'zod/v4';
 
 /**
@@ -103,7 +102,8 @@ export const EntityContentBlueprint = createExtensionBlueprint({
     // As this is marked as BREAKING ALPHA, it doesn't affect the public API so it falls in range and gets picked
     // up by packages that depend on `catalog-react`.
     const path = config.path ?? params.path ?? params.defaultPath;
-    const translation = getTitleTranslation(params.title, config.title);
+    const translation =
+      typeof params.title === 'object' ? params.title : undefined;
     const translationApi =
       translation && config.title === undefined
         ? apis.get(translationApiRef)
@@ -131,7 +131,11 @@ export const EntityContentBlueprint = createExtensionBlueprint({
 
     yield entityContentTitleDataRef(title);
     if (translation) {
-      yield coreExtensionData.titleTranslation(translation);
+      yield coreExtensionData.titleTranslation(
+        config.title === undefined
+          ? translation
+          : { ...translation, defaultLanguageOverride: config.title },
+      );
     }
 
     if (params.routeRef) {

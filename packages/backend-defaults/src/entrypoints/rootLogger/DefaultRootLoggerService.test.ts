@@ -52,6 +52,51 @@ describe('DefaultRootLoggerService', () => {
     );
   });
 
+  it('hides secrets that JSON escapes, such as private keys, in the JSON output', () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'production',
+    });
+    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const key = '-----BEGIN KEY-----\nc2VjcmV0\n-----END KEY-----';
+    const password = 'pass"word\\1';
+    const backslash = 'ends with a backslash\\';
+    const logger = DefaultRootLoggerService.create();
+    logger.addRedactions([`${key}\n`, password, backslash]);
+
+    logger.info(`using ${key}`, { key, password, backslash });
+
+    expect(JSON.parse(String(stdout.mock.calls[0][0]))).toMatchObject({
+      message: 'using ***',
+      key: '***',
+      password: '***',
+      backslash: '***',
+    });
+  });
+
+  it('hides a secret whole when it starts with a secret that was added before it', () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'production',
+    });
+    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const logger = DefaultRootLoggerService.create();
+    logger.addRedactions(['postgres']);
+    logger.addRedactions(['postgres-password', 'postgres\nkey']);
+
+    logger.info('connecting', {
+      user: 'postgres',
+      password: 'postgres-password',
+      key: 'postgres\nkey',
+    });
+
+    expect(JSON.parse(String(stdout.mock.calls[0][0]))).toMatchObject({
+      user: '***',
+      password: '***',
+      key: '***',
+    });
+  });
+
   it('writes native timestamped JSON, with environment level precedence and safe metadata', () => {
     jest.replaceProperty(process, 'env', {
       ...process.env,

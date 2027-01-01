@@ -548,11 +548,14 @@ export class OidcService {
     const { sessionId, userEntityRef } = opts;
     const session = await this.getValidPendingSession(sessionId);
 
-    await this.oidc.updateAuthorizationSession({
+    const resolved = await this.oidc.resolveAuthorizationSession({
       id: session.id,
       userEntityRef,
       status: 'approved',
     });
+    if (!resolved) {
+      throw new NotFoundError('Authorization session not found or expired');
+    }
 
     const authorizationCode = crypto.randomBytes(32).toString('base64url');
     const codeExpiresAt = DateTime.now().plus({ minutes: 10 }).toJSDate();
@@ -604,11 +607,14 @@ export class OidcService {
     const { sessionId, userEntityRef } = opts;
     const session = await this.getValidPendingSession(sessionId);
 
-    await this.oidc.updateAuthorizationSession({
+    const resolved = await this.oidc.resolveAuthorizationSession({
       id: session.id,
       status: 'rejected',
       userEntityRef,
     });
+    if (!resolved) {
+      throw new NotFoundError('Authorization session not found or expired');
+    }
   }
 
   public async exchangeCodeForToken(params: {
@@ -700,16 +706,16 @@ export class OidcService {
       throw new AuthenticationError('Invalid code verifier');
     }
 
+    const consumed = await this.oidc.consumeAuthorizationCode({ code });
+    if (!consumed) {
+      throw new AuthenticationError('Authorization code already used');
+    }
+
     if (!clientId) {
       this.logger.warn(
         'Authorization-code exchange without client_id is deprecated and will be rejected in a future release. Update the client to include client_id.',
       );
     }
-
-    await this.oidc.updateAuthorizationCode({
-      code,
-      used: true,
-    });
 
     const { token } = await this.tokenIssuer.issueToken({
       claims: {

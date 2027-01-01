@@ -18,6 +18,7 @@ import { DatabaseService, LoggerService } from '@backstage/backend-plugin-api';
 import { HumanDuration, durationToMilliseconds } from '@backstage/types';
 import { JWK, exportJWK, generateKeyPair } from 'jose';
 import { randomUUID as uuid } from 'node:crypto';
+import { PluginTokenAlgorithm } from '../pluginTokenAlgorithms';
 import { DatabaseKeyStore } from './DatabaseKeyStore';
 import { InternalKey, KeyPayload, KeyStore } from './types';
 import { PluginKeySource } from './types';
@@ -36,13 +37,13 @@ export class DatabasePluginKeySource implements PluginKeySource {
   private readonly keyStore: KeyStore;
   private readonly logger: LoggerService;
   private readonly keyDurationSeconds: number;
-  private readonly algorithm: string;
+  private readonly algorithm: PluginTokenAlgorithm;
 
   constructor(
     keyStore: KeyStore,
     logger: LoggerService,
     keyDurationSeconds: number,
-    algorithm: string,
+    algorithm: PluginTokenAlgorithm,
   ) {
     this.keyStore = keyStore;
     this.logger = logger;
@@ -54,7 +55,7 @@ export class DatabasePluginKeySource implements PluginKeySource {
     logger: LoggerService;
     database: DatabaseService;
     keyDuration: HumanDuration;
-    algorithm?: string;
+    algorithm?: PluginTokenAlgorithm;
   }): Promise<PluginKeySource> {
     const keyStore = await DatabaseKeyStore.create({
       database: options.database,

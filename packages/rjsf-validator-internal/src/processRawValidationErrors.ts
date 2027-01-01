@@ -25,6 +25,7 @@ import type {
   RJSFValidationError,
   StrictRJSFSchema,
   UiSchema,
+  ValidationData,
   ValidatorType,
 } from '@rjsf/utils';
 import {
@@ -336,7 +337,7 @@ export default function processRawValidationErrors<
   transformErrors?: ErrorTransformer<T, S, F>,
   uiSchema?: UiSchema<T, S, F>,
   suppressDuplicateFiltering?: SuppressDuplicateFilteringType,
-) {
+): ValidationData<T> {
   const { validationError } = rawErrors;
   let errors = transformRJSFValidationErrors<T, S, F>(
     rawErrors.errors,

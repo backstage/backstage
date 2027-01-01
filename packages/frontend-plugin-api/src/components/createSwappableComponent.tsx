@@ -16,7 +16,7 @@
 
 import { OpaqueSwappableComponentRef } from '@internal/frontend';
 import { swappableComponentsApiRef, useApi } from '../apis';
-import { lazy, useMemo } from 'react';
+import { lazy, useMemo, JSX } from 'react';
 
 /** @public */
 export type SwappableComponentRef<
@@ -74,7 +74,7 @@ export function createSwappableComponent<
     <div data-testid={options.id} {...p} />
   );
 
-  const ref = OpaqueSwappableComponentRef.createInstance('v1', {
+  const ref = OpaqueSwappableComponentRef.create('v1', {
     id: options.id,
     TProps: null as unknown as TInnerComponentProps,
     TExternalProps: null as unknown as TExternalComponentProps,

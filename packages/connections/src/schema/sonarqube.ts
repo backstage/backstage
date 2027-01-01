@@ -20,8 +20,6 @@ import { createConnectionType } from '../system/createConnectionType';
 
 /**
  * A SonarQube Server or SonarQube Cloud instance.
- *
- * @public
  */
 export const SonarqubeConnectionType = createConnectionType({
   type: 'sonarqube',

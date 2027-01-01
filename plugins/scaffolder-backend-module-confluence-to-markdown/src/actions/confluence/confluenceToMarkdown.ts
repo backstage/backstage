@@ -27,7 +27,7 @@ import parseGitUrl from 'git-url-parse';
 import YAML from 'yaml';
 import {
   readFileAsString,
-  fetchConfluence,
+  fetchConfluencePage,
   getAndWriteAttachments,
   createConfluenceVariables,
   getConfluenceConfig,
@@ -111,24 +111,22 @@ export const createConfluenceToMarkdownAction = (options: {
       const docsDir = resolveSafeChildPath(dirPath, `${filePathToMkdocs}docs`);
 
       for (const url of confluenceUrls) {
-        const { spacekey, title, titleWithSpaces } =
+        const { spacekey, title, titleWithSpaces, pageId } =
           createConfluenceVariables(url);
         // This calls confluence to get the page html and page id
         ctx.logger.info(`Fetching the Confluence content for ${url}`);
-        const getConfluenceDoc = await fetchConfluence(
-          `/rest/api/content?title=${title}&spaceKey=${spacekey}&expand=body.export_view`,
+        const page = await fetchConfluencePage(
+          spacekey,
+          title,
           confluenceConfig,
+          pageId,
         );
-        if (getConfluenceDoc.results.length === 0) {
+        if (!page) {
           throw new InputError(
             `Could not find document ${url}. Please check your input.`,
           );
         }
-        // This gets attachments for the confluence page if they exist
-        const getDocAttachments = await fetchConfluence(
-          `/rest/api/content/${getConfluenceDoc.results[0].id}/child/attachment`,
-          confluenceConfig,
-        );
+        const getDocAttachments = page.attachments;
 
         if (getDocAttachments.results.length) {
           fs.mkdirSync(resolveSafeChildPath(docsDir, 'img'), {
@@ -170,7 +168,7 @@ export const createConfluenceToMarkdownAction = (options: {
         await fs.writeFile(repoFileDir, YAML.stringify(mkdocsFile));
 
         // This grabs the confluence html and converts it to markdown and adds attachments
-        const html = getConfluenceDoc.results[0].body.export_view.value;
+        const html = page.html;
         const markdownToPublish = NodeHtmlMarkdown.translate(html);
         let newString: string = markdownToPublish;
         productArray.forEach((product: string[]) => {

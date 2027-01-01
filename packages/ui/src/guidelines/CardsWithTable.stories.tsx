@@ -16,6 +16,7 @@
 
 /* eslint-disable no-restricted-syntax */
 
+import { JSX } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { TestRouter } from '../testUtils/TestRouter';
 import {
@@ -241,11 +242,11 @@ const CardsWithTableLayout = () => {
       />
       <Container>
         <Flex direction="column" gap="6">
-          <Grid.Root columns="3" gap="4">
+          <Grid columns="3" gap="4">
             {metrics.map(metric => (
               <StatCard key={metric.label} {...metric} />
             ))}
-          </Grid.Root>
+          </Grid>
           <Table columnConfig={columns} {...tableProps} />
         </Flex>
       </Container>

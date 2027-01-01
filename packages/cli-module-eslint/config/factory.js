@@ -227,6 +227,13 @@ function createConfigForRole(dir, role, extraConfig = {}) {
             selector:
               "ExportNamedDeclaration[source.value='lodash'][exportKind!='type'] > ExportSpecifier[exportKind!='type']",
           },
+          {
+            // Lodash has no `exports` map, so Node.js needs the file extension.
+            message:
+              "Imports from 'lodash/*' without a file extension break ESM consumers of common libraries, use `import lodash from 'lodash'` instead.",
+            selector:
+              ":matches(ImportExpression, ImportDeclaration[importKind!='type'], ExportNamedDeclaration[exportKind!='type'], ExportAllDeclaration[exportKind!='type'])[source.value=/^lodash\\u002F.+(?<!\\.js)$/]",
+          },
           ...(extraConfig.restrictedSrcSyntax ?? []),
         ],
       });

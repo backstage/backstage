@@ -99,7 +99,7 @@ export class PackageDocsCache {
     const result = await globby('src/**', {
       gitignore: true,
       onlyFiles: true,
-      cwd: pkg,
+      cwd: joinPath(this.baseDirectory, pkg),
     });
 
     const hash = crypto.createHash('sha1');

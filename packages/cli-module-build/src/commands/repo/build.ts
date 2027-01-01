@@ -120,7 +120,9 @@ export default async ({ args, info }: CliCommandContext) => {
       packageJson: pkg.packageJson,
       role,
       outputs,
-      logPrefix: `${chalk.cyan(relativePath(targetPaths.rootDir, pkg.dir))}: `,
+      logPrefix: `${chalk.cyan(
+        relativePath(targetPaths.installationRootDir, pkg.dir),
+      )}: `,
       workspacePackages: packages,
       minify: minify ?? buildOptions.minify,
     };

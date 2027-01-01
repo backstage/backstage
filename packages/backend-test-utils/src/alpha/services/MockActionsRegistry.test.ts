@@ -22,6 +22,8 @@ import { actionsRegistryServiceMock } from './ActionsRegistryServiceMock';
 import { mockCredentials } from '../../services';
 import { Router } from 'express';
 import supertest from 'supertest';
+import { z as z3 } from 'zod/v3';
+import { z as z4 } from 'zod/v4';
 import {
   actionsRegistryServiceRef,
   actionsServiceRef,
@@ -54,6 +56,204 @@ describe('MockActionsRegistry', () => {
     });
 
     expect(result).toEqual({ output: { name: 'test' } });
+  });
+
+  it('recognizes callable Standard Schemas in the registry and its Jest mock', async () => {
+    const registry = actionsRegistryServiceMock();
+    const mock = actionsRegistryServiceMock.mock();
+    mock.register.mockImplementation(options => registry.register(options));
+    const schema = z4.object({ text: z4.string() });
+    const callable = Object.assign(() => z3.object({ other: z3.string() }), {
+      '~standard': schema['~standard'],
+    });
+
+    mock.register({
+      name: 'length',
+      title: 'Length',
+      description: 'Count characters',
+      schema: {
+        input: callable,
+        output: z4.object({ count: z4.number() }),
+      },
+      action: async ({ input }) => ({ output: { count: input.text.length } }),
+    });
+
+    const { input } = mock.register.mock.calls[0][0].schema;
+    if (!('~standard' in input)) {
+      throw new Error('Expected a direct schema');
+    }
+    expect(await input['~standard'].validate({ text: 3 })).toHaveProperty(
+      'issues',
+    );
+    await expect(
+      registry.invoke({ id: 'test:length', input: { text: 'abc' } }),
+    ).resolves.toEqual({ output: { count: 3 } });
+  });
+
+  it('shares action IDs and validates direct schemas from different vendors', async () => {
+    const registry = actionsRegistryServiceMock();
+    const id = 'test:greet';
+    const metadata = {
+      name: 'greet',
+      title: 'Greet',
+      description: 'Greet by name',
+    };
+    registry.register({
+      ...metadata,
+      schema: {
+        input: z4.object({ name: z4.string().trim() }),
+        output: {
+          '~standard': {
+            version: 1,
+            vendor: 'test',
+            jsonSchema: {
+              input: () => ({ type: 'string' }),
+              output: () => ({
+                type: 'object',
+                properties: { greeting: { type: 'string' } },
+              }),
+            },
+            async validate(value: unknown) {
+              return { value: { greeting: `Hello ${String(value)}` } };
+            },
+          },
+        },
+      },
+      action: async ({ input, secrets }) => {
+        const noSecrets: undefined = secrets;
+        expect(noSecrets).toBeUndefined();
+        return { output: input.name };
+      },
+    });
+
+    expect(() =>
+      registry.register({
+        ...metadata,
+        schema: { input: v3 => v3.object({}), output: v3 => v3.object({}) },
+        action: async () => ({ output: {} }),
+      }),
+    ).toThrow('Action with id "test:greet" is already registered');
+    expect((await registry.list()).actions).toMatchObject([
+      {
+        id,
+        schema: { output: { properties: { greeting: { type: 'string' } } } },
+      },
+    ]);
+    const input = { name: ' Lin ' };
+    await expect(registry.invoke({ id, input })).resolves.toEqual({
+      output: { greeting: 'Hello Lin' },
+    });
+    await expect(registry.invoke({ id, input, secrets: {} })).rejects.toThrow(
+      'does not accept secrets',
+    );
+  });
+
+  it.each([true, false])(
+    'passes transformed secrets when the schema is enabled (%s)',
+    async enabled => {
+      const registry = actionsRegistryServiceMock();
+      const secret = z4
+        .object({ offset: z4.string() })
+        .transform(value => Number(value.offset));
+      registry.register({
+        name: 'sum',
+        title: 'Sum',
+        description: 'Add an optional offset',
+        schema: {
+          input: z4.object({ amount: z4.number() }),
+          output: z4.object({ total: z4.number() }),
+          ...(enabled ? { secrets: secret } : {}),
+        },
+        action: async ({ input, secrets }) => {
+          const expected: typeof secrets = enabled ? 2 : undefined;
+          expect(secrets).toBe(expected);
+          return { output: { total: input.amount + (secrets ?? 0) } };
+        },
+      });
+
+      await expect(
+        registry.invoke({
+          id: 'test:sum',
+          input: { amount: 3 },
+          ...(enabled ? { secrets: { offset: '2' } } : {}),
+        }),
+      ).resolves.toEqual({ output: { total: enabled ? 5 : 3 } });
+    },
+  );
+
+  it('accepts a list in an output object but rejects a top-level array', async () => {
+    const registry = actionsRegistryServiceMock();
+    const items = z4.array(z4.string()).readonly();
+    const input = z4.object({});
+    registry.register({
+      name: 'list',
+      title: 'List',
+      description: 'List items',
+      schema: { input, output: z4.object({ items }) },
+      action: async () => ({ output: { items: ['one'] } }),
+    });
+    registry.register({
+      name: 'array',
+      title: 'Array',
+      description: 'Return a top-level array',
+      schema: {
+        input,
+        // @ts-expect-error MCP structured content requires an object.
+        output: items,
+      },
+      action: async () => ({ output: ['one'] }),
+    });
+
+    await expect(
+      registry.invoke({ id: 'test:list', input: {} }),
+    ).resolves.toEqual({ output: { items: ['one'] } });
+    await expect(
+      registry.invoke({ id: 'test:array', input: {} }),
+    ).rejects.toMatchObject({
+      name: 'InputError',
+      message: 'Invalid output from action "test:array"',
+    });
+  });
+
+  it('rejects a schema without a JSON Schema converter at registration', async () => {
+    const registry = actionsRegistryServiceMock();
+    expect(() =>
+      registry.register({
+        name: 'lookup',
+        title: 'Lookup',
+        description: 'Lookup',
+        schema: {
+          input: z4.object({}),
+          output: z4.object({}),
+          // @ts-expect-error Zod 3 supports validation but lacks a JSON Schema converter.
+          secrets: z3.object({ token: z3.string() }),
+        },
+        action: async () => ({ output: {} }),
+      }),
+    ).toThrow(/Action "lookup" secrets schema.*Standard JSON Schema/);
+    expect((await registry.list()).actions).toEqual([]);
+  });
+
+  it('rejects input without an object root before listing the action', async () => {
+    const registry = actionsRegistryServiceMock();
+    expect(() =>
+      registry.register({
+        name: 'test',
+        title: 'Test',
+        description: 'Test',
+        schema: {
+          input: z4.union([
+            z4.object({ id: z4.number() }),
+            z4.object({ name: z4.string() }),
+          ]),
+          output: z4.object({}),
+        },
+        action: async () => ({ output: {} }),
+      }),
+    ).toThrow(
+      'Action "test" requires an input JSON Schema with type "object" at the root',
+    );
+    expect((await registry.list()).actions).toEqual([]);
   });
 
   it('should throw an error when the input is invalid to the action', async () => {

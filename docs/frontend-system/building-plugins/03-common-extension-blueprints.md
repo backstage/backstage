@@ -77,6 +77,8 @@ These are the [extension blueprints](../architecture/23-extension-blueprints.md)
 
 Creates cards for the Catalog entity page. Import `EntityCardBlueprint` from `@backstage/plugin-catalog-react`. The blueprint attaches to the overview by default.
 
+Use `content` for cards in the main column and `info` for cards in the side column. The default layout displays legacy `summary` cards alongside content cards in input order without logging a warning.
+
 Avoid using `convertLegacyEntityCardExtension` from `@backstage/core-compat-api` to convert legacy entity card extensions to the new system. Instead, use the `EntityCardBlueprint` directly. The legacy converter is only intended to help adapt 3rd party plugins that you don't control, and doesn't produce as good results as using the blueprint directly.
 
 ### EntityContent - [Example](https://github.com/backstage/backstage/blob/cd71065a02bed740011daee96a865108a785dff6/plugins/kubernetes/src/alpha/entityContents.tsx#L22-L34)

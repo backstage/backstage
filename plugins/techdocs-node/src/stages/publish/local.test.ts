@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { overridePackagePathResolution } from '@backstage/backend-plugin-api/testUtils';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { ConfigReader } from '@backstage/config';
 import express from 'express';
 import request from 'supertest';
@@ -44,14 +44,9 @@ const testDiscovery = mockServices.discovery.mock({
   getBaseUrl: async () => 'http://localhost:7007/api/techdocs',
 });
 
-const mockPublishDir = createMockDirectory();
-
-overridePackagePathResolution({
-  packageName: '@backstage/plugin-techdocs-backend',
-  paths: {
-    'static/docs': mockPublishDir.path,
-  },
-});
+const projectDir = createMockDirectory();
+const targetPathsOverride = overrideTargetPaths({ dir: projectDir.path });
+afterAll(() => targetPathsOverride.restore());
 
 const logger = mockServices.logger.mock();
 
@@ -60,7 +55,7 @@ describe('local publisher', () => {
 
   describe('publish', () => {
     beforeEach(() => {
-      mockPublishDir.clear();
+      projectDir.clear();
       mockDir.setContent({
         'index.html': '',
       });
@@ -80,6 +75,14 @@ describe('local publisher', () => {
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
 
       expect(await publisher.hasDocsBeenGenerated(mockEntity)).toBe(true);
+
+      expect(
+        await fs.pathExists(
+          projectDir.resolve(
+            'node_modules/.cache/backstage/techdocs/default/testkind/test-component-name/index.html',
+          ),
+        ),
+      ).toBe(true);
 
       // Lower/upper should be treated the same.
       expect(await publisher.hasDocsBeenGenerated(lowerMockEntity)).toBe(true);
@@ -231,13 +234,15 @@ describe('local publisher', () => {
 
     beforeEach(() => {
       app = express().use(publisher.docsRouter());
-      mockPublishDir.setContent({
-        'unsafe.html': '<html></html>',
-        'unsafe.svg': '<svg></svg>',
-        default: {
-          testkind: {
-            testname: {
-              'index.html': 'found it',
+      projectDir.setContent({
+        'node_modules/.cache/backstage/techdocs': {
+          'unsafe.html': '<html></html>',
+          'unsafe.svg': '<svg></svg>',
+          default: {
+            testkind: {
+              testname: {
+                'index.html': 'found it',
+              },
             },
           },
         },

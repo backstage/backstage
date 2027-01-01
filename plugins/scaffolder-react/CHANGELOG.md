@@ -1,5 +1,37 @@
 # @backstage/plugin-scaffolder-react
 
+## 3.1.1-next.1
+
+### Patch Changes
+
+- 9cb35c1: Disabled date and multi-line text fields in Backstage UI forms now have a dimmed border.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/catalog-client@1.16.6-next.0
+  - @backstage/plugin-scaffolder-common@2.4.2-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+
+## 3.1.1-next.0
+
+### Patch Changes
+
+- 9df70e4: `Stepper` now honors `formProps.omitExtraData` and `formProps.liveOmit` so inactive conditional schema branch values (such as `dependencies` / `oneOf` branches) are omitted from the review step and submitted values while preserving values from other steps. `Stepper` also disables form edits and step navigation (`Back` and step labels) while async validation is pending.
+
+  With `omitExtraData` enabled, steps that share an object or array key replace that key's entire value when submitted or live-omitted; nested values from another step are not merged. Custom fields that store a plain object without declared properties need `additionalProperties: true` in their schema to preserve those values.
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+  - @backstage/frontend-test-utils@1.0.2-next.0
+
 ## 3.1.0
 
 ### Minor Changes

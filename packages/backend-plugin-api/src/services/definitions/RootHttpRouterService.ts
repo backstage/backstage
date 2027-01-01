@@ -17,6 +17,7 @@
 import type { Handler } from 'express';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
+import type { WebSocketPathParams } from './HttpRouterService';
 
 /**
  * Options for root-level WebSocket upgrades. Authentication is the handler's
@@ -24,12 +25,15 @@ import type { Duplex } from 'node:stream';
  *
  * @public
  */
-export interface RootHttpRouterServiceWebSocketHandler {
-  path: string;
+export interface RootHttpRouterServiceWebSocketHandler<
+  Path extends string = string,
+> {
+  path: Path;
   handler(context: {
     request: IncomingMessage;
     socket: Duplex;
     head: Buffer;
+    params: WebSocketPathParams<Path>;
   }): void | Promise<void>;
 }
 
@@ -48,7 +52,7 @@ export interface RootHttpRouterService {
   use(path: string, handler: Handler): void;
 
   /**
-   * Registers a WebSocket upgrade handler at an exact absolute path. Matching
+   * Registers a WebSocket upgrade handler at an absolute path. Matching
    * follows {@link HttpRouterService.addWebSocketHandler}.
    *
    * The handler owns authentication, origin checks, and the handshake or
@@ -56,5 +60,7 @@ export interface RootHttpRouterService {
    * and HTTP auth policies do not apply. Handlers must provide any protections
    * they need.
    */
-  addWebSocketHandler(options: RootHttpRouterServiceWebSocketHandler): void;
+  addWebSocketHandler<Path extends string>(
+    options: RootHttpRouterServiceWebSocketHandler<Path>,
+  ): void;
 }

@@ -27,7 +27,8 @@ describe('readHarnessConfig', () => {
     data: Partial<HarnessIntegrationConfig>,
   ): Promise<Config> {
     const fullSchema = await loadConfigSchema({
-      dependencies: ['@backstage/integration'],
+      dependencies: [],
+      packagePaths: [require.resolve('../../package.json')],
     });
     const serializedSchema = fullSchema.serialize() as {
       schemas: { value: { properties?: { integrations?: object } } }[];

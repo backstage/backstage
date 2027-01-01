@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type {
   DisclosureProps as RADisclosureProps,
   HeadingProps as RAHeadingProps,
@@ -47,8 +47,11 @@ export interface AccordionProps
  */
 export type AccordionTriggerOwnProps = {
   className?: string;
+  /** Decorative icon displayed before the title. */
+  icon?: ReactElement;
   title?: string;
   subtitle?: string;
+  /** Custom content that replaces the icon, title, and subtitle. */
   children?: ReactNode;
 };
 

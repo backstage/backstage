@@ -17,7 +17,6 @@
 import {
   DiscoveryService,
   LoggerService,
-  resolvePackagePath,
   resolveSafeChildPath,
 } from '@backstage/backend-plugin-api';
 import {
@@ -25,10 +24,10 @@ import {
   CompoundEntityRef,
   stringifyEntityRef,
 } from '@backstage/catalog-model';
+import { targetPaths } from '@backstage/cli-common';
 import { Config } from '@backstage/config';
 import express from 'express';
 import fs from 'fs-extra';
-import os from 'node:os';
 import createLimiter from 'p-limit';
 import path from 'node:path';
 import {
@@ -47,9 +46,9 @@ import {
 import { ForwardedError } from '@backstage/errors';
 
 /**
- * Local publisher which uses the local filesystem to store the generated static files. It uses by default a
- * directory called "static" at the root of techdocs-backend plugin unless a directory has been configured by
- * "techdocs.publisher.local.publishDirectory".
+ * Local publisher which uses the local filesystem to store the generated static files. By default, it
+ * uses "node_modules/.cache/backstage/techdocs" in the root of the Backstage installation, unless a directory has been
+ * configured by "techdocs.publisher.local.publishDirectory".
  */
 export class LocalPublish implements PublisherBase {
   private readonly legacyPathCasing: boolean;
@@ -79,22 +78,14 @@ export class LocalPublish implements PublisherBase {
         'techdocs.legacyUseCaseSensitiveTripletPaths',
       ) || false;
 
-    let staticDocsDir = config.getOptionalString(
-      'techdocs.publisher.local.publishDirectory',
-    );
-    if (!staticDocsDir) {
-      try {
-        staticDocsDir = resolvePackagePath(
-          '@backstage/plugin-techdocs-backend',
-          'static/docs',
-        );
-      } catch (err) {
-        // This will most probably never be used.
-        // The try/catch is introduced so that techdocs-cli can import @backstage/plugin-techdocs-node
-        // on CI/CD without installing techdocs backend plugin.
-        staticDocsDir = os.tmpdir();
-      }
-    }
+    const staticDocsDir =
+      config.getOptionalString('techdocs.publisher.local.publishDirectory') ||
+      targetPaths.resolveInstallationRoot(
+        'node_modules',
+        '.cache',
+        'backstage',
+        'techdocs',
+      );
 
     return new LocalPublish({
       logger,

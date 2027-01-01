@@ -16,10 +16,8 @@
 
 import { RefreshingAuthSessionManager } from './RefreshingAuthSessionManager';
 import { SessionState } from '@backstage/core-plugin-api';
-import {
-  AuthConnectionError,
-  AuthConnectorRefreshSessionOptions,
-} from '../AuthConnector';
+import { AuthConnectorRefreshSessionOptions } from '../AuthConnector';
+import { AuthConnectionError } from '../AuthConnector/errors';
 
 const defaultOptions = {
   sessionScopes: (session: { scopes: Set<string> }) => session.scopes,

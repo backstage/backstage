@@ -17,7 +17,7 @@
 import { CompoundEntityRef, Entity } from '@backstage/catalog-model';
 import { Link, LinkProps } from '@backstage/core-components';
 import { useRouteRef } from '@backstage/core-plugin-api';
-import { ReactNode, forwardRef, useCallback } from 'react';
+import { ReactNode, forwardRef, useCallback, JSX } from 'react';
 import { entityRouteParams, entityRouteRef } from '../../routes';
 import { EntityDisplayName } from '../EntityDisplayName';
 

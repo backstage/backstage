@@ -18,6 +18,7 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import type { Config } from '@backstage/config';
 import { ConfigSchema, loadConfigSchema } from '@backstage/config-loader';
 import { getPackages } from '@manypkg/get-packages';
+import { resolve as resolvePath } from 'node:path';
 
 /** @public */
 export async function createConfigSecretEnumerator(options: {
@@ -30,7 +31,11 @@ export async function createConfigSecretEnumerator(options: {
   const schema =
     options.schema ??
     (await loadConfigSchema({
-      dependencies: packages.map(p => p.packageJson.name),
+      // The packages are read from their own directories, since strict package
+      // manager layouts don't make them resolvable by name. Without the schema
+      // of a package, its secrets would not be redacted.
+      dependencies: [],
+      packagePaths: packages.map(p => resolvePath(p.dir, 'package.json')),
       onSchemaError: error => logger.warn(error.message),
     }));
 

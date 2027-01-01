@@ -125,7 +125,7 @@ yarn --cwd <plugin-dir> generate
 This will:
 
 - Empty `<plugin-dir>/src/schema/openapi/generated/` and rewrite it.
-- Produce `apis/Api.server.ts`, `models/*.model.ts`, an `index.ts`, and `router.ts` (which exports `spec` and `createOpenApiRouter`).
+- Produce `apis/Api.server.ts`, `models/*.model.ts`, an `index.ts`, `spec.ts`, and `router.ts` (which exports `spec` and `createOpenApiRouter`).
 - Run lint and prettier on the generated output.
 
 The generator also writes `<plugin-dir>/src/schema/openapi/index.ts` re-exporting `./generated`. Leave this alone.

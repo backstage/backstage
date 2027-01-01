@@ -13,9 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { JSX } from 'react';
 import { makeStyles } from '@material-ui/core/styles';
 import Grid from '@material-ui/core/Grid';
 
+/**
+ * @public
+ * @deprecated The new frontend system uses Backstage UI theming for the sign-in page.
+ */
 export type SignInPageClassKey = 'container' | 'item';
 
 export const useStyles = makeStyles(

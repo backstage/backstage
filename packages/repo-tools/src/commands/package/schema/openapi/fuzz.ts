@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 import fs from 'fs-extra';
-import { runOutput, targetPaths } from '@backstage/cli-common';
+import { run, runOutput, targetPaths } from '@backstage/cli-common';
 import chalk from 'chalk';
-import { spawn } from '../../../../lib/exec';
 import { getPathToCurrentOpenApiSpec } from '../../../../lib/openapi/helpers';
 import { ConfigSources } from '@backstage/config-loader';
 import { loadYaml } from '../../../../lib/yaml';
 import { join } from 'node:path';
 import { OptionValues } from 'commander';
 import { sync as existsSync } from 'command-exists';
+import { waitForExitOrSignal } from '../../../../lib/waitForExitOrSignal';
 
 async function fuzz(opts: OptionValues) {
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
@@ -50,7 +50,7 @@ async function fuzz(opts: OptionValues) {
     await fs.readFile(resolvedOpenapiPath, 'utf8'),
   ) as { info: { title: string } };
   const configSource = ConfigSources.default({
-    rootDir: targetPaths.rootDir,
+    rootDir: targetPaths.installationRootDir,
   });
   const config = await ConfigSources.toConfig(configSource);
   const pluginId = openapiSpec.info.title;
@@ -58,7 +58,9 @@ async function fuzz(opts: OptionValues) {
   if (opts.debug) {
     args.push(
       '--report-vcr-path',
-      targetPaths.resolveRoot(join('.cassettes', `${pluginId}.yml`)),
+      targetPaths.resolveInstallationRoot(
+        join('.cassettes', `${pluginId}.yml`),
+      ),
     );
   }
 
@@ -79,18 +81,20 @@ async function fuzz(opts: OptionValues) {
     args.push('--exclude-checks', opts.excludeChecks);
   }
 
-  await spawn(
-    'st',
-    [
-      'run',
-      '--checks',
-      'all',
-      ...args,
-      `${config.getString('backend.baseUrl')}/api/${pluginId}/openapi.json`,
-    ],
-    {
-      stdio: ['ignore', 'inherit', 'ignore'],
-    },
+  await waitForExitOrSignal(
+    run(
+      [
+        'st',
+        'run',
+        '--checks',
+        'all',
+        ...args,
+        `${config.getString('backend.baseUrl')}/api/${pluginId}/openapi.json`,
+      ],
+      {
+        stdio: ['ignore', 'inherit', 'ignore'],
+      },
+    ),
   );
 }
 

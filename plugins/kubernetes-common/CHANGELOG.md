@@ -1,5 +1,14 @@
 # @backstage/plugin-kubernetes-common
 
+## 0.10.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+
 ## 0.10.0
 
 ### Minor Changes

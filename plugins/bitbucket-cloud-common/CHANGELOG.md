@@ -1,5 +1,12 @@
 # @backstage/plugin-bitbucket-cloud-common
 
+## 0.3.17-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/integration@2.4.1-next.0
+
 ## 0.3.16
 
 ### Patch Changes

@@ -55,7 +55,7 @@ module.exports = {
         outputPath: './.lighthouseci/reports',
         preset: 'desktop',
       },
-      startServerCommand: 'yarn start',
+      startServerCommand: 'node --run start',
       startServerReadyPattern: 'compiled.*successfully',
       startServerReadyTimeout: 600000,
       numberOfRuns: 1,

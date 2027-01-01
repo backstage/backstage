@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { EventParams, EventsService } from '@backstage/plugin-events-node';
+import { EventsService } from '@backstage/plugin-events-node';
 import { SignalPayload } from '@backstage/plugin-signals-node';
 import { RawData, WebSocket } from 'ws';
 import { randomUUID as uuid } from 'node:crypto';
@@ -23,7 +23,6 @@ import {
   BackstageUserInfo,
   LifecycleService,
   LoggerService,
-  RootInstanceMetadataService,
 } from '@backstage/backend-plugin-api';
 import { Config } from '@backstage/config';
 
@@ -47,7 +46,6 @@ export type SignalManagerOptions = {
   config: Config;
   logger: LoggerService;
   lifecycle: LifecycleService;
-  instanceMetadata: RootInstanceMetadataService;
 };
 
 /** @internal */
@@ -56,33 +54,25 @@ export class SignalManager {
     string,
     SignalConnection
   >();
-  private events: EventsService;
-  private logger: LoggerService;
   private pingInterval: ReturnType<typeof setInterval> | undefined;
 
-  static create(options: SignalManagerOptions) {
-    return new SignalManager(options);
-  }
+  static async create(options: SignalManagerOptions) {
+    const manager = new SignalManager(options.logger);
+    options.logger.info('Signals manager is subscribing to signals events');
 
-  private constructor(options: SignalManagerOptions) {
-    this.events = options.events;
-
-    // Use a unique subscriber ID for each signals instance, in order to fan-out
-    // all events to each signals instance. This ensures that events always
-    // reach users in a scaled deployment.
-    const id = options.instanceMetadata.getId();
-    this.logger = options.logger.child({ subscriberId: id });
-    this.logger.info(`Signals manager is subscribing to signals events`);
-
-    this.events.subscribe({
-      id,
+    await options.events.subscribe({
+      id: 'connections',
+      instances: 'all',
       topics: ['signals'],
-      onEvent: (params: EventParams) =>
-        this.onEventBrokerEvent(params.eventPayload as SignalPayload),
+      onEvent: params =>
+        manager.onEventBrokerEvent(params.eventPayload as SignalPayload),
     });
 
-    options.lifecycle.addShutdownHook(() => this.onShutdown());
+    options.lifecycle.addShutdownHook(() => manager.onShutdown());
+    return manager;
   }
+
+  private constructor(private readonly logger: LoggerService) {}
 
   private ping() {
     this.connections.forEach(conn => {

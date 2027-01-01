@@ -49,7 +49,9 @@ export function useTechDocsSearch(entityId: CompoundEntityRef) {
   } = useSearch();
   const [results, setResults] = useState<TechDocsSearchResult[]>([]);
   const [deferredLoading, setDeferredLoading] = useState(false);
-  const loadingTimer = useRef<ReturnType<typeof setTimeout>>();
+  const loadingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     if (searchVal) {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { MouseEventHandler } from 'react';
+import { MouseEventHandler, JSX } from 'react';
 import Card from '@material-ui/core/Card';
 import CardActionArea from '@material-ui/core/CardActionArea';
 import CardContent from '@material-ui/core/CardContent';

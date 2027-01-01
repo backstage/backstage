@@ -69,3 +69,19 @@ If you need to use a 3rd-party plugin that does not yet support the new frontend
 ## Configuring installed plugins
 
 Once a plugin is installed, you can configure its extensions through the `app.extensions` section of your `app-config.yaml`. See [Configuring Extensions](./02-configuring-extensions.md) for details.
+
+## Removing a plugin
+
+To keep the package installed, you can disable individual extensions through [`app.extensions`](./02-configuring-extensions.md) or exclude the plugin from [feature discovery](#feature-discovery) through `app.packages`.
+
+1. Remove any manual installation code and other references in your app code. If the plugin was installed manually, this includes its import and feature registration in `createApp`, along with any conversion wrapper. If the plugin was only installed through [feature discovery](#feature-discovery), there is no installation code to remove.
+
+1. Remove the package from your app package:
+
+   ```bash title="From your Backstage root directory"
+   yarn --cwd packages/app remove @backstage-community/plugin-tech-radar
+   ```
+
+1. Remove any configuration for the plugin, such as entries under `app.extensions` in `app-config.yaml`.
+
+If the plugin is no longer used at all, also remove its backend plugin, as described in [Building Backends](../../backend-system/building-backends/01-index.md#removing-plugins-and-modules).

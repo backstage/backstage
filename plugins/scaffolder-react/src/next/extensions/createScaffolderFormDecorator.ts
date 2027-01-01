@@ -66,7 +66,7 @@ export function createScaffolderFormDecorator<
       : never,
   ) => Promise<void>;
 }): ScaffolderFormDecorator<TInput> {
-  return OpaqueFormDecorator.createInstance('v1', {
+  return OpaqueFormDecorator.create('v1', {
     ...options,
     TInput: null as unknown as TInput,
   } as {

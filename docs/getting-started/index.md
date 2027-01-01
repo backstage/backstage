@@ -78,7 +78,11 @@ This guide also assumes a basic understanding of working on a Linux based operat
 - `curl` or `wget` installed
 - A [supported Node.js release](../overview/versioning-policy.md#nodejs-releases) installed using one of these
   methods:
-  - Using `nvm` (recommended)
+  - Using `fnm` (recommended)
+    - [Installing fnm](https://github.com/Schniz/fnm#installation)
+    - [Set up your shell for fnm](https://github.com/Schniz/fnm#shell-setup)
+    - Node 24 or 26 are recommended, these can be installed using `fnm install --use 24` or `fnm install --use 26`
+  - Using `nvm`
     - [Installing nvm](https://github.com/nvm-sh/nvm#install--update-script)
     - [Install and change Node version with nvm](https://nodejs.org/en/download/package-manager/#nvm)
     - Node 24 or 26 are recommended, these can be installed using `nvm install 24` or `nvm install 26`

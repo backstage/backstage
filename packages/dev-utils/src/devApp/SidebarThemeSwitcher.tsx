@@ -20,7 +20,7 @@ import ListItemText from '@material-ui/core/ListItemText';
 import Menu from '@material-ui/core/Menu';
 import MenuItem from '@material-ui/core/MenuItem';
 import AutoIcon from '@material-ui/icons/BrightnessAuto';
-import { MouseEvent, cloneElement, useCallback, useState } from 'react';
+import { MouseEvent, cloneElement, useCallback, useState, JSX } from 'react';
 import useObservable from 'react-use/esm/useObservable';
 
 type ThemeIconProps = {

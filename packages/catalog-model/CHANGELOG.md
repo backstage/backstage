@@ -1,5 +1,15 @@
 # @backstage/catalog-model
 
+## 1.10.5-next.0
+
+### Patch Changes
+
+- 7b95998: Fixed importing `@backstage/catalog-model/alpha` from ESM projects in Node, which failed with an error saying that the module `lodash/isEqual` could not be found.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/errors@1.4.2-next.0
+
 ## 1.10.4
 
 ### Patch Changes

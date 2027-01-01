@@ -22,11 +22,12 @@ import { resolveOxlintConfig } from '../lib/oxlint';
 jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
 jest.mock('@backstage/cli-common', () => ({
   ...jest.requireActual('@backstage/cli-common'),
-  targetPaths: { dir: '/repo/packages/one', rootDir: '/repo' },
+  targetPaths: { dir: '/repo/packages/one', workspaceRootDir: '/repo' },
 }));
 jest.mock('../lib/oxlint', () => ({
   resolveOxlintBin: () => '/repo/node_modules/oxlint/bin/oxlint',
   resolveOxlintConfig: jest.fn(),
+  resolveTsgolintBin: () => undefined,
 }));
 
 const commandInfo = { name: 'lint', usage: 'backstage-cli lint' };

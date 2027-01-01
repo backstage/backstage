@@ -101,7 +101,7 @@ const useStyles = makeStyles<Theme, { sidebarConfig: SidebarConfig }>(
   }),
 );
 
-const sortSidebarGroupsForPriority = (children: ReactElement[]) =>
+const sortSidebarGroupsForPriority = (children: ReactElement<any>[]) =>
   orderBy(
     children,
     ({ props: { priority } }) => (Number.isInteger(priority) ? priority : -1),

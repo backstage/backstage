@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ReactNode } from 'react';
+import { ReactNode, JSX } from 'react';
 import {
   createExtensionBlueprint,
   createExtensionDataRef,

@@ -107,7 +107,7 @@ Let's dive in and pick apart what each of these sections do and what they are.
 These `parameters` are template variables which can be modified in the frontend
 as a sequence. It can either be one `Step` if you just want one big list of
 different fields in the frontend, or it can be broken up into multiple different
-steps which would be rendered as different steps in the scaffolder plugin
+steps which would be rendered as different steps in the [scaffolder](../../references/glossary.md#scaffolder) plugin
 frontend.
 
 Each `Step` is `JSONSchema` with some extra goodies for styling what it might
@@ -711,9 +711,9 @@ The `RepoOwnerPicker` is a custom field that we provide part of the
 
 ### Accessing the signed-in users details
 
-Sometimes when authoring templates, you'll want to access the user that is running the template, and get details from the profile or the users `Entity` in the Catalog.
+Sometimes when authoring templates, you'll want to access the user that is running the template, and get details from the profile or the users `Entity` in the [Catalog](../../references/glossary.md#software-catalog).
 
-If you have enabled a sign in provider and have a [sign in resolver](../../auth/identity-resolver.md) that points to a user in the Catalog, then you can use the `${{ user.entity }}` templating expression to access the raw entity from the Catalog.
+If you have enabled a sign in provider and have a [sign in resolver](../../auth/identity-resolver.md) that points to a user in the Catalog, then you can use the `${{ user.entity }}` templating expression to access the raw [entity](../../references/glossary.md#entity) from the Catalog.
 
 This can be particularly useful if you have processors setup in the Catalog to write `spec.profile.email` of the `User Entities` to reference them and pass them into actions like below:
 
@@ -736,7 +736,7 @@ an owner for them. Ideally, users should be able to select an owner when they go
 through the scaffolder form from the users and groups already known to
 Backstage. The `OwnerPicker` is a custom field that generates a searchable list
 of groups and/or users already in the catalog to pick an owner from. You can
-specify which of the two kinds (or both) are listed in the `catalogFilter.kind` option:
+specify which of the two [kinds](../../references/glossary.md#kind) (or both) are listed in the `catalogFilter.kind` option:
 
 ```yaml
 owner:
@@ -755,7 +755,7 @@ For a list of all possible `ui:options` input props for `OwnerPicker`, please vi
 
 The `catalogFilter` allow you to filter the list entities using any of the [catalog api filters](https://backstage.io/docs/features/software-catalog/software-catalog-api#filtering):
 
-For example, if you want to show users in the `default` namespace, and groups with the `github.com/team-slug` annotation, you can do the following:
+For example, if you want to show users in the `default` [namespace](../../references/glossary.md#namespace-catalog-plugin), and groups with the `github.com/team-slug` annotation, you can do the following:
 
 ```yaml
 catalogFilter:

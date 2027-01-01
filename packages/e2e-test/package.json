@@ -1,6 +1,6 @@
 {
   "name": "e2e-test",
-  "version": "0.2.47",
+  "version": "0.2.48-next.1",
   "description": "E2E test for verifying Backstage packages",
   "backstage": {
     "role": "cli"
@@ -22,9 +22,9 @@
     "build": "backstage-cli package build",
     "clean": "backstage-cli package clean",
     "lint": "backstage-cli package lint",
-    "start": "yarn nodemon --",
+    "start": "nodemon --",
     "test": "backstage-cli package test",
-    "test:e2e": "yarn start"
+    "test:e2e": "node --run start --"
   },
   "nodemonConfig": {
     "exec": "bin/e2e-test",

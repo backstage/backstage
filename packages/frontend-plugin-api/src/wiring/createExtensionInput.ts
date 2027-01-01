@@ -152,7 +152,7 @@ export function createExtensionInput<
       internal: TConfig['internal'] extends true ? true : false;
     }
   > {
-    return OpaqueExtensionInput.createInstance(undefined, {
+    return OpaqueExtensionInput.create(undefined, {
       ...baseOptions,
       context: parent,
       withContext: createInstance,

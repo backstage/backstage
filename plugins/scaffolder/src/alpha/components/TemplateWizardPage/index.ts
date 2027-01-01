@@ -13,8 +13,5 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-export {
-  TemplateWizardPage,
-  TemplateWizardPageContent,
-} from './TemplateWizardPage';
+export { TemplateWizardPage } from './TemplateWizardPage';
 export type { TemplateWizardPageProps } from './TemplateWizardPage';
