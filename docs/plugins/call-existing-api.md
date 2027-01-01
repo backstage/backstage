@@ -6,7 +6,7 @@ description: Describes the various options that Backstage frontend plugins have,
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. The frontend code examples on this page use the old frontend system APIs (`discoveryApiRef`, `fetchApiRef` from `@backstage/core-plugin-api`). The same APIs are available in the new frontend system via `@backstage/frontend-plugin-api`. The general guidance on when to use direct requests vs. the proxy vs. a backend plugin remains valid for both systems.
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. The frontend code examples on this page use the old frontend system [APIs](../references/glossary.md#api) (`discoveryApiRef`, `fetchApiRef` from `@backstage/core-plugin-api`). The same APIs are available in the new frontend system via `@backstage/frontend-plugin-api`. The general guidance on when to use direct requests vs. the proxy vs. a backend plugin remains valid for both systems.
 
 :::
 
@@ -74,7 +74,7 @@ This can be used when:
   users. This may be particularly relevant if your end users are outside of your
   perimeter.
 - The requests do not require secrets to be passed. This limitation does not
-  apply to OAuth tokens, which the frontend can negotiate and make proper use
+  apply to [OAuth](../references/glossary.md#oauth) [tokens](../references/glossary.md#token), which the frontend can negotiate and make proper use
   of.
 
 ## Using The Backstage Proxy
@@ -114,7 +114,7 @@ function FrobsAggregator() {
 }
 ```
 
-The proxy is powered by the `http-proxy-middleware` package. See
+The proxy is powered by the `http-proxy-middleware` [package](../references/glossary.md#package). See
 [Proxying](proxying.md) for a full description of its configuration options.
 
 Internally at Spotify, the proxy option has been the overwhelmingly most popular
@@ -218,7 +218,7 @@ This may be used instead of the above, when:
   support in the backend.
 - You need to inject secrets or in other ways negotiate with other parts of the
   API or other services in order to perform your work.
-- You want to enforce end user authentication / authorization for operations on
+- You want to enforce end user [authentication](../references/glossary.md#authentication) / [authorization](../references/glossary.md#authorization) for operations on
   behalf of the API, have session handling, or similar.
 
 There is a balance to strike regarding when to make an entirely separate backend

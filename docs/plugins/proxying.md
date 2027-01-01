@@ -6,7 +6,7 @@ description: Documentation on Proxying
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. The proxy configuration and usage described here applies to both the old and new backend systems. For creating backend plugins and modules, see [Building Backend Plugins and Modules](../backend-system/building-plugins-and-modules/01-index.md).
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. The proxy configuration and usage described here applies to both the old and new backend systems. For creating backend plugins and modules, see [Building Backend Plugins and Modules](../backend-system/building-plugins-and-modules/01-index.md).
 
 :::
 
@@ -15,7 +15,7 @@ This page describes how to configure and use the built-in HTTP proxy functionali
 ## Overview
 
 The Backstage backend comes packaged with a basic HTTP proxy, that can aid in
-reaching backend service APIs from frontend plugin code. See
+reaching backend service [APIs](../references/glossary.md#api) from frontend plugin code. See
 [Call Existing API](call-existing-api.md) for a description of when the proxy
 can be the best choice for communicating with an API.
 
@@ -83,7 +83,7 @@ values:
   access this proxy target. The target can still apply its own credentials
   checks, but the proxy will not help block non-Backstage-blessed callers. If
   you also add `allowedHeaders: ['Authorization']` to an endpoint configuration,
-  then the Backstage token (if provided) WILL be forwarded.
+  then the Backstage [token](../references/glossary.md#token) (if provided) WILL be forwarded.
 
 Note that if you have `backend.auth.dangerouslyDisableDefaultAuthPolicy` set to
 `true`, the `credentials` value does not apply; the proxy will behave as if all
@@ -144,7 +144,7 @@ additional endpoints, whose payloads are specified exactly as in app-config
 (described above). Note that endpoints configured in app-config will always
 override those registered in this manner.
 
-To scaffold a module package, run `yarn new`, select `backend-module`, and
+To scaffold a module [package](../references/glossary.md#package), run `yarn new`, select `backend-module`, and
 fill out the prompts with `proxy` as the plugin ID. This will create
 `plugins/proxy-backend-module-<moduleId>` with `src/module.ts` and
 `src/index.ts` files. The scaffolded package only depends on

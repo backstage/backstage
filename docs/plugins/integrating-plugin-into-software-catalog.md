@@ -6,12 +6,12 @@ description: How to integrate a plugin into software catalog
 
 :::caution[Legacy Documentation]
 
-This page describes integrating plugins into the Software Catalog using the **old frontend system** patterns (`EntitySwitch`, `EntityLayout`, `EntityLayout.Route`). For the new frontend system, entity page integrations are done using `EntityCardBlueprint` and `EntityContentBlueprint` — see [Common Extension Blueprints](../frontend-system/building-plugins/03-common-extension-blueprints.md).
+This page describes integrating [plugins](../references/glossary.md#plugin) into the [Software Catalog](../references/glossary.md#software-catalog) using the **old frontend system** patterns (`EntitySwitch`, `EntityLayout`, `EntityLayout.Route`). For the new frontend system, [entity](../references/glossary.md#entity) page integrations are done using `EntityCardBlueprint` and `EntityContentBlueprint` — see [Common Extension Blueprints](../frontend-system/building-plugins/03-common-extension-blueprints.md).
 
 :::
 
 > This is an advanced use case and currently is an experimental feature. Expect
-> API to change over time
+> [API](../references/glossary.md#api) to change over time
 
 ## Steps
 
@@ -22,7 +22,7 @@ This page describes integrating plugins into the Software Catalog using the **ol
 ### Create a plugin
 
 Follow the [same process](create-a-plugin.md) as for standalone plugin. You
-should have a separate package in a folder, which represents your plugin.
+should have a separate [package](../references/glossary.md#package) in a folder, which represents your plugin.
 
 Example:
 
@@ -58,7 +58,7 @@ provided by the entity page into which your plugin will be embedded.
 
 To begin, you will need to import your plugin in the entities page. Located at
 `packages/app/src/components/Catalog/EntityPage.tsx` from the root package of
-your backstage app.
+your backstage [app](../references/glossary.md#app).
 
 ```tsx
 import { MyPluginEntityContent } from '@backstage/plugin-my-plugin';
@@ -66,7 +66,7 @@ import { MyPluginEntityContent } from '@backstage/plugin-my-plugin';
 
 To add your component to the Entity view, you will need to modify the
 `packages/app/src/components/Catalog/EntityPage.tsx`. Depending on the needs of
-your plugin, you may only care about certain kinds of
+your plugin, you may only care about certain [kinds](../references/glossary.md#kind) of
 [entities](https://backstage.io/docs/features/software-catalog/descriptor-format),
 each of which has its own
 element for rendering. This

@@ -6,7 +6,7 @@ description: Details about structure of a plugin
 
 :::caution[Legacy Documentation]
 
-This page describes the structure of a plugin for the **old frontend system**. For the new frontend system, see [Building Frontend Plugins](../frontend-system/building-plugins/01-index.md). The general folder structure is similar, but the plugin wiring in `plugin.ts` differs significantly.
+This page describes the structure of a [plugin](../references/glossary.md#plugin) for the **old frontend system**. For the new frontend system, see [Building Frontend Plugins](../frontend-system/building-plugins/01-index.md). The general folder structure is similar, but the plugin wiring in `plugin.ts` differs significantly.
 
 :::
 
@@ -44,9 +44,9 @@ new-plugin/
 
 You might note a thing or two. Yes, a plugin looks like a mini project on it's
 own with a `package.json` and a `src` folder. And this is because we want
-plugins to be separate packages. This makes it possible to ship plugins on npm
+plugins to be separate [packages](../references/glossary.md#package). This makes it possible to ship plugins on npm
 and it lets you work on a plugin in isolation, without loading all the other
-plugins in a potentially big Backstage app.
+plugins in a potentially big Backstage [app](../references/glossary.md#app).
 
 The `index.ts` files are there to let us import from the folder path and not
 specific files. It's a way to have control over the exports in one file per
@@ -99,7 +99,7 @@ next to them you can split up the UI in as many components as you feel like.
 
 We have the `ExampleComponent` to show an example Backstage page component. The
 `ExampleFetchComponent` showcases the common task of making an async request to
-a public API and plot the response data in a table using Material UI components.
+a public [API](../references/glossary.md#api) and plot the response data in a table using Material UI components.
 
 You may tweak these components, rename them and/or replace them completely.
 
@@ -118,7 +118,7 @@ the Backstage CLI.
 
 If your plugin needs to communicate with services outside the Backstage
 environment you will probably face challenges like CORS policies and/or
-backend-side authorization. To smooth this process out you can use proxy -
+backend-side [authorization](../references/glossary.md#authorization). To smooth this process out you can use proxy -
 either the one you already have (like Nginx, HAProxy, etc.) or the proxy-backend
 plugin that we provide for the Backstage backend.
 [Read more](https://github.com/backstage/backstage/blob/master/plugins/proxy-backend/README.md)

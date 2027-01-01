@@ -6,13 +6,13 @@ description: Documentation on adding internationalization to plugins and apps
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. For the new frontend system version, see [Internationalization](../frontend-system/building-plugins/07-internationalization.md). The i18n APIs (`createTranslationRef`, `useTranslationRef`) work the same way in both the old and new frontend systems.
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. For the new frontend system version, see [Internationalization](../frontend-system/building-plugins/07-internationalization.md). The i18n [APIs](../references/glossary.md#api) (`createTranslationRef`, `useTranslationRef`) work the same way in both the old and new frontend systems.
 
 :::
 
 ## Overview
 
-The Backstage core function provides internationalization for plugins and apps. The underlying library is [`i18next`](https://www.i18next.com/) with some additional Backstage typescript magic for type safety with keys.
+The Backstage core function provides internationalization for plugins and [apps](../references/glossary.md#app). The underlying library is [`i18next`](https://www.i18next.com/) with some additional Backstage typescript magic for type safety with keys.
 
 ## For a plugin developer
 
@@ -308,7 +308,7 @@ When translating your app to other languages at scale — especially when workin
 
 #### Exporting default messages
 
-From your app package directory (e.g. `packages/app`), run:
+From your app [package](../references/glossary.md#package) directory (e.g. `packages/app`), run:
 
 ```bash
 yarn backstage-cli translations export

@@ -6,7 +6,7 @@ description: Documentation on How to Create a Backstage Plugin
 
 :::caution[Legacy Documentation]
 
-This page describes creating plugins for the **old frontend system**. For creating plugins using the new frontend system, see [Building Frontend Plugins](../frontend-system/building-plugins/01-index.md). For creating backend plugins, see [Building Backend Plugins and Modules](../backend-system/building-plugins-and-modules/01-index.md).
+This page describes creating [plugins](../references/glossary.md#plugin) for the **old frontend system**. For creating plugins using the new frontend system, see [Building Frontend Plugins](../frontend-system/building-plugins/01-index.md). For creating backend plugins, see [Building Backend Plugins and Modules](../backend-system/building-plugins-and-modules/01-index.md).
 
 :::
 
@@ -29,7 +29,7 @@ And then select `frontend-plugin`.
 ![Example of output when creating a new plugin](../assets/getting-started/create-plugin_output.png)
 
 This will create a new Backstage Plugin based on the ID that was provided. It
-will be built and added to the Backstage App automatically.
+will be built and added to the Backstage [App](../references/glossary.md#app) automatically.
 
 > If the Backstage App is already running (with `yarn start`) you
 > should be able to see the default page for your new plugin directly by
@@ -50,7 +50,7 @@ for it can be found inside the plugin's `dev/` directory.
 
 ### Other Plugin Library Package Types
 
-There are other plugin library package types that you can chose from. To be able to
+There are other plugin library [package](../references/glossary.md#package) types that you can chose from. To be able to
 select the type when you create a new plugin just run: `yarn new`. You'll then be asked
 what type of plugin you wish to create like this:
 

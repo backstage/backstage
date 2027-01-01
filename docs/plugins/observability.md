@@ -6,7 +6,7 @@ description: Adding Observability to Your Plugin
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. For new backend system logging, see the [Logger](../backend-system/core-services/logger.md) and [Root Logger](../backend-system/core-services/root-logger.md) core service documentation. For health checks, see [Root Health](../backend-system/core-services/root-health.md).
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. For new backend system logging, see the [Logger](../backend-system/core-services/logger.md) and [Root Logger](../backend-system/core-services/root-logger.md) core service documentation. For health checks, see [Root Health](../backend-system/core-services/root-health.md).
 
 :::
 
@@ -15,7 +15,7 @@ Backstage integrator.
 
 ## Datadog RUM Events
 
-See how to install Datadog Events in your app
+See how to install Datadog Events in your [app](../references/glossary.md#app)
 [here](../integrations/datadog-rum/installation.md).
 
 ## Logging

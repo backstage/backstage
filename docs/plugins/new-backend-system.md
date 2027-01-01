@@ -6,7 +6,7 @@ description: Details of the new backend system
 
 :::caution[Legacy Documentation]
 
-This section is part of the legacy plugins documentation. The canonical documentation for the backend system has moved to the [Backend System](../backend-system/index.md) section, which includes more detailed and up-to-date guides for [building plugins and modules](../backend-system/building-plugins-and-modules/01-index.md), [architecture](../backend-system/architecture/01-index.md), and [core services](../backend-system/core-services/01-index.md).
+This section is part of the legacy [plugins](../references/glossary.md#plugin) documentation. The canonical documentation for the backend system has moved to the [Backend System](../backend-system/index.md) section, which includes more detailed and up-to-date guides for [building plugins and modules](../backend-system/building-plugins-and-modules/01-index.md), [architecture](../backend-system/architecture/01-index.md), and [core services](../backend-system/core-services/01-index.md).
 
 :::
 
@@ -59,11 +59,11 @@ Services are also a customization point for individual backend installations. Yo
 
 ### Extension Points
 
-Many plugins have ways in which you can extend them, for example entity providers for the Catalog, or custom actions for the Scaffolder. These extension patterns are now encoded into Extension Points.
+Many plugins have ways in which you can extend them, for example [entity](../references/glossary.md#entity) providers for the [Catalog](../references/glossary.md#software-catalog), or custom actions for the [Scaffolder](../references/glossary.md#scaffolder). These extension patterns are now encoded into Extension Points.
 
 Extension Points look a little bit like services, since you depended on them just like you would a service. A key difference is that extension points are registered and provided by plugins themselves, based on what customizations each individual plugin wants to expose.
 
-Extension Points are also exported separately from the plugin instance itself, and a single plugin can also expose multiple different extension points at once. This makes it easier to evolve and deprecated individual Extension Points over time, rather than dealing with a single large API surface.
+Extension Points are also exported separately from the plugin instance itself, and a single plugin can also expose multiple different extension points at once. This makes it easier to evolve and deprecated individual Extension Points over time, rather than dealing with a single large [API](../references/glossary.md#api) surface.
 
 ### Modules
 
@@ -142,7 +142,7 @@ Some facts about modules
 - A module can only extend one plugin but can interact with multiple `ExtensionPoint`s registered by that plugin.
 - A module is always initialized before the plugin it extends.
 
-A module depends on the `ExtensionPoint`s exported by the target plugin's library package, for example `@backstage/plugin-catalog-node`, and does not directly declare a dependency on the plugin package itself.
+A module depends on the `ExtensionPoint`s exported by the target plugin's library [package](../references/glossary.md#package), for example `@backstage/plugin-catalog-node`, and does not directly declare a dependency on the plugin package itself.
 
 Here's an example on how to create a module that adds a new processor using the `catalogProcessingExtensionPoint`:
 
