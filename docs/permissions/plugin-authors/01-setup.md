@@ -4,7 +4,7 @@ title: 1. Tutorial setup
 description: How to get started with the permission framework as a plugin author
 ---
 
-The following tutorial is designed to help plugin authors add support for permissions to their plugins. We'll add support for permissions to example `todo-list` and `todo-list-backend` plugins, but the process should be similar for other plugins!
+The following tutorial is designed to help [plugin](../../references/glossary.md#plugin) authors add support for [permissions](../../references/glossary.md#permission-permission-plugin) to their plugins. We'll add support for permissions to example `todo-list` and `todo-list-backend` plugins, but the process should be similar for other plugins!
 
 The rest of this page is focused on adding the `todo-list` and `todo-list-backend` plugins to your Backstage instance. If you want to add support for permissions to your own plugin instead, feel free to skip to the [next section](./02-adding-a-basic-permission-check.md).
 
@@ -100,4 +100,4 @@ If you play with the UI, you will notice that it is possible to perform a few ac
 - view todo items (`GET /todos`)
 - edit an existing todo item (`PUT /todos`)
 
-Let's try to bring authorization on top of each one of them.
+Let's try to bring [authorization](../../references/glossary.md#authorization) on top of each one of them.

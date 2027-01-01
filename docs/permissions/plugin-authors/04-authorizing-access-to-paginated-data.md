@@ -4,9 +4,9 @@ title: 4. Authorizing access to paginated data
 description: Explains how to authorize access to paginated data in a Backstage plugin
 ---
 
-Authorizing `GET /todos` is similar to the update endpoint, in that it should be possible to authorize access based on the characteristics of each resource. However, we'll need to authorize a list of resources for this endpoint.
+Authorizing `GET /todos` is similar to the update endpoint, in that it should be possible to authorize access based on the characteristics of each [resource](../../references/glossary.md#resource-permission-plugin). However, we'll need to authorize a list of resources for this endpoint.
 
-One possible solution may leverage the batching functionality to authorize all of the todos, and then returning only the ones for which the decision was `ALLOW`:
+One possible solution may leverage the batching functionality to authorize all of the todos, and then returning only the ones for which the [decision](../../references/glossary.md#policy-decision-permission-plugin) was `ALLOW`:
 
 ```ts
 router.get('/todos', async (req, res) => {
@@ -33,13 +33,13 @@ router.get('/todos', async (req, res) => {
 });
 ```
 
-This approach will work for simple cases, but it has a downside: it forces us to retrieve all the elements upfront and authorize them one by one. This forces the plugin implementation to handle concerns like pagination, which is currently handled by the data source.
+This approach will work for simple cases, but it has a downside: it forces us to retrieve all the elements upfront and authorize them one by one. This forces the [plugin](../../references/glossary.md#plugin) implementation to handle concerns like pagination, which is currently handled by the data source.
 
-To avoid this situation, the permissions framework has support for filtering items in the data source itself. In this part of the tutorial, we'll describe the steps required to use that behavior.
+To avoid this situation, the [permissions](../../references/glossary.md#permission-permission-plugin) framework has support for filtering items in the data source itself. In this part of the tutorial, we'll describe the steps required to use that behavior.
 
 :::note
 
-In order to perform authorization filtering in this way, the data source must allow filters to be logically combined with AND, OR, and NOT operators. The conditional decisions returned by the permissions framework use a [nested object](https://backstage.io/api/stable/types/_backstage_plugin-permission-common.PermissionCriteria.html) to combine conditions. If you're implementing a filter API from scratch, we recommend using the same shape for ease of interoperability. If not, you'll need to implement a function which transforms the nested object into your own format.
+In order to perform [authorization](../../references/glossary.md#authorization) filtering in this way, the data source must allow filters to be logically combined with AND, OR, and NOT operators. The [conditional decisions](../../references/glossary.md#conditional-decision-permission-plugin) returned by the permissions framework use a [nested object](https://backstage.io/api/stable/types/_backstage_plugin-permission-common.PermissionCriteria.html) to combine [conditions](../../references/glossary.md#condition-permission-plugin). If you're implementing a filter API from scratch, we recommend using the same shape for ease of interoperability. If not, you'll need to implement a function which transforms the nested object into your own format.
 
 :::
 
@@ -170,13 +170,13 @@ router.get('/todos', async (req, res) => {
 });
 ```
 
-To make the process of handling conditional decisions easier, the permission framework provides a `createConditionTransformer` helper. This function accepts an array of permission rules, and returns a transformer function which converts the conditions to the format needed by the plugin using the `toQuery` method defined on each rule.
+To make the process of handling conditional decisions easier, the permission framework provides a `createConditionTransformer` helper. This function accepts an array of permission [rules](../../references/glossary.md#rule-permission-plugin), and returns a transformer function which converts the conditions to the format needed by the plugin using the `toQuery` method defined on each rule.
 
 Since `TodoFilter` used in our plugin matches the structure of the conditions object, we can directly pass the output of our condition transformer. If the filters were structured differently, we'd need to transform it further before passing it to the api.
 
 ## Test the authorized read endpoint
 
-Let's update our permission policy to return a conditional result whenever a `todoListReadPermission` permission is received. In this case, we can reuse the decision returned for the `todoListUpdatePermission`. Update the `CustomPolicy` class in the permission policy module created during the [Getting Started](../getting-started.md) steps:
+Let's update our [permission policy](../../references/glossary.md#policy-permission-plugin) to return a conditional result whenever a `todoListReadPermission` permission is received. In this case, we can reuse the decision returned for the `todoListUpdatePermission`. Update the `CustomPolicy` class in the permission policy module created during the [Getting Started](../getting-started.md) steps:
 
 ```ts
 import {

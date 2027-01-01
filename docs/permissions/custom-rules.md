@@ -4,13 +4,13 @@ title: Defining custom permission rules
 description: How to define custom permission rules for existing resources
 ---
 
-For some use cases, you may want to define custom [rules](../references/glossary.md#rule-permission-plugin) in addition to the ones provided by a plugin. In the [previous section](./writing-a-policy.md) we used the `isEntityOwner` rule to control access for catalog entities. Let's extend this policy with a custom rule that checks what [system](https://backstage.io/docs/features/software-catalog/system-model#system) an entity is part of.
+For some use cases, you may want to define custom [rules](../references/glossary.md#rule-permission-plugin) in addition to the ones provided by a [plugin](../references/glossary.md#plugin). In the [previous section](./writing-a-policy.md) we used the `isEntityOwner` rule to control access for catalog [entities](../references/glossary.md#entity). Let's extend this [policy](../references/glossary.md#policy-permission-plugin) with a custom rule that checks what [system](https://backstage.io/docs/features/software-catalog/system-model#system) an entity is part of.
 
 ## Define a custom rule
 
-Plugins should export a rule factory that provides type-safety that ensures compatibility with the plugin's backend. The catalog plugin exports `createCatalogPermissionRule` from `@backstage/plugin-catalog-backend/alpha` for this purpose. Note: the `/alpha` path segment is temporary until this API is marked as stable. For this example, we'll define the rule and create a condition in a new file called `permissionRules.ts`. Create this file in the `src/` directory of your permission policy module (the package scaffolded by `yarn new` in the [Getting Started](./getting-started.md) section).
+Plugins should export a rule factory that provides type-safety that ensures compatibility with the plugin's backend. The [catalog plugin](../references/glossary.md#software-catalog) exports `createCatalogPermissionRule` from `@backstage/plugin-catalog-backend/alpha` for this purpose. Note: the `/alpha` path segment is temporary until this API is marked as stable. For this example, we'll define the rule and create a [condition](../references/glossary.md#condition-permission-plugin) in a new file called `permissionRules.ts`. Create this file in the `src/` directory of your permission policy module (the package scaffolded by `yarn new` in the [Getting Started](./getting-started.md) section).
 
-Permission rule parameter schemas accept libraries that implement Standard
+[Permission](../references/glossary.md#permission-permission-plugin) rule parameter schemas accept libraries that implement Standard
 Schema, validate synchronously, and support JSON Schema conversion. Async
 refinements and transforms are not supported. We use Zod v4 and
 `@backstage/catalog-model` in the example below. To install them, run:
@@ -159,7 +159,7 @@ To install custom rules in a plugin, we need to use the [`PermissionsRegistrySer
 
 4. Now when you run your Backstage instance — `yarn start` — the rule will be added to the catalog plugin.
 
-The updated policy will allow catalog entity resource permissions if any of the following are true:
+The updated policy will allow catalog entity [resource](../references/glossary.md#resource-permission-plugin) permissions if any of the following are true:
 
 - User owns the target entity
 - Target entity is part of the 'interviewing' system

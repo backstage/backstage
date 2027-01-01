@@ -4,7 +4,7 @@ title: 3. Adding a resource permission check
 description: Explains how to add a resource permission check to a Backstage plugin
 ---
 
-When performing updates (or other operations) on specific [resources](../../references/glossary.md#resource-permission-plugin), the permissions framework allows for the decision to be based on characteristics of the resource itself. This means that it's possible to write policies that (for example) allow the operation for users that own a resource, and deny the operation otherwise.
+When performing updates (or other operations) on specific [resources](../../references/glossary.md#resource-permission-plugin), the [permissions](../../references/glossary.md#permission-permission-plugin) framework allows for the [decision](../../references/glossary.md#policy-decision-permission-plugin) to be based on characteristics of the resource itself. This means that it's possible to write [policies](../../references/glossary.md#policy-permission-plugin) that (for example) allow the operation for users that own a resource, and deny the operation otherwise.
 
 ## Creating the update permission
 
@@ -43,7 +43,7 @@ Notice that unlike `todoListCreatePermission`, the `todoListUpdatePermission` pe
 
 ## Setting up authorization for the update permission
 
-To start, let's edit `plugins/todo-list-backend/src/plugin.ts` to add the new permission to our plugin:
+To start, let's edit `plugins/todo-list-backend/src/plugin.ts` to add the new permission to our [plugin](../../references/glossary.md#plugin):
 
 ```ts title="plugins/todo-list-backend/src/plugin.ts"
 /* highlight-remove-next-line */
@@ -108,7 +108,7 @@ router.put('/todos', async (req, res) => {
 
 **Important:** Notice that we are passing an extra `resourceRef` field, with the `id` of the todo item as the value.
 
-This enables decisions based on characteristics of the resource, but it's important to note that policy authors will not have access to the resource ref inside of their permission policies. Instead, the policies will return conditional decisions, which we need to now support in our plugin.
+This enables decisions based on characteristics of the resource, but it's important to note that policy authors will not have access to the resource ref inside of their permission policies. Instead, the policies will return [conditional decisions](../../references/glossary.md#conditional-decision-permission-plugin), which we need to now support in our plugin.
 
 ## Adding support for conditional decisions
 
@@ -158,7 +158,7 @@ export const isOwner = createPermissionRule({
 export const rules = { isOwner };
 ```
 
-The `todoListPermissionResourceRef` is a utility that encapsulates the types and constants related to the resource type. It ensures that the resource and query types are consistent across all rules created for this resource.
+The `todoListPermissionResourceRef` is a utility that encapsulates the types and constants related to the resource type. It ensures that the resource and query types are consistent across all [rules](../../references/glossary.md#rule-permission-plugin) created for this resource.
 
 :::note
 
@@ -247,7 +247,7 @@ export { exampleTodoListPlugin } from './plugin';
 
 ## Test the authorized update endpoint
 
-Let's go back to the permission policy's handle function and try to authorize our new permission with an `isOwner` condition. Update the `CustomPolicy` class in the permission policy module created during the [Getting Started](../getting-started.md) steps:
+Let's go back to the permission policy's handle function and try to authorize our new permission with an `isOwner` [condition](../../references/glossary.md#condition-permission-plugin). Update the `CustomPolicy` class in the permission policy module created during the [Getting Started](../getting-started.md) steps:
 
 ```ts
 import {

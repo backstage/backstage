@@ -4,7 +4,7 @@ title: Getting Started
 description: How to get started with the permission framework as an integrator
 ---
 
-Backstage integrators control permissions by writing a policy. In general terms, a policy is simply an async function which receives a request to authorize a specific action for a user and (optional) resource, and returns a decision on whether to authorize that permission. Integrators can implement their own policies from scratch, or adopt reusable policies written by others.
+Backstage integrators control [permissions](../references/glossary.md#permission-permission-plugin) by writing a [policy](../references/glossary.md#policy-permission-plugin). In general terms, a policy is simply an async function which receives a request to authorize a specific action for a user and (optional) [resource](../references/glossary.md#resource-permission-plugin), and returns a [decision](../references/glossary.md#policy-decision-permission-plugin) on whether to authorize that permission. Integrators can implement their own policies from scratch, or adopt reusable policies written by others.
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ To ensure your version of Backstage has all the latest permission-related functi
 
 **Note**: If you are working off of an existing Backstage instance, you likely already have some form of an identity resolver set up.
 
-Like many other parts of Backstage, the permissions framework relies on information about group membership. This simplifies authoring policies through the use of groups, rather than requiring each user to be listed in the configuration. Group membership is also often useful for conditional permissions, for example allowing permissions to act on an entity to be granted when a user is a member of a group that owns that entity.
+Like many other parts of Backstage, the permissions framework relies on information about group membership. This simplifies authoring policies through the use of groups, rather than requiring each user to be listed in the configuration. Group membership is also often useful for conditional permissions, for example allowing permissions to act on an [entity](../references/glossary.md#entity) to be granted when a user is a member of a group that owns that entity.
 
 [The IdentityResolver docs](../auth/identity-resolver.md) describe the process for resolving group membership on sign in.
 
@@ -95,7 +95,7 @@ Now let's test that the permissions framework is working. We'll use the custom p
    ```
 
 2. Now run `yarn start`. Backstage should load up in your browser.
-3. You should see that you have entities in your Catalog.
+3. You should see that you have entities in your [Catalog](../references/glossary.md#software-catalog).
 4. In the policy class, change `return { result: AuthorizeResult.ALLOW };` to `return { result: AuthorizeResult.DENY };`.
 5. Run `yarn start` once again. Backstage should load up in your browser.
 6. This time you should not see any entities in your Catalog. If you do, then something went wrong along the way and you'll need to review the steps above.
