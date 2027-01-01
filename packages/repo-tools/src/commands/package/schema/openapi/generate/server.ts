@@ -37,6 +37,7 @@ import {
   toGeneratorAdditionalProperties,
 } from '../../../../../lib/openapi/helpers';
 import { writeManifest } from '../../../../../lib/openapi/manifest';
+import { preserveCopyrightYears } from '../../../../../lib/openapi/preserveCopyrightYears';
 
 async function generateSpecFile() {
   const openapiPath = await getPathToCurrentOpenApiSpec();
@@ -113,6 +114,9 @@ async function generate(
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
   const resolvedOutputDirectory = await getRelativePathToFile(OUTPUT_PATH);
 
+  const restoreCopyrightYears = await preserveCopyrightYears(
+    dirname(resolvedOutputDirectory),
+  );
   const organizeImportsInDirectory = createImportOrganizer();
   await fs.emptyDir(resolvedOutputDirectory);
 
@@ -184,6 +188,7 @@ async function generate(
   });
 
   await generateSpecFile();
+  await restoreCopyrightYears();
 
   await writeManifest({
     kind: 'server',
