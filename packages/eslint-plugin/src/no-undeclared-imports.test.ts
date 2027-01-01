@@ -17,12 +17,12 @@
 import { Linter } from 'eslint';
 import fs from 'node:fs';
 import { join as joinPath } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import spawn from 'cross-spawn';
 import rule from '../rules/no-undeclared-imports';
 import { RuleTester } from './__testUtils__/ruleTester';
 
-jest.mock('child_process', () => ({
-  execFileSync: jest.fn(),
+jest.mock('cross-spawn', () => ({
+  sync: jest.fn(() => ({ status: 0 })),
 }));
 
 const RULE = 'no-undeclared-imports';
@@ -365,7 +365,10 @@ describe('fixer package manager', () => {
   }
 
   beforeEach(() => {
-    jest.mocked(execFileSync).mockClear();
+    jest
+      .mocked(spawn.sync)
+      .mockReset()
+      .mockReturnValue({ status: 0 } as ReturnType<typeof spawn.sync>);
   });
 
   afterEach(() => {
@@ -385,7 +388,7 @@ describe('fixer package manager', () => {
     lint(`import 'directive:add-import:dependencies:lodash'`);
     lint(`import 'directive:add-import:devDependencies:lodash'`);
     lint(`import 'directive:add-import:peerDependencies:react'`);
-    expect(jest.mocked(execFileSync).mock.calls).toEqual([
+    expect(jest.mocked(spawn.sync).mock.calls).toEqual([
       ['yarn', ['add', expect.stringMatching(/^lodash/)], execOptions],
       ['yarn', ['add', '--dev', expect.stringMatching(/^lodash/)], execOptions],
       ['yarn', ['add', '--peer', expect.stringMatching(/^react/)], execOptions],
@@ -412,7 +415,7 @@ describe('fixer package manager', () => {
       ]);
 
       lintA(`import 'directive:add-import:dependencies:@internal/b'`);
-      expect(jest.mocked(execFileSync).mock.calls).toEqual([
+      expect(jest.mocked(spawn.sync).mock.calls).toEqual([
         // pnpm only links workspace packages through the workspace protocol
         [
           'pnpm',
@@ -448,7 +451,7 @@ describe('fixer package manager', () => {
       ]);
 
       lintA(`import 'directive:add-import:dependencies:lodash'`);
-      expect(jest.mocked(execFileSync).mock.calls).toEqual([
+      expect(jest.mocked(spawn.sync).mock.calls).toEqual([
         ['pnpm', ['add', 'lodash'], { cwd: aDir, stdio: 'inherit' }],
       ]);
     } finally {
@@ -481,7 +484,7 @@ describe('fixer package manager', () => {
       ]);
 
       lintA(`import 'directive:add-import:dependencies:lodash'`);
-      expect(jest.mocked(execFileSync).mock.calls).toEqual([
+      expect(jest.mocked(spawn.sync).mock.calls).toEqual([
         ['pnpm', ['add', 'lodash'], { cwd: aDir, stdio: 'inherit' }],
       ]);
     } finally {
@@ -517,7 +520,7 @@ describe('fixer package manager', () => {
     lint(`import 'directive:add-import:dependencies:lodash'`);
     lint(`import 'directive:add-import:devDependencies:lodash'`);
     lint(`import 'directive:add-import:peerDependencies:react'`);
-    expect(jest.mocked(execFileSync).mock.calls).toEqual([
+    expect(jest.mocked(spawn.sync).mock.calls).toEqual([
       ['pnpm', ['add', expect.stringMatching(/^lodash/)], execOptions],
       [
         'pnpm',
@@ -530,5 +533,15 @@ describe('fixer package manager', () => {
         execOptions,
       ],
     ]);
+  });
+
+  it('throws when the package manager fails', () => {
+    jest
+      .mocked(spawn.sync)
+      .mockReturnValue({ status: 1 } as ReturnType<typeof spawn.sync>);
+
+    expect(() =>
+      lint(`import 'directive:add-import:dependencies:lodash'`),
+    ).toThrow(/'yarn add lodash.*' failed/);
   });
 });

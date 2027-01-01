@@ -21,7 +21,7 @@ const path = require('node:path');
 const getPackageMap = require('../lib/getPackages');
 const visitImports = require('../lib/visitImports');
 const minimatch = require('minimatch');
-const { execFileSync } = require('node:child_process');
+const spawn = require('cross-spawn');
 
 const depFields = /** @type {const} */ ({
   dep: 'dependencies',
@@ -249,6 +249,26 @@ function addVersionQuery(name, depsField, packages, packageManager) {
 }
 
 /**
+ * Runs the package manager, which is a .cmd file on Windows that Node.js can't
+ * start directly.
+ * @param {PackageManagerName} packageManager
+ * @param {string[]} args
+ * @param {string} cwd
+ */
+function runPackageManager(packageManager, args, cwd) {
+  const { error, status } = spawn.sync(packageManager, args, {
+    cwd,
+    stdio: 'inherit',
+  });
+  if (error) {
+    throw error;
+  }
+  if (status !== 0) {
+    throw new Error(`'${packageManager} ${args.join(' ')}' failed`);
+  }
+}
+
+/**
  * Add missing package imports
  * @param {Array<{name: string, depsField: string, node: import('estree').Node}>} toAdd
  * @param {import('../lib/getPackages').PackageMap} packages
@@ -283,13 +303,10 @@ function addMissingImports(toAdd, packages, localPkg, packageManager) {
     // The security implication of this is a bit interesting, as crafted add-import
     // directives could be used to install malicious packages. However, the same is true
     // for adding malicious packages to package.json, so there's no significant difference.
-    execFileSync(
+    runPackageManager(
       packageManager,
       ['add', ...(flag ? [flag] : []), ...namesWithQuery],
-      {
-        cwd: localPkg.dir,
-        stdio: 'inherit',
-      },
+      localPkg.dir,
     );
   }
 }
@@ -313,10 +330,7 @@ function removeInlineImports(toInline, localPkg, packageManager) {
     }
   }
   if (toRemove.size > 0) {
-    execFileSync(packageManager, ['remove', ...toRemove], {
-      cwd: localPkg.dir,
-      stdio: 'inherit',
-    });
+    runPackageManager(packageManager, ['remove', ...toRemove], localPkg.dir);
   }
 }
 
@@ -368,13 +382,10 @@ function addForwardedInlineImports(toInline, localPkg, packageManager) {
     const namesWithQuery = [...byName.entries()].map(
       ([name, query]) => `${name}@${query}`,
     );
-    execFileSync(
+    runPackageManager(
       packageManager,
       ['add', ...(flag ? [flag] : []), ...namesWithQuery],
-      {
-        cwd: localPkg.dir,
-        stdio: 'inherit',
-      },
+      localPkg.dir,
     );
   }
 }
