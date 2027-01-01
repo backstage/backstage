@@ -25,8 +25,6 @@ import { EventConsumingGooglePubSubPublisher } from './EventConsumingGooglePubSu
 /**
  * Reads messages off of the events system and forwards them into Google Pub/Sub
  * topics.
- *
- * @public
  */
 export const eventsModuleEventConsumingGooglePubSubPublisher =
   createBackendModule({

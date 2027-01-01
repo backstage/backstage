@@ -32,8 +32,6 @@ import { GitLabRepoOwnerPicker } from './GitLabRepoOwnerPicker';
 /**
  * The underlying component that is rendered in the form for the `RepoOwnerPicker`
  * field extension.
- *
- * @public
  */
 export const RepoOwnerPicker = (props: RepoOwnerPickerProps) => {
   const { uiSchema, onChange, rawErrors, formData, schema, required } = props;

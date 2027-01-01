@@ -122,7 +122,7 @@ function getImportInfo(node) {
  * @returns {import('eslint').Rule.RuleListener}
  */
 module.exports = function visitImports(context, visitor) {
-  const packages = getPackages(context.getCwd());
+  const packages = getPackages(context.cwd);
   if (!packages) {
     return {};
   }

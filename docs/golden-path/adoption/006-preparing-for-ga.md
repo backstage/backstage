@@ -1,6 +1,6 @@
 ---
 id: preparing-for-ga
-sidebar_label: 006 - Prepare for GA
+sidebar_label: Prepare for GA
 title: Prepare for general availability
 description: Decide whether a Backstage pilot is ready for a wider organizational launch
 ---

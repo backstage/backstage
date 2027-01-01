@@ -106,10 +106,11 @@ const roleRules = [
 async function main(args) {
   const shouldFix = args.includes('--fix');
   const rootPath = resolvePath(__dirname, '..');
-  const { packages } = await getPackages(rootPath);
+  const { packages, root: rootPackage } = await getPackages(rootPath);
 
   let hadVersionRangeErrors = false;
   let hadRoleErrors = false;
+  let hadInlineErrors = false;
 
   const pkgMap = new Map(packages.map(pkg => [pkg.packageJson.name, pkg]));
 
@@ -204,11 +205,39 @@ async function main(args) {
     }
   }
 
-  if (!shouldFix && hadVersionRangeErrors) {
+  /*
+   * Ensure that the root declares all inline packages. Packages can't declare
+   * the inline packages that they import, so these imports resolve through the
+   * root node_modules, which only links them under every linker if the root
+   * declares them.
+   */
+  const rootDevDeps = rootPackage.packageJson.devDependencies ?? {};
+  for (const pkg of packages) {
+    const name = pkg.packageJson.name;
+    if (pkg.packageJson.backstage?.inline && !rootDevDeps[name]) {
+      hadInlineErrors = true;
+      console.log(
+        `Inline package ${name} should be in the devDependencies of the root package.json`,
+      );
+      rootDevDeps[name] = 'workspace:*';
+    }
+  }
+  if (shouldFix && hadInlineErrors) {
+    rootPackage.packageJson.devDependencies = Object.fromEntries(
+      Object.entries(rootDevDeps).sort(([a], [b]) => a.localeCompare(b)),
+    );
+    await fs.writeJson(
+      joinPath(rootPath, 'package.json'),
+      rootPackage.packageJson,
+      { spaces: 2 },
+    );
+  }
+
+  if (!shouldFix && (hadVersionRangeErrors || hadInlineErrors)) {
     console.error();
     console.error('At least one package has an invalid local dependency');
     console.error(
-      'Run `node scripts/verify-local-dependencies.js --fix` to fix',
+      'Run `node scripts/verify-local-dependencies.js --fix` to fix, followed by `yarn install`',
     );
     process.exit(2);
   }

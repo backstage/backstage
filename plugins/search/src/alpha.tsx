@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import SearchIcon from '@material-ui/icons/Search';
 import { z } from 'zod/v4';
 
@@ -36,6 +37,7 @@ import { HomePageWidgetBlueprint } from '@backstage/plugin-home-react/alpha';
 
 import { rootRouteRef } from './plugin';
 import { SearchClient } from './apis';
+import { searchTranslationRef as _searchTranslationRef } from './translation';
 
 /** @alpha */
 export const searchApi = ApiBlueprint.make({
@@ -66,7 +68,7 @@ export const searchPage = PageBlueprint.makeWithOverrides({
     return originalFactory({
       path: '/search',
       routeRef: rootRouteRef,
-      title: 'Search',
+      title: _searchTranslationRef('page.title'),
       icon: <SearchIcon fontSize="inherit" />,
       loader: async () => {
         const { SearchPage } = await import('./alpha/SearchPage');
@@ -124,8 +126,6 @@ export default createFrontendPlugin({
     root: rootRouteRef,
   },
 });
-
-import { searchTranslationRef as _searchTranslationRef } from './translation';
 
 /**
  * @alpha

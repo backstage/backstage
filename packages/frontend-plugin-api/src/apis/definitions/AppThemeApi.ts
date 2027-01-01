@@ -15,7 +15,7 @@
  */
 
 import type { CoreApis } from './coreApis';
-import { ReactNode } from 'react';
+import { ReactNode, JSX } from 'react';
 import { createApiRef } from '../system';
 import { Observable } from '@backstage/types';
 

@@ -44,6 +44,7 @@ import {
   toError,
 } from '@backstage/errors';
 import { ReadTreeResponseFactory, ReaderFactory } from './types';
+import { drainResponseBody } from './util';
 import { Minimatch } from 'minimatch';
 import { getGitilesAuthenticationUrl } from '@backstage/integration';
 
@@ -161,6 +162,9 @@ export class GerritUrlReader implements UrlReaderService {
         },
       };
     }
+
+    drainResponseBody(response);
+
     if (response.status === 404) {
       throw new NotFoundError(`File ${url} not found.`);
     }
@@ -242,11 +246,13 @@ export class GerritUrlReader implements UrlReaderService {
       signal: options?.signal as any,
     });
 
-    if (archiveResponse.status === 404) {
-      throw new NotFoundError(`Not found: ${archiveUrl}`);
-    }
-
     if (!archiveResponse.ok) {
+      drainResponseBody(archiveResponse);
+
+      if (archiveResponse.status === 404) {
+        throw new NotFoundError(`Not found: ${archiveUrl}`);
+      }
+
       throw new Error(
         `${url} could not be read as ${archiveUrl}, ${archiveResponse.status} ${archiveResponse.statusText}`,
       );
@@ -348,6 +354,10 @@ export class GerritUrlReader implements UrlReaderService {
           // https://github.com/backstage/backstage/issues/8242
           signal: options?.signal as any,
         });
+
+        if (!response.ok) {
+          throw await ResponseError.fromResponse(response);
+        }
 
         const responseBody = await response.text();
         return Buffer.from(responseBody, 'base64');

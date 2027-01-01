@@ -20,6 +20,7 @@ import {
   RootConfigService,
 } from '@backstage/backend-plugin-api';
 import { HumanDuration } from '@backstage/types';
+import { PluginTokenAlgorithm } from '../pluginTokenAlgorithms';
 import { DatabasePluginKeySource } from './DatabasePluginKeySource';
 import { StaticConfigPluginKeySource } from './StaticConfigPluginKeySource';
 import { PluginKeySource } from './types';
@@ -31,7 +32,7 @@ export async function createPluginKeySource(options: {
   database: DatabaseService;
   logger: LoggerService;
   keyDuration: HumanDuration;
-  algorithm?: string;
+  algorithm?: PluginTokenAlgorithm;
 }): Promise<PluginKeySource> {
   const keyStoreConfig = options.config.getOptionalConfig(CONFIG_ROOT_KEY);
   const type = keyStoreConfig?.getOptionalString('type') ?? 'database';

@@ -141,6 +141,9 @@ export class LocalTaskWorker {
       };
 
       await this.sleep(parsedDuration, signal);
+    } else if (settings.cadence === 'manual') {
+      // A manual task only runs when triggered, so don't start it right away
+      await this.waitForTrigger(signal);
     }
   }
 
@@ -235,6 +238,12 @@ export class LocalTaskWorker {
       return;
     }
 
+    if (settings.cadence === 'manual') {
+      this.logger.debug(`task: ${this.taskId} will run when triggered`);
+      await this.waitForTrigger(signal);
+      return;
+    }
+
     const isCron = !settings.cadence.startsWith('P');
     let dt: number;
 
@@ -264,6 +273,33 @@ export class LocalTaskWorker {
     );
 
     await this.sleep(Duration.fromMillis(dt), signal);
+  }
+
+  /**
+   * Waits until the task is triggered, or the worker is stopped.
+   */
+  private async waitForTrigger(signal: AbortSignal): Promise<void> {
+    if (signal.aborted) {
+      return;
+    }
+
+    this.#taskState = {
+      status: 'idle',
+      lastRunEndedAt: this.#taskState.lastRunEndedAt,
+      lastRunError: this.#taskState.lastRunError,
+    };
+    this.#workerState = {
+      status: 'idle',
+    };
+
+    const abortWait = delegateAbortController(signal);
+    this.abortWait = abortWait;
+    await new Promise<void>(resolve => {
+      abortWait.signal.addEventListener('abort', () => resolve(), {
+        once: true,
+      });
+    });
+    this.abortWait = undefined;
   }
 
   private async sleep(

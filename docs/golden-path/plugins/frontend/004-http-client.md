@@ -1,7 +1,7 @@
 ---
 id: http-client
-sidebar_label: 004 - HTTP Client
-title: 004 - HTTP Client
+sidebar_label: HTTP Client
+title: HTTP Client
 description: How to build an HTTP client for your frontend plugin to fetch backend data
 ---
 

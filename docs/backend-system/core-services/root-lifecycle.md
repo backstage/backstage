@@ -9,17 +9,44 @@ This service is the same as the lifecycle service, but should only be used by th
 
 ## Configure the service
 
-The following example shows how to override the default implementation of the lifecycle service with something that listens on different process events to the original.
+The following example shows how to override the default root lifecycle service. A custom implementation must provide the hook registration methods from `RootLifecycleService`. The backend also calls `startup()`, `beforeShutdown()`, and `shutdown()` on that implementation, so those methods need to be present as well. The backend itself listens for `SIGTERM`, `SIGINT`, and `beforeExit`.
 
 ```ts
+import {
+  coreServices,
+  createServiceFactory,
+  LifecycleServiceShutdownHook,
+  LifecycleServiceShutdownOptions,
+  LifecycleServiceStartupHook,
+  LifecycleServiceStartupOptions,
+  LoggerService,
+  RootLifecycleService,
+} from '@backstage/backend-plugin-api';
+import { createBackend } from '@backstage/backend-defaults';
+
 class MyCustomLifecycleService implements RootLifecycleService {
   constructor(private readonly logger: LoggerService) {}
 
-  #isCalled = false;
+  #startupTasks: Array<{
+    hook: LifecycleServiceStartupHook;
+    options?: LifecycleServiceStartupOptions;
+  }> = [];
+  #beforeShutdownTasks: Array<() => void | Promise<void>> = [];
   #shutdownTasks: Array<{
     hook: LifecycleServiceShutdownHook;
     options?: LifecycleServiceShutdownOptions;
   }> = [];
+
+  addStartupHook(
+    hook: LifecycleServiceStartupHook,
+    options?: LifecycleServiceStartupOptions,
+  ): void {
+    this.#startupTasks.push({ hook, options });
+  }
+
+  addBeforeShutdownHook(hook: () => void | Promise<void>): void {
+    this.#beforeShutdownTasks.push(hook);
+  }
 
   addShutdownHook(
     hook: LifecycleServiceShutdownHook,
@@ -28,19 +55,44 @@ class MyCustomLifecycleService implements RootLifecycleService {
     this.#shutdownTasks.push({ hook, options });
   }
 
-  async shutdown(): Promise<void> {
-    if (this.#isCalled) {
-      return;
-    }
-    this.#isCalled = true;
+  async startup(): Promise<void> {
+    this.logger.info(`Running ${this.#startupTasks.length} startup tasks...`);
+    await Promise.all(
+      this.#startupTasks.map(async ({ hook, options }) => {
+        const logger = options?.logger ?? this.logger;
+        try {
+          await hook();
+          logger.info('Startup hook succeeded');
+        } catch (error) {
+          logger.error(`Startup hook failed, ${error}`);
+        }
+      }),
+    );
+  }
 
+  async beforeShutdown(): Promise<void> {
+    this.logger.info(
+      `Running ${this.#beforeShutdownTasks.length} before shutdown tasks...`,
+    );
+    await Promise.all(
+      this.#beforeShutdownTasks.map(async hook => {
+        try {
+          await hook();
+        } catch (error) {
+          this.logger.error(`Before shutdown hook failed, ${error}`);
+        }
+      }),
+    );
+  }
+
+  async shutdown(): Promise<void> {
     this.logger.info(`Running ${this.#shutdownTasks.length} shutdown tasks...`);
     await Promise.all(
       this.#shutdownTasks.map(async ({ hook, options }) => {
         const logger = options?.logger ?? this.logger;
         try {
           await hook();
-          logger.info(`Shutdown hook succeeded`);
+          logger.info('Shutdown hook succeeded');
         } catch (error) {
           logger.error(`Shutdown hook failed, ${error}`);
         }

@@ -38,6 +38,7 @@ import {
   EntityCardBlueprint,
   EntityContentBlueprint,
 } from '@backstage/plugin-catalog-react/alpha';
+import { apiDocsTranslationRef as _apiDocsTranslationRef } from './translation';
 
 const apiDocsConfigApi = ApiBlueprint.make({
   name: 'config',
@@ -65,7 +66,7 @@ const apiDocsExplorerPage = PageBlueprint.makeWithOverrides({
     return originalFactory({
       path: '/api-docs',
       routeRef: rootRoute,
-      title: 'APIs',
+      title: _apiDocsTranslationRef('page.title'),
       icon: <AppIcon fontSize="inherit" id="kind:api" />,
       loader: () =>
         import('./components/ApiExplorerPage/DefaultApiExplorerPage').then(
@@ -225,8 +226,6 @@ export default createFrontendPlugin({
     apiDocsApisEntityContent,
   ],
 });
-
-import { apiDocsTranslationRef as _apiDocsTranslationRef } from './translation';
 
 /**
  * @alpha

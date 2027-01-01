@@ -55,6 +55,8 @@ export type TypedResponse<T> = Omit<Response, 'json'> & {
  */
 export interface RequestOptions {
   token?: string;
+  /** Cancels this request when aborted. */
+  signal?: AbortSignal;
 }
 /**
   * @public
@@ -184,6 +186,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         });
     }
@@ -215,6 +218,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         });
     }
@@ -243,6 +247,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
             
         });
     }
@@ -270,6 +275,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         });
     }
@@ -301,6 +307,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         });
     }
@@ -329,6 +336,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         });
     }
@@ -355,6 +363,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         });
     }
@@ -384,6 +393,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         });
     }
@@ -411,6 +421,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         });
     }
@@ -442,6 +453,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         });
     }
@@ -468,6 +480,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         });
     }

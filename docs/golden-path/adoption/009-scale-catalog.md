@@ -1,6 +1,6 @@
 ---
 id: full-catalog
-sidebar_label: 009 - Scale catalog coverage
+sidebar_label: Scale catalog coverage
 title: Scale catalog coverage
 description: Define and maintain useful Software Catalog coverage as Backstage adoption grows
 ---

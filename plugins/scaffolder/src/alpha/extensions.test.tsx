@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import { createExtensionTester } from '@backstage/frontend-test-utils';
+import {
+  createExtensionTester,
+  mockApis as frontendMockApis,
+} from '@backstage/frontend-test-utils';
 import { scaffolderTemplatesSubPage } from './extensions';
 import {
   mockApis,
@@ -64,6 +67,7 @@ describe('scaffolder extensions', () => {
             { namespace: 'scaffolder' },
             scaffolderTemplatesSubPage,
           ),
+          { apis: [frontendMockApis.translation()] },
         );
         await renderInTestApp(
           <TestApiProvider
@@ -116,6 +120,7 @@ describe('scaffolder extensions', () => {
             scaffolderTemplatesSubPage,
           ),
           {
+            apis: [frontendMockApis.translation()],
             config: {
               templateFilter: {
                 $not: {
@@ -204,6 +209,7 @@ describe('scaffolder extensions', () => {
       const tester = createExtensionTester(
         Object.assign({ namespace: 'scaffolder' }, scaffolderTemplatesSubPage),
         {
+          apis: [frontendMockApis.translation()],
           config: {
             templateFilter: {
               $not: {

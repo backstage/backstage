@@ -1,7 +1,7 @@
 ---
 id: dynamic-config
-sidebar_label: 003 - Dynamic Config
-title: 003 - Dynamic Config
+sidebar_label: Dynamic Config
+title: Dynamic Config
 description: How to use dynamic configuration to control frontend plugin components
 ---
 

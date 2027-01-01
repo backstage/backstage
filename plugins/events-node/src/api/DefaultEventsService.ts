@@ -127,6 +127,7 @@ class PluginEventsService implements EventsService {
     localBus: LocalEventBus,
     logger: LoggerService,
     mode: EventBusMode,
+    private readonly instanceId?: string,
     client?: DefaultApiClient,
     auth?: AuthService,
   ) {
@@ -180,7 +181,15 @@ class PluginEventsService implements EventsService {
   }
 
   async subscribe(options: EventsServiceSubscribeOptions): Promise<void> {
-    const subscriptionId = `${this.pluginId}.${options.id}`;
+    let subscriptionId = `${this.pluginId}.${options.id}`;
+    if (options.instances === 'all' && this.client) {
+      if (!this.instanceId) {
+        throw new Error(
+          "An instanceId is required for event bus subscriptions with instances: 'all'",
+        );
+      }
+      subscriptionId += `.${this.instanceId}`;
+    }
 
     await this.localBus.subscribe({
       id: subscriptionId,
@@ -404,6 +413,7 @@ export class DefaultEventsService implements EventsService {
     logger: LoggerService,
     localBus: LocalEventBus,
     mode: EventBusMode,
+    private readonly instanceId?: string,
   ) {
     this.logger = logger;
     this.localBus = localBus;
@@ -414,6 +424,8 @@ export class DefaultEventsService implements EventsService {
     logger: LoggerService;
     config?: RootConfigService;
     useEventBus?: EventBusMode;
+    /** Unique backend instance ID. Required for `instances: 'all'` when using the event bus. */
+    instanceId?: string;
   }): DefaultEventsService {
     const eventBusMode =
       options.useEventBus ??
@@ -431,6 +443,7 @@ export class DefaultEventsService implements EventsService {
       options.logger,
       new LocalEventBus(options.logger),
       eventBusMode,
+      options.instanceId,
     );
   }
 
@@ -462,6 +475,7 @@ export class DefaultEventsService implements EventsService {
       this.localBus,
       logger,
       this.mode,
+      this.instanceId,
       client,
       options?.auth,
     );

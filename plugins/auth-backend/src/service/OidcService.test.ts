@@ -115,6 +115,7 @@ describe('OidcService', () => {
 
     const mockAuth = mockServices.auth.mock();
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as jest.Mocked<TokenIssuer>;
@@ -130,7 +131,9 @@ describe('OidcService', () => {
       service: OidcService.create({
         auth: mockAuth,
         tokenIssuer: mockTokenIssuer,
-        baseUrl,
+        discovery: mockServices.discovery.mock({
+          getExternalBaseUrl: async () => baseUrl,
+        }),
         userInfo: mockUserInfo,
         oidc: oidcDatabase,
         config,
@@ -146,10 +149,35 @@ describe('OidcService', () => {
   }
 
   describe('getConfiguration', () => {
+    it('should look up the base URL for each request', async () => {
+      let baseUrl = 'http://first';
+      const service = OidcService.create({
+        auth: mockServices.auth.mock(),
+        tokenIssuer: {} as TokenIssuer,
+        discovery: mockServices.discovery.mock({
+          getExternalBaseUrl: async () => baseUrl,
+        }),
+        userInfo: {} as UserInfoDatabase,
+        oidc: {} as OidcDatabase,
+        config: mockServices.rootConfig(),
+        logger: mockServices.logger.mock(),
+      });
+
+      await expect(service.getConfiguration()).resolves.toMatchObject({
+        issuer: 'http://first',
+        jwks_uri: 'http://first/.well-known/jwks.json',
+      });
+      baseUrl = 'http://second';
+      await expect(service.getConfiguration()).resolves.toMatchObject({
+        issuer: 'http://second',
+        jwks_uri: 'http://second/.well-known/jwks.json',
+      });
+    });
+
     it('should return OIDC configuration', async () => {
       const { service } = await createOidcService({});
 
-      const config = service.getConfiguration();
+      const config = await service.getConfiguration();
 
       expect(config).toEqual({
         issuer: 'http://mock-base-url',
@@ -267,7 +295,7 @@ describe('OidcService', () => {
         },
       });
 
-      const config = service.getConfiguration();
+      const config = await service.getConfiguration();
 
       expect(config.client_id_metadata_document_supported).toBe(true);
       expect(config.revocation_endpoint).toBe('http://mock-base-url/v1/revoke');
@@ -285,7 +313,7 @@ describe('OidcService', () => {
         },
       });
 
-      const config = service.getConfiguration();
+      const config = await service.getConfiguration();
 
       expect(config.client_id_metadata_document_supported).toBe(true);
     });
@@ -299,7 +327,7 @@ describe('OidcService', () => {
         },
       });
 
-      const config = service.getConfiguration();
+      const config = await service.getConfiguration();
 
       expect(config).not.toHaveProperty(
         'client_id_metadata_document_supported',
@@ -525,6 +553,73 @@ describe('OidcService', () => {
           }),
         ).rejects.toThrow('Authorization session not found or expired');
       });
+
+      it('should only allow one concurrent approve or reject call to resolve a session', async () => {
+        const { service } = await createOidcService({ databaseId });
+
+        const client = createCimdClient({
+          clientName: 'Test Client',
+          redirectUris: ['http://localhost:8080/callback'],
+        });
+
+        const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
+          clientId: client.clientId,
+          redirectUri: 'http://localhost:8080/callback',
+          responseType: 'code',
+        });
+
+        const results = await Promise.allSettled([
+          service.approveAuthorizationSession({
+            sessionId: authSession.id,
+            userEntityRef: 'user:default/first',
+          }),
+          service.approveAuthorizationSession({
+            sessionId: authSession.id,
+            userEntityRef: 'user:default/second',
+          }),
+        ]);
+
+        expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+        const rejected = results.filter(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        );
+        expect(rejected).toHaveLength(1);
+        expect(rejected[0].reason.message).toBe(
+          'Authorization session not found or expired',
+        );
+
+        const raceSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
+          clientId: client.clientId,
+          redirectUri: 'http://localhost:8080/callback',
+          responseType: 'code',
+        });
+
+        const mixedResults = await Promise.allSettled([
+          service.approveAuthorizationSession({
+            sessionId: raceSession.id,
+            userEntityRef: 'user:default/first',
+          }),
+          service.rejectAuthorizationSession({
+            sessionId: raceSession.id,
+            userEntityRef: 'user:default/second',
+          }),
+        ]);
+
+        expect(mixedResults.filter(r => r.status === 'fulfilled')).toHaveLength(
+          1,
+        );
+        const mixedRejected = mixedResults.filter(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        );
+        expect(mixedRejected).toHaveLength(1);
+        expect(mixedRejected[0].reason.message).toBe(
+          'Authorization session not found or expired',
+        );
+      });
     });
 
     describe('getAuthorizationSession', () => {
@@ -720,59 +815,67 @@ describe('OidcService', () => {
     });
 
     describe('exchangeCodeForToken', () => {
-      it('should exchange valid code for tokens', async () => {
-        const { service, mocks } = await createOidcService({ databaseId });
-        const mockToken = 'mock-jwt-token';
-        mocks.tokenIssuer.issueToken.mockResolvedValue({ token: mockToken });
+      it.each([
+        ['openid', 'mock-id-token'],
+        ['offline_access', undefined],
+      ])(
+        'should exchange valid code for tokens with scope %s',
+        async (scope, idToken) => {
+          const { service, mocks } = await createOidcService({ databaseId });
+          const mockToken = 'mock-jwt-token';
+          mocks.tokenIssuer.issueToken.mockResolvedValue({ token: mockToken });
 
-        const client = createCimdClient({
-          clientName: 'Test Client',
-          redirectUris: ['http://localhost:8080/callback'],
-        });
+          const client = createCimdClient({
+            clientName: 'Test Client',
+            redirectUris: ['http://localhost:8080/callback'],
+          });
 
-        const authSession = await service.createAuthorizationSession({
-          codeChallenge: TEST_CODE_CHALLENGE,
-          codeChallengeMethod: 'S256',
-          clientId: client.clientId,
-          redirectUri: 'http://localhost:8080/callback',
-          responseType: 'code',
-          scope: 'openid',
-        });
+          const authSession = await service.createAuthorizationSession({
+            codeChallenge: TEST_CODE_CHALLENGE,
+            codeChallengeMethod: 'S256',
+            clientId: client.clientId,
+            redirectUri: 'http://localhost:8080/callback',
+            responseType: 'code',
+            scope,
+          });
 
-        const authResult = await service.approveAuthorizationSession({
-          sessionId: authSession.id,
-          userEntityRef: 'user:default/test',
-        });
+          const authResult = await service.approveAuthorizationSession({
+            sessionId: authSession.id,
+            userEntityRef: 'user:default/test',
+          });
 
-        const code = new URL(authResult.redirectUrl).searchParams.get('code')!;
+          const code = new URL(authResult.redirectUrl).searchParams.get(
+            'code',
+          )!;
 
-        await expect(
-          service.exchangeCodeForToken({
-            clientId: 'https://example.com/other-client.json',
+          await expect(
+            service.exchangeCodeForToken({
+              clientId: 'https://example.com/other-client.json',
+              code,
+              redirectUri: 'http://localhost:8080/callback',
+              grantType: 'authorization_code',
+              codeVerifier: 'test-code-verifier',
+            }),
+          ).rejects.toThrow('Client ID mismatch');
+          expect(mocks.tokenIssuer.issueToken).not.toHaveBeenCalled();
+
+          const tokenResult = await service.exchangeCodeForToken({
+            clientId: client.clientId,
+            codeVerifier: 'test-code-verifier',
             code,
             redirectUri: 'http://localhost:8080/callback',
             grantType: 'authorization_code',
-            codeVerifier: 'test-code-verifier',
-          }),
-        ).rejects.toThrow('Client ID mismatch');
-        expect(mocks.tokenIssuer.issueToken).not.toHaveBeenCalled();
+          });
 
-        const tokenResult = await service.exchangeCodeForToken({
-          clientId: client.clientId,
-          codeVerifier: 'test-code-verifier',
-          code,
-          redirectUri: 'http://localhost:8080/callback',
-          grantType: 'authorization_code',
-        });
-
-        expect(tokenResult).toEqual({
-          accessToken: mockToken,
-          tokenType: 'Bearer',
-          expiresIn: 3600,
-          idToken: mockToken,
-          scope: 'openid',
-        });
-      });
+          expect(tokenResult).toEqual({
+            accessToken: mockToken,
+            tokenType: 'Bearer',
+            expiresIn: 3600,
+            idToken,
+            scope,
+          });
+        },
+      );
 
       it('should use non-default backstageTokenExpiration when exchanging code for tokens', async () => {
         const { service, mocks } = await createOidcService({
@@ -824,7 +927,7 @@ describe('OidcService', () => {
           accessToken: mockToken,
           tokenType: 'Bearer',
           expiresIn: 7200,
-          idToken: mockToken,
+          idToken: 'mock-id-token',
           scope: 'openid',
         });
       });
@@ -965,6 +1068,72 @@ describe('OidcService', () => {
 
         expect(tokenResult.accessToken).toBe(mockToken);
         expect(tokenResult.refreshToken).toBeUndefined();
+        expect(mockOfflineAccess.issueRefreshToken).toHaveBeenCalledTimes(1);
+      });
+
+      it('should allow an authorization code to be exchanged only once under concurrent requests', async () => {
+        const mockOfflineAccess = {
+          issueRefreshToken: jest.fn().mockResolvedValue('mock-refresh-token'),
+        } as unknown as OfflineAccessService;
+
+        const { service, mocks } = await createOidcService({
+          databaseId,
+          offlineAccess: mockOfflineAccess,
+        });
+        mocks.tokenIssuer.issueToken.mockResolvedValue({
+          token: 'mock-jwt-token',
+        });
+
+        const client = createCimdClient({
+          clientName: 'Test Client',
+          redirectUris: ['http://localhost:8080/callback'],
+        });
+
+        const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
+          clientId: client.clientId,
+          redirectUri: 'http://localhost:8080/callback',
+          responseType: 'code',
+          scope: 'openid offline_access',
+        });
+
+        const authResult = await service.approveAuthorizationSession({
+          sessionId: authSession.id,
+          userEntityRef: 'user:default/test',
+        });
+
+        const code = new URL(authResult.redirectUrl).searchParams.get('code')!;
+        const exchangeParams = {
+          clientId: client.clientId,
+          codeVerifier: 'test-code-verifier',
+          code,
+          redirectUri: 'http://localhost:8080/callback',
+          grantType: 'authorization_code',
+        };
+
+        const results = await Promise.allSettled([
+          service.exchangeCodeForToken(exchangeParams),
+          service.exchangeCodeForToken(exchangeParams),
+          service.exchangeCodeForToken(exchangeParams),
+        ]);
+
+        const fulfilled = results.filter(
+          (r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled',
+        );
+        const rejected = results.filter(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        );
+
+        expect(fulfilled).toHaveLength(1);
+        expect(fulfilled[0].value.accessToken).toBe('mock-jwt-token');
+        expect(fulfilled[0].value.refreshToken).toBe('mock-refresh-token');
+        expect(rejected).toHaveLength(2);
+        for (const err of rejected) {
+          expect(err.reason.message).toBe('Authorization code already used');
+        }
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenCalledTimes(1);
+        expect(mocks.tokenIssuer.issueIdToken).toHaveBeenCalledTimes(1);
         expect(mockOfflineAccess.issueRefreshToken).toHaveBeenCalledTimes(1);
       });
     });
@@ -1936,7 +2105,7 @@ describe('OidcService', () => {
             accessToken: mockToken,
             tokenType: 'Bearer',
             expiresIn: 3600,
-            idToken: mockToken,
+            idToken: 'mock-id-token',
             scope: 'openid',
           });
         });
@@ -2045,7 +2214,7 @@ describe('OidcService', () => {
         });
         mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'token' });
 
-        const config = service.getConfiguration();
+        const config = await service.getConfiguration();
         expect(config.token_endpoint_auth_methods_supported).toEqual([
           'client_secret_basic',
           'client_secret_post',
@@ -2155,6 +2324,10 @@ describe('OidcService', () => {
           { clientId: 'dup', redirectUris: ['https://example.com/cb'] },
         ],
         "Duplicate client ID 'dup'",
+      ],
+      [
+        [{ clientId: 'backstage', redirectUris: ['https://example.com/cb'] }],
+        'reserved for Backstage access tokens',
       ],
       [
         [{ clientId: 'empty', redirectUris: [] }],

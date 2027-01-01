@@ -15,7 +15,7 @@
  */
 
 import { JsonObject } from '@backstage/types';
-import isEqual from 'lodash/isEqual';
+import lodash from 'lodash';
 import { isJsonObject } from './util';
 
 // Values under these keywords are maps of names to schemas, not schemas
@@ -88,7 +88,7 @@ function mergeObjects(
     source.type !== undefined &&
     source.type !== null &&
     target.type !== undefined &&
-    !isEqual([source.type].flat().sort(), [target.type].flat().sort());
+    !lodash.isEqual([source.type].flat().sort(), [target.type].flat().sort());
   const result: JsonObject = replacesType ? {} : { ...target };
 
   for (const [key, value] of Object.entries(source)) {

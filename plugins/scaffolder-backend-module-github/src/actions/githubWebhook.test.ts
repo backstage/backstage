@@ -271,7 +271,7 @@ describe('github:repository:webhook:create', () => {
 
     const inputWithMultipleValidEvents = {
       ...mockContext.input,
-      events: ['push', 'pull_request'],
+      events: ['push', 'pull_request', 'deployment_review'],
     };
     expect(
       v.validate(inputWithMultipleValidEvents, action.schema?.input).valid,

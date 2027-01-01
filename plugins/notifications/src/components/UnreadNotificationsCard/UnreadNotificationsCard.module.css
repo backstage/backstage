@@ -25,12 +25,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background-color: var(--bui-color-bg-surface-hover, rgba(0, 0, 0, 0.04));
+    background-color: var(--bui-bg-neutral-2);
     border-radius: var(--bui-radius-2, 4px);
     padding: var(--bui-space-2, 8px) var(--bui-space-5, 24px)
       var(--bui-space-2, 8px) var(--bui-space-7, 36px);
     margin-bottom: var(--bui-space-2, 8px);
-    color: var(--bui-color-fg-secondary, rgba(0, 0, 0, 0.54));
     font-size: 0.75rem;
     text-transform: uppercase;
   }
@@ -46,7 +45,7 @@
     justify-content: space-between;
     gap: var(--bui-space-2, 8px);
     padding: var(--bui-space-3, 12px) 0;
-    border-bottom: 1px solid var(--bui-color-border, rgba(0, 0, 0, 0.12));
+    border-bottom: 1px solid var(--bui-border-1);
   }
 
   .notificationRow:last-child {
@@ -78,7 +77,7 @@
   }
 
   .notificationDescription {
-    color: var(--bui-color-fg-secondary, rgba(0, 0, 0, 0.54));
+    color: var(--bui-fg-secondary);
     font-size: 0.875rem;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -88,7 +87,7 @@
   }
 
   .metaRow {
-    color: var(--bui-color-fg-secondary, rgba(0, 0, 0, 0.54));
+    color: var(--bui-fg-secondary);
     font-size: 0.75rem;
   }
 
@@ -117,13 +116,13 @@
   }
 
   .emptyStateIcon {
-    color: var(--bui-color-fg-disabled, rgba(0, 0, 0, 0.38));
+    color: var(--bui-fg-disabled);
   }
 
   .resultsCount {
     margin-top: var(--bui-space-4, 16px);
     text-align: right;
-    color: var(--bui-color-fg-secondary, rgba(0, 0, 0, 0.54));
+    color: var(--bui-fg-secondary);
     font-size: 0.875rem;
   }
 }

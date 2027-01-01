@@ -31,7 +31,8 @@ export const catalogGraphTranslationRef = createTranslationRef({
       additionalRootEntities: '(+{{count}})',
       breadcrumbTitle: 'Relations',
       entityNotFoundTitle: 'Entity not found',
-      entityNotFoundDescription: 'No entity was found for {{refs}}.',
+      entityNotFoundDescription:
+        "{{refs}} can't be found in the catalog or you don't have access to it.",
       noRootEntityTitle: 'No entity selected',
       noRootEntityDescription:
         'Open the graph from an entity page to see its relations.',

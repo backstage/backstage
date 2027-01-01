@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { SearchClient } from './apis';
 import { searchApiRef } from '@backstage/plugin-search-react';
 import {
@@ -26,6 +27,7 @@ import {
   fetchApiRef,
 } from '@backstage/core-plugin-api';
 import { SidebarSearchModalProps } from './components/SidebarSearchModal';
+import type { HomePageSearchBarProps } from './components/HomePageComponent';
 
 export const rootRouteRef = createRouteRef({
   id: 'search',
@@ -53,7 +55,7 @@ export const searchPlugin = createPlugin({
 /**
  * @public
  */
-export const SearchPage = searchPlugin.provide(
+export const SearchPage: () => JSX.Element = searchPlugin.provide(
   createRoutableExtension({
     name: 'SearchPage',
     component: () => import('./components/SearchPage').then(m => m.SearchPage),
@@ -81,12 +83,15 @@ export const SidebarSearchModal = searchPlugin.provide<
 /**
  * @public
  */
-export const HomePageSearchBar = searchPlugin.provide(
-  createComponentExtension({
-    name: 'HomePageSearchBar',
-    component: {
-      lazy: () =>
-        import('./components/HomePageComponent').then(m => m.HomePageSearchBar),
-    },
-  }),
-);
+export const HomePageSearchBar: (props: HomePageSearchBarProps) => JSX.Element =
+  searchPlugin.provide(
+    createComponentExtension({
+      name: 'HomePageSearchBar',
+      component: {
+        lazy: () =>
+          import('./components/HomePageComponent').then(
+            m => m.HomePageSearchBar,
+          ),
+      },
+    }),
+  );

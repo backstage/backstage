@@ -53,5 +53,5 @@ export function createFormField<
   TReturnValue extends z.ZodType,
   TUiOptions extends z.ZodType,
 >(opts: FormFieldExtensionData<TReturnValue, TUiOptions>): FormField {
-  return OpaqueFormField.createInstance('v1', opts);
+  return OpaqueFormField.create('v1', opts);
 }

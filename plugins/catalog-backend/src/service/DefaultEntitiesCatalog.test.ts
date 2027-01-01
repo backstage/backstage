@@ -21,6 +21,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
+import { createDeferred } from '@backstage/types';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import {
@@ -37,6 +38,7 @@ import {
 import { DefaultEntitiesCatalog } from './DefaultEntitiesCatalog';
 import { AuthorizedEntitiesCatalog } from './AuthorizedEntitiesCatalog';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { queryEntitiesCountByKind } from '../database/metrics';
 import { EntitiesRequest } from '../catalog/types';
 import { buildEntitySearch } from '../database/operations/stitcher/buildEntitySearch';
 import { entitiesResponseToObjects } from './response';
@@ -1611,6 +1613,38 @@ describe.each(databases.eachSupportedId())(
         expect(response.totalItems).toBe(1);
       });
 
+      it('matches literal search terms before paginating and counting', async () => {
+        await createDatabase();
+        const match = entityFrom('payments_api', {
+          title: 'reports\\100%.csv',
+        });
+        await addEntityToSearch(
+          entityFrom('payments-api', { title: 'reports/1000.csv' }),
+        );
+        await addEntityToSearch(match);
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+
+        for (const fullTextFilter of [
+          { term: 'PAYMENTS_' },
+          { term: '100%', fields: ['metadata.name', 'metadata.title'] },
+          { term: 'reports\\', fields: ['metadata.title'] },
+        ]) {
+          const response = await catalog.queryEntities({
+            credentials: mockCredentials.none(),
+            orderFields: [{ field: 'metadata.name', order: 'asc' }],
+            fullTextFilter,
+            limit: 1,
+          });
+
+          expect(entitiesResponseToObjects(response.items)).toEqual([match]);
+          expect(response.totalItems).toBe(1);
+          expect(response.pageInfo.nextCursor).toBeUndefined();
+        }
+      });
+
       it('should filter the text results when sortOrder is not provided', async () => {
         await createDatabase();
 
@@ -2461,6 +2495,92 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('removeEntityByUid', () => {
+      if (databaseId.startsWith('POSTGRES')) {
+        it('rolls back the deletion if a peer cannot be queued', async () => {
+          await createDatabase();
+          const entity = (name: string) => ({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+          });
+          await addEntity(entity('peer'), []);
+          const uid = await addEntity(entity('root'), [
+            { entity: entity('peer') },
+          ]);
+          await knex('relations').insert({
+            originating_entity_id: uid,
+            type: 't',
+            source_entity_ref: 'k:default/peer',
+            target_entity_ref: 'k:default/root',
+          });
+          await knex.raw(
+            `ALTER TABLE stitch_queue ADD CONSTRAINT reject_peer CHECK (entity_ref <> 'k:default/peer')`,
+          );
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+          await expect(catalog.removeEntityByUid(uid)).rejects.toThrow(
+            'reject_peer',
+          );
+          expect(
+            await knex('refresh_state').where('entity_id', uid),
+          ).toHaveLength(1);
+          expect(await knex('relations')).toHaveLength(1);
+          expect(await knex('stitch_queue')).toEqual([]);
+        });
+      }
+      if (databaseId === 'MYSQL_8') {
+        it('queues a peer added while deletion waits for the processor', async () => {
+          await createDatabase();
+          const entity = (name: string) => ({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+          });
+          await addEntity(entity('peer'), []);
+          const uid = await addEntity(entity('root'), []);
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+
+          const pending = await knex.transaction(async processor => {
+            await processor('refresh_state')
+              .where('entity_id', uid)
+              .forUpdate()
+              .first();
+            await processor('relations').insert({
+              originating_entity_id: uid,
+              type: 't',
+              source_entity_ref: 'k:default/root',
+              target_entity_ref: 'k:default/peer',
+            });
+
+            // Commit when deletion issues its locking read, after any earlier
+            // consistent read would have taken a snapshot without the relation.
+            const lockingRead = createDeferred();
+            const onQuery = ({ sql }: { sql: string }) => {
+              if (/for update/i.test(sql)) {
+                lockingRead.resolve();
+              }
+            };
+            knex.on('query', onQuery);
+            try {
+              const deletion = catalog.removeEntityByUid(uid);
+              await Promise.race([lockingRead, deletion]);
+              return { deletion };
+            } finally {
+              knex.removeListener('query', onQuery);
+            }
+          });
+          await pending.deletion;
+          expect(await knex('relations')).toHaveLength(0);
+          expect(await knex('stitch_queue').pluck('entity_ref')).toContain(
+            'k:default/peer',
+          );
+        });
+      }
       it('also clears parent hashes', async () => {
         await createDatabase();
 
@@ -2510,7 +2630,10 @@ describe.each(databases.eachSupportedId())(
         ]);
         await addEntity(unrelated1, []);
         await addEntity(unrelated2, []);
-        await knex('refresh_state').update({ result_hash: 'not-changed' });
+        await knex('refresh_state').update({
+          result_hash: 'not-changed',
+          processing_revision: 7,
+        });
         await knex('relations').insert({
           originating_entity_id: uid,
           type: 't',
@@ -2542,13 +2665,112 @@ describe.each(databases.eachSupportedId())(
           { entity_ref: 'k:default/unrelated1', result_hash: 'not-changed' },
           { entity_ref: 'k:default/unrelated2', result_hash: 'not-changed' },
         ]);
+        const revisions = await knex('refresh_state')
+          .orderBy('entity_ref')
+          .pluck('processing_revision');
+        expect(revisions.map(Number)).toEqual([7, 8, 8, 7, 7]);
         const stitchQueue = await knex('stitch_queue')
           .select('entity_ref')
           .orderBy('entity_ref');
+        // The deleted entity is queued too, so that the stitcher can turn its
+        // final row into a tombstone.
         expect(stitchQueue.map(r => r.entity_ref)).toEqual([
+          'k:default/root',
           'k:default/unrelated1',
           'k:default/unrelated2',
         ]);
+      });
+    });
+
+    describe('tombstones', () => {
+      it('hides tombstones from every read path', async () => {
+        await createDatabase();
+        const live: Entity = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'live' },
+          spec: { shared: 'x' },
+        };
+        const gone: Entity = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'gone' },
+          spec: { shared: 'x' },
+        };
+        await addEntity(live, [{ source: 's' }]);
+        const goneId = await addEntity(gone, [{ source: 's' }]);
+        // What the stitcher leaves behind once the candidate is deleted.
+        await knex('refresh_state').where('entity_id', goneId).delete();
+        await knex<DbSearchRow>('search').where('entity_id', goneId).delete();
+        await knex<DbFinalEntitiesRow>('final_entities')
+          .where('entity_id', goneId)
+          .update({ final_entity: null, hash: '', deleted_at: knex.fn.now() });
+
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+        const credentials = mockCredentials.none();
+        const names = (entities: (Entity | null)[]) =>
+          entities.map(e => e?.metadata.name ?? null);
+
+        // Unfiltered, filtered, and ordered listing
+        const unfiltered = await catalog.entities({ credentials });
+        expect(names(entitiesResponseToObjects(unfiltered.entities))).toEqual([
+          'live',
+        ]);
+        const filtered = await catalog.entities({
+          filter: { 'spec.shared': 'x' },
+          credentials,
+        });
+        expect(names(entitiesResponseToObjects(filtered.entities))).toEqual([
+          'live',
+        ]);
+        const ordered = await catalog.entities({
+          order: [{ field: 'metadata.name', order: 'asc' }],
+          credentials,
+        });
+        expect(names(entitiesResponseToObjects(ordered.entities))).toEqual([
+          'live',
+        ]);
+
+        // Paginated queries, with and without sort fields, and their counts
+        for (const orderFields of [
+          undefined,
+          [{ field: 'metadata.name', order: 'asc' as const }],
+        ]) {
+          const response = await catalog.queryEntities({
+            limit: 10,
+            orderFields,
+            credentials,
+          });
+          expect(names(entitiesResponseToObjects(response.items))).toEqual([
+            'live',
+          ]);
+          expect(response.totalItems).toBe(1);
+        }
+
+        // By ref, a tombstone looks exactly like a ref that never existed
+        const batch = await catalog.entitiesBatch({
+          entityRefs: ['k:default/gone', 'k:default/live', 'k:default/never'],
+          credentials,
+        });
+        expect(names(entitiesResponseToObjects(batch.items))).toEqual([
+          null,
+          'live',
+          null,
+        ]);
+
+        // Facets, ancestry and metrics
+        await expect(
+          catalog.facets({ facets: ['kind'], credentials }),
+        ).resolves.toEqual({ facets: { kind: [{ value: 'k', count: 1 }] } });
+        await expect(catalog.entityAncestry('k:default/gone')).rejects.toThrow(
+          'No such entity k:default/gone',
+        );
+        await expect(queryEntitiesCountByKind(knex)).resolves.toEqual(
+          new Map([['k', 1]]),
+        );
       });
     });
 

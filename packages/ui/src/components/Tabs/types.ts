@@ -104,7 +104,7 @@ export interface TabProps
  * @internal
  */
 export interface TabsContextValue {
-  tabsRef: React.RefObject<HTMLDivElement>;
+  tabsRef: React.RefObject<HTMLDivElement | null>;
   tabRefs: React.MutableRefObject<Map<string, HTMLDivElement>>;
   hoveredKey: string | null;
   prevHoveredKey: React.MutableRefObject<string | null>;

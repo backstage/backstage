@@ -57,10 +57,7 @@ function observeResize(
  *
  * @internal
  */
-export function useIsTruncated<T extends HTMLElement = HTMLElement>(): {
-  ref: React.RefObject<T>;
-  truncated: boolean;
-} {
+export function useIsTruncated<T extends HTMLElement = HTMLElement>() {
   const ref = useRef<T>(null);
   const [truncated, setTruncated] = useState(false);
 

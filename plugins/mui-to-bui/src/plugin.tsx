@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import {
   createPlugin,
   createRoutableExtension,
@@ -34,7 +35,7 @@ export const buiThemerPlugin = createPlugin({
 });
 
 /** @public */
-export const BuiThemerPage = buiThemerPlugin.provide(
+export const BuiThemerPage: () => JSX.Element = buiThemerPlugin.provide(
   createRoutableExtension({
     name: 'BuiThemerPage',
     component: () =>

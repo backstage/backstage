@@ -294,11 +294,11 @@ describe('MyComponent', () => {
 ## Navigation and app history
 
 `renderInTestApp` and `renderTestApp` set up an in-memory app history, available
-through `apis.get(appHistoryApiRef)` on the render result. Use it to move the test app between
-locations and to assert on where it ended up:
+through `apis.get(coreApis.appHistory)` on the render result. Use it to move
+the test app between locations and to assert on where it ended up:
 
 ```tsx
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { act, screen } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { toolsPage } from './alpha';
@@ -309,7 +309,7 @@ describe('Tools page', () => {
       extensions: [toolsPage],
       initialRouteEntries: ['/tools'],
     });
-    const appHistory = apis.get(appHistoryApiRef)!;
+    const appHistory = apis.get(coreApis.appHistory)!;
 
     expect(await screen.findByText('All tools')).toBeInTheDocument();
 
@@ -336,7 +336,7 @@ initial snapshot; read it explicitly.
 
 `renderInTestApp` renders the element as a **page** at `mountPath`, defaulting
 to the app root. Matching and navigation use the framework routing APIs.
-The helper does not install a page router adapter; wrap the element explicitly
+The helper does not install a page router; wrap the element explicitly
 when its content needs one. The production app root still supplies its React
 Router v6 compatibility context for shared UI.
 
@@ -346,7 +346,7 @@ actually needs.
 **Prefer framework routing.** A component that only reads route parameters and
 builds links is asking for less than a router. `useRouteRef`,
 `useRouteRefParams` and `useAppHref` from `@backstage/frontend-plugin-api` answer
-from the framework and need no adapter on any page:
+from the framework and need no page router on any page:
 
 ```tsx
 import { useRouteRefParams } from '@backstage/frontend-plugin-api';
@@ -355,7 +355,7 @@ import { detailsRouteRef } from './routes';
 const { name } = useRouteRefParams(detailsRouteRef);
 ```
 
-**Mirror the page's adapter** when the content genuinely routes with its
+**Mirror the page's router** when the content genuinely routes with its
 library. Wrap the element in the same component the page renders in its
 `loader`, and set `mountPath` to the pattern the page is registered at:
 
@@ -375,14 +375,14 @@ renderInTestApp(
 ```
 
 Without `mountPath` the element is treated as a page mounted at the app root.
-With an adapter, library-relative targets and BUI links resolve against the
+With a page router, library-relative targets and BUI links resolve against the
 pattern as they would in a real app. Framework navigation requires app-absolute
 paths. `useRouteRefParams` binds the parameters the pattern names.
 
-A component that wraps _itself_ in an adapter needs no additional wrapper in
-the test. It also needs no
-app around it in a plain `render()` test: an adapter with no page mount or no
-app history renders its children untouched.
+A component that declares its own page router needs no additional wrapper in the
+test. In a plain `render()` test the React Router page routers pass their children
+through unchanged. Use `renderInTestApp` for TanStack pages because the router
+renders nothing without a page mount and app history.
 
 **Render app chrome as chrome.** A sidebar item, an error page, anything
 attached to `app/root` is not a page: it renders above every page and inside
@@ -399,16 +399,16 @@ await renderInTestApp(<MySidebarItem />, {
 
 ### Verify the page's routing behavior
 
-`renderTestApp` renders the real app wiring and the adapters declared by each
+`renderTestApp` renders the real app wiring and the page routers declared by each
 page. Test a plugin through its production exports at a route below the app
 root. Assert the expected route parameters, relative link destinations and
-content after navigation. These observations can detect a missing adapter;
+content after navigation. These observations can detect a missing page router;
 a test that only asserts that the page rendered cannot establish that routing
 works.
 
 For isolated content tests, wrap the element passed to `renderInTestApp` in
-its page adapter. Keep at least one test of the production page declaration
-when that declaration is responsible for installing the adapter.
+its page router. Keep at least one test of the production page declaration
+when that declaration is responsible for installing the page router.
 
 Check shared dependencies as well as direct routing-library imports. A
 provider may read location, and a shared link may use React Router's context.
@@ -416,7 +416,7 @@ The root v6 projection supports shared UI, but does not substitute for a
 page's own match.
 
 For guidance on navigation that crosses page or plugin boundaries, see
-[Scoped plugin routing](../architecture/36-routes.md#scoped-plugin-routing), and
+[App history and framework routing](../architecture/37-app-history.md#absolute-and-cross-plugin-navigation), and
 for the page side of the same decision see
 [Choose a router for a page](./10-page-routers.md).
 

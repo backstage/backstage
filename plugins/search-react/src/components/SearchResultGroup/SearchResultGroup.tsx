@@ -21,6 +21,7 @@ import {
   ReactNode,
   useCallback,
   useState,
+  JSX,
 } from 'react';
 import qs from 'qs';
 

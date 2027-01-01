@@ -18,11 +18,6 @@
   ],
   packageRules: [
     {
-      groupName: 'Spotify web-scripts monorepo packages',
-      rangeStrategy: 'replace',
-      matchSourceUrls: ['https://github.com/spotify/web-scripts{/,}**'],
-    },
-    {
       groupName: 'API Extractor / Rush Stack monorepo packages',
       rangeStrategy: 'replace',
       matchSourceUrls: ['https://github.com/microsoft/rushstack{/,}**'],
@@ -38,6 +33,13 @@
       matchPackageNames: ['/^@opentelemetry\\//'],
       separateMajorMinor: false,
     },
+    // Compiled agentic workflows pin the action versions of the gh-aw compiler
+    // that generated them, so update them by recompiling, see doc-updater.md
+    {
+      matchManagers: ['github-actions'],
+      matchFileNames: ['.github/workflows/*.lock.yml'],
+      enabled: false,
+    },
     // We update yarn packages manually as it's gzip'd and we don't want to pollute the repository too much.
     {
       matchSourceUrls: ['https://github.com/yarnpkg/berry'],
@@ -51,6 +53,17 @@
     {
       matchManagers: ['github-actions'],
       pinDigests: true,
+    },
+    // Versions from 4.9.0 onward are published under the Remix Icon License,
+    // which is not compatible with the Apache 2.0 license
+    {
+      matchPackageNames: ['@remixicon/react'],
+      allowedVersions: '<4.9.0',
+    },
+    // changesets/action v2 requires Changesets CLI v3, which we haven't migrated to yet
+    {
+      matchPackageNames: ['changesets/action'],
+      allowedVersions: '<2.0.0',
     },
     // React Router majors are blocked until the routing system rewrite lands
     {

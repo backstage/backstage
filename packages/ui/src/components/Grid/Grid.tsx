@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import { forwardRef } from 'react';
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type RefAttributes,
+} from 'react';
 import type { GridItemProps, GridProps } from './types';
 import { useDefinition } from '../../hooks/useDefinition';
 import { GridDefinition, GridItemDefinition } from './definition';
@@ -39,28 +43,50 @@ const GridRoot = forwardRef<HTMLDivElement, GridProps>((props, ref) => {
   );
 });
 
-const GridItem = forwardRef<HTMLDivElement, GridItemProps>((props, ref) => {
-  const { ownProps, dataAttributes, utilityStyle, restProps } = useDefinition(
-    GridItemDefinition,
-    props,
-  );
-  const { classes, childrenWithBgProvider } = ownProps;
+GridRoot.displayName = 'Grid';
 
-  return (
-    <div
-      ref={ref}
-      className={classes.root}
-      style={{ ...utilityStyle, ...ownProps.style }}
-      {...dataAttributes}
-      {...restProps}
-    >
-      {childrenWithBgProvider}
-    </div>
-  );
-});
+/**
+ * A grid child that can span multiple rows or columns.
+ *
+ * @public
+ */
+export const GridItem = forwardRef<HTMLDivElement, GridItemProps>(
+  (props, ref) => {
+    const { ownProps, dataAttributes, utilityStyle, restProps } = useDefinition(
+      GridItemDefinition,
+      props,
+    );
+    const { classes, childrenWithBgProvider } = ownProps;
 
-/** @public */
-export const Grid = {
+    return (
+      <div
+        ref={ref}
+        className={classes.root}
+        style={{ ...utilityStyle, ...ownProps.style }}
+        {...dataAttributes}
+        {...restProps}
+      >
+        {childrenWithBgProvider}
+      </div>
+    );
+  },
+);
+
+GridItem.displayName = 'GridItem';
+
+/**
+ * A CSS grid container with responsive columns and gaps.
+ *
+ * @public
+ */
+export const Grid: ForwardRefExoticComponent<
+  GridProps & RefAttributes<HTMLDivElement>
+> & {
+  /** @deprecated Use `Grid` instead. */
+  Root: ForwardRefExoticComponent<GridProps & RefAttributes<HTMLDivElement>>;
+  /** @deprecated Use `GridItem` instead. */
+  Item: typeof GridItem;
+} = Object.assign(GridRoot, {
   Root: GridRoot,
   Item: GridItem,
-};
+});

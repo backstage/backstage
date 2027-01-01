@@ -31,4 +31,4 @@ export {
   type RunOptions,
   type RunOnOutput,
 } from './run';
-export { ExitCodeError } from './errors';
+export { ExitCodeError, SignalError } from './errors';

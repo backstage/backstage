@@ -23,7 +23,7 @@ import {
 } from '@backstage/plugin-kubernetes-common';
 import fetch, { RequestInit, Response } from 'node-fetch';
 import * as https from 'node:https';
-import fs from 'fs-extra';
+import fs from 'node:fs';
 import {
   ClusterDetails,
   KubernetesCredential,
@@ -166,7 +166,7 @@ export class KubernetesConnection {
     return (
       authProvider === 'serviceAccount' &&
       !clusterDetails.authMetadata.serviceAccountToken &&
-      fs.pathExistsSync(SERVICEACCOUNT_CA_PATH)
+      fs.existsSync(SERVICEACCOUNT_CA_PATH)
     );
   }
 

@@ -18,6 +18,24 @@ import { Knex } from 'knex';
 import { DbStitchQueueRow } from '../../tables';
 import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
 
+type StitchClaim = {
+  knex: Knex | Knex.Transaction;
+  entityRef: string;
+  stitchTicket: string;
+  stitchLeaseExpiresAt: StitchLeaseExpiresAt;
+};
+
+export async function consumeStitchTicket(
+  option: StitchClaim,
+): Promise<number> {
+  const { knex, entityRef, stitchTicket, stitchLeaseExpiresAt } = option;
+  return knex<DbStitchQueueRow>('stitch_queue')
+    .where('entity_ref', '=', entityRef)
+    .andWhere('stitch_ticket', '=', stitchTicket)
+    .andWhere('next_stitch_at', '=', stitchLeaseExpiresAt)
+    .delete();
+}
+
 /**
  * Marks a single entity as having been stitched.
  *
@@ -33,21 +51,12 @@ import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
  * The captured lease is opaque and must be passed through unchanged from
  * getDeferredStitchableEntities, not reconstructed from a Date or ISO string.
  */
-export async function markDeferredStitchCompleted(option: {
-  knex: Knex | Knex.Transaction;
-  entityRef: string;
-  stitchTicket: string;
-  stitchLeaseExpiresAt: StitchLeaseExpiresAt;
-}): Promise<void> {
-  const { knex, entityRef, stitchTicket, stitchLeaseExpiresAt } = option;
+export async function markDeferredStitchCompleted(
+  option: StitchClaim,
+): Promise<void> {
+  const { knex, entityRef, stitchLeaseExpiresAt } = option;
 
-  const deleted = await knex<DbStitchQueueRow>('stitch_queue')
-    .where('entity_ref', '=', entityRef)
-    .andWhere('stitch_ticket', '=', stitchTicket)
-    .andWhere('next_stitch_at', '=', stitchLeaseExpiresAt)
-    .delete();
-
-  if (!deleted) {
+  if (!(await consumeStitchTicket(option))) {
     await knex<DbStitchQueueRow>('stitch_queue')
       .where('entity_ref', '=', entityRef)
       .where('next_stitch_at', '=', stitchLeaseExpiresAt)

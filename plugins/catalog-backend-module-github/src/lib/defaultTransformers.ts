@@ -20,6 +20,7 @@ import {
   ANNOTATION_GITHUB_TEAM_SLUG,
   ANNOTATION_GITHUB_USER_LOGIN,
   ANNOTATION_GITHUB_USER_ID,
+  ANNOTATION_GITHUB_USER_LOCATION,
 } from './annotation';
 import { GithubTeam, GithubUser } from './github';
 
@@ -88,6 +89,9 @@ export function buildDefaultUserTransformer(
         annotations: {
           [ANNOTATION_GITHUB_USER_LOGIN]: item.login,
           ...(item.id && { [ANNOTATION_GITHUB_USER_ID]: item.id }),
+          ...(item.location?.trim() && {
+            [ANNOTATION_GITHUB_USER_LOCATION]: item.location.trim(),
+          }),
         },
       },
       spec: {

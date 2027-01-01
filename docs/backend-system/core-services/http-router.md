@@ -72,9 +72,22 @@ access the incoming credentials.
 
 Register an upgrade handler with an options object during plugin initialization.
 The path is relative to `/api/<plugin-id>`. Use `/` to register at the plugin base
-URL itself. Other paths match exactly and are case-sensitive. Query strings are
-ignored when matching; trailing slashes are significant. Path patterns are not
-supported. The first request can be a WebSocket upgrade.
+URL itself. Matching is case-sensitive and ignores the query string.
+Trailing slashes are significant. The first request can be a WebSocket upgrade.
+
+Use `:name` to capture a non-empty path segment. Parameter names must start
+with an ASCII letter or underscore and contain only ASCII letters, digits, or
+underscores. The router rejects invalid or repeated parameter names. To match
+a literal leading colon, register it as `%3A`.
+
+TypeScript infers the keys of `params` from the path. For example, a handler at
+`/rooms/:roomId/events` receives `params.roomId` set to `'team one'` for
+`/rooms/team%20one/events`. The router decodes each value once and leaves
+`request.url` unchanged.
+
+Literal paths take precedence and receive an empty `params` object. For example,
+both `/admin` and `/%61dmin` match a literal `/admin` route before `/:roomId`.
+Parameterized paths match in registration order.
 
 The handler receives one object containing Node's upgrade `request`, a raw
 `Duplex` `socket`, buffered `head`, and authentication metadata. Use a WebSocket
@@ -156,7 +169,7 @@ it should validate the request origin to prevent cross-site WebSocket hijacking.
 
 ### Routing and lifecycle
 
-Upgrades bypass Express middleware, including rate limiting and request logging. Cross-origin
+Upgrades to registered routes bypass Express middleware, including rate limiting and request logging. Cross-origin
 WebSockets do not require CORS response headers, and `backend.cors` does not apply
 to upgrades. Any additional origin restrictions are the handler's responsibility.
 Root-level WebSocket registrations use the same `{ path, handler }` shape but
@@ -164,12 +177,15 @@ have no plugin authentication policy; their handler object contains only
 `request`, `socket`, and `head`. Root handlers must authenticate callers.
 
 Registering the first route installs one server-level upgrade listener. Duplicate
-paths are rejected. Unmatched upgrades receive a 404 response when this is the
-only upgrade listener; otherwise, they are left for the other listeners to handle.
+paths are rejected. Upgrades that match no registered route are left for other
+upgrade listeners when there are any. Otherwise, they go through the regular
+Express middleware and routes like any other request, so upgrade handlers in
+Express routes still receive them.
+
 Multiple upgrade listeners produce a warning, including listeners registered
 lazily after startup. Migrate existing listeners to registered routes to avoid
-handling the same socket more than once. Workarounds that only handle upgrades
-through Express still need to migrate to this API.
+handling the same socket more than once. Prefer this API over Express routes
+when you add upgrade handlers.
 
 Plugin upgrades wait for startup using `backend.lifecycle.startupRequestPauseTimeout`
 (the default is five seconds). Upgrades receive HTTP 503 if startup times out or

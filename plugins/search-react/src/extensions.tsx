@@ -16,12 +16,14 @@
 
 import {
   Fragment,
+  ReactElement,
   ReactNode,
   PropsWithChildren,
   isValidElement,
   createElement,
   cloneElement,
   useCallback,
+  JSX,
 } from 'react';
 
 import {
@@ -62,12 +64,12 @@ const findSearchResultListItemExtensionElement = (
       SEARCH_RESULT_LIST_ITEM_EXTENSION,
     );
     if (!predicate?.(result)) continue;
-    return cloneElement(element, {
+    return cloneElement(element as ReactElement<any>, {
       rank: result.rank,
       highlight: result.highlight,
       result: result.document,
       // Use props in situations where a consumer is manually rendering the extension
-      ...element.props,
+      ...(element as ReactElement<any>).props,
     });
   }
   return null;

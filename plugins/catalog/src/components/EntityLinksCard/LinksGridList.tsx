@@ -36,13 +36,13 @@ export function LinksGridList(props: LinksGridListProps) {
   const numOfCols = useDynamicColumns(cols);
 
   return (
-    <Grid.Root
+    <Grid
       columns={String(Math.min(Math.max(numOfCols, 1), 12)) as Columns}
       gap="2"
     >
       {items.map(({ text, href, Icon }, i) => (
         <IconLink key={i} href={href} text={text ?? href} Icon={Icon} />
       ))}
-    </Grid.Root>
+    </Grid>
   );
 }

@@ -18,7 +18,7 @@ import { Flex } from './Flex';
 import { Text } from '../Text';
 import { Box, BoxProps } from '../Box';
 import { Card, CardHeader, CardBody, CardFooter } from '../Card';
-import { Grid } from '../Grid';
+import { Grid, GridItem } from '../Grid';
 
 const meta = preview.meta({
   title: 'Backstage UI/Flex',
@@ -245,22 +245,22 @@ export const FlexItems = meta.story({
           </Card>
         ),
         Grid: props => (
-          <Grid.Root
+          <Grid
             {...props}
             height="128px"
             style={{ width: '256px' }}
             columns="3"
           >
-            <Grid.Item colSpan="1" rowSpan="2">
+            <GridItem colSpan="1" rowSpan="2">
               <DecorativeBox height="100%" width="100%" />
-            </Grid.Item>
-            <Grid.Item colSpan="2">
+            </GridItem>
+            <GridItem colSpan="2">
               <DecorativeBox height="100%" width="100%" />
-            </Grid.Item>
-            <Grid.Item colSpan="2">
+            </GridItem>
+            <GridItem colSpan="2">
               <DecorativeBox height="100%" width="100%" />
-            </Grid.Item>
-          </Grid.Root>
+            </GridItem>
+          </Grid>
         ),
         Flex: props => (
           <Flex

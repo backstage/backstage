@@ -17,6 +17,7 @@ import Box from '@material-ui/core/Box';
 import {
   createStyles,
   makeStyles,
+  StyleRules,
   Theme,
   WithStyles,
 } from '@material-ui/core/styles';
@@ -29,7 +30,7 @@ import { ReactNode } from 'react';
  */
 export type ItemCardGridClassKey = 'root';
 
-const styles = (theme: Theme) =>
+const styles = (theme: Theme): StyleRules<ItemCardGridClassKey> =>
   createStyles({
     root: {
       display: 'grid',
@@ -68,7 +69,7 @@ export type ItemCardGridProps = Partial<WithStyles<typeof styles>> & {
  * minimum size of the cells to fit the content better.
  *
  * @public
- * @deprecated Use `Grid.Root` from `@backstage/ui` or CSS grid instead. Configure
+ * @deprecated Use `Grid` from `@backstage/ui` or CSS grid instead. Configure
  * responsive columns, gaps, and equal row heights to suit your cards.
  */
 export function ItemCardGrid(props: ItemCardGridProps) {

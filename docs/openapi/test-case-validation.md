@@ -6,7 +6,13 @@ description: Documentation on how to validate OpenAPI specs against test traffic
 
 ## OpenAPI Validation using Test Cases
 
-OpenAPI spec validation is performed by wrapping your test server with `wrapServer` from `@backstage/backend-openapi-utils/testUtils`. This proxy intercepts all requests and responses during tests and validates them against your OpenAPI spec.
+OpenAPI spec validation is performed by wrapping your test server with `wrapServer` from `@backstage/backend-openapi-test-utils`. This proxy intercepts all requests and responses during tests and validates them against your OpenAPI spec.
+
+The package is intended for tests only, so add it as a development dependency:
+
+```bash
+yarn --cwd plugins/<your-plugin>-backend add --dev @backstage/backend-openapi-test-utils
+```
 
 When validation errors are found, they can be resolved by either:
 
@@ -16,7 +22,7 @@ When validation errors are found, they can be resolved by either:
 Here is a complete example:
 
 ```ts
-import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
+import { wrapServer } from '@backstage/backend-openapi-test-utils';
 import express from 'express';
 import type { Server } from 'node:http';
 import request from 'supertest';

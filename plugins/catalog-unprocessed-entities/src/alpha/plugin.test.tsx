@@ -19,20 +19,25 @@ import {
   discoveryApiRef,
   fetchApiRef,
 } from '@backstage/frontend-plugin-api';
-import { createExtensionTester } from '@backstage/frontend-test-utils';
+import {
+  createExtensionTester,
+  mockApis,
+} from '@backstage/frontend-test-utils';
 import { CatalogUnprocessedEntitiesClient } from '@backstage/plugin-catalog-unprocessed-entities-common';
 
-import plugin, {
+import plugin from '..';
+import alphaPlugin from '../alpha';
+import {
   catalogUnprocessedEntitiesApi,
   catalogUnprocessedEntitiesPage,
   unprocessedEntitiesDevToolsContent,
 } from './plugin';
 import { catalogUnprocessedEntitiesApiRef } from '../api';
 
-describe('catalog-unprocessed-entities alpha plugin', () => {
+describe('catalog-unprocessed-entities plugin', () => {
   describe('plugin', () => {
-    it('is defined with the correct pluginId', () => {
-      expect(plugin).toBeDefined();
+    it('exports the same plugin from the root and alpha entry points', () => {
+      expect(plugin).toBe(alphaPlugin);
       expect(plugin.pluginId).toBe('catalog-unprocessed-entities');
     });
   });
@@ -80,7 +85,9 @@ describe('catalog-unprocessed-entities alpha plugin', () => {
     });
 
     it('mounts at /catalog-unprocessed-entities', () => {
-      const tester = createExtensionTester(catalogUnprocessedEntitiesPage);
+      const tester = createExtensionTester(catalogUnprocessedEntitiesPage, {
+        apis: [mockApis.translation()],
+      });
       const path = tester.get(coreExtensionData.routePath);
       expect(path).toBe('/catalog-unprocessed-entities');
     });
@@ -94,7 +101,9 @@ describe('catalog-unprocessed-entities alpha plugin', () => {
     });
 
     it('mounts at the unprocessed-entities sub-path', () => {
-      const tester = createExtensionTester(unprocessedEntitiesDevToolsContent);
+      const tester = createExtensionTester(unprocessedEntitiesDevToolsContent, {
+        apis: [mockApis.translation()],
+      });
       const path = tester.get(coreExtensionData.routePath);
       expect(path).toBe('unprocessed-entities');
     });
