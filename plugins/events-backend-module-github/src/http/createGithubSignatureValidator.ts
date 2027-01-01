@@ -22,7 +22,6 @@ import {
   RequestValidationContext,
   RequestValidator,
 } from '@backstage/plugin-events-node';
-import { verify } from '@octokit/webhooks-methods';
 import { createAppIdResolver } from '../util/createAppIdResolver';
 import { OctokitProviderService } from '../util/octokitProviderService';
 
@@ -97,6 +96,7 @@ export function createGithubSignatureValidator(
       | undefined;
 
     if (signature) {
+      const { verify } = await import('@octokit/webhooks-methods');
       const body = request.raw.body.toString(request.raw.encoding);
 
       if (githubAppSecrets.size) {

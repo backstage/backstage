@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
+import { createHmac } from 'node:crypto';
 import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
 import { eventsExtensionPoint } from '@backstage/plugin-events-node/alpha';
 import {
   HttpPostIngressOptions,
   RequestDetails,
 } from '@backstage/plugin-events-node';
-import { sign } from '@octokit/webhooks-methods';
 import eventsModuleGithubWebhook from './eventsModuleGithubWebhook';
 
 describe('eventsModuleGithubWebhook', () => {
@@ -28,7 +28,9 @@ describe('eventsModuleGithubWebhook', () => {
   const payloadString = '{"test": "payload", "score": 5.0}';
   const payload = JSON.parse(payloadString);
   const payloadBuffer = Buffer.from(payloadString);
-  const validSignature = sign({ secret, algorithm: 'sha256' }, payloadString);
+  const validSignature = `sha256=${createHmac('sha256', secret)
+    .update(payloadBuffer)
+    .digest('hex')}`;
   const requestWithSignature = async (signature?: string) => {
     return {
       body: payload,
@@ -126,7 +128,7 @@ describe('eventsModuleGithubWebhook', () => {
       },
     ]);
     await addedIngress!.validator!(
-      await requestWithSignature(await validSignature),
+      await requestWithSignature(validSignature),
       context,
     );
     expect(rejections.length).toEqual(1);
