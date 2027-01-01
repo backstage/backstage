@@ -159,6 +159,7 @@ export function Table<T extends TableItem>({
 
   const manualColumnSizing = columnConfig.some(
     col =>
+      col.isResizable ||
       col.width != null ||
       col.minWidth != null ||
       col.maxWidth != null ||
@@ -222,6 +223,7 @@ export function Table<T extends TableItem>({
                       id={column.id}
                       isRowHeader={column.isRowHeader}
                       allowsSorting={column.isSortable}
+                      isResizable={column.isResizable}
                       width={column.width}
                       defaultWidth={column.defaultWidth}
                       minWidth={column.minWidth}
@@ -283,8 +285,11 @@ export function Table<T extends TableItem>({
           totalCount={pagination.totalCount}
           hasNextPage={pagination.hasNextPage}
           hasPreviousPage={pagination.hasPreviousPage}
+          showFirstLastButtons={pagination.showFirstLastButtons}
+          onFirstPage={pagination.onFirstPage}
           onNextPage={pagination.onNextPage}
           onPreviousPage={pagination.onPreviousPage}
+          onLastPage={pagination.onLastPage}
           onPageSizeChange={pagination.onPageSizeChange}
           showPageSizeOptions={pagination.showPageSizeOptions}
           getLabel={pagination.getLabel}

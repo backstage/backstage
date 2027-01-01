@@ -23,7 +23,6 @@ import {
   replaceGitLabUrlType,
   sleep,
 } from './GitLabIntegration';
-import { registerMswTestHooks } from '@backstage/backend-test-utils';
 
 // Mock pThrottle to make testing easier
 jest.mock('p-throttle', () => {
@@ -73,7 +72,9 @@ describe('GitLabIntegration', () => {
 
   describe('fetch strategy', () => {
     const worker = setupServer();
-    registerMswTestHooks(worker);
+    beforeAll(() => worker.listen({ onUnhandledFrame: 'error' }));
+    afterAll(() => worker.close());
+    afterEach(() => worker.resetHandlers());
 
     beforeAll(() => {
       jest.useFakeTimers({ doNotFake: ['nextTick'] });
@@ -210,6 +211,7 @@ describe('GitLabIntegration', () => {
       expect(pThrottle).toHaveBeenCalledWith({
         limit: 60,
         interval: 60_000,
+        strict: true,
       });
       expect(throttleMock).toHaveBeenCalled();
     });
@@ -250,6 +252,7 @@ describe('GitLabIntegration', () => {
       expect(pThrottle).toHaveBeenCalledWith({
         limit: 60,
         interval: 60_000,
+        strict: true,
       });
       expect(callCount).toBe(2);
     });
@@ -381,6 +384,69 @@ describe('GitLabIntegration', () => {
       expect(didReject).toBe(true);
       expect(callCount).toBe(3); // initial + 2 retries
     });
+  });
+});
+
+describe('GitLab throttling warnings', () => {
+  it('does not schedule a negative timeout after a throttled request crosses the interval boundary', async () => {
+    const pThrottle = require('p-throttle');
+    const actualPThrottle = jest.requireActual('p-throttle');
+    pThrottle.mockImplementation((options: any) => actualPThrottle(options));
+
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response());
+    let now = 1_000_000;
+    const dateNowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    const originalSetTimeout = globalThis.setTimeout;
+    const setTimeoutSpy = jest
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation((callback, delay, ...args) =>
+        originalSetTimeout(
+          callback,
+          delay !== null && delay !== undefined && delay < 0 ? delay : 0,
+          ...args,
+        ),
+      );
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error) => warnings.push(warning);
+    process.on('warning', onWarning);
+
+    try {
+      const integration = new GitLabIntegration({
+        host: 'h.com',
+        apiBaseUrl: 'https://h.com/api/v4',
+        baseUrl: 'https://h.com',
+        retry: {
+          maxApiRequestsPerMinute: 2,
+        },
+      });
+
+      await integration.fetch('https://h.com/api/v4');
+      await integration.fetch('https://h.com/api/v4');
+      const thirdRequest = integration.fetch('https://h.com/api/v4');
+      await thirdRequest;
+
+      now += 60_500;
+      const fourthRequest = integration.fetch('https://h.com/api/v4');
+      await fourthRequest;
+      await new Promise<void>(resolve => originalSetTimeout(resolve, 10));
+
+      expect(
+        setTimeoutSpy.mock.calls.filter(
+          ([, delay]) => typeof delay === 'number' && delay < 0,
+        ),
+      ).toEqual([]);
+      expect(
+        warnings.filter(warning => warning.name === 'TimeoutNegativeWarning'),
+      ).toEqual([]);
+    } finally {
+      process.off('warning', onWarning);
+      setTimeoutSpy.mockRestore();
+      dateNowSpy.mockRestore();
+      fetchSpy.mockRestore();
+      pThrottle.mockImplementation(() => (fn: any) => fn);
+    }
   });
 });
 

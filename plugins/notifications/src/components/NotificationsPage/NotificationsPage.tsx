@@ -21,7 +21,7 @@ import {
   PageWithHeader,
   ResponseErrorPanel,
 } from '@backstage/core-components';
-import { Grid } from '@backstage/ui';
+import { Grid, GridItem } from '@backstage/ui';
 import { useSignal } from '@backstage/plugin-signals-react';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { useSearchParams } from 'react-router-dom';
@@ -255,8 +255,8 @@ function NotificationsPageContent(
 
   const pageContent = (
     <Content>
-      <Grid.Root columns="12" gap="6">
-        <Grid.Item colSpan="2">
+      <Grid columns="12" gap="6">
+        <GridItem colSpan="2">
           <NotificationsFilters
             unreadOnly={unreadOnly}
             onUnreadOnlyChanged={setUnreadOnly}
@@ -272,8 +272,8 @@ function NotificationsPageContent(
             onTopicChanged={setTopic}
             allTopics={allTopics}
           />
-        </Grid.Item>
-        <Grid.Item colSpan="10">
+        </GridItem>
+        <GridItem colSpan="10">
           <NotificationsTable
             title={tableTitle}
             isLoading={loading}
@@ -289,8 +289,8 @@ function NotificationsPageContent(
             pageSize={displayedPageSize}
             totalCount={totalCount}
           />
-        </Grid.Item>
-      </Grid.Root>
+        </GridItem>
+      </Grid>
     </Content>
   );
 

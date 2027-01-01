@@ -16,7 +16,7 @@
 
 import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 import { Entity } from '@backstage/catalog-model';
-import { ReactElement } from 'react';
+import { ReactElement, JSX } from 'react';
 
 export type EntityLayoutRoute = {
   path: string;

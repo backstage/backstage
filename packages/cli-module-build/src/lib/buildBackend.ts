@@ -17,10 +17,11 @@
 import os from 'node:os';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
-import * as tar from 'tar';
-import { createDistWorkspace } from './packager';
+import { createTarArchive } from './packager/createTarArchive';
+import { createDistWorkspace, getDefaultWorkspaceFiles } from './packager';
 import { buildPackage, Output } from './builder';
 import { PackageGraph } from '@backstage/cli-node';
+import { detectPackageManager } from '@backstage/cli-node/alpha';
 
 const BUNDLE_FILE = 'bundle.tar.gz';
 const SKELETON_FILE = 'skeleton.tar.gz';
@@ -36,10 +37,15 @@ export async function buildBackend(options: BuildBackendOptions) {
   const { targetDir, skipBuildDependencies, configPaths, minify } = options;
   const pkg = await fs.readJson(resolvePath(targetDir, 'package.json'));
 
+  // The dist workspace is installed from the lockfile, so a missing one
+  // fails the build before anything is built
+  await getDefaultWorkspaceFiles(await detectPackageManager());
+
   // We build the target package without generating type declarations.
   await buildPackage({
     targetDir,
     packageJson: pkg,
+    role: 'backend',
     outputs: new Set([Output.cjs]),
     minify,
     workspacePackages: await PackageGraph.listTargetPackages(),
@@ -69,7 +75,7 @@ export async function buildBackend(options: BuildBackendOptions) {
     );
 
     // Create main bundle.tar.gz, with some tweaks to make it more likely hit Docker build cache.
-    await tar.create(
+    await createTarArchive(
       {
         file: resolvePath(distDir, BUNDLE_FILE),
         cwd: tmpDir,

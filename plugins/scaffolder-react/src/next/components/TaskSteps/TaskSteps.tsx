@@ -39,7 +39,7 @@ export interface TaskStepsProps {
 }
 
 /**
- * The visual stepper of the task event stream
+ * The visual stepper of the task event stream. Cancelled steps have a distinct icon from unstarted and skipped steps.
  *
  * @alpha
  */
@@ -62,13 +62,15 @@ export const TaskSteps = (props: TaskStepsProps) => {
             const isFailed = step.status === 'failed';
             const isActive = step.status === 'processing';
             const isSkipped = step.status === 'skipped';
-            const stepIconProps: Partial<StepIconProps & { skipped: boolean }> =
-              {
-                completed: isCompleted,
-                error: isFailed,
-                active: isActive,
-                skipped: isSkipped,
-              };
+            const stepIconProps: Partial<
+              StepIconProps & { skipped: boolean; cancelled: boolean }
+            > = {
+              completed: isCompleted,
+              error: isFailed,
+              active: isActive,
+              skipped: isSkipped,
+              cancelled: step.status === 'cancelled',
+            };
 
             return (
               <MuiStep key={step.id}>

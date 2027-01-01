@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { DialogApi, DialogApiDialog } from '@backstage/frontend-plugin-api';
 import type { LegacyDialogApi as LegacyDialogApiContract } from './legacyApiRefs';
 

@@ -261,8 +261,6 @@ export class TaskManager implements TaskContext {
 
 /**
  * Stores the state of the current claimed task passed to the TaskContext
- *
- * @public
  */
 export interface CurrentClaimedTask {
   /**

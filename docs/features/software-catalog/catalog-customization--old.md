@@ -267,7 +267,7 @@ The columns you see in the `CatalogIndexPage` were selected to be a good startin
 Suppose we want to add a new User Email column to the `User` kind in the Catalog. We can do this by overriding the `columns` that we pass into the `CatalogIndexPage` component in our `App.tsx`. First, we need to match the entity kind that we want to override, and then define the columns to show:
 
 ```tsx title="packages/app/src/App.tsx"
-{/* prettier-ignore */ /* highlight-add-start */}
+// highlight-add-start
 const myColumnsFunc: CatalogTableColumnsFunc = entityListContext => {
   if (entityListContext.filters.kind?.value === 'user') {
     return [
@@ -279,7 +279,7 @@ const myColumnsFunc: CatalogTableColumnsFunc = entityListContext => {
 
   return CatalogTable.defaultColumnsFunc(entityListContext);
 };
-{/* prettier-ignore */ /* highlight-add-end */}
+// highlight-add-end
 ```
 
 Then, we can implement the `createUserEmailColumn` function and add it to the list of columns. `field` is used to access the data from the entity, while `render` lets us customize how we display the data:
@@ -377,10 +377,10 @@ In the examples above, the contents of the files have been shortened for simplic
 
 The `CatalogIndexPage` comes with three default actions - view, edit, and star. You might want to add more.
 
-To do this, first you'll need to add `@mui/utils` to your `packages/app/package.json`:
+The existing Material UI v4 components provide screen-reader-only labels. Ensure the component packages are installed in your app:
 
 ```sh
-yarn --cwd packages/app add @mui/utils
+yarn --cwd packages/app add @material-ui/core @material-ui/icons
 ```
 
 Then you'll do the following:
@@ -403,9 +403,8 @@ import {
 } from '@backstage/plugin-catalog';
 
 {/* highlight-add-start */}
-import { Typography } from '@material-ui/core';
+import Typography from '@material-ui/core/Typography';
 import OpenInNew from '@material-ui/icons/OpenInNew';
-import { visuallyHidden } from '@mui/utils';
 {/* highlight-add-end */}
 
 {/* highlight-add-start */}
@@ -417,7 +416,7 @@ const customActions: TableProps<CatalogTableRow>['actions'] = [
     return {
       icon: () => (
         <>
-          <Typography style={visuallyHidden}>{title}</Typography>
+          <Typography variant="srOnly">{title}</Typography>
           <OpenInNew fontSize="small" />
         </>
       ),
@@ -583,9 +582,9 @@ export const EntitySecurityTierPicker = () => {
 Now we can add the component to `CatalogIndexPage`:
 
 ```tsx title="packages/app/src/App.tsx"
-{/* prettier-ignore */ /* highlight-add-start */}
+// highlight-add-start
 import { DefaultFilters } from '@backstage/plugin-catalog-react';
-{/* prettier-ignore */ /* highlight-add-end */}
+// highlight-add-end
 
 const routes = (
   <FlatRoutes>

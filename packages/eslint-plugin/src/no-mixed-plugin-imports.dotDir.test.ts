@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { RuleTester } from 'eslint';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import rule from '../rules/no-mixed-plugin-imports';
+import { RuleTester } from './__testUtils__/ruleTester';
 
 // The rule must still apply when the repository is checked out below a
 // directory whose name starts with a dot, such as `~/.worktrees/my-repo`.
@@ -43,7 +43,7 @@ afterAll(() => {
 process.chdir(FIXTURE);
 
 const ruleTester = new RuleTester({
-  parserOptions: {
+  languageOptions: {
     sourceType: 'module',
     ecmaVersion: 2021,
   },
@@ -69,6 +69,16 @@ ruleTester.run(RULE, rule, {
         {
           message:
             '@internal/bar (frontend-plugin) uses forbidden import from @internal/foo (frontend-plugin).',
+          suggestions: [
+            {
+              messageId: 'useReactPlugin',
+              output: `import '@internal/foo-react'`,
+            },
+            {
+              messageId: 'useCommonPlugin',
+              output: `import '@internal/foo-common'`,
+            },
+          ],
         },
       ],
     },

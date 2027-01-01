@@ -34,6 +34,17 @@ type DialogState = DialogApiDialog<unknown> & {
   id: string;
 };
 
+function renderDialog(
+  ElementOrComponent: Parameters<OnOpenDialog>[0],
+  dialog: DialogState,
+) {
+  return typeof ElementOrComponent === 'function' ? (
+    <ElementOrComponent dialog={dialog} />
+  ) : (
+    ElementOrComponent
+  );
+}
+
 /**
  * The other half of the default implementation of the {@link DialogApi}.
  *
@@ -57,7 +68,7 @@ function DialogDisplay({
   >([]);
 
   useEffect(() => {
-    dialogApi.connect(options => {
+    dialogApi.connect(initial => {
       const id = getDialogId();
       const deferred = createDeferred<unknown>();
       const dialog: DialogState = {
@@ -67,12 +78,7 @@ function DialogDisplay({
           setDialogs(ds => ds.filter(d => d.dialog.id !== id));
         },
         update(ElementOrComponent) {
-          const element =
-            typeof ElementOrComponent === 'function' ? (
-              <ElementOrComponent dialog={dialog} />
-            ) : (
-              ElementOrComponent
-            );
+          const element = renderDialog(ElementOrComponent, dialog);
           setDialogs(ds =>
             ds.map(d => (d.dialog.id === id ? { dialog, element } : d)),
           );
@@ -81,14 +87,15 @@ function DialogDisplay({
           return deferred;
         },
       };
-      const element = <options.component dialog={dialog} />;
+      const element = renderDialog(initial, dialog);
       setDialogs(ds => [...ds, { dialog, element }]);
       return dialog;
     });
   }, [dialogApi]);
 
   if (dialogs.length > 0) {
-    return dialogs[dialogs.length - 1].element;
+    const { dialog, element } = dialogs[dialogs.length - 1];
+    return <Fragment key={dialog.id}>{element}</Fragment>;
   }
 
   return null;

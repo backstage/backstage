@@ -22,12 +22,13 @@ Record execution time, plan shape, and buffer usage in `baseline.md`. Keep one
 readable representative full plan per scenario in `plans.md` and the exact
 machine-diffable final-run output in `plans.json`.
 
-**Run every scenario with and without permissions.** The plans of a request
-with and without a conditional permission filter are very different, so each
-scenario 1-14 and 20 has two variants: `_nop` (as written) and `_perm` (the
-same request with the `<permission>` predicate from scenarios 15-19 combined
-with its filter using `$all`). Scenarios 8, 9 and 11 do not go through the
-permission layer and only have a `_nop` variant.
+**Run request scenarios with and without permissions.** The plans of a
+request with and without a conditional permission filter are very different.
+Scenarios 1-14 and 20 have `_nop` (as written) and `_perm` variants (the same
+request with the `<permission>` predicate from scenarios 15-19 combined with
+its filter using `$all`), except scenarios 8, 9 and 11, which only have a
+`_nop` variant. Scenarios 22-24 are background operations; use only the
+read-only SQL below, without permissions or claim lists.
 
 **Use several claim lists.** Long `$in` lists are matched differently from
 short ones, so measure the `_perm` variants with at least 3, 10 and 40 claims,
@@ -356,6 +357,7 @@ FROM refresh_state_references
 INNER JOIN final_entities
   ON refresh_state_references.source_entity_ref = final_entities.entity_ref
 WHERE refresh_state_references.target_entity_ref = 'component:default/my-service'
+  AND final_entities.final_entity IS NOT NULL
 LIMIT 10;
 ```
 
@@ -438,23 +440,25 @@ load.
 **Reference SQL**:
 
 ```sql
-SELECT refresh_state.entity_id, refresh_state.entity_ref
-FROM refresh_state
-LEFT OUTER JOIN refresh_state_references
-  ON refresh_state_references.target_entity_ref = refresh_state.entity_ref
-WHERE refresh_state_references.target_entity_ref IS NULL
-LIMIT 100;
+WITH orphan_refs(entity_ref) AS MATERIALIZED (
+  SELECT refresh_state.entity_ref
+  FROM refresh_state
+  LEFT OUTER JOIN refresh_state_references
+    ON refresh_state_references.target_entity_ref = refresh_state.entity_ref
+  WHERE refresh_state_references.target_entity_ref IS NULL
+)
+SELECT (SELECT entity_id FROM refresh_state
+        WHERE entity_ref = orphan_refs.entity_ref) AS id
+FROM orphan_refs;
 ```
 
-**Healthy plan**: Uses index on
-`refresh_state_references.target_entity_ref` for the anti-join.
-Execution time <500ms.
+**Healthy plan**: Compare narrow references, then look up each orphan's ID
+through the unique `refresh_state.entity_ref` index. Target <500ms.
 
 **Anti-patterns**:
 
-- Seq Scan on `refresh_state_references` (the main table to avoid
-  scanning)
-- Hash Join pulling the full references table into memory
+- Scanning the wide `refresh_state` heap to retrieve IDs for a few orphans
+- Repeated full scans inside the scalar subquery
 
 ---
 
@@ -641,7 +645,8 @@ WITH filtered(entity_id, final_entity, value) AS (
     )
 )
 SELECT * FROM filtered
-WHERE value > 's' OR (value = 's' AND entity_id > 'e')
+WHERE value >= 's'
+  AND (value > 's' OR (value = 's' AND entity_id > 'e'))
 ORDER BY value ASC, entity_id ASC
 LIMIT 10001;
 ```
@@ -872,10 +877,10 @@ ORDER BY search.key, search.original_value;
 SELECT count(*) AS count
 FROM final_entities
 WHERE final_entities.final_entity IS NOT NULL
-  AND EXISTS (
+  AND NOT EXISTS (
     SELECT 1 FROM search
     WHERE search.entity_id = final_entities.entity_id
-      AND search.key = 'metadata.name' AND search.value IS NOT NULL
+      AND search.key = 'metadata.name' AND search.value IS NULL
   )
   AND NOT EXISTS (
     SELECT 1 FROM <denied set> AS fset
@@ -1028,10 +1033,10 @@ condition):
 SELECT count(*) AS count
 FROM final_entities
 WHERE final_entities.final_entity IS NOT NULL
-  AND EXISTS (
+  AND NOT EXISTS (
     SELECT 1 FROM search
     WHERE search.entity_id = final_entities.entity_id
-      AND search.key = 'metadata.name' AND search.value IS NOT NULL
+      AND search.key = 'metadata.name' AND search.value IS NULL
   )
   AND NOT EXISTS (
     SELECT 1 FROM (
@@ -1143,6 +1148,7 @@ than reusing one and changing the filter.
 **Reference SQL**: Scenario 1 with the cursor condition added:
 
 ```sql
+AND search.value >= 't'
 AND (search.value > 't' OR (search.value = 't' AND final_entities.entity_id > ''))
 ```
 
@@ -1204,6 +1210,92 @@ entities.
 - A set of entity IDs built for a list on one of the broad fields.
 - A negated list planned as a filter that scans a materialized set again for every
   row.
+
+---
+
+## 22-24. SCM event refresh target selection
+
+**User action**: A source control event schedules a catalog refresh through
+`GenericScmEventRefreshProvider`. Measure one event per case:
+
+| Scenario | Event                | Input                                           |
+| -------- | -------------------- | ----------------------------------------------- |
+| 22       | `location.updated`   | An exact URL matching one candidate             |
+| 23       | `location.updated`   | An exact URL matching no candidates             |
+| 24       | `repository.updated` | A repository prefix matching tens of candidates |
+
+The SCM update sets `next_update_at` and increments `processing_revision`
+atomically for each matching candidate. The target predicates are unchanged.
+To measure the write cost, time the event handler separately on a disposable
+writable database with the same three inputs. The [claim benchmark](../README.md)
+reads `processing_revision` without incrementing it.
+
+**Read-only SQL (PostgreSQL)**: Run `EXPLAIN (ANALYZE, BUFFERS)` on the
+`SELECT` below in a read-only transaction. Do not call the event handler or
+run `EXPLAIN ANALYZE` on the `UPDATE`. Selecting `ctid` retains heap access
+for target rows. This measures target selection, not the cost of updating
+rows, maintaining indexes, or taking row locks. Use
+`SET LOCAL max_parallel_workers_per_gather = 0` so the `SELECT` does not
+introduce parallelism unavailable to the `UPDATE`.
+
+```sql
+SELECT refresh_state.entity_id, refresh_state.ctid
+FROM refresh_state
+WHERE refresh_state.entity_id IN (
+  SELECT entity_id
+  FROM (
+    SELECT rk.entity_id
+    FROM refresh_keys AS rk
+    WHERE rk.key IN (:'url', :'url_variant')
+    UNION
+    SELECT candidate.entity_id
+    FROM search AS s
+    JOIN final_entities AS f ON f.entity_id = s.entity_id
+    JOIN refresh_state AS candidate ON candidate.entity_ref = f.entity_ref
+    WHERE s.key IN (
+      'metadata.annotations.backstage.io/managed-by-location',
+      'metadata.annotations.backstage.io/managed-by-origin-location'
+    )
+      AND s.value IN (:'url', :'url_variant')
+  ) AS matches
+);
+```
+
+For exact cases bind the `url:`-prefixed event URL and its `/blob/` to
+`/tree/` variant if different; otherwise use one value. For the prefix case,
+replace both `IN` predicates on `rk.key` and `s.value` with `LIKE :'prefix_pattern'`.
+Bind the `url:`-prefixed repository URL ending in `/` followed by `%`.
+Use the same inputs for all three query shapes, and redact URLs, prefixes,
+and any other private values from saved plans.
+
+Compare the wrapped candidate-ID `UNION` with these two shapes, keeping the
+outer `SELECT` and both branches' match predicates unchanged:
+
+- **Base:** Use a single `entity_id IN` over the unwrapped `UNION` of
+  `rk.entity_id` and `s.entity_id`, with no joins in the search branch.
+- **OR:** Use `refresh_state.entity_id IN (<refresh key branch>) OR
+refresh_state.entity_ref IN (<search branch selecting f.entity_ref>)`.
+  Keep the `final_entities` join, but not the `candidate` join.
+
+The wrapped query translates the search row's stable slot ID to a ref and
+then to the current candidate ID. The derived `UNION` also prevents merging
+in MySQL, which avoids the restriction on reading the update target table
+in a subquery (error 1093). Compare returned candidate IDs across shapes,
+not just counts. If candidate IDs differ from slot IDs, use the OR shape
+rather than base as the correctness reference for search matches.
+
+**Healthy plan**: Exact matches use the refresh key index and the search
+key/value index. The search branch joins by slot primary key and candidate
+ref. The outer query probes `refresh_state_pkey` only for matching candidate
+IDs; on an exact miss, the outer probe is never executed. A prefix can still
+filter a large annotation-key index range by `LIKE`; compare that work with
+base separately from target lookup.
+
+**Anti-patterns**:
+
+- A sequential scan of outer `refresh_state`, especially for an exact miss.
+- Work on outer `refresh_state` that grows with the catalog size rather
+  than with the number of matched candidates.
 
 ---
 

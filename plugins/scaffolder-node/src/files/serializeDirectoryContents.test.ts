@@ -17,6 +17,14 @@
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { serializeDirectoryContents } from './serializeDirectoryContents';
 
+// The order of the listed files isn't guaranteed, so sort them for comparison
+async function serializeSorted(
+  ...args: Parameters<typeof serializeDirectoryContents>
+) {
+  const files = await serializeDirectoryContents(...args);
+  return files.sort((a, b) => a.path.localeCompare(b.path));
+}
+
 describe('serializeDirectoryContents', () => {
   const mockDir = createMockDirectory();
 
@@ -68,7 +76,7 @@ describe('serializeDirectoryContents', () => {
       },
     });
 
-    await expect(serializeDirectoryContents(mockDir.path)).resolves.toEqual([
+    await expect(serializeSorted(mockDir.path)).resolves.toEqual([
       {
         path: 'a.txt',
         executable: false,
@@ -108,7 +116,7 @@ describe('serializeDirectoryContents', () => {
       sym: ctx => ctx.symlink('./a.txt'),
     });
 
-    await expect(serializeDirectoryContents(mockDir.path)).resolves.toEqual([
+    await expect(serializeSorted(mockDir.path)).resolves.toEqual([
       {
         path: 'a.txt',
         executable: false,
@@ -123,7 +131,7 @@ describe('serializeDirectoryContents', () => {
       'b.txt': ctx => ctx.symlink('./a.txt'),
     });
 
-    await expect(serializeDirectoryContents(mockDir.path)).resolves.toEqual([
+    await expect(serializeSorted(mockDir.path)).resolves.toEqual([
       {
         path: 'b.txt',
         executable: true,
@@ -142,7 +150,7 @@ describe('serializeDirectoryContents', () => {
       sym: ctx => ctx.symlink('./linkme'),
     });
 
-    await expect(serializeDirectoryContents(mockDir.path)).resolves.toEqual([
+    await expect(serializeSorted(mockDir.path)).resolves.toEqual([
       {
         path: 'a.txt',
         executable: false,
@@ -166,7 +174,7 @@ describe('serializeDirectoryContents', () => {
     });
 
     await expect(
-      serializeDirectoryContents(mockDir.path, {
+      serializeSorted(mockDir.path, {
         gitignore: true,
       }),
     ).resolves.toEqual([
@@ -203,10 +211,10 @@ describe('serializeDirectoryContents', () => {
     });
 
     await expect(
-      serializeDirectoryContents(mockDir.path, {
+      serializeSorted(mockDir.path, {
         gitignore: true,
         globPatterns: ['**/*.txt', '*/.?', '*/*.log', '!c/**/.*', '!b/*.log'],
-      }).then(files => files.sort((a, b) => a.path.localeCompare(b.path))),
+      }),
     ).resolves.toEqual([
       {
         path: 'a.txt',

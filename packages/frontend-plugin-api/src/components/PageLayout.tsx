@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ReactNode } from 'react';
+import { ReactNode, JSX } from 'react';
 import { IconElement } from '../icons/types';
 import { createSwappableComponent } from './createSwappableComponent';
 

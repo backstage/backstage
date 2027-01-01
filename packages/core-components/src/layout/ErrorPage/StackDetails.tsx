@@ -43,9 +43,6 @@ const useStyles = makeStyles(
 
 /**
  * Error page details with stack trace
- *
- * @public
- *
  */
 export function StackDetails(props: IStackDetailsProps) {
   const { stack } = props;

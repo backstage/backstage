@@ -199,12 +199,14 @@ describe('OwnershipCard', () => {
           kind: 'Component',
           metadata: { name: 'my-service' },
           spec: { type: 'service' },
+          relations: [{ type: 'ownedBy', targetRef: 'group:default/my-team' }],
         },
         {
           apiVersion: 'backstage.io/v1alpha1',
           kind: 'Resource',
           metadata: { name: 'service-resource' },
           spec: { type: 'service' },
+          relations: [{ type: 'ownedBy', targetRef: 'group:default/my-team' }],
         },
       ],
     });

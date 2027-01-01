@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import { RuleTester } from 'eslint';
 import path from 'node:path';
 import rule from '../rules/no-mixed-plugin-imports';
+import { RuleTester } from './__testUtils__/ruleTester';
 
 const RULE = 'no-mixed-plugin-imports';
 const FIXTURE = path.resolve(__dirname, '__fixtures__/monorepo');
@@ -28,6 +28,16 @@ const ERR = (
   targetRole: string,
 ) => ({
   message: `${sourcePackage} (${sourceRole}) uses forbidden import from ${targetPackage} (${targetRole}).`,
+  suggestions: [
+    {
+      messageId: 'useReactPlugin',
+      output: `import '${targetPackage}-react'`,
+    },
+    {
+      messageId: 'useCommonPlugin',
+      output: `import '${targetPackage}-common'`,
+    },
+  ],
 });
 
 // cwd must be restored
@@ -38,7 +48,7 @@ afterAll(() => {
 process.chdir(FIXTURE);
 
 const ruleTester = new RuleTester({
-  parserOptions: {
+  languageOptions: {
     sourceType: 'module',
     ecmaVersion: 2021,
   },

@@ -33,7 +33,7 @@ export function getNodeText(
     const text = Children.map(node, getNodeText)?.filter(Boolean).join(' ');
     return text || undefined;
   }
-  if (isValidElement(node)) {
+  if (isValidElement<{ children?: ReactNode }>(node)) {
     return getNodeText(node.props.children);
   }
   if (typeof node === 'string' || typeof node === 'number') {

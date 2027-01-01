@@ -33,6 +33,7 @@ import {
   withStyles,
 } from '@material-ui/core/styles';
 
+/** @deprecated `MetadataView` from `@backstage/ui-devx` only supports styling the outer container. */
 export type StructuredMetadataTableListClassKey = 'root';
 
 const listStyle = createStyles({
@@ -42,6 +43,7 @@ const listStyle = createStyles({
   },
 });
 
+/** @deprecated `MetadataView` from `@backstage/ui-devx` only supports styling the outer container. */
 export type StructuredMetadataTableNestedListClassKey = 'root';
 const nestedListStyle = (theme: Theme) =>
   createStyles({
@@ -170,7 +172,11 @@ function mapToItems(info: { [key: string]: string }, options: Options) {
   ));
 }
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use `MetadataView` from `@backstage/ui-devx`. See the
+ * {@link https://ui.backstage.io/components/metadata-view | migration guide}.
+ */
 export interface StructuredMetadataTableProps {
   metadata: { [key: string]: any };
   dense?: boolean;
@@ -188,7 +194,11 @@ export interface StructuredMetadataTableProps {
 
 type Options = Required<NonNullable<StructuredMetadataTableProps['options']>>;
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use `MetadataView` from `@backstage/ui-devx`. See the
+ * {@link https://ui.backstage.io/components/metadata-view | migration guide}.
+ */
 export function StructuredMetadataTable(props: StructuredMetadataTableProps) {
   const { metadata, dense = true, options } = props;
   const metadataItems = mapToItems(metadata, {

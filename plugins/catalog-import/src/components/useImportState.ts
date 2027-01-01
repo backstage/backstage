@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { Entity, CompoundEntityRef } from '@backstage/catalog-model';
+import {
+  Entity,
+  CompoundEntityRef,
+  parseEntityRef,
+  stringifyEntityRef,
+} from '@backstage/catalog-model';
 import { useReducer } from 'react';
 import { AnalyzeResult } from '../api';
 
@@ -42,6 +47,8 @@ export type PrepareResult =
       type: 'locations';
       locations: Array<{
         exists?: boolean;
+        /** Ref of the root Location returned by a dry run, which may change on registration. */
+        previewEntityRef?: string;
         target: string;
         entities: CompoundEntityRef[];
       }>;
@@ -65,6 +72,7 @@ export type ReviewResult =
       type: 'locations';
       locations: Array<{
         target: string;
+        entityRef?: string;
         entities: Entity[];
       }>;
       refreshed: Array<{ target: string }>;
@@ -209,9 +217,36 @@ function reducer(state: ReducerState, action: ReducerActions): ReducerState {
 
       const { activeState, previousStates } = state;
       const [reviewResult] = action.args;
+      let { prepareResult } = state;
+      if (
+        prepareResult?.type === 'locations' &&
+        reviewResult.type === 'locations'
+      ) {
+        const registered = new Map(
+          reviewResult.locations.map(l => [l.target, l.entityRef]),
+        );
+        prepareResult = {
+          ...prepareResult,
+          locations: prepareResult.locations.map(location => {
+            const ref = registered.get(location.target);
+            if (!ref || !location.previewEntityRef) {
+              return location;
+            }
+            return {
+              ...location,
+              entities: location.entities.map(entity =>
+                stringifyEntityRef(entity) === location.previewEntityRef
+                  ? parseEntityRef(ref)
+                  : entity,
+              ),
+            };
+          }),
+        };
+      }
 
       return {
         ...state,
+        prepareResult,
         reviewResult,
 
         activeState: 'finish',

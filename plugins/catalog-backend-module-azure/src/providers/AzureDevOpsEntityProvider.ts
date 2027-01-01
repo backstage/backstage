@@ -31,6 +31,7 @@ import { readAzureDevOpsConfigs } from './config';
 import { AzureDevOpsConfig } from './types';
 import { randomUUID } from 'node:crypto';
 import { codeSearch, CodeSearchResultItem } from '../lib';
+import { toCatalogLocationUrl } from '../lib/catalogLocationUrl';
 import {
   SchedulerService,
   SchedulerServiceTaskRunner,
@@ -125,7 +126,7 @@ export class AzureDevOpsEntityProvider implements EntityProvider {
       const taskId = `${this.getProviderName()}:refresh`;
       return taskRunner.run({
         id: taskId,
-        fn: async () => {
+        fn: async signal => {
           const logger = this.logger.child({
             class: AzureDevOpsEntityProvider.prototype.constructor.name,
             taskId,
@@ -133,7 +134,7 @@ export class AzureDevOpsEntityProvider implements EntityProvider {
           });
 
           try {
-            await this.refresh(logger);
+            await this.refreshWithSignal(logger, signal);
           } catch (error) {
             logger.error(
               `${this.getProviderName()} refresh failed, ${error}`,
@@ -157,6 +158,10 @@ export class AzureDevOpsEntityProvider implements EntityProvider {
   }
 
   async refresh(logger: LoggerService) {
+    await this.refreshWithSignal(logger);
+  }
+
+  private async refreshWithSignal(logger: LoggerService, signal?: AbortSignal) {
     if (!this.connection) {
       throw new Error('Not initialized');
     }
@@ -171,6 +176,7 @@ export class AzureDevOpsEntityProvider implements EntityProvider {
       this.config.repository,
       this.config.path,
       this.config.branch || '',
+      signal,
     );
 
     logger.info(`Discovered ${files.length} catalog files`);
@@ -180,6 +186,7 @@ export class AzureDevOpsEntityProvider implements EntityProvider {
       this.createLocationSpec(key),
     );
 
+    signal?.throwIfAborted();
     await this.connection.applyMutation({
       type: 'full',
       entities: locations.map(location => {
@@ -204,13 +211,12 @@ export class AzureDevOpsEntityProvider implements EntityProvider {
   }
 
   private createObjectUrl(file: CodeSearchResultItem): string {
-    const baseUrl = `https://${this.config.host}/${this.config.organization}/${file.project.name}`;
+    const repoUrl = `https://${this.config.host}/${this.config.organization}/${file.project.name}/_git/${file.repository.name}`;
 
-    let fullUrl = `${baseUrl}/_git/${file.repository.name}?path=${file.path}`;
-    if (this.config.branch) {
-      fullUrl += `&version=GB${this.config.branch}`;
-    }
-
-    return encodeURI(fullUrl);
+    return toCatalogLocationUrl({
+      repoUrl,
+      path: file.path,
+      branch: this.config.branch,
+    });
   }
 }

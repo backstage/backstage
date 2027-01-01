@@ -111,11 +111,94 @@ describe('LocalTaskWorker', () => {
     controller.abort();
   });
 
+  describe('manual tasks', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('only runs a manual task when it is triggered', async () => {
+      const taskLogger = mockServices.logger.mock();
+      const fn = jest.fn();
+      const controller = new AbortController();
+
+      const worker = new LocalTaskWorker('a', fn, taskLogger);
+      worker.start(
+        {
+          version: 2,
+          cadence: 'manual',
+          timeoutAfterDuration: 'PT1S',
+        },
+        { signal: controller.signal },
+      );
+
+      // Longer than the one second retry delay after an unexpected failure
+      await jest.advanceTimersByTimeAsync(1300);
+      expect(fn).toHaveBeenCalledTimes(0);
+      expect(worker.taskState()).toEqual({ status: 'idle' });
+      expect(taskLogger.warn).not.toHaveBeenCalled();
+
+      worker.trigger();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(fn).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1300);
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(taskLogger.warn).not.toHaveBeenCalled();
+
+      worker.trigger();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(fn).toHaveBeenCalledTimes(2);
+
+      controller.abort();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(() => worker.trigger()).toThrow(ConflictError);
+    });
+
+    it('runs a manual task once after the initial delay, then waits for a trigger', async () => {
+      const taskLogger = mockServices.logger.mock();
+      const fn = jest.fn();
+      const controller = new AbortController();
+
+      const worker = new LocalTaskWorker('a', fn, taskLogger);
+      worker.start(
+        {
+          version: 2,
+          initialDelayDuration: 'PT2S',
+          cadence: 'manual',
+          timeoutAfterDuration: 'PT1S',
+        },
+        { signal: controller.signal },
+      );
+
+      await jest.advanceTimersByTimeAsync(1900);
+      expect(fn).toHaveBeenCalledTimes(0);
+      await jest.advanceTimersByTimeAsync(200);
+      expect(fn).toHaveBeenCalledTimes(1);
+
+      // Longer than the one second retry delay after an unexpected failure
+      await jest.advanceTimersByTimeAsync(1300);
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(taskLogger.warn).not.toHaveBeenCalled();
+
+      worker.trigger();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(fn).toHaveBeenCalledTimes(2);
+
+      controller.abort();
+    });
+  });
+
   it('can cancel a running task', async () => {
     let receivedSignal: AbortSignal | undefined;
     const fn = jest.fn(async (signal: AbortSignal) => {
       receivedSignal = signal;
-      await new Promise(r => setTimeout(r, 5000));
+      await new Promise(r =>
+        signal.addEventListener('abort', r, { once: true }),
+      );
+      signal.throwIfAborted();
     });
     const controller = new AbortController();
 
@@ -136,6 +219,16 @@ describe('LocalTaskWorker', () => {
     expect(receivedSignal?.aborted).toBe(false);
     worker.cancel();
     expect(receivedSignal?.aborted).toBe(true);
+
+    // A cancelled run is recorded as cancelled, not with what the task threw
+    await waitFor(() => {
+      expect(worker.taskState()).toEqual(
+        expect.objectContaining({
+          lastRunEndedAt: expect.any(String),
+          lastRunError: expect.stringContaining('Task was cancelled'),
+        }),
+      );
+    });
 
     controller.abort();
   });
@@ -181,6 +274,42 @@ describe('LocalTaskWorker', () => {
     );
 
     expect(() => worker.cancel()).toThrow(ConflictError);
+    controller.abort();
+  });
+
+  it('reports a timeout even when the task returns normally after it', async () => {
+    const warn = jest.spyOn(logger, 'warn');
+    const controller = new AbortController();
+    const worker = new LocalTaskWorker(
+      'timeout-task',
+      signal =>
+        new Promise<void>(resolve =>
+          signal.addEventListener('abort', () => resolve(), { once: true }),
+        ),
+      logger,
+    );
+    worker.start(
+      {
+        version: 2,
+        initialDelayDuration: undefined,
+        cadence: 'PT10S',
+        timeoutAfterDuration: 'PT0.1S',
+      },
+      { signal: controller.signal },
+    );
+
+    await waitFor(() => {
+      expect(worker.taskState()).toEqual(
+        expect.objectContaining({
+          lastRunError: expect.stringContaining(
+            'Task \\"timeout-task\\" timed out after PT0.1S',
+          ),
+        }),
+      );
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'Task "timeout-task" timed out after PT0.1S',
+    );
     controller.abort();
   });
 

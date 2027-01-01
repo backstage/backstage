@@ -1,5 +1,71 @@
 # @backstage/plugin-kubernetes
 
+## 0.12.27-next.1
+
+### Patch Changes
+
+- 5db56f1: The Kubernetes entity content and its missing annotation state now use Backstage UI components for layout, headings and buttons. The package no longer depends on Material UI.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/plugin-kubernetes-common@0.10.1-next.0
+  - @backstage/plugin-kubernetes-react@0.7.1-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+  - @backstage/plugin-permission-react@0.5.9-next.0
+
+## 0.12.27-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+  - @backstage/plugin-kubernetes-react@0.7.1-next.0
+
+## 0.12.26
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/catalog-model@1.10.4
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/plugin-kubernetes-react@0.7.0
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/plugin-kubernetes-common@0.10.0
+  - @backstage/core-plugin-api@1.13.1
+
+## 0.12.26-next.2
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/plugin-catalog-react@4.0.1-next.2
+  - @backstage/plugin-kubernetes-react@0.7.0-next.2
+  - @backstage/plugin-permission-react@0.5.8-next.1
+  - @backstage/plugin-kubernetes-common@0.10.0-next.0
+
+## 0.12.26-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/plugin-catalog-react@4.0.1-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-kubernetes-react@0.6.3-next.1
+  - @backstage/plugin-permission-react@0.5.8-next.0
+
 ## 0.12.26-next.0
 
 ### Patch Changes

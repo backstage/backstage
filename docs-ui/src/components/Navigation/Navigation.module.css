@@ -95,3 +95,15 @@
   font-size: 14px;
   color: var(--secondary);
 }
+
+a.sectionTitle {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.lineStatus:empty {
+  display: none;
+}

@@ -19,23 +19,24 @@ import {
   coreServices,
 } from '@backstage/backend-plugin-api';
 import {
-  WinstonLogger,
-  WinstonLoggerOptions,
+  DefaultRootLoggerService,
+  DefaultRootLoggerServiceOptions,
 } from '@backstage/backend-defaults/rootLogger';
 import { createConfigSecretEnumerator } from '@backstage/backend-defaults/rootConfig';
-import { transports, format } from 'winston';
 import { loadConfigSchema } from '@backstage/config-loader';
 import { getPackages } from '@manypkg/get-packages';
+import { resolve as resolvePath } from 'node:path';
 import { dynamicPluginsSchemasServiceRef } from './schemas';
 
 /**
  * @public
  */
 export type DynamicPluginsRootLoggerFactoryOptions = Omit<
-  WinstonLoggerOptions,
+  DefaultRootLoggerServiceOptions,
   'meta'
 >;
 
+/** @ignore */
 const dynamicPluginsRootLoggerServiceFactoryWithOptions = (
   options?: DynamicPluginsRootLoggerFactoryOptions,
 ) =>
@@ -46,13 +47,7 @@ const dynamicPluginsRootLoggerServiceFactoryWithOptions = (
       schemas: dynamicPluginsSchemasServiceRef,
     },
     async factory({ config, schemas }) {
-      const logger = WinstonLogger.create({
-        level: process.env.LOG_LEVEL || 'info',
-        format:
-          process.env.NODE_ENV === 'production'
-            ? format.json()
-            : WinstonLogger.colorFormat(),
-        transports: [new transports.Console()],
+      const logger = DefaultRootLoggerService.create({
         ...options,
         meta: {
           service: 'backstage',
@@ -60,9 +55,13 @@ const dynamicPluginsRootLoggerServiceFactoryWithOptions = (
       });
 
       const configSchema = await loadConfigSchema({
-        dependencies: (
+        // The packages are read from their own directories, since strict package
+        // manager layouts don't make them resolvable by name. Without the schema
+        // of a package, its secrets would not be redacted.
+        dependencies: [],
+        packagePaths: (
           await getPackages(process.cwd())
-        ).packages.map(p => p.packageJson.name),
+        ).packages.map(p => resolvePath(p.dir, 'package.json')),
         onSchemaError: error => logger.warn(error.message),
       });
 

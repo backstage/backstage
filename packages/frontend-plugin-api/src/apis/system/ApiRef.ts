@@ -44,7 +44,7 @@ function validateId(id: string): void {
 function makeApiRef<T, TId extends string>(
   config: ApiRefBuilderConfig<TId>,
 ): ApiRef<T, TId> & { readonly $$type: '@backstage/ApiRef' } {
-  return OpaqueApiRef.createInstance('v1', {
+  return OpaqueApiRef.create('v1', {
     id: config.id,
     ...(config.pluginId ? { pluginId: config.pluginId } : {}),
     T: null as unknown as T,

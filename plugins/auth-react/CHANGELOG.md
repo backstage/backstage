@@ -1,5 +1,48 @@
 # @backstage/plugin-auth-react
 
+## 0.1.35-next.1
+
+### Patch Changes
+
+- ef0d43e: Added `ProxiedSignInPage` and `ProxiedSignInPageProps` for apps behind an authenticating proxy. The page retrieves the existing session from the provider's `/refresh` endpoint without prompting the user to sign in again. It uses the app's loading indicator and shows a Backstage UI alert if sign-in fails. Use `authReactTranslationRef` to translate the alert title.
+- a9b5fb5: Added a Backstage UI `SignInPage` for the new frontend system. Use `provider` for a single authentication provider with optional automatic sign-in or `providers` to offer a choice of providers, including guest access. Customize the built-in messages with `authReactTranslationRef`.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/plugin-app-react@0.3.2-next.0
+  - @backstage/errors@1.4.2-next.0
+
+## 0.1.35-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+
+## 0.1.34
+
+### Patch Changes
+
+- 54bc2c7: The retry button that `CookieAuthRefreshProvider` shows when a cookie refresh fails now uses Backstage UI. The package no longer depends on Material UI.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/errors@1.4.1
+  - @backstage/core-plugin-api@1.13.1
+
+## 0.1.34-next.1
+
+### Patch Changes
+
+- 54bc2c7: The retry button that `CookieAuthRefreshProvider` shows when a cookie refresh fails now uses Backstage UI. The package no longer depends on Material UI.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/core-plugin-api@1.13.1-next.0
+
 ## 0.1.34-next.0
 
 ### Patch Changes

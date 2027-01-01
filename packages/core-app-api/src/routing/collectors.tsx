@@ -71,7 +71,7 @@ function collectSubTree(
   entries = new Array<{ routeRef: RouteRef; plugin?: BackstagePlugin }>(),
 ) {
   Children.forEach(node, element => {
-    if (!isValidElement(element)) {
+    if (!isValidElement<{ children?: ReactNode }>(element)) {
       return;
     }
 

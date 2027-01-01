@@ -15,7 +15,7 @@
  */
 
 import { run, runOutput, runCheck } from './run';
-import { ExitCodeError } from './errors';
+import { ExitCodeError, SignalError } from './errors';
 
 describe('run', () => {
   const activeChildren: Array<{ kill: () => void }> = [];
@@ -174,6 +174,7 @@ describe('run', () => {
       const killSpy = jest.spyOn(child, 'kill');
       // Start waiting (this registers signal handlers)
       const waitPromise = child.waitForExit();
+      waitPromise.catch(() => {});
       // Simulate SIGINT
       process.emit('SIGINT' as any, 'SIGINT');
       // Give it a moment
@@ -182,15 +183,8 @@ describe('run', () => {
       killSpy.mockRestore();
       // Clean up
       child.kill();
-      // Wait for cleanup
-      try {
-        await Promise.race([
-          waitPromise,
-          new Promise(resolve => setTimeout(resolve, 100)),
-        ]);
-      } catch {
-        // Expected to fail
-      }
+      // A child that is terminated by a signal rejects with a SignalError
+      await expect(waitPromise).rejects.toThrow(SignalError);
     });
 
     it('should kill child process on SIGTERM', async () => {
@@ -199,6 +193,7 @@ describe('run', () => {
       const killSpy = jest.spyOn(child, 'kill');
       // Start waiting (this registers signal handlers)
       const waitPromise = child.waitForExit();
+      waitPromise.catch(() => {});
       // Simulate SIGTERM
       process.emit('SIGTERM' as any, 'SIGTERM');
       // Give it a moment
@@ -207,15 +202,8 @@ describe('run', () => {
       killSpy.mockRestore();
       // Clean up
       child.kill();
-      // Wait for cleanup
-      try {
-        await Promise.race([
-          waitPromise,
-          new Promise(resolve => setTimeout(resolve, 100)),
-        ]);
-      } catch {
-        // Expected to fail
-      }
+      // A child that is terminated by a signal rejects with a SignalError
+      await expect(waitPromise).rejects.toThrow(SignalError);
     });
 
     it('should not kill already killed process on signal', async () => {
@@ -296,6 +284,30 @@ describe('run', () => {
         'stderr error',
       );
     });
+
+    // Windows has no signals that a process can end itself with
+    if (process.platform !== 'win32') {
+      it('should fail with the output attached when a signal ends the command', async () => {
+        let error: Error | undefined;
+        try {
+          await runOutput([
+            'node',
+            '--eval',
+            'console.log("partial"); setTimeout(() => process.kill(process.pid, "SIGTERM"), 100)',
+          ]);
+        } catch (err) {
+          error = err;
+        }
+        expect(error).toBeInstanceOf(SignalError);
+        expect(error?.message).toMatch(
+          /^Command 'node .*' was terminated by SIGTERM$/,
+        );
+        expect((error as SignalError).signal).toBe('SIGTERM');
+        expect((error as Error & { stdout?: string }).stdout).toContain(
+          'partial',
+        );
+      });
+    }
 
     it('should call custom onStdout callback', async () => {
       const customChunks: Buffer[] = [];

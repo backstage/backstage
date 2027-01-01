@@ -64,6 +64,7 @@ export * from './components/SearchField';
 export * from './components/Link';
 export * from './components/List';
 export * from './components/Select';
+export * from './components/Separator';
 export * from './components/Skeleton';
 export * from './components/Switch';
 export * from './components/ToggleButton';
@@ -78,8 +79,17 @@ export * from './react-aria-components';
 
 // Hooks
 export { useBreakpoint } from './hooks/useBreakpoint';
-export { useBgProvider, useBgConsumer, BgProvider } from './hooks/useBg';
-export type { BgContextValue, BgProviderProps } from './hooks/useBg';
+export {
+  useBgProvider,
+  useBgConsumer,
+  BgProvider,
+  BgReset,
+} from './hooks/useBg';
+export type {
+  BgContextValue,
+  BgProviderProps,
+  BgResetProps,
+} from './hooks/useBg';
 export { useAsyncList } from './hooks/useAsyncList';
 export type {
   AsyncListSource,

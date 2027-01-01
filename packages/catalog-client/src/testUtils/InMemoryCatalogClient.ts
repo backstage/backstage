@@ -145,9 +145,15 @@ function createFilter(
           continue;
         }
         if (Array.isArray(expectedValue)) {
-          return expectedValue.some(value =>
-            searchValues?.includes(String(value).toLowerCase()),
+          const matches = expectedValue.some(
+            value =>
+              value === CATALOG_FILTER_EXISTS ||
+              searchValues.includes(String(value).toLowerCase()),
           );
+          if (!matches) {
+            return false;
+          }
+          continue;
         }
         if (!searchValues?.includes(String(expectedValue).toLowerCase())) {
           return false;

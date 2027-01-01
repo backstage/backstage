@@ -393,6 +393,33 @@ export const tableColumnWidthsWithConstraintsSnippet = `const columns: ColumnCon
 ];`;
 
 // =============================================================================
+// Resizable Columns
+// =============================================================================
+
+export const tableResizableColumnsSnippet = `const columns: ColumnConfig<Item>[] = [
+  {
+    id: 'name',
+    label: 'Name',
+    isRowHeader: true,
+    isResizable: true,
+    defaultWidth: '3fr',
+    minWidth: 200,
+    cell: item => (
+      <CellText title={item.name} description={item.description} />
+    ),
+  },
+  {
+    id: 'owner',
+    label: 'Owner',
+    isResizable: true,
+    defaultWidth: '1fr',
+    minWidth: 120,
+    maxWidth: 300,
+    cell: item => <CellText title={item.owner.name} />,
+  },
+];`;
+
+// =============================================================================
 // Custom Tables
 // =============================================================================
 
@@ -447,3 +474,30 @@ export const tablePrimitivesSnippet = `<TableRoot>
     ))}
   </TableBody>
 </TableRoot>`;
+
+export const tableResizablePrimitivesSnippet = `import {
+  CellText,
+  Column,
+  ResizableTableContainer,
+  Row,
+  TableBody,
+  TableHeader,
+  TableRoot,
+} from '@backstage/ui';
+
+<ResizableTableContainer style={{ overflow: 'auto' }}>
+  <TableRoot aria-label="Components">
+    <TableHeader>
+      <Column id="name" isRowHeader isResizable defaultWidth="2fr">
+        Name
+      </Column>
+      <Column id="owner">Owner</Column>
+    </TableHeader>
+    <TableBody>
+      <Row id="catalog">
+        <CellText title="Catalog" />
+        <CellText title="Platform" />
+      </Row>
+    </TableBody>
+  </TableRoot>
+</ResizableTableContainer>`;

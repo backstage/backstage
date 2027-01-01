@@ -1,5 +1,60 @@
 # @backstage/frontend-app-api
 
+## 1.0.3-next.1
+
+### Patch Changes
+
+- 48d3ce5: Plugin owner references are now normalized without importing catalog model source files. Short owner names still default to groups in the manifest namespace or `default`.
+- 1020006: Updated to use the shared opaque type helper in `@backstage/types`. Existing type identifiers and supported versions are unchanged.
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/types@1.3.0-next.0
+  - @backstage/core-app-api@1.20.10-next.1
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/frontend-defaults@0.5.10-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+
+## 1.0.3-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.10-next.0
+  - @backstage/frontend-defaults@0.5.10-next.0
+
+## 1.0.2
+
+### Patch Changes
+
+- fcca1d0: Fixed sub-pages with an empty path not rendering for paths below them, such as a detail route inside an index tab. The catch-all route that every page gets is now ranked after the page's own sub-pages.
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/core-plugin-api@1.13.1
+  - @backstage/frontend-defaults@0.5.9
+
+## 1.0.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/frontend-defaults@0.5.9-next.1
+
+## 1.0.2-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
 ## 1.0.1-next.0
 
 ### Patch Changes

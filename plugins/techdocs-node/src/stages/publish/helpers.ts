@@ -13,7 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { isChildPath } from '@backstage/backend-plugin-api';
 import { Entity, DEFAULT_NAMESPACE } from '@backstage/catalog-model';
+import { NotAllowedError } from '@backstage/errors';
+import fs from 'fs-extra';
 import mime from 'mime-types';
 import path from 'node:path';
 import createLimiter from 'p-limit';
@@ -78,6 +81,45 @@ export const getHeadersForFileExtension = (
     'Content-Type': getContentTypeForExtension(fileExtension),
   };
 };
+
+/**
+ * Recursively checks that no symbolic link inside `dir` resolves to a path
+ * outside `root`. Publishers must call this before reading the generated
+ * output, since the file listing and uploads follow symlinks and could
+ * otherwise read and publish arbitrary files from the host.
+ *
+ * @param dir - Directory to check.
+ * @param root - Directory that all symlinks must resolve inside of.
+ */
+export async function validateNoExternalSymlinks(
+  dir: string,
+  root: string,
+): Promise<void> {
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    // A missing output directory has nothing to check; leave it to the
+    // publisher to report when it lists the files.
+    if (dir === root && error.code === 'ENOENT') {
+      return;
+    }
+    throw error;
+  }
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) {
+      if (!isChildPath(root, fullPath)) {
+        throw new NotAllowedError(
+          `Symlink at ${fullPath} points outside the output directory`,
+        );
+      }
+    }
+    if (entry.isDirectory()) {
+      await validateNoExternalSymlinks(fullPath, root);
+    }
+  }
+}
 
 /**
  * Recursively traverse all the sub-directories of a path and return

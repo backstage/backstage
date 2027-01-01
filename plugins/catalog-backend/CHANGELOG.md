@@ -1,5 +1,122 @@
 # @backstage/plugin-catalog-backend
 
+## 4.1.1-next.1
+
+### Patch Changes
+
+- 7a9d5bc: Deleting an entity by UID now rolls back if the catalog cannot schedule updates to related entities, instead of leaving stale relations behind.
+- cc685b9: Fixed stale relations after provider removal or orphan cleanup when the deleted entity emitted a relation between two other entities.
+- 820cd5c: Providers using delta mutations and parents emitting children during processing can now change or clear the location keys of entities they exclusively own without recreating them. Updating a registered location's target keeps the `Location` and its exclusively owned children available and preserves their `metadata.uid` when their references and parent stay the same. When a provider includes the same entity reference in both `added` and `removed` in a delta, the addition takes precedence.
+
+  For duplicate child entities or locations emitted in one parent processing run, the catalog now uses the **first non-empty location key and the last definition with that key**. If no emission has a key, the last definition wins. Only the selected definition is checked for ownership, so discarded duplicates no longer trigger separate `experimental.catalog.conflict` events.
+
+- 83b1f85: Reduced database round trips when looking up parent entities during catalog processing.
+- 5f47118: The catalog now discards processing results if the entity input changes or a refresh is requested during processing. Repeated refresh requests can delay updates until a run finishes without interruption. Overlapping periodic runs alone do not invalidate each other. The protection takes full effect once all catalog backend instances have been upgraded.
+
+  The migration adds a `processing_revision BIGINT NOT NULL DEFAULT 0` column to `refresh_state`. On MySQL, it requires `ALGORITHM=INSTANT` to avoid copying the table at startup. If your table does not support instant column additions, add the column during a maintenance window before upgrading. The migration skips an existing column.
+
+- dfc18ed: Newly registered locations now get a random name for their generated `Location` entity, instead of one derived from the target URL. A location keeps its name when its target is updated, so a new location registered at the old target no longer collides with it. Existing locations keep their current names.
+- 02b4401: Fixed a bug that could leave entities missing from the catalog after a move between locations. Once orphan cleanup removes the old entry, the next refresh of the new location imports the entity even if the file is unchanged.
+- 30a3f71: Fixed a race that could leave stale catalog data visible when another worker reclaimed a stitch before the original worker finished publishing it. During a rolling upgrade, older workers can still publish stale results until they finish or stop.
+- 47942ab: Registered locations are now unique per type and target, enforced by the database. Concurrent registrations of the same target no longer create duplicate locations, and existing duplicates are removed when the database is migrated, keeping one of each. Location types and targets are also compared exactly on MySQL, where they used to be compared case-insensitively.
+- 61d74de: On PostgreSQL, new stitch requests and entity deletions no longer have to wait for a previous failed stitch’s retry delay to expire.
+
+  During a rolling upgrade, older catalog instances can still publish the result of an interrupted retry, leaving stale data visible until the next stitch request. To avoid this risk, stop older catalog instances before running the database migrations.
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.5-next.0
+  - @backstage/plugin-permission-node@0.11.8-next.1
+  - @backstage/types@1.3.0-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.1
+  - @backstage/catalog-client@1.16.6-next.0
+  - @backstage/plugin-catalog-common@1.2.4-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.1
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/filter-predicates@0.2.3-next.0
+  - @backstage/plugin-events-node@0.5.2-next.1
+  - @backstage/plugin-permission-common@0.9.15-next.0
+  - @backstage/integration@2.4.1-next.0
+  - @backstage/backend-openapi-utils@0.8.1-next.1
+
+## 4.1.1-next.0
+
+### Patch Changes
+
+- c0ee448: Fixed catalog text searches that treated underscores and percent signs as wildcards. Searching for `payments_api` now excludes `payments-api` from results, counts, and exports.
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/backend-openapi-utils@0.8.1-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+  - @backstage/plugin-permission-node@0.11.8-next.0
+
+## 4.1.0
+
+### Minor Changes
+
+- 1f41970: The `get-catalog-model-description` action now includes the JSON schema of each entity kind, along with the relation fields that generate relations. The action also accepts an optional `query` predicate, using the same predicate syntax as the `query-catalog-entities` action, to narrow the output to specific kinds, relations, annotations, labels, or tags.
+
+### Patch Changes
+
+- 6f8ca35: Work that waits in a shared concurrency queue, and cleanup that runs when a streaming connection closes, now runs in the async context of the request it belongs to rather than that of an unrelated request. This keeps tracing and other async context consistent.
+- 54f26f0: Entity validation errors, such as those reported during processing or by the validate entity endpoint, are now worded differently, since `@backstage/catalog-model` no longer uses `ajv`.
+- e849f62: Made the total item count of sorted `queryEntities` requests faster when sorting by `metadata.name`, `metadata.uid` or `kind`. Every entity has exactly one search row for these fields, so the count now only looks for the rare entities whose value was too long to index, instead of checking every matching entity for a value. In measurements on PostgreSQL, broad counts were 2 to 4 times faster, with the same totals.
+- 413604e: Made sorted `queryEntities` pages after the first much faster on PostgreSQL. The cursor condition now also bounds the sort value on its own, so the ordered scan starts at the cursor instead of at the first value and discarding everything before it. In the measured workloads, late pages of small and medium size were 3 to 150 times faster, and no longer got slower the further into the result set they were. Paging through a large group of entities that share the same sort value can still get slower with depth, since the bound skips earlier sort values but not earlier entities within a tie.
+- bc0e08e: Deleting an entity now leaves an internal tombstone in place of its published row, as groundwork for future catalog change tracking. Deleted entities still disappear from all catalog APIs, but only once the deletion has been processed in the background, usually within seconds, rather than immediately. An entity that is deleted and later created again still gets a new `metadata.uid`.
+- c95b71c: Made stitching of entities with very many relations or search rows much faster on PostgreSQL. It no longer depends on sorts in the database collation, which could take tens of seconds per stitch for an entity with a hundred thousand relations or more.
+
+  Relations in stitched entities are now ordered by plain code unit comparison on every database, instead of by the database collation. Where this changes the order of an entity's relations, that entity is written once more on its next stitch.
+
+- ecde8cd: The `PUT /locations/:id` endpoint now requires the `catalog.location.delete` permission in addition to `catalog.location.create`. Updating a location that changes its target replaces the location and re-registers the entities that it holds, so it requires the same permissions as the equivalent delete and create operations. Make sure that your permission policies grant `catalog.location.delete` to users who need to update locations.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/integration@2.4.0
+  - @backstage/catalog-model@1.10.4
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/catalog-client@1.16.5
+  - @backstage/plugin-events-node@0.5.1
+  - @backstage/backend-openapi-utils@0.8.0
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-permission-node@0.11.7
+
+## 4.0.7-next.2
+
+### Patch Changes
+
+- bc0e08e: Deleting an entity now leaves an internal tombstone in place of its published row, as groundwork for future catalog change tracking. Deleted entities still disappear from all catalog APIs, but only once the deletion has been processed in the background, usually within seconds, rather than immediately. An entity that is deleted and later created again still gets a new `metadata.uid`.
+- c95b71c: Made stitching of entities with very many relations or search rows much faster on PostgreSQL. It no longer depends on sorts in the database collation, which could take tens of seconds per stitch for an entity with a hundred thousand relations or more.
+
+  Relations in stitched entities are now ordered by plain code unit comparison on every database, instead of by the database collation. Where this changes the order of an entity's relations, that entity is written once more on its next stitch.
+
+- Updated dependencies
+  - @backstage/backend-openapi-utils@0.7.5-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
+## 4.0.7-next.1
+
+### Patch Changes
+
+- e849f62: Made the total item count of sorted `queryEntities` requests faster when sorting by `metadata.name`, `metadata.uid` or `kind`. Every entity has exactly one search row for these fields, so the count now only looks for the rare entities whose value was too long to index, instead of checking every matching entity for a value. In measurements on PostgreSQL, broad counts were 2 to 4 times faster, with the same totals.
+- 413604e: Made sorted `queryEntities` pages after the first much faster on PostgreSQL. The cursor condition now also bounds the sort value on its own, so the ordered scan starts at the cursor instead of at the first value and discarding everything before it. In the measured workloads, late pages of small and medium size were 3 to 150 times faster, and no longer got slower the further into the result set they were. Paging through a large group of entities that share the same sort value can still get slower with depth, since the bound skips earlier sort values but not earlier entities within a tie.
+- ecde8cd: The `PUT /locations/:id` endpoint now requires the `catalog.location.delete` permission in addition to `catalog.location.create`. Updating a location that changes its target replaces the location and re-registers the entities that it holds, so it requires the same permissions as the equivalent delete and create operations. Make sure that your permission policies grant `catalog.location.delete` to users who need to update locations.
+- Updated dependencies
+  - @backstage/integration@2.4.0-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.1
+
+## 4.0.7-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
 ## 4.0.6-next.0
 
 ### Patch Changes

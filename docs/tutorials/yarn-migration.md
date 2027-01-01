@@ -16,7 +16,7 @@ First off, be sure to have the updated ignore entries in your app. These are inc
 
 Add the following to `.gitignore`:
 
-```gitignore
+```text
 # Yarn files
 .pnp.*
 .yarn/*
@@ -29,7 +29,7 @@ Add the following to `.gitignore`:
 
 And this to `.dockerignore`:
 
-```gitignore
+```text
 .yarn/cache
 .yarn/install-state.gz
 ```
@@ -64,27 +64,27 @@ At this point you'll be all set up with Yarn 4! What remains is to migrate any u
 
 You'll also need to update any `Dockerfile`s to add instructions to copy in your Yarn 4 installation into the image:
 
-```Dockerfile
+```dockerfile
 COPY .yarn ./.yarn
 COPY .yarnrc.yml ./
 ```
 
 In a multi-stage `Dockerfile`, each stage that runs a `yarn` command will also need the Yarn 4 installation. For example, in the final stage you may need to add the following:
 
-```Dockerfile
+```dockerfile
 COPY --from=build --chown=node:node /app/.yarn ./.yarn
 COPY --from=build --chown=node:node /app/.yarnrc.yml  ./
 ```
 
 The `--production` flag to `yarn install` has been removed in Yarn 4, instead you need to use `yarn workspaces focus --all --production` to avoid installing development dependencies in your production deployment. A tradeoff of this is that `yarn workspaces focus` does not support the `--immutable` flag.
 
-```Dockerfile
+```dockerfile
 RUN yarn workspaces focus --all --production && rm -rf "$(yarn cache clean)"
 ```
 
 Additionally, `yarn config` has been reworked from being able to store any arbitrary key-value pairs to only supporting a handful of predefined pairs. Previously, we would set our preferred `python3` interpreter to work around [any issues related to node-gyp](https://github.com/backstage/backstage/issues/11583) so we need to provide an appropriate substitute.
 
-```Dockerfile
+```dockerfile
 # highlight-add-start
 # Set Python interpreter for `node-gyp` to use
 ENV PYTHON=/usr/bin/python3

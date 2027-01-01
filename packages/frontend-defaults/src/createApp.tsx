@@ -170,7 +170,7 @@ function PreparedAppRoot(props: {
   dispose: () => void;
 }): JSX.Element {
   const { preparedApp, dispose } = props;
-  const mountedDisposeRef = useRef<() => void>();
+  const mountedDisposeRef = useRef<(() => void) | undefined>(undefined);
   const bootstrapApp = preparedApp.getBootstrapApp();
   const [finalized, setFinalized] = useState<{
     preparedApp: PreparedSpecializedApp;

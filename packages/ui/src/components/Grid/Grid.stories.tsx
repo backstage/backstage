@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 import preview from '../../../../../.storybook/preview';
-import { Grid } from './Grid';
+import { Grid, GridItem } from './Grid';
 import type { GridItemProps } from './types';
 import { Box } from '../Box/Box';
 import { Flex } from '../Flex';
 
 const meta = preview.meta({
   title: 'Backstage UI/Grid',
-  component: Grid.Root,
-  // We will add this story in the manifest when the component is not composed.
-  tags: ['!manifest'],
+  component: Grid,
   args: { children: null },
 });
 
@@ -67,14 +65,14 @@ export const ColumnSizes = meta.story({
   render: args => (
     <Flex gap="4" direction="column">
       {Array.from({ length: 11 }, (_, i) => (
-        <Grid.Root {...args} key={i}>
-          <Grid.Item colSpan={String(i + 1) as GridItemProps['colSpan']}>
+        <Grid {...args} key={i}>
+          <GridItem colSpan={String(i + 1) as GridItemProps['colSpan']}>
             <FakeBox />
-          </Grid.Item>
-          <Grid.Item colSpan={String(11 - i) as GridItemProps['colSpan']}>
+          </GridItem>
+          <GridItem colSpan={String(11 - i) as GridItemProps['colSpan']}>
             <FakeBox />
-          </Grid.Item>
-        </Grid.Root>
+          </GridItem>
+        </Grid>
       ))}
     </Flex>
   ),
@@ -85,8 +83,8 @@ export const RowAndColumns = meta.story({
     columns: '12',
   },
   render: args => (
-    <Grid.Root {...args} columns="3">
-      <Grid.Item colSpan="1" rowSpan="2">
+    <Grid {...args} columns="3">
+      <GridItem colSpan="1" rowSpan="2">
         <Box
           style={{
             height: '100%',
@@ -98,14 +96,14 @@ export const RowAndColumns = meta.story({
           }}
           children={null}
         />
-      </Grid.Item>
-      <Grid.Item colSpan="2">
+      </GridItem>
+      <GridItem colSpan="2">
         <FakeBox />
-      </Grid.Item>
-      <Grid.Item colSpan="2">
+      </GridItem>
+      <GridItem colSpan="2">
         <FakeBox />
-      </Grid.Item>
-    </Grid.Root>
+      </GridItem>
+    </Grid>
   ),
 });
 
@@ -114,68 +112,68 @@ export const Backgrounds = meta.story({
   render: args => (
     <Flex direction="column">
       <Flex style={{ flexWrap: 'wrap' }}>
-        <Grid.Root {...args} bg="neutral">
+        <Grid {...args} bg="neutral">
           Neutral (level 1)
-        </Grid.Root>
+        </Grid>
         <Box bg="neutral">
-          <Grid.Root {...args} bg="neutral">
+          <Grid {...args} bg="neutral">
             Neutral (level 2)
-          </Grid.Root>
+          </Grid>
         </Box>
         <Box bg="neutral">
           <Box bg="neutral">
-            <Grid.Root {...args} bg="neutral">
+            <Grid {...args} bg="neutral">
               Neutral (level 3)
-            </Grid.Root>
+            </Grid>
           </Box>
         </Box>
-        <Grid.Root {...args} bg="danger">
+        <Grid {...args} bg="danger">
           Danger
-        </Grid.Root>
-        <Grid.Root {...args} bg="warning">
+        </Grid>
+        <Grid {...args} bg="warning">
           Warning
-        </Grid.Root>
-        <Grid.Root {...args} bg="success">
+        </Grid>
+        <Grid {...args} bg="success">
           Success
-        </Grid.Root>
+        </Grid>
       </Flex>
       <Flex style={{ flexWrap: 'wrap' }}>
-        <Grid.Root {...args}>
-          <Grid.Item bg="neutral" style={{ padding: '4px' }}>
+        <Grid {...args}>
+          <GridItem bg="neutral" style={{ padding: '4px' }}>
             Neutral (level 1)
-          </Grid.Item>
-        </Grid.Root>
+          </GridItem>
+        </Grid>
         <Box bg="neutral">
-          <Grid.Root {...args}>
-            <Grid.Item bg="neutral" style={{ padding: '4px' }}>
+          <Grid {...args}>
+            <GridItem bg="neutral" style={{ padding: '4px' }}>
               Neutral (level 2)
-            </Grid.Item>
-          </Grid.Root>
+            </GridItem>
+          </Grid>
         </Box>
         <Box bg="neutral">
           <Box bg="neutral">
-            <Grid.Root {...args}>
-              <Grid.Item bg="neutral" style={{ padding: '4px' }}>
+            <Grid {...args}>
+              <GridItem bg="neutral" style={{ padding: '4px' }}>
                 Neutral (level 3)
-              </Grid.Item>
-            </Grid.Root>
+              </GridItem>
+            </Grid>
           </Box>
         </Box>
-        <Grid.Root {...args}>
-          <Grid.Item bg="danger" style={{ padding: '4px' }}>
+        <Grid {...args}>
+          <GridItem bg="danger" style={{ padding: '4px' }}>
             Danger
-          </Grid.Item>
-        </Grid.Root>
-        <Grid.Root {...args}>
-          <Grid.Item bg="warning" style={{ padding: '4px' }}>
+          </GridItem>
+        </Grid>
+        <Grid {...args}>
+          <GridItem bg="warning" style={{ padding: '4px' }}>
             Warning
-          </Grid.Item>
-        </Grid.Root>
-        <Grid.Root {...args}>
-          <Grid.Item bg="success" style={{ padding: '4px' }}>
+          </GridItem>
+        </Grid>
+        <Grid {...args}>
+          <GridItem bg="success" style={{ padding: '4px' }}>
             Success
-          </Grid.Item>
-        </Grid.Root>
+          </GridItem>
+        </Grid>
       </Flex>
     </Flex>
   ),
@@ -190,15 +188,15 @@ export const BgNeutral = meta.story({
         default. Only an explicit bg prop establishes a new bg level. Nested
         grids without a bg prop inherit the parent context unchanged.
       </div>
-      <Grid.Root {...args} bg="neutral">
-        <Grid.Item>Neutral 1 (Grid.Root)</Grid.Item>
-        <Grid.Item>
-          <Grid.Root {...args} bg="neutral">
-            <Grid.Item>Nested: neutral-2 (auto-incremented)</Grid.Item>
-            <Grid.Item>Nested: neutral-2 (auto-incremented)</Grid.Item>
-          </Grid.Root>
-        </Grid.Item>
-      </Grid.Root>
+      <Grid {...args} bg="neutral">
+        <GridItem>Neutral 1 (Grid)</GridItem>
+        <GridItem>
+          <Grid {...args} bg="neutral">
+            <GridItem>Nested: neutral-2 (auto-incremented)</GridItem>
+            <GridItem>Nested: neutral-2 (auto-incremented)</GridItem>
+          </Grid>
+        </GridItem>
+      </Grid>
     </Flex>
   ),
 });

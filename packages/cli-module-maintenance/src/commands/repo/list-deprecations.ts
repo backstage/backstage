@@ -41,13 +41,17 @@ export default async ({ args, info }: CliCommandContext) => {
 
   const eslint = new ESLint({
     cwd: targetPaths.dir,
+    // Provided here since it would otherwise be looked up from the project
+    plugins: {
+      '@typescript-eslint': require('@typescript-eslint/eslint-plugin'),
+    },
     overrideConfig: {
       plugins: ['@typescript-eslint'],
       rules: {
         '@typescript-eslint/no-deprecated': 'error',
       },
       parserOptions: {
-        project: [targetPaths.resolveRoot('tsconfig.json')],
+        project: [targetPaths.resolveInstallationRoot('tsconfig.json')],
       },
     },
     extensions: ['jsx', 'ts', 'tsx', 'mjs', 'cjs'],
@@ -67,7 +71,10 @@ export default async ({ args, info }: CliCommandContext) => {
           continue;
         }
 
-        const path = relativePath(targetPaths.rootDir, result.filePath);
+        const path = relativePath(
+          targetPaths.installationRootDir,
+          result.filePath,
+        );
         deprecations.push({
           path,
           message: message.message,

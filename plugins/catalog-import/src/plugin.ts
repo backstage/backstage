@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import {
   configApiRef,
   createApiFactory,
@@ -81,7 +82,7 @@ export const catalogImportPlugin = createPlugin({
  *
  * @public
  */
-export const CatalogImportPage = catalogImportPlugin.provide(
+export const CatalogImportPage: () => JSX.Element = catalogImportPlugin.provide(
   createRoutableExtension({
     name: 'CatalogImportPage',
     component: () => import('./components/ImportPage').then(m => m.ImportPage),

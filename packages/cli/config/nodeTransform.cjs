@@ -17,10 +17,13 @@
 try {
   require('@backstage/cli-node/config/nodeTransform.cjs');
 } catch (e) {
-  if (e.code === 'MODULE_NOT_FOUND') {
+  // If the module is there but one of its own dependencies is missing, the
+  // original error is rethrown, since it names that dependency.
+  if (e.code === 'MODULE_NOT_FOUND' && e.requireStack?.[0] === __filename) {
     throw new Error(
       '@backstage/cli-node is required to use the node transform. ' +
         'Please install it as a dependency.',
+      { cause: e },
     );
   }
   throw e;

@@ -40,7 +40,6 @@ import {
 } from '@backstage/plugin-catalog-node';
 import { EventParams, EventsService } from '@backstage/plugin-events-node';
 import { Octokit } from '@octokit/core';
-import { graphql } from '@octokit/graphql';
 import {
   InstallationCreatedEvent,
   InstallationEvent,
@@ -76,6 +75,7 @@ import {
   ANNOTATION_GITHUB_USER_LOGIN,
 } from '../lib/annotation';
 import {
+  createGraphqlClient,
   createRestClient,
   getOrganizationsFromUser,
   getOrganizationTeam,
@@ -302,6 +302,22 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
     };
   }
 
+  /**
+   * GraphQL client with throttling and retries, matching GithubOrgEntityProvider.
+   */
+  private createGraphqlClientForOrg(
+    headers: GithubCredentials['headers'],
+    logger: LoggerService,
+    signal?: AbortSignal,
+  ) {
+    return createGraphqlClient({
+      headers,
+      baseUrl: this.options.gitHubConfig.apiBaseUrl!,
+      logger,
+      signal,
+    });
+  }
+
   private get useRestSuspendedCheck(): boolean {
     return (
       !!this.options.excludeSuspendedUsers &&
@@ -357,6 +373,13 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
    * manual scheduling.
    */
   async read(options?: { logger?: LoggerService }) {
+    return this.readInternal(options);
+  }
+
+  private async readInternal(options?: {
+    logger?: LoggerService;
+    signal?: AbortSignal;
+  }) {
     if (!this.connection) {
       throw new Error('Not initialized');
     }
@@ -372,6 +395,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       : await this.getAllOrgs(this.options.gitHubConfig);
 
     for (const org of orgsToProcess) {
+      options?.signal?.throwIfAborted();
       let credentials: GithubCredentials;
       try {
         credentials =
@@ -404,10 +428,11 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
         );
       }
 
-      const client = graphql.defaults({
-        baseUrl: this.options.gitHubConfig.apiBaseUrl,
+      const client = this.createGraphqlClientForOrg(
         headers,
-      });
+        logger,
+        options?.signal,
+      );
 
       logger.info(`Reading GitHub users and teams for org: ${org}`);
 
@@ -424,6 +449,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
         this.options.fetchEmailForGithubApps,
       );
 
+      options?.signal?.throwIfAborted();
       const { teams } = await getOrganizationTeams(
         client,
         org,
@@ -479,6 +505,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       return 0;
     });
 
+    options?.signal?.throwIfAborted();
     await this.connection.applyMutation({
       type: 'full',
       entities: allEntities,
@@ -578,10 +605,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       await this.options.githubCredentialsProvider.getCredentials({
         url: `${this.options.githubUrl}/${org}`,
       });
-    const client = graphql.defaults({
-      baseUrl: this.options.gitHubConfig.apiBaseUrl,
-      headers,
-    });
+    const client = this.createGraphqlClientForOrg(headers, this.options.logger);
 
     const pageSizes = this.getPageSizes();
 
@@ -611,10 +635,10 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
           await this.options.githubCredentialsProvider.getCredentials({
             url: `${this.options.githubUrl}/${userOrg}`,
           });
-        const orgClient = graphql.defaults({
-          baseUrl: this.options.gitHubConfig.apiBaseUrl,
-          headers: orgHeaders,
-        });
+        const orgClient = this.createGraphqlClientForOrg(
+          orgHeaders,
+          this.options.logger,
+        );
 
         const { teams: userTeams } = await getOrganizationTeamsFromUsers(
           orgClient,
@@ -675,10 +699,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       await this.options.githubCredentialsProvider.getCredentials({
         url: `${this.options.githubUrl}/${org}`,
       });
-    const client = graphql.defaults({
-      baseUrl: this.options.gitHubConfig.apiBaseUrl,
-      headers,
-    });
+    const client = this.createGraphqlClientForOrg(headers, this.options.logger);
 
     const { orgs } = await getOrganizationsFromUser(client, login);
     const userApplicableOrgs = orgs.filter(o => applicableOrgs.includes(o));
@@ -731,10 +752,10 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
           await this.options.githubCredentialsProvider.getCredentials({
             url: `${this.options.githubUrl}/${userOrg}`,
           });
-        const orgClient = graphql.defaults({
-          baseUrl: this.options.gitHubConfig.apiBaseUrl,
-          headers: orgHeaders,
-        });
+        const orgClient = this.createGraphqlClientForOrg(
+          orgHeaders,
+          this.options.logger,
+        );
 
         const { teams } = await getOrganizationTeamsForUser(
           orgClient,
@@ -770,10 +791,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       await this.options.githubCredentialsProvider.getCredentials({
         url: `${this.options.githubUrl}/${org}`,
       });
-    const client = graphql.defaults({
-      baseUrl: this.options.gitHubConfig.apiBaseUrl,
-      headers,
-    });
+    const client = this.createGraphqlClientForOrg(headers, this.options.logger);
 
     const { name, html_url: url, description, slug } = event.team;
     const group = (await this.defaultMultiOrgTeamTransformer(
@@ -822,10 +840,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       await this.options.githubCredentialsProvider.getCredentials({
         url: `${this.options.githubUrl}/${org}`,
       });
-    const client = graphql.defaults({
-      baseUrl: this.options.gitHubConfig.apiBaseUrl,
-      headers,
-    });
+    const client = this.createGraphqlClientForOrg(headers, this.options.logger);
 
     const pageSizes = this.getPageSizes();
     const teamSlug = event.team.slug;
@@ -864,10 +879,10 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
           await this.options.githubCredentialsProvider.getCredentials({
             url: `${this.options.githubUrl}/${userOrg}`,
           });
-        const orgClient = graphql.defaults({
-          baseUrl: this.options.gitHubConfig.apiBaseUrl,
-          headers: orgHeaders,
-        });
+        const orgClient = this.createGraphqlClientForOrg(
+          orgHeaders,
+          this.options.logger,
+        );
 
         const { teams } = await getOrganizationTeamsFromUsers(
           orgClient,
@@ -942,10 +957,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       await this.options.githubCredentialsProvider.getCredentials({
         url: `${this.options.githubUrl}/${org}`,
       });
-    const client = graphql.defaults({
-      baseUrl: this.options.gitHubConfig.apiBaseUrl,
-      headers,
-    });
+    const client = this.createGraphqlClientForOrg(headers, this.options.logger);
 
     const pageSizes = this.getPageSizes();
     const teamSlug = event.team.slug;
@@ -989,10 +1001,10 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
             await this.options.githubCredentialsProvider.getCredentials({
               url: `${this.options.githubUrl}/${userOrg}`,
             });
-          const orgClient = graphql.defaults({
-            baseUrl: this.options.gitHubConfig.apiBaseUrl,
-            headers: orgHeaders,
-          });
+          const orgClient = this.createGraphqlClientForOrg(
+            orgHeaders,
+            this.options.logger,
+          );
 
           const { teams } = await getOrganizationTeamsForUser(
             orgClient,
@@ -1030,7 +1042,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       const id = `${this.getProviderName()}:refresh`;
       await schedule.run({
         id,
-        fn: async () => {
+        fn: async signal => {
           const logger = this.options.logger.child({
             class: GithubMultiOrgEntityProvider.prototype.constructor.name,
             taskId: id,
@@ -1038,8 +1050,11 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
           });
 
           try {
-            await this.read({ logger });
+            await this.readInternal({ logger, signal });
           } catch (error) {
+            if (signal.aborted) {
+              throw error;
+            }
             logger.error(
               `${this.getProviderName()} refresh failed, ${error}`,
               error,

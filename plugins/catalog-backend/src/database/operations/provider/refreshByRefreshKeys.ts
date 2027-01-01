@@ -16,7 +16,7 @@
 
 import { Knex } from 'knex';
 import { DbRefreshStateRow } from '../../tables';
-import { generateTargetKey } from '../../util';
+import { generateTargetKey, processingSchedule } from '../../util';
 
 /**
  * Schedules a future refresh of entities, by so called "refresh keys" that may
@@ -42,5 +42,5 @@ export async function refreshByRefreshKeys(options: {
         })
         .from('refresh_keys');
     })
-    .update({ next_update_at: tx.fn.now() });
+    .update(processingSchedule(tx));
 }

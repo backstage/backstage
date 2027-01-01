@@ -20,10 +20,6 @@ import { DateTime } from 'luxon';
 
 jest.mock('@backstage/core-plugin-api');
 
-jest.mock('@backstage/plugin-kubernetes', () => ({
-  kubernetesProxyApiRef: () => jest.fn(),
-}));
-
 const oneHourAgo = DateTime.now().minus({ hours: 1 }).toISO();
 
 const response = [

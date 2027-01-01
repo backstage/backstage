@@ -23,16 +23,19 @@ import { ConfigReader } from '@backstage/config';
 import { NotModifiedError } from '@backstage/errors';
 import {
   GerritIntegration,
+  GerritIntegrationConfig,
   readGerritIntegrationConfig,
 } from '@backstage/integration';
 import { JsonObject } from '@backstage/types';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import fs from 'fs-extra';
+import { createServer, globalAgent } from 'node:http';
+import { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { UrlReaderPredicateTuple } from './types';
 import { DefaultReadTreeResponseFactory } from './tree';
-import { GerritUrlReader } from './GerritUrlReader';
+import { GerritUrlReader, getGitilesTreeUrl } from './GerritUrlReader';
 import getRawBody from 'raw-body';
 
 const mockDir = createMockDirectory({ mockOsTmpDir: true });
@@ -553,5 +556,126 @@ describe.skip('GerritUrlReader', () => {
 
       await expect(gerritProcessor.search(searchUrl)).rejects.toThrow(Error);
     });
+  });
+});
+
+describe('getGitilesTreeUrl', () => {
+  const basePath = 'https://gerrit.com/gitiles/app/web/+/refs/heads/master';
+
+  const treeUrl = (config: JsonObject) =>
+    getGitilesTreeUrl(
+      readGerritIntegrationConfig(
+        new ConfigReader(config),
+      ) as GerritIntegrationConfig,
+      basePath,
+    );
+
+  it('uses the authenticated gitiles base url when a password is configured', () => {
+    expect(
+      treeUrl({
+        host: 'gerrit.com',
+        gitilesBaseUrl: 'https://gerrit.com/gitiles',
+        password: 'secret',
+      }),
+    ).toBe(
+      'https://gerrit.com/a/gitiles/app/web/+/refs/heads/master/?format=JSON&recursive',
+    );
+  });
+
+  it('uses the plain gitiles base url when no password is configured', () => {
+    expect(
+      treeUrl({
+        host: 'gerrit.com',
+        gitilesBaseUrl: 'https://gerrit.com/gitiles',
+      }),
+    ).toBe(
+      'https://gerrit.com/gitiles/app/web/+/refs/heads/master/?format=JSON&recursive',
+    );
+  });
+
+  // The base path comes from URL parsing, which drops a default port and
+  // lowercases the host, while the configuration is kept as written.
+  it.each([
+    [
+      'an explicitly written default port',
+      {
+        host: 'gerrit.com',
+        baseUrl: 'https://gerrit.com:443',
+        gitilesBaseUrl: 'https://gerrit.com:443/gitiles',
+        password: 'secret',
+      },
+      'https://gerrit.com:443/a/gitiles/app/web/+/refs/heads/master/?format=JSON&recursive',
+    ],
+    [
+      'a differently cased host',
+      {
+        host: 'gerrit.com',
+        baseUrl: 'https://Gerrit.com',
+        gitilesBaseUrl: 'https://Gerrit.com/gitiles',
+        password: 'secret',
+      },
+      'https://Gerrit.com/a/gitiles/app/web/+/refs/heads/master/?format=JSON&recursive',
+    ],
+  ])('keeps the authentication prefix for %s', (_name, config, expected) => {
+    expect(treeUrl(config)).toBe(expected);
+  });
+});
+
+// Runs against a real HTTP server rather than MSW, since the mocked responses
+// don't hold on to any underlying connection.
+describe('GerritUrlReader connections', () => {
+  it('should release the connection when a request fails with a large response body', async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(503, { 'content-type': 'text/html' });
+      // Must be larger than the socket and stream buffers combined, since a
+      // smaller body completes without being read and never shows the leak.
+      res.end(Buffer.alloc(1_000_000, 'x'));
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const reader = new GerritUrlReader(
+      new GerritIntegration(
+        readGerritIntegrationConfig(
+          new ConfigReader({
+            host: new URL(baseUrl).host,
+            baseUrl,
+            gitilesBaseUrl: `${baseUrl}/gitiles`,
+          }),
+        ),
+      ),
+      { treeResponseFactory },
+    );
+
+    // Sockets that are still busy with a request, as opposed to having been
+    // closed or returned to the pool of free sockets.
+    const busySocketCount = () =>
+      globalAgent.sockets[globalAgent.getName({ host: '127.0.0.1', port })]
+        ?.length ?? 0;
+
+    try {
+      for (let i = 0; i < 5; i++) {
+        await expect(
+          reader.readUrl(
+            `${baseUrl}/gitiles/web/project/+/refs/heads/master/file-${i}.yaml`,
+          ),
+        ).rejects.toThrow('503 Service Unavailable');
+      }
+      // A commit SHA skips the branch lookup and goes straight to the archive.
+      await expect(
+        reader.readTree(
+          `${baseUrl}/gitiles/web/project/+/2846e8dc327ae2f60249983b1c3b96f42f205bae/`,
+        ),
+      ).rejects.toThrow('503 Service Unavailable');
+
+      for (let i = 0; i < 100 && busySocketCount() > 0; i++) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      expect(busySocketCount()).toBe(0);
+    } finally {
+      server.closeAllConnections();
+      await new Promise(resolve => server.close(resolve));
+    }
   });
 });

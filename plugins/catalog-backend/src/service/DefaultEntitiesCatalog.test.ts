@@ -21,6 +21,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
+import { createDeferred } from '@backstage/types';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import {
@@ -37,6 +38,7 @@ import {
 import { DefaultEntitiesCatalog } from './DefaultEntitiesCatalog';
 import { AuthorizedEntitiesCatalog } from './AuthorizedEntitiesCatalog';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { queryEntitiesCountByKind } from '../database/metrics';
 import { EntitiesRequest } from '../catalog/types';
 import { buildEntitySearch } from '../database/operations/stitcher/buildEntitySearch';
 import { entitiesResponseToObjects } from './response';
@@ -973,6 +975,195 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('queryEntities', () => {
+      it.each(['asc', 'desc'] as const)(
+        'should page through tied sort values with a range condition on the cursor, %s',
+        async order => {
+          await createDatabase();
+
+          // Titles tie in pairs, so pages split ties and the entity ID
+          // tie-breaker decides the order within them.
+          const entities = [
+            ['a', 'x', '00000000-0000-0000-0000-000000000004'],
+            ['b', 'x', '00000000-0000-0000-0000-000000000002'],
+            ['c', 'y', '00000000-0000-0000-0000-000000000003'],
+            ['d', 'y', '00000000-0000-0000-0000-000000000001'],
+            ['e', 'z', '00000000-0000-0000-0000-000000000005'],
+          ].map(([name, title, uid]) => entityFrom(name, { title, uid }));
+          await Promise.all(entities.map(e => addEntityToSearch(e)));
+
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+
+          const sorted = [...entities].sort((x, y) => {
+            const byTitle = x.metadata.title!.localeCompare(y.metadata.title!);
+            const cmp =
+              byTitle || x.metadata.uid!.localeCompare(y.metadata.uid!);
+            return order === 'asc' ? cmp : -cmp;
+          });
+          const expected = sorted.map(e => e.metadata.name);
+
+          const queries: string[] = [];
+          const onQuery = (q: { sql: string }) => queries.push(q.sql);
+          knex.on('query', onQuery);
+
+          const names = (r: { items: unknown }) =>
+            entitiesResponseToObjects(r.items as any).map(
+              e => e!.metadata.name,
+            );
+
+          // Forward
+          const forward: string[] = [];
+          let response = await catalog.queryEntities({
+            filter: { 'spec.should_include_this': { $exists: true } },
+            orderFields: [{ field: 'metadata.title', order }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          forward.push(...names(response));
+          const pages = [response];
+          while (response.pageInfo.nextCursor) {
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+            forward.push(...names(response));
+            pages.push(response);
+          }
+          expect(forward).toEqual(expected);
+
+          // Backward, from the last page
+          const backward: string[] = [];
+          response = pages[pages.length - 1];
+          while (response.pageInfo.prevCursor) {
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.prevCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+            backward.unshift(...names(response));
+          }
+          expect([...backward, ...names(pages[pages.length - 1])]).toEqual(
+            expected,
+          );
+
+          knex.removeListener('query', onQuery);
+
+          // Every page after the first bounds the sort value on its own, so
+          // that the ordered scan can start at the cursor.
+          const pageQueries = queries.filter(
+            q =>
+              /with [`"]filtered[`"]/i.test(q) &&
+              /[`"]filtered[`"]\.[`"]entity_id[`"] [<>]/.test(q),
+          );
+          expect(pageQueries.length).toBeGreaterThan(0);
+          for (const q of pageQueries) {
+            expect(q).toMatch(/[`"]filtered[`"]\.[`"]value[`"] [<>]= /);
+          }
+        },
+      );
+
+      it('should count exactly the entities that sorted pages can reach', async () => {
+        await createDatabase();
+
+        // A name too long to index has a null search value, so that entity
+        // is not on pages sorted by name
+        const longName = 'x'.repeat(201);
+        const entities: Entity[] = ['a', 'b', 'c', 'd', longName].map(name => ({
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name },
+          spec: name === 'd' || name === longName ? {} : { owner: `o-${name}` },
+        }));
+        await Promise.all(entities.map(e => addEntityToSearch(e)));
+
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+
+        const sqls: string[] = [];
+        const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+        const countSql = () => {
+          const result = sqls.filter(sql => sql.includes('count(*)'));
+          sqls.length = 0;
+          expect(result).toHaveLength(1);
+          return result[0];
+        };
+
+        knex.on('query', onQuery);
+        try {
+          // Every entity has one name row, so the count only checks for a
+          // null one, and leaves out the entity whose name is too long
+          const byName = await catalog.queryEntities({
+            filter: { kind: 'k' },
+            orderFields: [{ field: 'metadata.name', order: 'asc' }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          expect(byName.totalItems).toBe(4);
+          const byNameCount = countSql();
+          expect(byNameCount).not.toMatch(
+            /["`]search["`]\.["`]value["`] is not null/,
+          );
+          expect(byNameCount).toMatch(/not exists/i);
+          const names: string[] = [];
+          let page = byName;
+          for (;;) {
+            names.push(
+              ...entitiesResponseToObjects(page.items).map(
+                e => e!.metadata.name,
+              ),
+            );
+            if (!page.pageInfo.nextCursor) {
+              break;
+            }
+            page = await catalog.queryEntities({
+              cursor: page.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+          }
+          expect(names).toEqual(['a', 'b', 'c', 'd']);
+          sqls.length = 0;
+
+          // Not every entity has an owner, so the count still checks for it
+          // and matches the entities that the pages can reach
+          const byOwner = await catalog.queryEntities({
+            filter: { kind: 'k' },
+            orderFields: [{ field: 'spec.owner', order: 'asc' }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          expect(byOwner.totalItems).toBe(3);
+          expect(countSql()).toMatch(
+            /["`]search["`]\.["`]value["`] is not null/,
+          );
+          const owners: string[] = [];
+          let response = byOwner;
+          for (;;) {
+            owners.push(
+              ...entitiesResponseToObjects(response.items).map(
+                e => e!.metadata.name,
+              ),
+            );
+            if (!response.pageInfo.nextCursor) {
+              break;
+            }
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+          }
+          expect(owners).toEqual(['a', 'b', 'c']);
+        } finally {
+          knex.removeListener('query', onQuery);
+        }
+      });
+
       it('should return paginated entities and scroll the items accordingly', async () => {
         await createDatabase();
 
@@ -1420,6 +1611,38 @@ describe.each(databases.eachSupportedId())(
         expect(response.pageInfo.nextCursor).toBeUndefined();
         expect(response.pageInfo.prevCursor).toBeUndefined();
         expect(response.totalItems).toBe(1);
+      });
+
+      it('matches literal search terms before paginating and counting', async () => {
+        await createDatabase();
+        const match = entityFrom('payments_api', {
+          title: 'reports\\100%.csv',
+        });
+        await addEntityToSearch(
+          entityFrom('payments-api', { title: 'reports/1000.csv' }),
+        );
+        await addEntityToSearch(match);
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+
+        for (const fullTextFilter of [
+          { term: 'PAYMENTS_' },
+          { term: '100%', fields: ['metadata.name', 'metadata.title'] },
+          { term: 'reports\\', fields: ['metadata.title'] },
+        ]) {
+          const response = await catalog.queryEntities({
+            credentials: mockCredentials.none(),
+            orderFields: [{ field: 'metadata.name', order: 'asc' }],
+            fullTextFilter,
+            limit: 1,
+          });
+
+          expect(entitiesResponseToObjects(response.items)).toEqual([match]);
+          expect(response.totalItems).toBe(1);
+          expect(response.pageInfo.nextCursor).toBeUndefined();
+        }
       });
 
       it('should filter the text results when sortOrder is not provided', async () => {
@@ -2272,6 +2495,92 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('removeEntityByUid', () => {
+      if (databaseId.startsWith('POSTGRES')) {
+        it('rolls back the deletion if a peer cannot be queued', async () => {
+          await createDatabase();
+          const entity = (name: string) => ({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+          });
+          await addEntity(entity('peer'), []);
+          const uid = await addEntity(entity('root'), [
+            { entity: entity('peer') },
+          ]);
+          await knex('relations').insert({
+            originating_entity_id: uid,
+            type: 't',
+            source_entity_ref: 'k:default/peer',
+            target_entity_ref: 'k:default/root',
+          });
+          await knex.raw(
+            `ALTER TABLE stitch_queue ADD CONSTRAINT reject_peer CHECK (entity_ref <> 'k:default/peer')`,
+          );
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+          await expect(catalog.removeEntityByUid(uid)).rejects.toThrow(
+            'reject_peer',
+          );
+          expect(
+            await knex('refresh_state').where('entity_id', uid),
+          ).toHaveLength(1);
+          expect(await knex('relations')).toHaveLength(1);
+          expect(await knex('stitch_queue')).toEqual([]);
+        });
+      }
+      if (databaseId === 'MYSQL_8') {
+        it('queues a peer added while deletion waits for the processor', async () => {
+          await createDatabase();
+          const entity = (name: string) => ({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+          });
+          await addEntity(entity('peer'), []);
+          const uid = await addEntity(entity('root'), []);
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+
+          const pending = await knex.transaction(async processor => {
+            await processor('refresh_state')
+              .where('entity_id', uid)
+              .forUpdate()
+              .first();
+            await processor('relations').insert({
+              originating_entity_id: uid,
+              type: 't',
+              source_entity_ref: 'k:default/root',
+              target_entity_ref: 'k:default/peer',
+            });
+
+            // Commit when deletion issues its locking read, after any earlier
+            // consistent read would have taken a snapshot without the relation.
+            const lockingRead = createDeferred();
+            const onQuery = ({ sql }: { sql: string }) => {
+              if (/for update/i.test(sql)) {
+                lockingRead.resolve();
+              }
+            };
+            knex.on('query', onQuery);
+            try {
+              const deletion = catalog.removeEntityByUid(uid);
+              await Promise.race([lockingRead, deletion]);
+              return { deletion };
+            } finally {
+              knex.removeListener('query', onQuery);
+            }
+          });
+          await pending.deletion;
+          expect(await knex('relations')).toHaveLength(0);
+          expect(await knex('stitch_queue').pluck('entity_ref')).toContain(
+            'k:default/peer',
+          );
+        });
+      }
       it('also clears parent hashes', async () => {
         await createDatabase();
 
@@ -2321,7 +2630,10 @@ describe.each(databases.eachSupportedId())(
         ]);
         await addEntity(unrelated1, []);
         await addEntity(unrelated2, []);
-        await knex('refresh_state').update({ result_hash: 'not-changed' });
+        await knex('refresh_state').update({
+          result_hash: 'not-changed',
+          processing_revision: 7,
+        });
         await knex('relations').insert({
           originating_entity_id: uid,
           type: 't',
@@ -2353,13 +2665,112 @@ describe.each(databases.eachSupportedId())(
           { entity_ref: 'k:default/unrelated1', result_hash: 'not-changed' },
           { entity_ref: 'k:default/unrelated2', result_hash: 'not-changed' },
         ]);
+        const revisions = await knex('refresh_state')
+          .orderBy('entity_ref')
+          .pluck('processing_revision');
+        expect(revisions.map(Number)).toEqual([7, 8, 8, 7, 7]);
         const stitchQueue = await knex('stitch_queue')
           .select('entity_ref')
           .orderBy('entity_ref');
+        // The deleted entity is queued too, so that the stitcher can turn its
+        // final row into a tombstone.
         expect(stitchQueue.map(r => r.entity_ref)).toEqual([
+          'k:default/root',
           'k:default/unrelated1',
           'k:default/unrelated2',
         ]);
+      });
+    });
+
+    describe('tombstones', () => {
+      it('hides tombstones from every read path', async () => {
+        await createDatabase();
+        const live: Entity = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'live' },
+          spec: { shared: 'x' },
+        };
+        const gone: Entity = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'gone' },
+          spec: { shared: 'x' },
+        };
+        await addEntity(live, [{ source: 's' }]);
+        const goneId = await addEntity(gone, [{ source: 's' }]);
+        // What the stitcher leaves behind once the candidate is deleted.
+        await knex('refresh_state').where('entity_id', goneId).delete();
+        await knex<DbSearchRow>('search').where('entity_id', goneId).delete();
+        await knex<DbFinalEntitiesRow>('final_entities')
+          .where('entity_id', goneId)
+          .update({ final_entity: null, hash: '', deleted_at: knex.fn.now() });
+
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+        const credentials = mockCredentials.none();
+        const names = (entities: (Entity | null)[]) =>
+          entities.map(e => e?.metadata.name ?? null);
+
+        // Unfiltered, filtered, and ordered listing
+        const unfiltered = await catalog.entities({ credentials });
+        expect(names(entitiesResponseToObjects(unfiltered.entities))).toEqual([
+          'live',
+        ]);
+        const filtered = await catalog.entities({
+          filter: { 'spec.shared': 'x' },
+          credentials,
+        });
+        expect(names(entitiesResponseToObjects(filtered.entities))).toEqual([
+          'live',
+        ]);
+        const ordered = await catalog.entities({
+          order: [{ field: 'metadata.name', order: 'asc' }],
+          credentials,
+        });
+        expect(names(entitiesResponseToObjects(ordered.entities))).toEqual([
+          'live',
+        ]);
+
+        // Paginated queries, with and without sort fields, and their counts
+        for (const orderFields of [
+          undefined,
+          [{ field: 'metadata.name', order: 'asc' as const }],
+        ]) {
+          const response = await catalog.queryEntities({
+            limit: 10,
+            orderFields,
+            credentials,
+          });
+          expect(names(entitiesResponseToObjects(response.items))).toEqual([
+            'live',
+          ]);
+          expect(response.totalItems).toBe(1);
+        }
+
+        // By ref, a tombstone looks exactly like a ref that never existed
+        const batch = await catalog.entitiesBatch({
+          entityRefs: ['k:default/gone', 'k:default/live', 'k:default/never'],
+          credentials,
+        });
+        expect(names(entitiesResponseToObjects(batch.items))).toEqual([
+          null,
+          'live',
+          null,
+        ]);
+
+        // Facets, ancestry and metrics
+        await expect(
+          catalog.facets({ facets: ['kind'], credentials }),
+        ).resolves.toEqual({ facets: { kind: [{ value: 'k', count: 1 }] } });
+        await expect(catalog.entityAncestry('k:default/gone')).rejects.toThrow(
+          'No such entity k:default/gone',
+        );
+        await expect(queryEntitiesCountByKind(knex)).resolves.toEqual(
+          new Map([['k', 1]]),
+        );
       });
     });
 

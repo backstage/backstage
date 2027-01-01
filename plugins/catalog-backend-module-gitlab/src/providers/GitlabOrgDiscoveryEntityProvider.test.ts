@@ -207,6 +207,35 @@ describe('GitlabOrgDiscoveryEntityProvider - refresh', () => {
     });
   });
 
+  it('should not apply the full update when the scheduled task is aborted', async () => {
+    const schedule = new PersistingTaskRunner();
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabOrgDiscoveryEntityProvider.fromConfig(
+      new ConfigReader(mock.config_org_integration),
+      { logger, schedule },
+    )[0];
+    const controller = new AbortController();
+    const shouldProcessUser = jest
+      .spyOn(provider as any, 'shouldProcessUser')
+      .mockImplementationOnce(() => {
+        controller.abort();
+        return true;
+      });
+
+    await provider.connect(entityProviderConnection);
+    const fn = schedule.getTasks()[0].fn;
+
+    await expect(fn(controller.signal)).rejects.toThrow('aborted');
+    expect(shouldProcessUser).toHaveBeenCalledTimes(1);
+    expect(entityProviderConnection.applyMutation).not.toHaveBeenCalled();
+
+    await fn(new AbortController().signal);
+    expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(1);
+  });
+
   it('should exclude inactive user', async () => {
     const config = new ConfigReader(mock.config_org_integration);
     const schedule = new PersistingTaskRunner();
@@ -706,6 +735,117 @@ describe('GitlabOrgDiscoveryEntityProvider with events support', () => {
       added: mock.expected_single_user_entity,
       removed: [],
     });
+  });
+
+  it('should look up created users through the filtered users list when all instance users are ingested', async () => {
+    const userListRequests: URL[] = [];
+    const getUserById = jest.fn();
+    server.use(
+      http.get(`${mock.apiBaseUrl}/users`, ({ request }) => {
+        const url = new URL(request.url);
+        userListRequests.push(url);
+        const username = url.searchParams.get('username')?.toLowerCase();
+        return HttpResponse.json(
+          mock.all_users_response.filter(
+            user => user.username.toLowerCase() === username,
+          ),
+          { headers: { 'x-next-page': '' } },
+        );
+      }),
+      http.get(`${mock.apiBaseUrl}/users/:userId`, () => {
+        getUserById();
+        return HttpResponse.json(mock.all_users_response[0]);
+      }),
+    );
+
+    const config = new ConfigReader(mock.config_org_integration);
+    const schedule = new PersistingTaskRunner();
+    const events = DefaultEventsService.create({ logger });
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabOrgDiscoveryEntityProvider.fromConfig(config, {
+      logger,
+      schedule,
+      events,
+    })[0];
+
+    await provider.connect(entityProviderConnection);
+
+    await events.publish(mock.user_create_event);
+
+    expect(userListRequests).toHaveLength(1);
+    expect(Object.fromEntries(userListRequests[0].searchParams)).toEqual(
+      expect.objectContaining({
+        username: 'johndoe',
+        active: 'true',
+        without_project_bots: 'true',
+        exclude_internal: 'true',
+      }),
+    );
+    expect(getUserById).not.toHaveBeenCalled();
+    expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(1);
+    expect(entityProviderConnection.applyMutation).toHaveBeenCalledWith({
+      type: 'delta',
+      added: mock.expected_single_user_entity,
+      removed: [],
+    });
+  });
+
+  it('should ignore gitlab.user_create event for users left out of the full refresh', async () => {
+    const botUser = {
+      id: 99,
+      username: 'project_1_bot_0123456789abcdef',
+      name: 'my-token',
+      state: 'active',
+      email: 'project_1_bot_0123456789abcdef@noreply.example.com',
+      avatar_url: 'https://secure.gravatar.com/',
+      web_url: 'https://gitlab.example/project_1_bot_0123456789abcdef',
+    };
+    server.use(
+      http.get(`${mock.apiBaseUrl}/users`, ({ request }) => {
+        const url = new URL(request.url);
+        const isBotExcluded =
+          url.searchParams.get('without_project_bots') === 'true';
+        return HttpResponse.json(isBotExcluded ? [] : [botUser], {
+          headers: { 'x-next-page': '' },
+        });
+      }),
+      http.get(`${mock.apiBaseUrl}/users/${botUser.id}`, () =>
+        HttpResponse.json(botUser),
+      ),
+    );
+
+    const config = new ConfigReader(mock.config_org_integration);
+    const schedule = new PersistingTaskRunner();
+    const events = DefaultEventsService.create({ logger });
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabOrgDiscoveryEntityProvider.fromConfig(config, {
+      logger,
+      schedule,
+      events,
+    })[0];
+
+    await provider.connect(entityProviderConnection);
+
+    await events.publish({
+      topic: 'gitlab.user_create',
+      eventPayload: {
+        event_name: 'user_create',
+        created_at: '2024-02-02T10:53:09Z',
+        updated_at: '2024-02-02T10:53:09Z',
+        email: botUser.email,
+        name: botUser.name,
+        username: botUser.username,
+        user_id: botUser.id,
+      },
+    });
+
+    expect(entityProviderConnection.applyMutation).not.toHaveBeenCalled();
   });
 
   it('should only apply user creation events for users in the configured group', async () => {
