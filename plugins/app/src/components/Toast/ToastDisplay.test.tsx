@@ -21,6 +21,7 @@ import {
   waitFor,
   fireEvent,
 } from '@testing-library/react';
+import { BgProvider, Box } from '@backstage/ui';
 import { TestApiProvider } from '@backstage/test-utils';
 import {
   alertApiRef,
@@ -116,6 +117,31 @@ describe('ToastDisplay', () => {
       await expect(
         screen.findByText('Test Toast Title'),
       ).resolves.toBeInTheDocument();
+    });
+
+    it('resets the surrounding background for toast content', async () => {
+      render(
+        <TestApiProvider
+          apis={[
+            [alertApiRef, alertApi],
+            [toastApiForwarderRef, toastApi],
+            [appThemeApiRef, mockAppThemeApi],
+          ]}
+        >
+          <BgProvider bg="danger">
+            <ToastDisplay />
+          </BgProvider>
+        </TestApiProvider>,
+      );
+
+      await act(async () => {
+        toastApi.post({ title: <Box bg="neutral">Toast surface</Box> });
+      });
+
+      expect(await screen.findByText('Toast surface')).toHaveAttribute(
+        'data-bg',
+        'neutral-1',
+      );
     });
 
     it('should display toast with description', async () => {
