@@ -130,7 +130,7 @@
     "@backstage/repo-tools": "workspace:*",
     "@backstage/test-utils": "workspace:*",
     "@backstage/theme": "workspace:*",
-    "@changesets/cli": "^2.14.0",
+    "@changesets/cli": "^3.0.0",
     "@changesets/parse": "^0.4.3",
     "@internal/backend": "workspace:*",
     "@internal/cli": "workspace:*",
