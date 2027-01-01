@@ -67,6 +67,23 @@ describe('preserveCopyrightYears', () => {
     });
   });
 
+  it('supports other header formats', async () => {
+    const unstarred = (year: string) =>
+      `/*\n  (c) ${year} Someone\n*/\nexport const a = 1;\n`;
+    const lines = (year: string) =>
+      `// © ${year} Someone\n//\n// Licensed\nexport const b = 1;\n`;
+    mockDir.setContent({ 'a.ts': unstarred('2025'), 'b.ts': lines('2025') });
+
+    const restore = await preserveCopyrightYears(mockDir.path);
+    mockDir.setContent({ 'a.ts': unstarred('2027'), 'b.ts': lines('2027') });
+    await restore();
+
+    expect(mockDir.content()).toEqual({
+      'a.ts': unstarred('2025'),
+      'b.ts': lines('2025'),
+    });
+  });
+
   it('does nothing for a missing directory', async () => {
     const restore = await preserveCopyrightYears(`${mockDir.path}/missing`);
     await expect(restore()).resolves.toBeUndefined();

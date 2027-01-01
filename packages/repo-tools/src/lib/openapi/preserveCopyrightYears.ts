@@ -41,22 +41,35 @@ function differsOnlyInCopyrightYear(before: string, after: string) {
   if (beforeLines.length !== afterLines.length) {
     return false;
   }
-  let inHeader = true;
-  let headerEnded = false;
+  const headerEnd = findHeaderEnd(beforeLines);
   return beforeLines.every((line, i) => {
-    inHeader &&= !headerEnded && /^\s*(\/\*|\*|\/\/|$)/.test(line);
-    // The header ends with the first block comment
-    headerEnded ||= line.includes('*/');
     const other = afterLines[i];
     if (line === other) {
       return true;
     }
     return (
-      inHeader &&
-      /copyright/i.test(line) &&
+      i < headerEnd &&
+      /copyright|©|\(c\)/i.test(line) &&
       line.replace(/\d{4}/g, '') === other.replace(/\d{4}/g, '')
     );
   });
+}
+
+// The index of the first line after the header, which is either the first
+// block comment or the leading line comments
+function findHeaderEnd(lines: string[]) {
+  const start = lines.findIndex(line => line.trim() !== '');
+  if (start === -1) {
+    return 0;
+  }
+  if (lines[start].trimStart().startsWith('/*')) {
+    const end = lines.findIndex((line, i) => i >= start && line.includes('*/'));
+    return end === -1 ? 0 : end + 1;
+  }
+  const end = lines.findIndex(
+    (line, i) => i >= start && !line.trimStart().startsWith('//'),
+  );
+  return end === -1 ? lines.length : end;
 }
 
 // Generated files start with an empty `//` comment, which a header rule that
