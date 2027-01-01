@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { Knex } from 'knex';
 import { DbRefreshStateRow } from '../../tables';
+import { PreparedDeferredEntity } from '../../types';
 import { randomUUID as uuid } from 'node:crypto';
 import {
   LoggerService,
@@ -27,17 +27,12 @@ import {
  * Attempts to insert a new refresh state row for the given entity, returning
  * true if successful and false if there was a conflict.
  */
-export async function insertUnprocessedEntity(options: {
-  tx: Knex | Knex.Transaction;
-  entity: Entity;
-  entityRef?: string;
-  hash: string;
-  locationKey?: string;
-  logger: LoggerService;
-}): Promise<boolean> {
-  const { tx, entity, hash, logger, locationKey } = options;
-
-  const entityRef = options.entityRef ?? stringifyEntityRef(entity);
+export async function insertUnprocessedEntity(
+  tx: Knex | Knex.Transaction,
+  item: PreparedDeferredEntity,
+  logger: LoggerService,
+): Promise<boolean> {
+  const { entity, entityRef, hash, locationKey } = item;
   const serializedEntity = JSON.stringify(entity);
 
   try {

@@ -584,9 +584,9 @@ describe('DefaultCatalogProcessingEngine', () => {
       stringifyEntityRef(generated),
       'component:default/foo',
     ]);
-    expect(
-      db.updateProcessedEntity.mock.calls[0][1].deferredEntities,
-    ).toMatchObject([
+    expect([
+      ...db.updateProcessedEntity.mock.calls[0][1].deferredEntities.values(),
+    ]).toMatchObject([
       {
         entity: {
           metadata: { name: generated.metadata.name, title: 'latest' },

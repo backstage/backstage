@@ -20,6 +20,7 @@ import { ConflictError } from '@backstage/errors';
 import { DateTime } from 'luxon';
 import {
   EntityRelationSpec,
+  EntityProviderMutation,
   DeferredEntity,
 } from '@backstage/plugin-catalog-node';
 import { SyncRelationsResult } from './operations/relations/syncRelations';
@@ -47,7 +48,7 @@ export type UpdateProcessedEntityOptions = ProcessingClaim & {
   resultHash: string;
   errors?: string;
   relations: EntityRelationSpec[];
-  deferredEntities: DeferredEntity[];
+  deferredEntities: ReadonlyMap<string, DeferredEntity>;
   refreshKeys: RefreshKeyData[];
 };
 
@@ -73,39 +74,19 @@ export type GetProcessableEntitiesResult = {
   items: RefreshStateItem[];
 };
 
-export type PreparedDeferredEntity = {
-  deferred: DeferredEntity;
+export type PreparedDeferredEntity = DeferredEntity & {
   entityRef: string;
   hash: string;
 };
 
-export type PrepareUnprocessedEntitiesOptions =
-  | {
-      sourceKey: string;
-      items: DeferredEntity[];
-      type: 'full';
-    }
-  | {
-      sourceKey: string;
-      added: DeferredEntity[];
-      removed: (DeferredEntity | { entityRef: string; locationKey?: string })[];
-      type: 'delta';
-    };
+export type PrepareUnprocessedEntitiesOptions = EntityProviderMutation & {
+  sourceKey: string;
+};
 
-export type ReplaceUnprocessedEntitiesOptions =
-  | {
-      sourceKey: string;
-      items: DeferredEntity[];
-      preparedItems?: PreparedDeferredEntity[];
-      type: 'full';
-    }
-  | {
-      sourceKey: string;
-      added: DeferredEntity[];
-      removed: { entityRef: string; locationKey?: string }[];
-      preparedItems?: PreparedDeferredEntity[];
-      type: 'delta';
-    };
+export type ReplaceUnprocessedEntitiesOptions = {
+  sourceKey: string;
+  items: PreparedDeferredEntity[];
+} & ({ type: 'full' } | { type: 'delta'; removed: string[] });
 
 export type RefreshByKeyOptions = {
   keys: string[];

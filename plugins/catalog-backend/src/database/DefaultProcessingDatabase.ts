@@ -48,8 +48,8 @@ import {
   updateUnprocessedEntity,
 } from './operations/refreshState/updateUnprocessedEntity';
 import {
-  generateStableHash,
   generateTargetKey,
+  prepareDeferredEntity,
   processingSchedule,
   whereInArray,
 } from './util';
@@ -360,7 +360,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     txOpaque: Transaction,
     options: {
       sourceEntityRef: string;
-      entities: DeferredEntity[];
+      entities: ReadonlyMap<string, DeferredEntity>;
     },
   ): Promise<void> {
     const tx = txOpaque as Knex.Transaction;
@@ -368,13 +368,8 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     const targetRefs: string[] = [];
 
     const children = new Map<string, PreparedDeferredEntity>();
-    for (const deferred of options.entities) {
-      const entityRef = stringifyEntityRef(deferred.entity);
-      children.set(entityRef, {
-        deferred,
-        entityRef,
-        hash: generateStableHash(deferred.entity),
-      });
+    for (const [entityRef, deferred] of options.entities) {
+      children.set(entityRef, prepareDeferredEntity(entityRef, deferred));
     }
 
     // Lock inputs before checking ownership, just as for location key moves.
@@ -394,7 +389,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         return (
           item &&
           (batchUpdates || item.hash === row.unprocessed_hash) &&
-          (item.deferred.locationKey ?? null) === row.location_key
+          (item.locationKey ?? null) === row.location_key
         );
       });
       if (!matching.length) {
@@ -444,7 +439,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
               'unnest(?::text[], ?::text[], ?::text[]) as input(ref, entity, hash)',
               [
                 changed.map(item => item.entityRef),
-                changed.map(item => JSON.stringify(item.deferred.entity)),
+                changed.map(item => JSON.stringify(item.entity)),
                 changed.map(item => item.hash),
               ],
             ),
@@ -458,51 +453,24 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       }
     }
 
-    const pending = new Map<string, PreparedDeferredEntity>();
     for (const item of children.values()) {
-      const {
-        deferred: { entity, locationKey },
-        entityRef,
-        hash,
-      } = item;
-      const updated = await updateUnprocessedEntity({
-        tx,
-        entity,
-        entityRef,
-        hash,
-        locationKey,
-      });
-      if (updated) {
-        targetRefs.push(entityRef);
-      } else {
-        pending.set(entityRef, item);
+      if (await updateUnprocessedEntity(tx, item)) {
+        targetRefs.push(item.entityRef);
+        children.delete(item.entityRef);
       }
     }
 
     const moved = await moveOwnedEntities(
       tx,
       { sourceEntityRef: options.sourceEntityRef },
-      pending,
+      children,
     );
-    for (const item of pending.values()) {
-      const {
-        deferred: { entity, locationKey },
-        entityRef,
-        hash,
-      } = item;
-      if (moved.has(item)) {
-        targetRefs.push(entityRef);
-        continue;
-      }
-      const inserted = await insertUnprocessedEntity({
-        tx,
-        entity,
-        entityRef,
-        hash,
-        locationKey,
-        logger: this.options.logger,
-      });
-      if (inserted) {
+    for (const item of children.values()) {
+      const { entity, entityRef, locationKey } = item;
+      if (
+        moved.has(entityRef) ||
+        (await insertUnprocessedEntity(tx, item, this.options.logger))
+      ) {
         targetRefs.push(entityRef);
         continue;
       }

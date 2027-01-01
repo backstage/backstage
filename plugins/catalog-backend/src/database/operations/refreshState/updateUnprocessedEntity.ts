@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { Knex } from 'knex';
 import lodash from 'lodash';
 import { DbRefreshStateReferencesRow, DbRefreshStateRow } from '../../tables';
@@ -27,16 +26,11 @@ import { processingSchedule, whereInArray } from '../../util';
  *
  * Updating the entity will also cause it to be scheduled for immediate processing.
  */
-export async function updateUnprocessedEntity(options: {
-  tx: Knex | Knex.Transaction;
-  entity: Entity;
-  entityRef?: string;
-  hash: string;
-  locationKey?: string;
-}): Promise<boolean> {
-  const { tx, entity, hash, locationKey } = options;
-
-  const entityRef = options.entityRef ?? stringifyEntityRef(entity);
+export async function updateUnprocessedEntity(
+  tx: Knex | Knex.Transaction,
+  item: PreparedDeferredEntity,
+): Promise<boolean> {
+  const { entity, entityRef, hash, locationKey } = item;
   const serializedEntity = JSON.stringify(entity);
 
   const refreshResult = await tx<DbRefreshStateRow>('refresh_state')
@@ -74,8 +68,8 @@ export async function moveOwnedEntities(
   tx: Knex,
   source: { sourceKey: string } | { sourceEntityRef: string },
   moves: ReadonlyMap<string, PreparedDeferredEntity>,
-): Promise<Set<PreparedDeferredEntity>> {
-  const moved = new Set<PreparedDeferredEntity>();
+): Promise<Set<string>> {
+  const moved = new Set<string>();
   const revisionType = tx.client.config.client.includes('mysql')
     ? 'char'
     : 'text';
@@ -130,14 +124,14 @@ export async function moveOwnedEntities(
         entity_id: candidate.entity_id,
         entity_ref: ref,
         processing_revision: candidate.next_revision,
-        unprocessed_entity: JSON.stringify(item.deferred.entity),
+        unprocessed_entity: JSON.stringify(item.entity),
         unprocessed_hash: item.hash,
-        location_key: item.deferred.locationKey ?? null,
+        location_key: item.locationKey ?? null,
         errors: '',
         next_update_at: tx.fn.now(),
         last_discovery_at: tx.fn.now(),
       });
-      moved.add(item);
+      moved.add(ref);
     }
     // Both unique keys identify the same locked row, including on MySQL
     // which ignores the conflict target. Preserve its processing state.
