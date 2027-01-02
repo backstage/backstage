@@ -384,4 +384,17 @@ describe('linkify', () => {
     render(<LogLine line={line} searchText="foo" />);
     expect(screen.getByText('Foo')).toHaveAttribute('data-highlight', 'match');
   });
+
+  it('reports its height where ResizeObserver is missing', () => {
+    expect(window.ResizeObserver).toBeUndefined();
+    const setRowHeight = jest.fn();
+    render(
+      <LogLine
+        line={new AnsiLine(3, [{ text: 'Foo', modifiers: {} }])}
+        searchText=""
+        setRowHeight={setRowHeight}
+      />,
+    );
+    expect(setRowHeight).toHaveBeenCalledWith(3, 0);
+  });
 });

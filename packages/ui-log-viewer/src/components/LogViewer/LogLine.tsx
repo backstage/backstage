@@ -198,6 +198,10 @@ export function LogLine({
     }
     const report = () => setRowHeight(line.lineNumber, element.offsetHeight);
     report();
+    // Not available in some environments, such as Jest with jsdom
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
     // The height also changes when the viewer gets another width
     const observer = new ResizeObserver(report);
     observer.observe(element);
