@@ -50,6 +50,9 @@ export interface FetchResponseWrapper {
 }
 
 // @public
+export type KubernetesAction = 'read' | 'write' | 'delete' | 'exec';
+
+// @public
 export const kubernetesAuthStrategyExtensionPoint: import('@backstage/backend-plugin-api').ExtensionPoint<KubernetesAuthStrategyExtensionPoint>;
 
 // @public
@@ -206,6 +209,12 @@ export const kubernetesProxyPermissionResourceRef: import('@backstage/plugin-per
 // @public
 export interface KubernetesProxyRequest {
   cluster: string;
+  verb: string;
+  action: KubernetesAction;
+  resourceType: string | undefined;
+  namespace: string | undefined;
+  subresource: string | undefined;
+  apiGroup: string;
 }
 
 // @public

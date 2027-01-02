@@ -35,7 +35,7 @@ export type KubernetesProxyFilter = {
 /**
  * Permission resource ref for Kubernetes proxy requests.
  * Used by the permission integration to evaluate conditions against
- * the target cluster of a proxy request.
+ * parsed proxy request attributes.
  *
  * @public
  */

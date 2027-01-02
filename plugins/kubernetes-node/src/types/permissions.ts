@@ -15,7 +15,13 @@
  */
 
 /**
- * Represents a Kubernetes proxy request for permission evaluation.
+ * Action categories for Kubernetes proxy operations.
+ * @public
+ */
+export type KubernetesAction = 'read' | 'write' | 'delete' | 'exec';
+
+/**
+ * Represents a parsed Kubernetes proxy request for permission evaluation.
  * This is the resource object evaluated by permission rules.
  *
  * @public
@@ -23,4 +29,16 @@
 export interface KubernetesProxyRequest {
   /** The target cluster name */
   cluster: string;
+  /** The Kubernetes API verb (get, list, create, update, patch, delete, watch, deletecollection) */
+  verb: string;
+  /** The high-level action category (read, write, delete, exec) */
+  action: KubernetesAction;
+  /** The plural resource type (e.g., pods, secrets, deployments) */
+  resourceType: string | undefined;
+  /** The namespace, if the request is namespace-scoped */
+  namespace: string | undefined;
+  /** The subresource, if any (e.g., exec, log, portforward) */
+  subresource: string | undefined;
+  /** The API group (empty string for core API) */
+  apiGroup: string;
 }
