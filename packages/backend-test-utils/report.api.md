@@ -611,13 +611,16 @@ export type TestDatabaseId =
 // @public
 export class TestDatabases {
   static create(options?: {
-    ids?: TestDatabaseId[];
+    ids?: TestDatabaseSelector[];
     disableDocker?: boolean;
   }): TestDatabases;
-  static setDefaults(options: { ids?: TestDatabaseId[] }): void;
+  static setDefaults(options: { ids?: TestDatabaseSelector[] }): void;
   private constructor();
   supports(id: TestDatabaseId): boolean;
   eachSupportedId(): [TestDatabaseId][];
   init(id: TestDatabaseId): Promise<import('knex').Knex>;
 }
+
+// @public
+export type TestDatabaseSelector = TestDatabaseId | 'POSTGRES';
 ```
