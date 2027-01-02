@@ -28,8 +28,6 @@ const requestResource: KubernetesProxyPermissionResource = {
   action: 'read',
   resourceType: 'pods',
   namespace: 'default',
-  subresource: undefined,
-  apiGroup: '',
 };
 
 describe('permission rules', () => {

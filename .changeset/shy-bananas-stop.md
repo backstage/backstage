@@ -1,5 +1,5 @@
 ---
-'@backstage/plugin-kubernetes-node': patch
+'@backstage/plugin-kubernetes-node': minor
 ---
 
-Added `kubernetesProxyPermissionResourceRef` and the `KubernetesProxyPermissionResource` type (`{ cluster: string }`) so frontend checks that pass a cluster-name `resourceRef` can evaluate `isCluster` conditions.
+**BREAKING**: Added `kubernetesProxyPermissionResourceRef`, `KubernetesAction`, and the discriminated `KubernetesProxyPermissionResource` type (`kind: 'cluster' | 'request'`). Frontend `resourceRef` resolution uses the cluster-only variant; the proxy evaluates the request variant with parsed path attributes. See the [Kubernetes proxy](https://backstage.io/docs/features/kubernetes/proxy) docs.

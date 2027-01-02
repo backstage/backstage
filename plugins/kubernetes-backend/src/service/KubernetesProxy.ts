@@ -241,9 +241,12 @@ export class KubernetesProxy {
 
     if (decision.result === AuthorizeResult.CONDITIONAL) {
       const path = req.path || req.url.split('?')[0] || '';
-      const queryString = req.url.includes('?')
-        ? req.url.split('?')[1]
-        : undefined;
+      // Keep everything after the first '?'. Splitting on '?' drops a second
+      // '?' that Kubernetes still includes in the query value (e.g.
+      // watch=false?x), which would otherwise diverge from API-server semantics.
+      const queryStart = req.url.indexOf('?');
+      const queryString =
+        queryStart >= 0 ? req.url.slice(queryStart + 1) : undefined;
       const parsed = parseKubernetesPath(path, req.method, queryString);
 
       // Fail closed: an unparseable path has no trustworthy attributes.
@@ -266,8 +269,6 @@ export class KubernetesProxy {
           action: parsed.action,
           resourceType: parsed.resourceType,
           namespace: parsed.namespace,
-          subresource: parsed.subresource,
-          apiGroup: parsed.apiGroup,
         });
 
       // When a cluster was explicitly requested, evaluate the conditions using

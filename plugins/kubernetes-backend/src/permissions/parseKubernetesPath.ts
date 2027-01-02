@@ -20,7 +20,7 @@ import { KubernetesAction } from '@backstage/plugin-kubernetes-node';
  * Parsed attributes from a Kubernetes API request path and method.
  */
 export interface ParsedKubernetesRequest {
-  /** The Kubernetes API verb (get, list, create, update, patch, delete, watch, deletecollection) */
+  /** The Kubernetes API verb (get, list, create, update, patch, delete, watch, deletecollection, proxy) */
   verb: string;
   /** The high-level action category */
   action: KubernetesAction;
@@ -28,17 +28,26 @@ export interface ParsedKubernetesRequest {
   resourceType: string | undefined;
   /** The namespace, if the request is namespace-scoped */
   namespace: string | undefined;
-  /** The subresource, if any (e.g., exec, log, portforward, attach) */
-  subresource: string | undefined;
-  /** The API group (empty string for core API) */
-  apiGroup: string;
 }
 
+/** HTTP methods that map to a trustworthy Kubernetes API verb */
+const SUPPORTED_METHODS = new Set([
+  'GET',
+  'HEAD',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+]);
+
 /** Subresources that can open interactive or tunneled connections */
-const EXEC_SUBRESOURCES = new Set(['exec', 'attach', 'proxy']);
+const EXEC_SUBRESOURCES = new Set(['exec', 'attach', 'proxy', 'portforward']);
 
 /** Subresources that represent read operations regardless of HTTP method */
-const READ_SUBRESOURCES = new Set(['log', 'status']);
+const READ_SUBRESOURCES = new Set(['log']);
+
+/** Subresources of the Namespace resource itself (not namespaced child resources) */
+const NAMESPACE_SUBRESOURCES = new Set(['status', 'finalize']);
 
 /**
  * Parses a Kubernetes API path and HTTP method into structured request attributes.
@@ -48,7 +57,7 @@ const READ_SUBRESOURCES = new Set(['log', 'status']);
  *
  * @param path - The proxy-relative path (e.g., `/api/v1/namespaces/default/pods/mypod`)
  * @param method - The HTTP method (GET, POST, PUT, PATCH, DELETE)
- * @param queryString - Optional query string for watch detection
+ * @param queryString - Optional query string for watch detection on collection GETs
  * @returns Parsed request attributes, or undefined for non-resource or ambiguous paths
  */
 export function parseKubernetesPath(
@@ -57,6 +66,12 @@ export function parseKubernetesPath(
   queryString?: string,
 ): ParsedKubernetesRequest | undefined {
   const upperMethod = method.toUpperCase();
+
+  // Fail closed before interpreting special path prefixes so unsupported
+  // methods cannot bypass verb resolution (e.g. TRACE /api/v1/proxy/...).
+  if (!SUPPORTED_METHODS.has(upperMethod)) {
+    return undefined;
+  }
 
   // Decode each segment before matching it, while rejecting paths whose
   // interpretation could differ between this parser and the API server.
@@ -94,34 +109,30 @@ export function parseKubernetesPath(
     return undefined;
   }
 
-  let apiGroup: string;
   let resourceSegments: string[];
-  let isLegacyWatchPath = false;
 
   if (segments[0] === 'api') {
     // Core API: /api/v1/...
-    apiGroup = '';
     // Skip 'api' and version
     resourceSegments = segments.slice(2);
-    if (upperMethod === 'GET' && resourceSegments[0] === 'watch') {
-      isLegacyWatchPath = true;
-      resourceSegments = resourceSegments.slice(1);
-    }
   } else if (segments[0] === 'apis') {
     // API group: /apis/{group}/{version}/...
     if (segments.length < 3) {
       return undefined;
     }
-    apiGroup = segments[1];
     // Skip 'apis', group, and version
     resourceSegments = segments.slice(3);
-    if (upperMethod === 'GET' && resourceSegments[0] === 'watch') {
-      isLegacyWatchPath = true;
-      resourceSegments = resourceSegments.slice(1);
-    }
   } else {
     // Non-resource paths: healthz, openapi, version, etc.
     return undefined;
+  }
+
+  // Kubernetes special path-prefix verbs (watch, proxy) come before the
+  // resource segments and are recognized independently of the HTTP method.
+  let specialVerb: string | undefined;
+  if (resourceSegments[0] === 'watch' || resourceSegments[0] === 'proxy') {
+    specialVerb = resourceSegments[0];
+    resourceSegments = resourceSegments.slice(1);
   }
 
   if (resourceSegments.length === 0) {
@@ -136,24 +147,32 @@ export function parseKubernetesPath(
 
   const { resourceType, namespace, subresource, hasResourceName } = parsed;
 
-  const verb = isLegacyWatchPath
-    ? 'watch'
-    : resolveVerb(upperMethod, hasResourceName, subresource, queryString);
-  const action = resolveAction(verb, subresource);
+  const verb =
+    specialVerb ?? resolveVerb(upperMethod, hasResourceName, queryString);
+  // Fail closed when the HTTP method has no trustworthy Kubernetes verb.
+  if (!verb) {
+    return undefined;
+  }
+
+  // Proxy-prefix routes have no Kubernetes subresource; trailing path
+  // components are part of the proxied target, not /log|/exec|/status.
+  const action = resolveAction(
+    verb,
+    specialVerb === 'proxy' ? undefined : subresource,
+  );
 
   return {
     verb,
     action,
     resourceType,
     namespace,
-    subresource,
-    apiGroup,
   };
 }
 
 interface ParsedResourceSegments {
   resourceType: string | undefined;
   namespace: string | undefined;
+  /** Internal only — used to derive action, not returned on ParsedKubernetesRequest */
   subresource: string | undefined;
   hasResourceName: boolean;
 }
@@ -168,57 +187,107 @@ interface ParsedResourceSegments {
  *   - `namespaces/{ns}/{resource}` → namespaced list
  *   - `namespaces/{ns}/{resource}/{name}` → namespaced resource
  *   - `namespaces/{ns}/{resource}/{name}/{subresource}` → namespaced subresource
+ *   - `namespaces/{name}/status|finalize` → Namespace subresource (cluster-scoped)
  */
 function parseResourceSegments(
   segments: string[],
 ): ParsedResourceSegments | undefined {
-  let namespace: string | undefined;
-  let remaining: string[];
-
   if (segments[0] === 'namespaces' && segments.length >= 2) {
-    namespace = segments[1];
-    remaining = segments.slice(2);
-  } else {
-    remaining = segments;
+    const namespaceName = segments[1];
+    const afterNamespace = segments.slice(2);
+
+    // Namespace object subresources: /namespaces/{name}/status|finalize
+    if (
+      afterNamespace.length === 1 &&
+      NAMESPACE_SUBRESOURCES.has(afterNamespace[0])
+    ) {
+      return {
+        resourceType: 'namespaces',
+        namespace: undefined,
+        subresource: afterNamespace[0],
+        hasResourceName: true,
+      };
+    }
+
+    if (afterNamespace.length === 0) {
+      // /namespaces/{ns} — GET of a Namespace object
+      return {
+        resourceType: 'namespaces',
+        namespace: undefined,
+        subresource: undefined,
+        hasResourceName: true,
+      };
+    }
+
+    // Namespace-scoped child resource under /namespaces/{ns}/...
+    const resourceType = afterNamespace[0];
+    const hasResourceName = afterNamespace.length >= 2;
+    const subresource =
+      afterNamespace.length >= 3 ? afterNamespace[2] : undefined;
+
+    return {
+      resourceType,
+      namespace: namespaceName,
+      subresource,
+      hasResourceName,
+    };
   }
 
-  if (remaining.length === 0) {
-    // Just /namespaces or /namespaces/{ns} — treat as resource type 'namespaces'
+  if (segments[0] === 'namespaces' && segments.length === 1) {
+    // /namespaces — list Namespace objects
     return {
       resourceType: 'namespaces',
       namespace: undefined,
       subresource: undefined,
-      hasResourceName: namespace !== undefined,
+      hasResourceName: false,
     };
   }
 
-  const resourceType = remaining[0];
-  const hasResourceName = remaining.length >= 2;
-  const subresource = remaining.length >= 3 ? remaining[2] : undefined;
+  const resourceType = segments[0];
+  const hasResourceName = segments.length >= 2;
+  const subresource = segments.length >= 3 ? segments[2] : undefined;
 
   return {
     resourceType,
-    namespace,
+    namespace: undefined,
     subresource,
     hasResourceName,
   };
 }
 
 /**
+ * Whether a watch query parameter value is true, matching Kubernetes'
+ * boolean decoder: the first value is true unless it is `false` or `0`.
+ */
+function isWatchQueryEnabled(queryString: string): boolean {
+  const params = new URLSearchParams(queryString);
+  const values = params.getAll('watch');
+  if (values.length === 0) {
+    return false;
+  }
+  const first = values[0].toLocaleLowerCase('en-US');
+  return first !== 'false' && first !== '0';
+}
+
+/**
  * Maps HTTP method + context to a Kubernetes API verb.
+ * Returns undefined for unsupported methods so callers can fail closed.
+ *
+ * `?watch=` only converts unnamed collection GETs to watch — the same rule
+ * as Kubernetes RequestInfo. Named resource GETs stay `get`.
  */
 function resolveVerb(
   method: string,
   hasResourceName: boolean,
-  _subresource: string | undefined,
   queryString?: string,
-): string {
-  // Check for watch query parameter
-  if (method === 'GET' && queryString) {
-    const params = new URLSearchParams(queryString);
-    if (params.getAll('watch').some(value => value.toLowerCase() === 'true')) {
-      return 'watch';
-    }
+): string | undefined {
+  if (
+    method === 'GET' &&
+    !hasResourceName &&
+    queryString &&
+    isWatchQueryEnabled(queryString)
+  ) {
+    return 'watch';
   }
 
   switch (method) {
@@ -234,7 +303,7 @@ function resolveVerb(
     case 'DELETE':
       return hasResourceName ? 'delete' : 'deletecollection';
     default:
-      return 'unknown';
+      return undefined;
   }
 }
 
@@ -245,17 +314,16 @@ function resolveAction(
   verb: string,
   subresource: string | undefined,
 ): KubernetesAction {
-  // Exec/attach subresources are always 'exec' regardless of verb
+  // Path-prefix /proxy/... is always a tunneled connection.
+  if (verb === 'proxy') {
+    return 'exec';
+  }
+
   if (subresource && EXEC_SUBRESOURCES.has(subresource)) {
     return 'exec';
   }
 
-  // Portforward is also an exec-class operation
-  if (subresource === 'portforward') {
-    return 'exec';
-  }
-
-  // Read subresources (log, status) are always 'read'
+  // Read-only subresources (e.g. log) stay read regardless of method.
   if (subresource && READ_SUBRESOURCES.has(subresource)) {
     return 'read';
   }
@@ -273,7 +341,7 @@ function resolveAction(
     case 'deletecollection':
       return 'delete';
     default:
-      // Fail-closed: unknown verbs are treated as write
+      // Should be unreachable — parseKubernetesPath rejects unknown verbs.
       return 'write';
   }
 }

@@ -257,7 +257,9 @@ export const kubernetesPlugin = createBackendPlugin({
           // Resource refs are cluster names so frontend checks such as
           // RequirePermission / usePermission can evaluate isCluster conditions.
           getResources: async resourceRefs =>
-            resourceRefs.map(cluster => (cluster ? { cluster } : undefined)),
+            resourceRefs.map(cluster =>
+              cluster ? { kind: 'cluster' as const, cluster } : undefined,
+            ),
         });
         permissionsRegistry.addPermissions([
           kubernetesResourcesReadPermission,

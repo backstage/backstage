@@ -46,7 +46,7 @@ import {
   KubernetesClustersSupplier,
   AuthenticationStrategy,
   KubernetesCredential,
-  KubernetesProxyRequest,
+  KubernetesProxyPermissionResource,
 } from '@backstage/plugin-kubernetes-node';
 import { isCluster } from '../permissions/rules';
 import {
@@ -1900,14 +1900,13 @@ describe('KubernetesProxy', () => {
 
         expect(apply).toHaveBeenCalledWith(
           {
+            kind: 'request',
             cluster: 'cluster1',
             verb: 'get',
             action: 'read',
             resourceType: 'pods',
             namespace: 'default',
-            subresource: undefined,
-            apiGroup: '',
-          } satisfies KubernetesProxyRequest,
+          } satisfies KubernetesProxyPermissionResource,
           { clusters: ['cluster1'] },
         );
         expect(res.status).toHaveBeenCalledWith(403);

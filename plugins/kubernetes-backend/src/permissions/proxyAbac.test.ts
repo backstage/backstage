@@ -347,8 +347,6 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
           action: 'read',
           resourceType: 'pods',
           namespace: 'default',
-          subresource: undefined,
-          apiGroup: '',
         },
         { clusters: ['production'] },
       );
@@ -384,7 +382,6 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
           action: 'read',
           resourceType: 'secrets',
           namespace: 'prod',
-          apiGroup: '',
         }),
         { clusters: ['production'] },
       );
@@ -459,7 +456,6 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
           action: 'exec',
           resourceType: 'pods',
           namespace: 'default',
-          subresource: 'proxy',
         }),
         { clusters: ['production'] },
       );
@@ -521,6 +517,67 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
     );
 
     expect(response.status).not.toBe(403);
+  });
+
+  it('treats watch=false?x as watch, matching Kubernetes query semantics', async () => {
+    const apply = jest.spyOn(isCluster, 'apply');
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision({
+        rule: 'IS_CLUSTER',
+        resourceType: 'kubernetes-proxy-request',
+        params: { clusters: ['production'] },
+      }),
+    ]);
+
+    try {
+      const app = buildApp();
+      const response = await sendProxyRequest(
+        app,
+        '/proxy/api/v1/namespaces/default/pods?watch=false?x',
+        { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+      );
+
+      expect(response.status).not.toBe(403);
+      expect(apply).toHaveBeenCalledWith(
+        expect.objectContaining({ verb: 'watch', action: 'read' }),
+        { clusters: ['production'] },
+      );
+    } finally {
+      apply.mockRestore();
+    }
+  });
+
+  it('classifies legacy /proxy/... path-prefix routes as exec', async () => {
+    const apply = jest.spyOn(isCluster, 'apply');
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision({
+        rule: 'IS_CLUSTER',
+        resourceType: 'kubernetes-proxy-request',
+        params: { clusters: ['production'] },
+      }),
+    ]);
+
+    try {
+      const app = buildApp();
+      const response = await sendProxyRequest(
+        app,
+        '/proxy/api/v1/proxy/namespaces/default/services/foo',
+        { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+      );
+
+      expect(response.status).not.toBe(403);
+      expect(apply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          verb: 'proxy',
+          action: 'exec',
+          resourceType: 'services',
+          namespace: 'default',
+        }),
+        { clusters: ['production'] },
+      );
+    } finally {
+      apply.mockRestore();
+    }
   });
 
   it('does not leak cluster details on denied requests', async () => {
