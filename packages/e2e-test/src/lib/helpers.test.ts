@@ -91,5 +91,21 @@ describe('isIncompleteRelease', () => {
       ),
     ).toBe(true);
     expect(isIncompleteRelease('➤ YN0000: · Failed with errors')).toBe(false);
+
+    for (const pnpmOutput of [
+      '[ERR_PNPM_NO_MATCHING_VERSION] No matching version found for foo@1.0.0 while fetching it from https://registry.npmjs.org/',
+      '[ERR_PNPM_FETCH_404] GET https://registry.npmjs.org/foo/-/foo-1.0.0.tgz: Not Found - 404',
+      'Error: ERR_PNPM_TARBALL_HTTP_STATUS\n\n  × installing dependencies\n  ╰─▶ Tarball server returned HTTP 404 for https://registry.npmjs.org/foo/-/foo-\n      1.0.0.tgz\n',
+    ]) {
+      expect(isIncompleteRelease(pnpmOutput)).toBe(true);
+    }
+    expect(
+      isIncompleteRelease(
+        '[ERR_PNPM_FETCH_404] GET https://registry.npmjs.org/foo: Not Found - 404',
+      ),
+    ).toBe(false);
+    expect(isIncompleteRelease('[ERR_PNPM_IGNORED_BUILDS] foo@1.0.0')).toBe(
+      false,
+    );
   });
 });

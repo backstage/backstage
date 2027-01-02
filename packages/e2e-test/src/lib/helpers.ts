@@ -75,11 +75,15 @@ export function isRunning(pid: number) {
 
 // A new release can take a few minutes to show up in full in the npm registry.
 // Until then, Yarn finds no candidates for a package that is released together
-// with another one, or gets a 404 for the tarball of a version.
+// with another one, or gets a 404 for the tarball of a version. pnpm fails in
+// the same two cases, with different errors for a tarball in pnpm 11 and 12.
 export function isIncompleteRelease(output: string) {
   return (
     /YN0082.*No candidates found/.test(output) ||
     (/YN0035.*Response Code.*404/.test(output) &&
-      /YN0035.*Request URL.*\.tgz/.test(output))
+      /YN0035.*Request URL.*\.tgz/.test(output)) ||
+    /ERR_PNPM_NO_MATCHING_VERSION/.test(output) ||
+    /ERR_PNPM_FETCH_404.*\.tgz/.test(output) ||
+    /Tarball server returned HTTP 404/.test(output)
   );
 }

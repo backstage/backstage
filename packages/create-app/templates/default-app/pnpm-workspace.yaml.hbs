@@ -1,0 +1,41 @@
+packages:
+  - packages/*
+  - plugins/*
+
+nodeLinker: hoisted
+
+# Only use dependency versions that have been published for at least three
+# days, except for Backstage packages so that updates can be applied right away.
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude:
+  - '@backstage/*'
+
+overrides:
+  '@types/react': ^18
+  '@types/react-dom': ^18
+
+# pnpm fails the install when a dependency has a build script and isn't listed
+# here. A new app works without all of them. To allow the script of a package
+# that needs it, set it to true.
+allowBuilds:
+  '@embedded-postgres/darwin-arm64': false
+  '@embedded-postgres/darwin-x64': false
+  '@embedded-postgres/linux-arm': false
+  '@embedded-postgres/linux-arm64': false
+  '@embedded-postgres/linux-ia32': false
+  '@embedded-postgres/linux-ppc64': false
+  '@embedded-postgres/linux-x64': false
+  '@embedded-postgres/windows-x64': false
+  '@parcel/watcher': false
+  '@scarf/scarf': false
+  '@swc/core': false
+  '@tree-sitter-grammars/tree-sitter-yaml': false
+  core-js: false
+  core-js-pure: false
+  cpu-features: false
+  esbuild: false
+  protobufjs: false
+  ssh2: false
+  tree-sitter: false
+  tree-sitter-json: false
+  unrs-resolver: false

@@ -17,10 +17,12 @@
 import { execFile } from 'node:child_process';
 import os from 'node:os';
 import fs from 'fs-extra';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import handlebars from 'handlebars';
 import killTree from 'tree-kill';
 import { resolve as resolvePath, join as joinPath } from 'node:path';
 import path from 'node:path';
+import { parseDocument } from 'yaml';
 
 import {
   waitFor,
@@ -29,6 +31,7 @@ import {
   isIncompleteRelease,
   isRunning,
 } from '../lib/helpers';
+import { getPackageManager, PackageManager } from '../lib/packageManager';
 
 import mysql from 'mysql2/promise';
 import pgtools from 'pgtools';
@@ -48,6 +51,18 @@ const templatePackagePaths = [
 ];
 
 export async function runCommand(opts: OptionValues) {
+  // The package manager used for the created app, the dist workspace is
+  // always built and installed with Yarn since it is part of this repo
+  const pm = getPackageManager(opts.packageManager);
+  if (opts.nodeLinker && pm.name !== 'pnpm') {
+    throw new Error('The --node-linker option is only supported for pnpm');
+  }
+  if (opts.keepPnpmVersion && pm.name !== 'pnpm') {
+    throw new Error(
+      'The --keep-pnpm-version option is only supported for pnpm',
+    );
+  }
+
   const rootDir = await fs.mkdtemp(resolvePath(os.tmpdir(), 'backstage-e2e-'));
   print(`CLI E2E test root: ${rootDir}\n`);
 
@@ -58,14 +73,21 @@ export async function runCommand(opts: OptionValues) {
   process.env.YARN_ENABLE_IMMUTABLE_INSTALLS = 'false';
 
   print('Creating a Backstage App');
-  const appDir = await createApp('test-app', workspaceDir, rootDir);
+  const appDir = await createApp(
+    'test-app',
+    workspaceDir,
+    rootDir,
+    pm,
+    opts.nodeLinker,
+    opts.keepPnpmVersion,
+  );
 
   print('Creating a Backstage Plugin');
   const pluginId = 'test';
-  await createPlugin({ appDir, pluginId, select: 'frontend-plugin' });
+  await createPlugin({ appDir, pluginId, select: 'frontend-plugin', pm });
 
   print('Creating a Backstage Backend Plugin');
-  await createPlugin({ appDir, pluginId, select: 'backend-plugin' });
+  await createPlugin({ appDir, pluginId, select: 'backend-plugin', pm });
 
   print(`Running 'node --run test:e2e' in newly created app with new plugin`);
   await runOutput([process.execPath, '--run', 'test:e2e'], {
@@ -103,7 +125,8 @@ export async function runCommand(opts: OptionValues) {
       print(`All tests successful, app dir available at ${appDir}`);
     } else {
       print('All tests successful, removing test dir');
-      await fs.remove(rootDir);
+      // The stopped backend can still be writing files to the app
+      await rm(rootDir, { recursive: true, force: true, maxRetries: 5 });
     }
   }
 
@@ -260,12 +283,16 @@ async function createApp(
   appName: string,
   workspaceDir: string,
   rootDir: string,
+  pm: PackageManager,
+  nodeLinker?: string,
+  keepPnpmVersion?: boolean,
 ) {
   const child = run(
     [
       'node',
       resolvePath(workspaceDir, 'packages/create-app/bin/backstage-create-app'),
       '--skip-install',
+      ...pm.createAppArgs(),
     ],
     {
       cwd: rootDir,
@@ -287,11 +314,13 @@ async function createApp(
 
     const appDir = resolvePath(rootDir, appName);
 
-    print('Overriding yarn.lock with seed file from the create-app package');
-    overrideYarnLockSeed(appDir);
+    if (pm.name === 'yarn') {
+      print('Overriding yarn.lock with seed file from the create-app package');
+      await overrideYarnLockSeed(appDir);
+    }
 
     print('Rewriting module resolutions of app to use workspace packages');
-    await overrideModuleResolutions(appDir, workspaceDir);
+    await overrideModuleResolutions(appDir, workspaceDir, pm);
 
     // Yarn does not clean up node_module folders in the linked in dependencies by itself
     print('Cleaning up node_modules in workspace');
@@ -305,9 +334,26 @@ async function createApp(
       }
     }
 
-    print('Pinning yarn version and registry in app');
-    // As in the template, where no package needs its install script
-    await pinYarnVersion(appDir, { enableScripts: false });
+    if (pm.name === 'yarn') {
+      print('Pinning yarn version and registry in app');
+      // As in the template, where no package needs its install script
+      await pinYarnVersion(appDir, { enableScripts: false });
+    } else {
+      print(
+        'Pinning pnpm version, relaxing install checks and pinning registry in app',
+      );
+      // pnpm switches to the version that the template pins by itself
+      if (keepPnpmVersion) {
+        await checkPinnedPnpmVersion(appDir);
+      } else {
+        await pinPnpmVersion(appDir);
+      }
+      await relaxPnpmInstallChecks(appDir);
+      if (nodeLinker) {
+        print(`Switching the app to the ${nodeLinker} node linker`);
+        await setPnpmNodeLinker(appDir, nodeLinker);
+      }
+    }
     await fs.writeFile(
       resolvePath(appDir, '.npmrc'),
       'registry=https://registry.npmjs.org/\n',
@@ -315,7 +361,7 @@ async function createApp(
 
     print('Test app created');
 
-    await installApp(appDir);
+    await installApp(appDir, pm);
 
     for (const cmd of [
       'tsc:full',
@@ -339,15 +385,18 @@ async function createApp(
  * of the packages that the seed file doesn't cover. Waits for releases that
  * aren't fully available in the registry yet.
  */
-async function installApp(appDir: string) {
+async function installApp(appDir: string, pm: PackageManager) {
   const retryDelaysInMinutes = [1, 2, 4];
   for (;;) {
-    print(`Running 'yarn install' in the app`);
+    const installCmd = pm.install();
+    print(`Running '${installCmd.join(' ')}' in the app`);
     try {
-      await runOutput(['yarn', 'install'], { cwd: appDir });
+      await runOutput(installCmd, { cwd: appDir });
       return;
     } catch (error) {
-      const output = String((error as { stdout?: string }).stdout);
+      // Yarn and pnpm 11 print errors to stdout, pnpm 12 to stderr
+      const { stdout, stderr } = error as { stdout?: string; stderr?: string };
+      const output = `${stdout ?? ''}${stderr ?? ''}`;
       const delay = isIncompleteRelease(output)
         ? retryDelaysInMinutes.shift()
         : undefined;
@@ -380,14 +429,71 @@ async function overrideYarnLockSeed(appDir: string) {
 }
 
 /**
- * This points dependency resolutions into the workspace for each package that is present there
+ * Pins the app to the pnpm version that runs the test, rather than the one the
+ * template pins. pnpm would otherwise switch to the pinned version, and CI
+ * would never test the lowest supported version.
  */
-async function overrideModuleResolutions(appDir: string, workspaceDir: string) {
+async function pinPnpmVersion(appDir: string) {
+  // pnpm refuses to run in this repository, since its package.json pins Yarn
+  const version = (
+    await runOutput(['pnpm', '--version'], { cwd: os.tmpdir() })
+  ).trim();
+  const pkgJsonPath = resolvePath(appDir, 'package.json');
+  const pkgJson = await fs.readJson(pkgJsonPath);
+  pkgJson.packageManager = `pnpm@${version}`;
+  await fs.writeJson(pkgJsonPath, pkgJson, { spaces: 2 });
+}
+
+/**
+ * Checks that pnpm runs the version that the app pins, so that a run that
+ * keeps the pin of the template does not quietly test another version.
+ */
+async function checkPinnedPnpmVersion(appDir: string) {
+  const { packageManager } = await fs.readJson(
+    resolvePath(appDir, 'package.json'),
+  );
+  const version = (
+    await runOutput(['pnpm', '--version'], { cwd: appDir })
+  ).trim();
+  if (packageManager !== `pnpm@${version}`) {
+    throw new Error(
+      `Expected pnpm to switch to the pinned ${packageManager}, but it runs ${version}`,
+    );
+  }
+  print(`Running the pinned pnpm ${version}`);
+}
+
+/**
+ * Switches the node linker of a pnpm app, so that the app can be tested with
+ * the isolated layout as well as the hoisted one that the template uses.
+ */
+async function setPnpmNodeLinker(appDir: string, nodeLinker: string) {
+  const workspaceYamlPath = resolvePath(appDir, 'pnpm-workspace.yaml');
+  const doc = parseDocument(await readFile(workspaceYamlPath, 'utf8'));
+  doc.set('nodeLinker', nodeLinker);
+  await writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
+}
+
+/**
+ * This points dependency resolutions into the workspace for each package that is present there
+ *
+ * For Yarn this is done through the `resolutions` field in package.json, while
+ * pnpm reads the equivalent `overrides` from pnpm-workspace.yaml.
+ */
+async function overrideModuleResolutions(
+  appDir: string,
+  workspaceDir: string,
+  pm: PackageManager,
+) {
   const pkgJsonPath = resolvePath(appDir, 'package.json');
   const pkgJson = await fs.readJson(pkgJsonPath);
 
-  pkgJson.resolutions = pkgJson.resolutions || {};
+  if (pm.name === 'yarn') {
+    pkgJson.resolutions = pkgJson.resolutions || {};
+  }
   pkgJson.dependencies = pkgJson.dependencies || {};
+
+  const overrides = new Map<string, string>();
 
   for (const dir of ['packages', 'plugins']) {
     const packageNames = await fs.readdir(resolvePath(workspaceDir, dir));
@@ -398,13 +504,71 @@ async function overrideModuleResolutions(appDir: string, workspaceDir: string) {
       );
 
       pkgJson.dependencies[name] = `file:${pkgPath}`;
-      pkgJson.resolutions[name] = `file:${pkgPath}`;
+      overrides.set(name, `file:${pkgPath}`);
+      if (pm.name === 'yarn') {
+        pkgJson.resolutions[name] = `file:${pkgPath}`;
+      }
       if (pkgJson.devDependencies) {
         delete pkgJson.devDependencies[name];
       }
     }
   }
-  fs.writeJson(pkgJsonPath, pkgJson, { spaces: 2 });
+  await fs.writeJson(pkgJsonPath, pkgJson, { spaces: 2 });
+
+  if (pm.name === 'pnpm') {
+    // Every workspace package is a root dependency here, which pulls their
+    // peer dependencies into the root as well. Some accept React 17, and the
+    // hoisted linker of pnpm 11 then puts React 17 in the root node_modules,
+    // where the app build picks it up. A generated app has no such root
+    // dependencies, so the root gets the React version of the app.
+    const appPkgJson = await fs.readJson(
+      resolvePath(appDir, 'packages/app/package.json'),
+    );
+    for (const name of ['react', 'react-dom']) {
+      const range = appPkgJson.dependencies?.[name];
+      if (range) {
+        pkgJson.dependencies[name] = range;
+      }
+    }
+    await fs.writeJson(pkgJsonPath, pkgJson, { spaces: 2 });
+
+    const workspaceYamlPath = resolvePath(appDir, 'pnpm-workspace.yaml');
+    const doc = parseDocument(await readFile(workspaceYamlPath, 'utf8'));
+    for (const [name, target] of overrides) {
+      doc.setIn(['overrides', name], target);
+    }
+    // Single quotes match the template and the prettier config of the app
+    await writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
+  }
+}
+
+/**
+ * Relaxes two pnpm install checks in the created app.
+ *
+ * The template sets `minimumReleaseAge`, which would block e2e runs from
+ * validating freshly-published dependency bumps and ecosystem-fix releases.
+ * This is the pnpm equivalent of the `npmMinimalAgeGate: 0` setting used for
+ * Yarn apps.
+ *
+ * Frozen installs are turned off, since pnpm enables them by default when the
+ * CI environment variable is set and a lockfile exists. The first install
+ * creates the lockfile, but the installs that `backstage-cli new` runs after
+ * adding a plugin need to update it. This is the pnpm equivalent of the
+ * YARN_ENABLE_IMMUTABLE_INSTALLS=false setting used for Yarn apps, but is
+ * written to pnpm-workspace.yaml so that it applies regardless of how pnpm is
+ * invoked.
+ */
+async function relaxPnpmInstallChecks(appDir: string) {
+  const workspaceYamlPath = resolvePath(appDir, 'pnpm-workspace.yaml');
+  const doc = parseDocument(await readFile(workspaceYamlPath, 'utf8'));
+  doc.set('minimumReleaseAge', 0);
+  const pair = doc.createPair('frozenLockfile', false);
+  pair.key.commentBefore =
+    ' Added by the e2e test, lets the installs that run after new plugins are\n' +
+    ' created update the lockfile even though CI is set.';
+  pair.key.spaceBefore = true;
+  doc.add(pair);
+  await writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
 }
 
 /**
@@ -414,8 +578,9 @@ async function createPlugin(options: {
   appDir: string;
   pluginId: string;
   select: string;
+  pm: PackageManager;
 }) {
-  const { appDir, pluginId, select } = options;
+  const { appDir, pluginId, select, pm } = options;
   const child = run(
     [
       process.execPath,
@@ -447,7 +612,7 @@ async function createPlugin(options: {
     await child.waitForExit();
 
     // The create script only logs a warning if its own install fails
-    await installApp(appDir);
+    await installApp(appDir, pm);
 
     const pluginDir = resolvePath(
       appDir,
