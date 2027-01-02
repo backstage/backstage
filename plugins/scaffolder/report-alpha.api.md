@@ -701,7 +701,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
               {}
             >
           | import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
-              import('@backstage/plugin-scaffolder-react/alpha').ScaffolderTemplateOutputsComponent,
+              import('@backstage/plugin-scaffolder-react').ScaffolderTemplateOutputsComponent,
               'scaffolder.template-outputs-component',
               {}
             >,
@@ -795,7 +795,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
       inputs: {
         templateFilter: import('@backstage/frontend-plugin-api').ExtensionInput<
           import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
-            import('@backstage/plugin-scaffolder-react/alpha').ScaffolderTemplateFilterHook,
+            import('@backstage/plugin-scaffolder-react').ScaffolderTemplateFilterHook,
             'scaffolder.template-filter-hook',
             {}
           >,

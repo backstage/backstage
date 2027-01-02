@@ -379,6 +379,83 @@ export type ScaffolderTaskOutput =
 export type ScaffolderTaskStatus =
   import('@backstage/plugin-scaffolder-common').ScaffolderTaskStatus;
 
+// @public
+export type ScaffolderTemplateFilter = (
+  template: import('@backstage/plugin-scaffolder-common').TemplateEntityV1beta3,
+) => boolean;
+
+// @public
+export const ScaffolderTemplateFilterBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
+  kind: 'scaffolder-template-filter';
+  params: ScaffolderTemplateFilterBlueprintParams;
+  output: import('@backstage/frontend-plugin-api').ExtensionDataRef<
+    ScaffolderTemplateFilterHook,
+    'scaffolder.template-filter-hook',
+    {}
+  >;
+  inputs: {};
+  config: {};
+  configInput: {};
+  dataRefs: {
+    useTemplateFilter: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      ScaffolderTemplateFilterHook,
+      'scaffolder.template-filter-hook',
+      {}
+    >;
+  };
+}>;
+
+// @public
+export interface ScaffolderTemplateFilterBlueprintParams {
+  useTemplateFilter: ScaffolderTemplateFilterHook;
+}
+
+// @public
+export type ScaffolderTemplateFilterHook = () => ScaffolderTemplateFilter;
+
+// @public
+export const ScaffolderTemplateOutputsBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
+  kind: 'scaffolder-template-outputs';
+  params: ScaffolderTemplateOutputsBlueprintParams;
+  output:
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        string[],
+        'scaffolder.template-output-template-refs',
+        {}
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        ScaffolderTemplateOutputsComponent,
+        'scaffolder.template-outputs-component',
+        {}
+      >;
+  inputs: {};
+  config: {};
+  configInput: {};
+  dataRefs: {
+    component: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      ScaffolderTemplateOutputsComponent,
+      'scaffolder.template-outputs-component',
+      {}
+    >;
+    templateRefs: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      string[],
+      'scaffolder.template-output-template-refs',
+      {}
+    >;
+  };
+}>;
+
+// @public
+export interface ScaffolderTemplateOutputsBlueprintParams {
+  component: ScaffolderTemplateOutputsComponent;
+  templateRefs: string[];
+}
+
+// @public
+export type ScaffolderTemplateOutputsComponent = import('react').ComponentType<{
+  output?: import('@backstage/plugin-scaffolder-common').ScaffolderTaskOutput;
+}>;
+
 // @public @deprecated
 export type ScaffolderUsageExample =
   import('@backstage/plugin-scaffolder-common').ScaffolderUsageExample;

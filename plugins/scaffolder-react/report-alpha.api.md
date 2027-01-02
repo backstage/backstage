@@ -315,12 +315,12 @@ export const scaffolderReactTranslationRef: import('@backstage/frontend-plugin-a
   }
 >;
 
-// @alpha
+// @public
 export type ScaffolderTemplateFilter = (
   template: import('@backstage/plugin-scaffolder-common').TemplateEntityV1beta3,
 ) => boolean;
 
-// @alpha
+// @public
 export const ScaffolderTemplateFilterBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'scaffolder-template-filter';
   params: ScaffolderTemplateFilterBlueprintParams;
@@ -341,16 +341,16 @@ export const ScaffolderTemplateFilterBlueprint: import('@backstage/frontend-plug
   };
 }>;
 
-// @alpha
+// @public
 export interface ScaffolderTemplateFilterBlueprintParams {
   useTemplateFilter: ScaffolderTemplateFilterHook;
 }
 
-// @alpha
+// @public
 export type ScaffolderTemplateFilterHook = () => ScaffolderTemplateFilter;
 
-// @alpha
-export const scaffolderTemplateOutputsBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
+// @public
+const ScaffolderTemplateOutputsBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'scaffolder-template-outputs';
   params: ScaffolderTemplateOutputsBlueprintParams;
   output:
@@ -381,13 +381,13 @@ export const scaffolderTemplateOutputsBlueprint: import('@backstage/frontend-plu
   };
 }>;
 
-// @alpha
+// @public
 export interface ScaffolderTemplateOutputsBlueprintParams {
   component: ScaffolderTemplateOutputsComponent;
   templateRefs: string[];
 }
 
-// @alpha
+// @public
 export type ScaffolderTemplateOutputsComponent = import('react').ComponentType<{
   output?: import('@backstage/plugin-scaffolder-common').ScaffolderTaskOutput;
 }>;
@@ -620,4 +620,6 @@ export type WorkflowProps = {
   | 'initialState'
   | 'layouts'
 >;
+
+export { ScaffolderTemplateOutputsBlueprint as scaffolderTemplateOutputsBlueprint };
 ```
