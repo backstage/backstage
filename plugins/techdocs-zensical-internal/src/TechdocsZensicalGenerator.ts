@@ -50,6 +50,7 @@ type ZensicalGeneratorConfig = {
 import { ForwardedError } from '@backstage/errors';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import {
+  addSiteInfoToMetadata,
   patchZensicalConfig,
   cleanupZensicalConfig,
   normalizeSearchIndex,
@@ -216,6 +217,10 @@ export class TechdocsZensicalGenerator implements GeneratorBase {
       path.join(outputDir, 'techdocs_metadata.json'),
       childLogger,
       'zensical',
+    );
+    await addSiteInfoToMetadata(
+      path.join(outputDir, 'techdocs_metadata.json'),
+      content,
     );
 
     if (etag) {
