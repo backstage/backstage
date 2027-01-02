@@ -86,6 +86,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
         const rule = Object.values(kubernetesProxyPermissionRules).find(
           r => r.name === name,
         );
+        if (!rule) {
+          throw new Error(`Unexpected permission rule: ${name}`);
+        }
         return rule;
       },
     });

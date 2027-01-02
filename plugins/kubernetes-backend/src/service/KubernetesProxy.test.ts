@@ -1872,8 +1872,12 @@ describe('KubernetesProxy', () => {
     it('supplies parsed path attributes to conditional authorization', async () => {
       const apply = jest.spyOn(isCluster, 'apply').mockReturnValue(false);
       permissionsRegistry.getPermissionRuleset.mockReturnValue({
-        getRuleByName: (name: string) =>
-          name === isCluster.name ? isCluster : undefined,
+        getRuleByName: (name: string) => {
+          if (name === isCluster.name) {
+            return isCluster;
+          }
+          throw new Error(`Unexpected permission rule: ${name}`);
+        },
       });
 
       const conditionalPermissionApi = mockServices.permissions.mock();
@@ -1916,8 +1920,12 @@ describe('KubernetesProxy', () => {
     it('denies an ambiguous path before evaluating conditional policies', async () => {
       const apply = jest.spyOn(isCluster, 'apply');
       permissionsRegistry.getPermissionRuleset.mockReturnValue({
-        getRuleByName: (name: string) =>
-          name === isCluster.name ? isCluster : undefined,
+        getRuleByName: (name: string) => {
+          if (name === isCluster.name) {
+            return isCluster;
+          }
+          throw new Error(`Unexpected permission rule: ${name}`);
+        },
       });
 
       const conditionalPermissionApi = mockServices.permissions.mock();
