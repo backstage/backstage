@@ -7,6 +7,12 @@
 export function createDockerContainerRunner(): import('@backstage/plugin-techdocs-node').TechDocsContainerRunner;
 
 // @alpha
+export function createKubernetesJobRunner(options: {
+  config: import('@backstage/config').Config;
+  logger?: import('@backstage/backend-plugin-api').LoggerService;
+}): import('@backstage/plugin-techdocs-node').TechDocsContainerRunner;
+
+// @alpha
 export const createOrUpdateMetadata: (
   techdocsMetadataPath: string,
   logger: import('@backstage/backend-plugin-api').LoggerService,
