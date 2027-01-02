@@ -55,6 +55,8 @@ import { durationToMilliseconds, JsonObject } from '@backstage/types';
 import pThrottle from 'p-throttle';
 import { parseEntityRef } from '@backstage/catalog-model';
 import { DefaultNotificationRecipientResolver } from './DefaultNotificationRecipientResolver.ts';
+import { parseAllowedLinkHosts } from './parseAllowedLinkHosts.ts';
+import { NotificationLinkValidator } from './NotificationLinkValidator.ts';
 
 /** @internal */
 export interface RouterOptions {
@@ -91,6 +93,10 @@ export async function createRouter(
 
   const WEB_NOTIFICATION_CHANNEL = 'Web';
   const frontendBaseUrl = config.getString('app.baseUrl');
+  const allowedLinkHosts = parseAllowedLinkHosts(
+    config.getOptionalStringArray('notifications.allowedLinkHosts'),
+    logger,
+  );
   const concurrencyLimit =
     config.getOptionalNumber('notifications.concurrencyLimit') ?? 10;
   const throttleInterval = config.has('notifications.throttleInterval')
@@ -384,6 +390,11 @@ export async function createRouter(
     return result;
   };
 
+  const linkValidator = new NotificationLinkValidator(
+    frontendBaseUrl,
+    allowedLinkHosts,
+  );
+
   const processOptions = async (
     opts: NotificationSendOptions,
     origin: string,
@@ -400,6 +411,8 @@ export async function createRouter(
           `Error while processing notification options with ${processor.getName()}: ${e}`,
         );
       }
+      // Allowlist after each processor so a rewrite cannot be emitted by a later one.
+      linkValidator.validateAllowedLinkHosts(ret.payload?.link);
     }
     return ret;
   };
@@ -420,6 +433,8 @@ export async function createRouter(
           `Error while pre processing notification with ${processor.getName()}: ${e}`,
         );
       }
+      // Allowlist after each processor so a rewrite cannot be emitted by a later one.
+      linkValidator.validateAllowedLinkHosts(ret.payload.link);
     }
     return ret;
   };
@@ -441,18 +456,6 @@ export async function createRouter(
           `Error while post processing notification with ${processor.getName()}: ${e}`,
         );
       }
-    }
-  };
-
-  const validateLink = (link: string) => {
-    const stripLeadingSlash = (s: string) => s.replace(/^\//, '');
-    const ensureTrailingSlash = (s: string) => s.replace(/\/?$/, '/');
-    const url = new URL(
-      stripLeadingSlash(link),
-      ensureTrailingSlash(frontendBaseUrl),
-    );
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-      throw new Error('Only HTTP/HTTPS links are allowed');
     }
   };
 
@@ -635,6 +638,7 @@ export async function createRouter(
       broadcastNotification,
       opts,
     );
+
     let existingNotification;
     if (scope) {
       existingNotification = await store.getExistingScopeBroadcast({
@@ -776,6 +780,10 @@ export async function createRouter(
 
     try {
       const origin = credentials.principal.subject;
+
+      // Allowlist-only check on the raw link before processors can rewrite it.
+      linkValidator.validateAllowedLinkHosts(req.body?.payload?.link);
+
       const opts = await processOptions(req.body, origin);
       const { recipients, payload } = opts;
       const { title, link } = payload;
@@ -793,13 +801,8 @@ export async function createRouter(
         throw new InputError(err);
       }
 
-      if (link) {
-        try {
-          validateLink(link);
-        } catch (e) {
-          throw new InputError('Invalid link provided', e);
-        }
-      }
+      // Validate HTTP(S) protocol after required fields.
+      linkValidator.validateHttpProtocol(link);
 
       const baseNotification = {
         payload: {
