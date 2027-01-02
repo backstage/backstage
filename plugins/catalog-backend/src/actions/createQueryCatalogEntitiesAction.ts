@@ -184,7 +184,7 @@ export const createQueryCatalogEntitiesAction = ({
             ])
             .optional()
             .describe(
-              'Ordering criteria for the results. Can be a single order directive or an array for multi-field sorting.',
+              'Ordering criteria for the results. Can be a single order directive or an array of order directives; when an array is given, only the first field is used for ordering, as multi-field sorting is not currently supported by the catalog.',
             ),
           fullTextFilter: z
             .object({
