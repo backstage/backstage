@@ -17,6 +17,7 @@
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { DeferredEntity } from '@backstage/plugin-catalog-node';
+import { createDeferred } from '@backstage/types';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import { Logger } from 'winston';
@@ -124,6 +125,77 @@ describe.each(databases.eachSupportedId())(
           },
         };
       });
+
+      if (databaseId.startsWith('POSTGRES')) {
+        it('rejects the stale processor after opposing subtree moves deadlock and retry', async () => {
+          const { db, knex } = await createDatabase();
+          const roots = ['a', 'b'].map(name => ({
+            ...processedEntity,
+            metadata: { name },
+          }));
+          for (const entity of roots) {
+            await insertRefreshStateRow(knex, {
+              entity_id: uuid(),
+              entity_ref: stringifyEntityRef(entity),
+              unprocessed_entity: JSON.stringify(entity),
+              errors: '[]',
+              next_update_at: new Date(),
+              last_discovery_at: new Date(),
+            });
+          }
+          const locked = createDeferred();
+          let attempts = 0;
+          const moves = await Promise.allSettled(
+            roots.map(async (entity, i) => {
+              const parent = await knex('refresh_state')
+                .where({ entity_ref: stringifyEntityRef(entity) })
+                .first();
+              const claim = {
+                id: parent.entity_id,
+                processingRevision: String(parent.processing_revision),
+              };
+              return retryOnDeadlock(
+                () =>
+                  knex.transaction(async tx => {
+                    await tx.raw("SET LOCAL lock_timeout = '10s'");
+                    // Force both processors to hold their own parent before either
+                    // attempts to claim the other. Reuse the original claim on retry.
+                    await tx('refresh_state')
+                      .where({ entity_id: claim.id })
+                      .forUpdate()
+                      .first();
+                    if (++attempts === 2) locked.resolve();
+                    await locked;
+                    await db.updateProcessedEntity(tx, {
+                      ...claim,
+                      processedEntity: entity,
+                      resultHash: 'result',
+                      relations: [],
+                      refreshKeys: [],
+                      deferredEntities: byRef([{ entity: roots[1 - i] }]),
+                    });
+                  }),
+                knex,
+              );
+            }),
+          );
+          expect(attempts).toBe(3);
+          expect(moves).toEqual(
+            expect.arrayContaining([
+              { status: 'fulfilled', value: undefined },
+              { status: 'rejected', reason: expect.any(StaleProcessingError) },
+            ]),
+          );
+          const root = await knex('refresh_state')
+            .where({ source_type: 'provider' })
+            .first();
+          const child = await knex('refresh_state')
+            .where({ source_type: 'entity' })
+            .first();
+          expect(child.source_key).toBe(root.entity_id);
+          expect(JSON.parse(child.ancestor_chain)).toEqual([root.entity_ref]);
+        });
+      }
 
       it('records only the first successful result and preserves unknown legacy times', async () => {
         const { db, knex } = await createDatabase();

@@ -1177,7 +1177,7 @@ describe.each(databases.eachSupportedId())(
         ).toEqual([
           {
             entity_id: initial.entity_id,
-            source_key: 'owner',
+            source_key: 'other',
             location_key: 'A',
             unprocessed_entity: JSON.stringify(entity),
           },

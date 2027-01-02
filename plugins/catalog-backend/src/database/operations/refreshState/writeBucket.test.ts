@@ -17,6 +17,7 @@
 import { TestDatabases } from '@backstage/backend-test-utils';
 import { createDeferred } from '@backstage/types';
 import { Knex } from 'knex';
+import { performance } from 'node:perf_hooks';
 import { applyDatabaseMigrations } from '../../migrations';
 import { PreparedDeferredEntity } from '../../types';
 import { prepareDeferredEntity } from '../../util';
@@ -59,21 +60,77 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     );
   }
 
-  async function children(ref: string, ...names: string[]) {
-    const parent = await row(ref);
-    return knex.transaction(tx =>
-      writeBucket(
-        tx,
-        { type: 'entity', key: parent.entity_id, ref },
-        {
-          type: 'full',
-          items: names.map(name => item(name)),
-        },
-      ),
+  async function emit(tx: Knex.Transaction, ref: string, ...names: string[]) {
+    const parent = await tx('refresh_state')
+      .where({ entity_ref: ref })
+      .forUpdate()
+      .first();
+    return writeBucket(
+      tx,
+      { type: 'entity', key: parent.entity_id, ref },
+      { type: 'full', items: names.map(name => item(name)) },
     );
   }
 
+  function children(ref: string, ...names: string[]) {
+    return knex.transaction(tx => emit(tx, ref, ...names));
+  }
+
   if (databaseId.startsWith('POSTGRES')) {
+    it('rechecks ownership and discovers new children after waiting for a subtree lock', async () => {
+      await provider('p', [item('root'), item('new'), item('other')]);
+      await children('root', 'stay', 'leave');
+      await children('stay', 'withdrawn');
+      await children('leave', 'leaf');
+      const first = await knex.transaction();
+      try {
+        await emit(first, 'stay', 'late');
+        await emit(first, 'other', 'leave');
+        await knex.transaction(async mover => {
+          await mover.raw("SET LOCAL lock_timeout = '10s'");
+          const {
+            rows: [{ pid }],
+          } = await mover.raw('SELECT pg_backend_pid() AS pid');
+          // Release the first writer only after the mover has seen the old edges.
+          async function commitWhenBlocked() {
+            const deadline = performance.now() + 5000;
+            while (performance.now() < deadline) {
+              const { rows } = await first.raw(
+                'SELECT pg_backend_pid() = ANY(pg_blocking_pids(?)) AS blocked',
+                [pid],
+              );
+              if (rows[0].blocked) {
+                await first.commit();
+                return;
+              }
+            }
+            throw new Error('Subtree move did not wait for the child lock');
+          }
+          await Promise.all([emit(mover, 'new', 'root'), commitWhenBlocked()]);
+        });
+      } finally {
+        if (!first.isCompleted()) await first.rollback();
+      }
+      expect(JSON.parse((await row('late')).ancestor_chain)).toEqual([
+        'stay',
+        'root',
+        'new',
+      ]);
+      expect(JSON.parse((await row('leaf')).ancestor_chain)).toEqual([
+        'leave',
+        'other',
+      ]);
+      const withdrawn = await row('withdrawn');
+      expect(withdrawn.orphan).toBe(true);
+      expect(JSON.parse(withdrawn.ancestor_chain)).toEqual(['stay', 'root']);
+      await children('stay', 'late', 'withdrawn');
+      expect(JSON.parse((await row('withdrawn')).ancestor_chain)).toEqual([
+        'stay',
+        'root',
+        'new',
+      ]);
+    });
+
     it('reconciles a concurrent first assertion without losing unrelated inserts', async () => {
       const first = await knex.transaction();
       try {
@@ -180,7 +237,7 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     const b = await row('b');
     const conflicting = item('a', 'other');
     await expect(
-      provider('second', [conflicting, item('b', 'B')], ['a']),
+      provider('second', [conflicting, item('b', 'B', 'changed')], ['a']),
     ).resolves.toEqual([{ item: conflicting, existingKey: 'A' }]);
     expect(await row('a')).toEqual(a);
     expect(await row('b')).toMatchObject({
@@ -190,32 +247,58 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     expect(await knex('stitch_queue').pluck('entity_ref')).toEqual(['b']);
   });
 
-  it('reclaims unchanged orphan inputs and fences stale claims only once', async () => {
-    const emit = () => provider('p', [item('a')], []);
-    await emit();
-    const initial = await row('a');
-    await knex('refresh_state').update({
+  it('does not transfer a retained orphan even without a key or with a matching key', async () => {
+    await provider('p', [item('parent'), item('other')]);
+    await children('parent', 'child');
+    await children('parent');
+    const retained = await row('child');
+    const queue = await knex('stitch_queue');
+    expect(await children('other', 'child')).toHaveLength(1);
+    expect(await provider('q', [item('child', '', 'changed')])).toHaveLength(1);
+    expect(await row('child')).toEqual(retained);
+    expect(await knex('stitch_queue')).toEqual(queue);
+    await knex('refresh_state').where({ entity_ref: 'child' }).update({
       source_type: 'unknown',
-      source_key: initial.entity_id,
-      orphan: true,
+      source_key: retained.entity_id,
+      location_key: 'same',
     });
-    await emit();
-    const current = await row('a');
+    const unknown = await row('child');
+    expect(
+      await provider('p', [item('child', 'same', 'replacement')], []),
+    ).toHaveLength(1);
+    expect(await row('child')).toEqual(unknown);
+    expect(await knex('stitch_queue')).toEqual(queue);
+  });
+
+  it('allows a stronger key to supersede a loose claim even after withdrawal', async () => {
+    await provider('p', [item('parent')]);
+    await children('parent', 'child');
+    await children('child', 'leaf');
+    await children('parent');
+    const retained = await row('child');
+    expect(Boolean(retained.orphan)).toBe(true);
+    expect(await provider('q', [item('child', 'new', 'changed')])).toEqual([]);
+    const current = await row('child');
     expect(current).toMatchObject({
-      entity_id: initial.entity_id,
+      entity_id: retained.entity_id,
       source_type: 'provider',
-      source_key: 'p',
-      bucket: '',
+      source_key: 'q',
+      location_key: 'new',
     });
     expect(Boolean(current.orphan)).toBe(false);
-    expect(Number(current.processing_revision)).toBe(
-      Number(initial.processing_revision) + 1,
-    );
-    const queue = await knex('stitch_queue');
-    expect(queue).toMatchObject([{ entity_ref: 'a' }]);
-    await emit();
-    expect(await row('a')).toEqual(current);
-    expect(await knex('stitch_queue')).toEqual(queue);
+    expect(JSON.parse((await row('leaf')).ancestor_chain)).toEqual(['child']);
+  });
+
+  it('ignores identical provider deltas and leaves descendants alone on root transfers', async () => {
+    await provider('first', [item('a')]);
+    await children('a', 'child');
+    const initial = await row('a');
+    const child = await row('child');
+    await provider('second', [item('a')], []);
+    expect(await row('a')).toEqual(initial);
+    await provider('second', [item('a', undefined, 'updated')]);
+    expect((await row('a')).source_key).toBe('second');
+    expect(await row('child')).toEqual(child);
   });
 
   it('orphans an omitted child only once and restitches it on reassertion', async () => {

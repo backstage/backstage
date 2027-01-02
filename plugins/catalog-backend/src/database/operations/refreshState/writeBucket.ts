@@ -34,9 +34,10 @@ type Mutation = { items: PreparedDeferredEntity[] } & (
   | { type: 'delta'; removed: string[] }
 );
 
-// Until refs can have multiple candidates, taking over an existing candidate
-// changes the ancestry of its whole subtree. Lock each generation before
-// discovering the next, in the same order as processing and deletion.
+// Only needed while a ref can change owners in place. Attaching a child
+// requires locking its parent first. Keep those locks until commit and read
+// each next generation in a fresh statement: a child may have moved away or
+// emitted more children while we waited. Follow current edges, not old chains.
 async function moveDescendants(
   tx: Knex.Transaction,
   roots: Map<string, string[]>,
@@ -89,7 +90,8 @@ export async function writeBucket(
     source_key: source.key,
     bucket: '',
   };
-  const conflicts: { item: PreparedDeferredEntity; existingKey: string }[] = [];
+  const conflicts: { item: PreparedDeferredEntity; existingKey?: string }[] =
+    [];
   const ancestors: string[] = [];
   if (source.type === 'entity' && mutation.items.length) {
     // The guarded processing update already locked this parent.
@@ -162,8 +164,14 @@ export async function writeBucket(
         conflicts.push({ item, existingKey: row.location_key });
         continue;
       }
+      // Retention breaks ties without strengthening a loose claim. Only a
+      // non-empty key can supersede a retained candidate without a key.
+      if (row.orphan && !sameOwner && (row.location_key || !key)) {
+        conflicts.push({ item });
+        continue;
+      }
       if (
-        sameOwner &&
+        (sameOwner || mutation.type === 'delta') &&
         !row.orphan &&
         row.unprocessed_entity_hash === item.hash &&
         row.location_key === key
@@ -171,8 +179,11 @@ export async function writeBucket(
         continue;
       if (row.orphan || !sameOwner) {
         restitch.add(item.entityRef);
-        // A withdrawn subtree did not follow its former parent's moves.
-        moved.set(row.entity_id, [item.entityRef, ...ancestors]);
+        // A provider-to-provider transfer leaves the entire chain unchanged.
+        // A withdrawn child, however, may have missed its parent's moves.
+        if (source.type === 'entity' || row.source_type === 'entity') {
+          moved.set(row.entity_id, [item.entityRef, ...ancestors]);
+        }
       }
       updates.push({
         ref: item.entityRef,

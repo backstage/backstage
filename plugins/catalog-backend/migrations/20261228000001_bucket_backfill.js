@@ -41,6 +41,9 @@ exports.up = async knex => {
       await knex.raw(
         'ALTER TABLE refresh_state VALIDATE CONSTRAINT bucket_owner_present',
       );
+      // The new columns are populated on every row and ownership is highly
+      // skewed. Collect statistics before writers resume, not at autovacuum.
+      await knex.raw('ANALYZE refresh_state');
     } else {
       // Native SQLite ALTER preserves incoming cascades and the delete trigger.
       await knex.raw(

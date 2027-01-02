@@ -134,7 +134,9 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     );
     for (const { item, existingKey } of conflicts) {
       this.options.logger.warn(
-        `Source ${options.sourceKey} detected conflicting entityRef ${item.entityRef} already referenced by ${existingKey} and now also ${item.locationKey}`,
+        existingKey === undefined
+          ? `Source ${options.sourceKey} cannot replace retained orphan ${item.entityRef} owned by another source`
+          : `Source ${options.sourceKey} detected conflicting entityRef ${item.entityRef} already referenced by ${existingKey} and now also ${item.locationKey}`,
       );
     }
   }

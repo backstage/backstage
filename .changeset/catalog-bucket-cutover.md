@@ -2,11 +2,15 @@
 '@backstage/plugin-catalog-backend': major
 ---
 
-**BREAKING**: The catalog now records which provider or parent entity supplied each entity. The database migration preserves `metadata.uid` and rejects invalid source references, multiple distinct sources for one entity, cycles in the source hierarchy, and entities with more than 32 ancestors. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`. SQLite requires version 3.53 or later.
+**BREAKING**: The catalog now records which provider or parent entity supplied each entity. The database migration preserves `metadata.uid` and rejects invalid source references, multiple distinct sources for one entity, cycles in the source hierarchy, and entities with more than 32 ancestors. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`.
+
+A retained orphan keeps its original claim. Another source can replace it only if the orphan has no location key and the new source supplies a non-empty key. Matching the original key is not enough. This also applies to orphans without a recorded source.
 
 **Before upgrading**
 
-Schedule a maintenance window instead of a rolling upgrade. For large catalogs, rehearse the migration and restore on an isolated copy of the database to estimate downtime and disk space for data conversion and index creation.
+SQLite requires version 3.53 or later. Check `SELECT sqlite_version()` using the same driver as your backend. If necessary, update the driver to a release that bundles a compatible version, such as `better-sqlite3` 12.10.0 or 13.2.0.
+
+Schedule a maintenance window instead of a rolling upgrade. For large catalogs, rehearse the migration and restore on an isolated copy of the database to estimate downtime and peak disk usage. PostgreSQL rewrites every row in `refresh_state`. Allow space for both old and new row versions, indexes, and write-ahead logs.
 
 **Deployment sequence**
 
@@ -14,6 +18,8 @@ Schedule a maintenance window instead of a rolling upgrade. For large catalogs, 
 2. Take a consistent backup of the catalog database and verify that you can restore it.
 3. Start **one** upgraded catalog writer with migrations enabled and its usual providers configured. Allow enough time for the migration in database statement timeouts, startup probes, and deployment deadlines. Keep other writers stopped.
 4. Confirm that migrations completed and the writer is healthy. Check representative entities and their `metadata.uid` values. Then scale up the remaining pods on the new version and resume jobs, traffic, and autoscaling.
+
+On PostgreSQL, the migration updates planner statistics. After the upgrade, check that PostgreSQL's automatic vacuum process is keeping up with dead rows in `refresh_state`. You can resume traffic without running `VACUUM` manually.
 
 **Recovery**
 

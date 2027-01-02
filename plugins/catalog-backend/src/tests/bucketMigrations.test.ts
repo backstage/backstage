@@ -91,6 +91,17 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
       await db.migrate.up({ directory });
       await expect(db('refresh_state').del()).rejects.toThrow(/maintenance/);
       await db.migrate.latest({ directory });
+      const stats = await db('pg_stats')
+        .whereRaw('schemaname = current_schema()')
+        .where({ tablename: 'refresh_state' })
+        .whereIn('attname', ['source_type', 'source_key', 'bucket', 'orphan'])
+        .pluck('attname');
+      expect(stats.sort()).toEqual([
+        'bucket',
+        'orphan',
+        'source_key',
+        'source_type',
+      ]);
       expect(await db('refresh_state').del()).toBe(4);
     });
   }

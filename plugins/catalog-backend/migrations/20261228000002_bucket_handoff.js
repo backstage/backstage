@@ -23,7 +23,8 @@ exports.up = async knex => {
   const mysql = client.includes('mysql');
   if (pg) await knex.raw("SET LOCAL lock_timeout = '5s'");
 
-  // Keep global entity_ref uniqueness until the runtime can handle fan-in.
+  // The MySQL source_key prefix is safe only while entity_ref is globally
+  // unique. Use the full source identity before allowing multiple candidates.
   await knex.raw(`CREATE UNIQUE INDEX refresh_state_bucket_uniq
     ON refresh_state (source_type, ${
       mysql ? 'source_key(255)' : 'source_key'

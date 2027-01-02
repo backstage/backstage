@@ -110,6 +110,12 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       item: { entity, entityRef, locationKey },
       existingKey,
     } of conflicts) {
+      if (existingKey === undefined) {
+        this.options.logger.warn(
+          `Parent ${sourceEntityRef} cannot replace retained orphan ${entityRef} owned by another source`,
+        );
+        continue;
+      }
       this.options.logger.warn(
         `Detected conflicting entityRef ${entityRef} already referenced by ${existingKey} and now also ${locationKey}`,
       );

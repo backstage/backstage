@@ -846,7 +846,7 @@ describe('Catalog Backend Integration', () => {
     );
   }
 
-  it('only lets a new parent reclaim a retained keyed orphan with the matching key', async () => {
+  it('keeps the retained orphan published even if another parent copies its location key', async () => {
     const db = await databases.init('SQLITE_3');
     const store = createLocationStore(db);
     const original = { type: 'url', target: 'https://example.com/old.yaml' };
@@ -922,12 +922,18 @@ describe('Catalog Backend Integration', () => {
     // Only the key changes; the new parent and its definition stay the same.
     nestedKey = originalKey;
     await expect(harness.process()).resolves.toEqual({});
-    await expectParent(nestedRef!);
-    const reclaimed = (await harness.getOutputEntities())[childRef];
-    expect(reclaimed.metadata).toMatchObject({ uid, title: 'Replacement' });
+    const state = await harness.getRefreshState();
+    expect(state[childRef]).toMatchObject({
+      sourceKey: state[entityRef].id,
+      orphan: true,
+    });
     expect(
-      reclaimed.metadata.annotations?.['backstage.io/orphan'],
-    ).toBeUndefined();
+      (await harness.getOutputEntities())[childRef].metadata,
+    ).toMatchObject({
+      uid,
+      title: 'Original',
+      annotations: { 'backstage.io/orphan': 'true' },
+    });
   });
 
   it('updateLocation preserves Location and child UIDs and publishes changes only after processing and stitching', async () => {
@@ -1480,7 +1486,7 @@ describe('Catalog Backend Integration', () => {
     });
   });
 
-  it('should resolve handle location key conflicts across processed and provided entities', async () => {
+  it('keeps a retained child when a provider copies its key and later withdraws it', async () => {
     const baseEntity = {
       apiVersion: 'backstage.io/v1alpha1',
       kind: 'Component',
@@ -1543,33 +1549,27 @@ describe('Catalog Backend Integration', () => {
     await harness.setInputEntities([entityA, entityBOverride]);
     await expect(harness.process()).resolves.toEqual({});
 
-    await expect(harness.getOutputEntities()).resolves.toEqual({
+    const retained = {
       'component:default/a': withOutputFields(entityA),
       'component:default/b': withOutputFields(
-        merge(entityB, {
+        merge({}, entityB, {
           metadata: { annotations: { 'backstage.io/orphan': 'true' } },
         }),
       ),
-    });
+    };
+    await expect(harness.getOutputEntities()).resolves.toEqual(retained);
 
-    // Apply A and B' but this time with the matching location key, causing B' to override B
+    // Matching the key does not make the provider the original parent.
     await harness.setInputEntities([
       entityA,
       { ...entityBOverride, locationKey: 'my-key' },
     ]);
     await expect(harness.process()).resolves.toEqual({});
 
-    await expect(harness.getOutputEntities()).resolves.toEqual({
-      'component:default/a': withOutputFields(entityA),
-      'component:default/b': withOutputFields(entityBOverride),
-    });
+    await expect(harness.getOutputEntities()).resolves.toEqual(retained);
 
-    // Finally, remove B', leaving just A
     await harness.setInputEntities([entityA]);
     await expect(harness.process()).resolves.toEqual({});
-
-    await expect(harness.getOutputEntities()).resolves.toEqual({
-      'component:default/a': withOutputFields(entityA),
-    });
+    await expect(harness.getOutputEntities()).resolves.toEqual(retained);
   });
 });
