@@ -18,6 +18,7 @@
 
 import type { CoreApis } from './coreApis';
 import { createApiRef } from '../system';
+import type { TranslationRefTuple } from '../../translation/TranslationRef';
 
 // Retain documentation link targets in declarations.
 export type { CoreApis };
@@ -30,7 +31,17 @@ export type { CoreApis };
 export type FeatureFlag = {
   name: string;
   pluginId: string;
+  /**
+   * A plain text description of the feature flag. If the flag also has a
+   * `descriptionTranslation`, this is the default message of that translation.
+   */
   description?: string;
+  /**
+   * A message reference for the description of the feature flag. When present
+   * it should be resolved using the translation API and shown in place of the
+   * plain `description`.
+   */
+  descriptionTranslation?: TranslationRefTuple<undefined>;
 };
 
 /**

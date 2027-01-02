@@ -34,6 +34,41 @@ export const examplePlugin = createFrontendPlugin({
 
 Note that the `description` property is optional. If not provided, the default "Registered in {pluginId} plugin" message is shown.
 
+#### Translating the description
+
+The `description` can also be a message from a [translation ref](../../plugins/internationalization.md), in which case it is shown in the language that the user has selected. Select the message by calling the translation ref with the message key:
+
+```ts title="src/plugin.ts"
+import {
+  createFrontendPlugin,
+  createTranslationRef,
+} from '@backstage/frontend-plugin-api';
+
+export const exampleTranslationRef = createTranslationRef({
+  id: 'example',
+  messages: {
+    featureFlags: {
+      showExampleFeature: 'Enables the new beta dashboard view',
+    },
+  },
+});
+
+export const examplePlugin = createFrontendPlugin({
+  pluginId: 'example',
+  featureFlags: [
+    {
+      name: 'show-example-feature',
+      description: exampleTranslationRef('featureFlags.showExampleFeature'),
+    },
+  ],
+  extensions: [
+    // ...
+  ],
+});
+```
+
+Only messages without interpolation values can be used. The feature flag `name` is the identifier of the flag and is not translated.
+
 ### In the application
 
 Defining a feature flag in the application is done by adding feature flags in the `featureFlags` array in the

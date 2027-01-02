@@ -1357,12 +1357,13 @@ export type FeatureFlag = {
   name: string;
   pluginId: string;
   description?: string;
+  descriptionTranslation?: TranslationRefTuple<undefined>;
 };
 
 // @public
 export type FeatureFlagConfig = {
   name: string;
-  description?: string;
+  description?: string | TranslationRefTuple<undefined>;
 };
 
 // @public
