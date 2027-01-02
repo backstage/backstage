@@ -1,6 +1,6 @@
 ---
 id: authentication
-sidebar_label: 003 - Authentication
+sidebar_label: Authentication
 title: Configuring authentication
 description: How to set up a production authentication provider for Backstage
 ---

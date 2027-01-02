@@ -14,7 +14,13 @@
  * limitations under the License.
  */
 
-import { PropsWithChildren, ComponentType, Suspense, useCallback } from 'react';
+import {
+  PropsWithChildren,
+  ComponentType,
+  Suspense,
+  useCallback,
+  JSX,
+} from 'react';
 import { useOutlet } from 'react-router-dom';
 
 import {

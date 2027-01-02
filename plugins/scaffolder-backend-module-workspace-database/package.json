@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-scaffolder-backend-module-workspace-database",
-  "version": "0.1.2",
+  "version": "0.1.4-next.0",
   "description": "Database workspace provider module for @backstage/plugin-scaffolder-backend (development use only)",
   "backstage": {
     "role": "backend-plugin-module",
@@ -53,6 +53,8 @@
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
     "@backstage/config": "workspace:^",
+    "@types/fs-extra": "^11.0.0",
+    "better-sqlite3": "^13.2.0",
     "fs-extra": "^11.0.0"
   },
   "configSchema": "config.d.ts"

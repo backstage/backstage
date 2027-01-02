@@ -76,10 +76,10 @@ describe('Oidc Database', () => {
         );
       });
 
-      it('should allow updating the authorization session', async () => {
+      it('should atomically resolve a pending authorization session once', async () => {
         const { oidc } = await createOidcDatabase(databaseId);
 
-        const session = await oidc.createAuthorizationSession({
+        await oidc.createAuthorizationSession({
           id: 'test-session',
           clientId: 'https://example.com/client.json',
           redirectUri: 'https://example.com/callback',
@@ -87,17 +87,40 @@ describe('Oidc Database', () => {
           expiresAt: new Date('2025-01-01T00:00:00Z'),
         });
 
-        await expect(
-          oidc.updateAuthorizationSession({
+        const results = await Promise.all([
+          oidc.resolveAuthorizationSession({
             id: 'test-session',
-            userEntityRef: 'user:default/blam',
+            userEntityRef: 'user:default/first',
             status: 'approved',
           }),
-        ).resolves.toEqual({
-          ...session,
-          userEntityRef: 'user:default/blam',
-          status: 'approved',
+          oidc.resolveAuthorizationSession({
+            id: 'test-session',
+            userEntityRef: 'user:default/second',
+            status: 'rejected',
+          }),
+        ]);
+
+        expect(results.filter(Boolean)).toHaveLength(1);
+
+        const session = await oidc.getAuthorizationSession({
+          id: 'test-session',
         });
+        expect(session).toEqual(
+          expect.objectContaining({
+            status: results[0] ? 'approved' : 'rejected',
+            userEntityRef: results[0]
+              ? 'user:default/first'
+              : 'user:default/second',
+          }),
+        );
+
+        await expect(
+          oidc.resolveAuthorizationSession({
+            id: 'missing-session',
+            userEntityRef: 'user:default/first',
+            status: 'approved',
+          }),
+        ).resolves.toBe(false);
       });
     });
 
@@ -161,7 +184,7 @@ describe('Oidc Database', () => {
         expect(sessionFromDb).toEqual(session);
       });
 
-      it('should allow updating the authorization code', async () => {
+      it('should atomically consume an authorization code at most once', async () => {
         const { oidc } = await createOidcDatabase(databaseId);
 
         const session = await oidc.createAuthorizationSession({
@@ -172,21 +195,25 @@ describe('Oidc Database', () => {
           expiresAt: new Date('2025-01-01T00:00:00Z'),
         });
 
-        const authCode = await oidc.createAuthorizationCode({
+        await oidc.createAuthorizationCode({
           code: 'test-code',
           sessionId: session.id,
           expiresAt: new Date('2025-01-01T00:00:00Z'),
         });
 
-        const updatedAuthCode = await oidc.updateAuthorizationCode({
-          code: 'test-code',
-          used: true,
-        });
+        const results = await Promise.all([
+          oidc.consumeAuthorizationCode({ code: 'test-code' }),
+          oidc.consumeAuthorizationCode({ code: 'test-code' }),
+          oidc.consumeAuthorizationCode({ code: 'test-code' }),
+        ]);
 
-        expect(updatedAuthCode).toEqual({
-          ...authCode,
-          used: true,
-        });
+        expect(results.filter(Boolean)).toHaveLength(1);
+        await expect(
+          oidc.getAuthorizationCode({ code: 'test-code' }),
+        ).resolves.toEqual(expect.objectContaining({ used: true }));
+        await expect(
+          oidc.consumeAuthorizationCode({ code: 'missing-code' }),
+        ).resolves.toBe(false);
       });
     });
   });

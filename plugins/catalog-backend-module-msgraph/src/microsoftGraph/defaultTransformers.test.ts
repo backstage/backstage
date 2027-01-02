@@ -91,6 +91,38 @@ describe('defaultTransformers', () => {
     });
   });
 
+  it('maps job title and office location to annotations', async () => {
+    const user: MicrosoftGraph.User = {
+      id: 'foo',
+      displayName: 'BAR',
+      mail: 'test@outlook.com',
+      jobTitle: 'Software Engineer',
+      officeLocation: ' Stockholm ',
+    };
+    const result = await defaultUserTransformer(user);
+    expect(result?.metadata.annotations).toEqual({
+      'graph.microsoft.com/user-id': 'foo',
+      'microsoft.com/email': 'test@outlook.com',
+      'graph.microsoft.com/job-title': 'Software Engineer',
+      'graph.microsoft.com/office-location': 'Stockholm',
+    });
+  });
+
+  it('skips blank job title and office location', async () => {
+    const user: MicrosoftGraph.User = {
+      id: 'foo',
+      displayName: 'BAR',
+      mail: 'test@outlook.com',
+      jobTitle: '',
+      officeLocation: null,
+    };
+    const result = await defaultUserTransformer(user);
+    expect(result?.metadata.annotations).toEqual({
+      'graph.microsoft.com/user-id': 'foo',
+      'microsoft.com/email': 'test@outlook.com',
+    });
+  });
+
   it('tests defaultUserTransformer with no email', async () => {
     const user: MicrosoftGraph.User = {
       id: 'foo',

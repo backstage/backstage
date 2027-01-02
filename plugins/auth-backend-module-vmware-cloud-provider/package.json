@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-auth-backend-module-vmware-cloud-provider",
-  "version": "0.5.20",
+  "version": "0.5.22-next.1",
   "description": "The vmware-cloud-provider backend module for the auth plugin.",
   "backstage": {
     "role": "backend-plugin-module",
@@ -48,7 +48,9 @@
     "@backstage/errors": "workspace:^",
     "@backstage/plugin-auth-backend": "workspace:^",
     "@backstage/types": "workspace:^",
+    "@types/supertest": "^2.0.8",
     "msw": "^3.0.4",
-    "supertest": "^7.0.0"
+    "supertest": "^7.0.0",
+    "uid2": "0.0.x"
   }
 }

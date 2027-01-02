@@ -26,7 +26,7 @@ import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { ReviewStepProps } from '@backstage/plugin-scaffolder-react';
 import { JsonValue } from '@backstage/types';
 import { makeStyles } from '@material-ui/core/styles';
-import { ComponentType, useCallback, useEffect } from 'react';
+import { ComponentType, useCallback, useEffect, JSX } from 'react';
 
 import { SecretsContextProvider } from '../../../secrets/SecretsContext';
 import { scaffolderReactTranslationRef } from '../../../translation';

@@ -187,13 +187,14 @@ export function Page() {
 }
 ```
 
-Three adapter packages ship with Backstage, each exporting one component:
+The React Router adapters export components. For TanStack Router, call
+`createTanStackPageRouter` with the plugin's route tree to create the component.
 
-| Package                                       | Component                 |
-| --------------------------------------------- | ------------------------- |
-| `@backstage/frontend-adapter-react-router-v6` | `ReactRouterV6PageRouter` |
-| `@backstage/frontend-adapter-react-router-v7` | `ReactRouterV7PageRouter` |
-| `@backstage/frontend-adapter-tanstack-router` | `TanStackPageRouter`      |
+| Package                                       | Export                     |
+| --------------------------------------------- | -------------------------- |
+| `@backstage/frontend-adapter-react-router-v6` | `ReactRouterV6PageRouter`  |
+| `@backstage/frontend-adapter-react-router-v7` | `ReactRouterV7PageRouter`  |
+| `@backstage/frontend-adapter-tanstack-router` | `createTanStackPageRouter` |
 
 Adapters are **added, not selected**. Each library publishes a different React
 context object, so an adapter nests inside another instead of replacing it. A

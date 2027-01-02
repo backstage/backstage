@@ -28,6 +28,7 @@ import fetch, { Response } from 'node-fetch';
 import { Readable } from 'node:stream';
 import {
   GerritIntegration,
+  GerritIntegrationConfig,
   ScmIntegrations,
   buildGerritGitilesArchiveUrlFromLocation,
   getGerritBranchApiUrl,
@@ -43,8 +44,32 @@ import {
   toError,
 } from '@backstage/errors';
 import { ReadTreeResponseFactory, ReaderFactory } from './types';
+import { drainResponseBody } from './util';
 import { Minimatch } from 'minimatch';
 import { getGitilesAuthenticationUrl } from '@backstage/integration';
+
+/**
+ * Returns the gitiles tree url that lists the files of a repository, on the
+ * authenticated gitiles base url when a password is configured.
+ *
+ * @remarks
+ *
+ * The base path is derived by parsing the location url, so it is in the
+ * normalized form of `URL`. The configured gitiles base url is compared in the
+ * same form, so that a configuration that is written differently but denotes
+ * the same url (an explicit default port, a differently cased host) still gets
+ * the authentication prefix.
+ */
+export function getGitilesTreeUrl(
+  config: GerritIntegrationConfig,
+  basePath: string,
+): string {
+  const gitilesBaseUrl = new URL(config.gitilesBaseUrl!).toString();
+  return `${basePath}/?format=JSON&recursive`.replace(
+    gitilesBaseUrl.replace(/\/+$/, ''),
+    getGitilesAuthenticationUrl(config),
+  );
+}
 
 /**
  * Implements a {@link @backstage/backend-plugin-api#UrlReaderService} for files in Gerrit.
@@ -137,6 +162,9 @@ export class GerritUrlReader implements UrlReaderService {
         },
       };
     }
+
+    drainResponseBody(response);
+
     if (response.status === 404) {
       throw new NotFoundError(`File ${url} not found.`);
     }
@@ -218,11 +246,13 @@ export class GerritUrlReader implements UrlReaderService {
       signal: options?.signal as any,
     });
 
-    if (archiveResponse.status === 404) {
-      throw new NotFoundError(`Not found: ${archiveUrl}`);
-    }
-
     if (!archiveResponse.ok) {
+      drainResponseBody(archiveResponse);
+
+      if (archiveResponse.status === 404) {
+        throw new NotFoundError(`Not found: ${archiveUrl}`);
+      }
+
       throw new Error(
         `${url} could not be read as ${archiveUrl}, ${archiveResponse.status} ${archiveResponse.statusText}`,
       );
@@ -279,10 +309,7 @@ export class GerritUrlReader implements UrlReaderService {
   ): Promise<UrlReaderServiceSearchResponse['files']> {
     const { path, basePath } = parseGitilesUrlRef(this.integration.config, url);
 
-    const treeUrl = `${basePath}/?format=JSON&recursive`.replace(
-      this.integration.config.gitilesBaseUrl,
-      getGitilesAuthenticationUrl(this.integration.config),
-    );
+    const treeUrl = getGitilesTreeUrl(this.integration.config, basePath);
 
     const treeResponse = await fetch(treeUrl, {
       ...getGerritRequestOptions(this.integration.config),
@@ -327,6 +354,10 @@ export class GerritUrlReader implements UrlReaderService {
           // https://github.com/backstage/backstage/issues/8242
           signal: options?.signal as any,
         });
+
+        if (!response.ok) {
+          throw await ResponseError.fromResponse(response);
+        }
 
         const responseBody = await response.text();
         return Buffer.from(responseBody, 'base64');

@@ -19,12 +19,17 @@
 // ******************************************************************
 import { TemplateParameterSchemaStepsInnerWhen } from '../models/TemplateParameterSchemaStepsInnerWhen.model';
 
+
+
 /**
- * @public
- */
-export interface TemplateParameterSchemaStepsInner {
-  title: string;
-  description?: string;
-  when?: TemplateParameterSchemaStepsInnerWhen;
-  schema: any;
+* @public
+*/
+export interface TemplateParameterSchemaStepsInner  {
+
+    'title': string;
+    'description'?: string;
+    'when'?: TemplateParameterSchemaStepsInnerWhen;
+    'schema': any;
 }
+
+

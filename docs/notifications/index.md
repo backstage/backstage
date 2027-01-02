@@ -124,9 +124,11 @@ Once installed, the signals plugin is automatically available in your app throug
 
 ### User-specific notification settings
 
-The notifications plugin provides a way for users to manage their notification settings. To enable this, you can create a frontend module that adds a settings tab to the user-settings plugin using the `SubPageBlueprint`:
+The notifications plugin provides a `UserNotificationSettingsCard` component where users can manage their notification settings. To show it in your app, add it as a tab of the settings page, as described in [adding a settings tab](../getting-started/config/user-settings.md#adding-a-settings-tab).
 
-```tsx title="packages/app/src/modules/NotificationSettingsPage.tsx"
+For example, use the following component as the content of a `notifications` tab:
+
+```tsx title="packages/app/src/modules/userSettings/NotificationSettingsPage.tsx"
 import { Content } from '@backstage/core-components';
 import { UserNotificationSettingsCard } from '@backstage/plugin-notifications';
 
@@ -140,30 +142,6 @@ export function NotificationSettingsPage() {
   );
 }
 ```
-
-```tsx title="packages/app/src/modules/notificationSettings.tsx"
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
-import { SubPageBlueprint } from '@backstage/frontend-plugin-api';
-
-export const notificationSettingsModule = createFrontendModule({
-  pluginId: 'user-settings',
-  extensions: [
-    SubPageBlueprint.make({
-      name: 'notifications',
-      params: {
-        path: 'notifications',
-        title: 'Notifications',
-        loader: () =>
-          import('./NotificationSettingsPage').then(m => (
-            <m.NotificationSettingsPage />
-          )),
-      },
-    }),
-  ],
-});
-```
-
-Then install the module in your app by adding it to the features array of `createApp`, or through default feature discovery if your app is set up for it.
 
 ![Notification Settings](notificationSettings.png)
 
@@ -241,6 +219,33 @@ notifications:
 
 If the retention is set to false, notifications will not be automatically deleted.
 
+## Audit events
+
+The notifications backend emits a `notification-create` audit event at `medium`
+severity when a service sends a notification through
+`POST /api/notifications/notifications` or its deprecated alias,
+`POST /api/notifications`. The event has `actionType: create` in its metadata.
+The sending service is recorded in `actor.actorId`.
+
+For successful requests, the event includes these metadata fields:
+
+| Field                | Description                                                                                                                                        |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipientType`      | `entity` or `broadcast`.                                                                                                                           |
+| `entityRefs`         | Entity references requested for an entity notification, after any notification processors have modified the request.                               |
+| `excludedEntityRefs` | Excluded entity references, when provided for an entity notification.                                                                              |
+| `recipientCount`     | Number of distinct users the entity notification was addressed to, after resolving the requested entity references.                                |
+| `notificationCount`  | Number of Web notifications created. This can be lower than `recipientCount` when users have turned off Web notifications for the origin or topic. |
+| `notificationId`     | ID of the broadcast notification. Only present for broadcasts.                                                                                     |
+
+If a request fails, the event is recorded with a `failed` status and the error
+instead of these fields.
+
+The event does not include per-user notification IDs or resolved user references.
+To change which audit events appear in backend logs, configure
+`backend.auditor.severityLogLevelMappings` as described in the
+[Auditor Service documentation](../backend-system/core-services/auditor.md#severity-levels-and-default-mappings).
+
 ## Scaffolder Action
 
 :::note
@@ -299,5 +304,5 @@ Sources of the notifications and signals plugins:
 - [notifications-node](https://github.com/backstage/backstage/blob/master/plugins/notifications-node)
 - [signals-backend](https://github.com/backstage/backstage/blob/master/plugins/signals-backend)
 - [signals](https://github.com/backstage/backstage/blob/master/plugins/signals)
-- [signals-node](https://github.com/backstage/backstage/blob/master/plugins/signals-node)
+- [signals-node](./signals.md)
 - [signals-react](https://github.com/backstage/backstage/blob/master/plugins/signals-react)

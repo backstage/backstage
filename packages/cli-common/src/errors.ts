@@ -17,6 +17,24 @@
 import { CustomErrorBase } from '@backstage/errors';
 
 /**
+ * Error thrown when a child process is terminated by a signal.
+ * @public
+ */
+export class SignalError extends CustomErrorBase {
+  /** The signal that terminated the child process. */
+  readonly signal: NodeJS.Signals | string;
+
+  constructor(signal: NodeJS.Signals | string, command?: string) {
+    super(
+      command
+        ? `Command '${command}' was terminated by ${signal}`
+        : `Child was terminated by ${signal}`,
+    );
+    this.signal = signal;
+  }
+}
+
+/**
  * Error thrown when a child process exits with a non-zero code.
  * @public
  */

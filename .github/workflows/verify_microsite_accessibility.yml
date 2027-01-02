@@ -4,6 +4,8 @@ on:
   pull_request:
     branches: [master]
     paths:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_microsite_accessibility.yml'
       - 'microsite/**'
       - 'beps/**'
@@ -21,13 +23,10 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      - name: Use Node.js 24.x
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
-
-      - name: top-level install
-        run: yarn install --immutable
+          node-version-file: .node-version
 
       - name: yarn install
         run: yarn install --immutable
@@ -35,6 +34,6 @@ jobs:
 
       - name: run Lighthouse CI
         run: |
-          yarn dlx @lhci/cli@0.11.x --config=microsite/lighthouserc.js autorun
+          yarn dlx @lhci/cli@0.18.x --config=microsite/lighthouserc.js autorun
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

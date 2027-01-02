@@ -61,7 +61,7 @@ export class TechdocsGenerator implements GeneratorBase {
    *
    * See {@link https://hub.docker.com/r/spotify/techdocs/tags} for list of available versions.
    */
-  public static readonly defaultDockerImage = 'spotify/techdocs:v1.2.8';
+  public static readonly defaultDockerImage = 'spotify/techdocs:v1.3.0';
   private readonly logger: LoggerService;
   private readonly containerRunner?: TechDocsContainerRunner;
   private readonly options: GeneratorConfig;

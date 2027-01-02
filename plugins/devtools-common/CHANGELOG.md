@@ -1,5 +1,23 @@
 # @backstage/plugin-devtools-common
 
+## 0.1.30-next.0
+
+### Patch Changes
+
+- 5f995eb: The `TaskApiTasksResponse` type is now a type alias rather than an interface, so it can be used where a JSON object is expected.
+- Updated dependencies
+  - @backstage/types@1.3.0-next.0
+  - @backstage/plugin-permission-common@0.9.15-next.0
+
+## 0.1.29
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/types@1.2.3
+  - @backstage/plugin-permission-common@0.9.14
+
 ## 0.1.28
 
 ### Patch Changes

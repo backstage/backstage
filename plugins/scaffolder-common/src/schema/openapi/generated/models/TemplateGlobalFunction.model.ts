@@ -20,12 +20,17 @@
 import { ScaffolderUsageExample } from '../models/ScaffolderUsageExample.model';
 import { TemplateGlobalFunctionSchema } from '../models/TemplateGlobalFunctionSchema.model';
 
+
+
 /**
- * The response shape for a single global function in the `listTemplatingExtensions` call to the `scaffolder-backend`
- * @public
- */
-export interface TemplateGlobalFunction {
-  description?: string;
-  schema?: TemplateGlobalFunctionSchema;
-  examples?: Array<ScaffolderUsageExample>;
+* The response shape for a single global function in the `listTemplatingExtensions` call to the `scaffolder-backend`
+* @public
+*/
+export interface TemplateGlobalFunction  {
+
+    'description'?: string;
+    'schema'?: TemplateGlobalFunctionSchema;
+    'examples'?: Array<ScaffolderUsageExample>;
 }
+
+

@@ -19,19 +19,20 @@ import { ForwardedError } from '@backstage/errors';
 import chalk from 'chalk';
 import fs from 'fs-extra';
 import { resolve } from 'node:path';
-import { exec } from '../../../../../lib/exec';
 import {
   OPENAPI_IGNORE_FILES,
   OUTPUT_PATH,
 } from '../../../../../lib/openapi/constants';
-import { deduplicateImports } from '../../../../../lib/openapi/dedupe-imports';
-import { targetPaths } from '@backstage/cli-common';
+import { createImportOrganizer } from '../../../../../lib/openapi/organize-imports';
+import { SignalError, targetPaths } from '@backstage/cli-common';
+import { runOutputWithStderr } from '../../../../../lib/runOutputWithStderr';
 import {
   getOpenApiGeneratorKey,
   getPathToCurrentOpenApiSpec,
   toGeneratorAdditionalProperties,
 } from '../../../../../lib/openapi/helpers';
 import { writeManifest } from '../../../../../lib/openapi/manifest';
+import { preserveCopyrightYears } from '../../../../../lib/openapi/preserveCopyrightYears';
 
 async function generate(
   outputDirectory: string,
@@ -39,7 +40,7 @@ async function generate(
   abortSignal?: AbortController,
 ) {
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
-  const resolvedOutputDirectory = targetPaths.resolveRoot(
+  const resolvedOutputDirectory = targetPaths.resolveInstallationRoot(
     outputDirectory,
     OUTPUT_PATH,
   );
@@ -48,6 +49,10 @@ async function generate(
   });
   const generatorKey = await getOpenApiGeneratorKey(resolvedOpenapiPath);
 
+  const restoreCopyrightYears = await preserveCopyrightYears(
+    resolve(resolvedOutputDirectory, '..'),
+  );
+  const organizeImportsInDirectory = createImportOrganizer();
   await fs.emptyDir(resolvedOutputDirectory);
 
   await fs.writeFile(
@@ -55,10 +60,12 @@ async function generate(
     OPENAPI_IGNORE_FILES.join('\n'),
   );
 
-  await exec(
-    'node',
+  await runOutputWithStderr(
     [
-      resolvePackagePath('@openapitools/openapi-generator-cli', 'main.js'),
+      'node',
+      require.resolve('@openapitools/openapi-generator-cli/main.js'),
+      '--openapitools',
+      resolvePackagePath(import.meta.url, 'openapitools.json'),
       'generate',
       '-i',
       resolvedOpenapiPath,
@@ -68,22 +75,18 @@ async function generate(
       'typescript',
       '-c',
       resolvePackagePath(
-        '@backstage/repo-tools',
+        import.meta.url,
         'templates/typescript-backstage-client.yaml',
       ),
       '--generator-key',
       generatorKey,
-      additionalProperties
-        ? `--additional-properties=${additionalProperties}`
-        : '',
+      ...(additionalProperties
+        ? [`--additional-properties=${additionalProperties}`]
+        : []),
     ],
     {
       signal: abortSignal?.signal,
-      maxBuffer: Number.MAX_VALUE,
-      cwd: resolvePackagePath('@backstage/repo-tools'),
-      env: {
-        ...process.env,
-      },
+      cwd: resolvePackagePath(import.meta.url),
     },
   );
 
@@ -91,20 +94,17 @@ async function generate(
 
   await fs.writeFile(
     resolve(parentDirectory, 'index.ts'),
-    `//\nexport * from './generated';\n`,
+    `export * from './generated';\n`,
   );
 
-  await exec(`yarn backstage-cli package lint --fix ${parentDirectory}`, [], {
-    signal: abortSignal?.signal,
-  });
+  // Merge duplicate imports and remove unused ones in generated files
+  organizeImportsInDirectory(resolvedOutputDirectory);
 
-  // Deduplicate imports in generated files
-  const generatedFiles = await fs.readdir(resolvedOutputDirectory);
-  for (const file of generatedFiles) {
-    if (file.endsWith('.ts')) {
-      deduplicateImports(resolve(resolvedOutputDirectory, file));
-    }
-  }
+  await runOutputWithStderr(
+    ['yarn', 'backstage-cli', 'package', 'lint', '--fix', parentDirectory],
+    { signal: abortSignal?.signal },
+  );
+  await restoreCopyrightYears();
 
   fs.removeSync(resolve(resolvedOutputDirectory, '.openapi-generator-ignore'));
   fs.removeSync(resolve(resolvedOutputDirectory, '.gitattributes'));
@@ -143,6 +143,10 @@ export async function command(
     if (err.name === 'AbortError') {
       console.debug('Client generation aborted.');
       return;
+    }
+    // An interrupted run must stop the command, even in watch mode.
+    if (err instanceof SignalError) {
+      throw err;
     }
     if (isWatch) {
       console.log(chalk.red(`Client generation failed:`));

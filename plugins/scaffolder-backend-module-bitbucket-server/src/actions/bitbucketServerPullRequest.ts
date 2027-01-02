@@ -234,9 +234,19 @@ const getDefaultBranch = async (opts: {
   }
   return defaultBranch;
 };
-const isApiBaseUrlHttps = (apiBaseUrl: string): boolean => {
+const getRemoteUrl = (opts: {
+  apiBaseUrl: string;
+  host: string;
+  project: string;
+  repo: string;
+}): string => {
+  const { apiBaseUrl, host, project, repo } = opts;
   const url = new URL(apiBaseUrl);
-  return url.protocol === 'https:';
+  // Only a standard REST API path identifies a Git context path.
+  const contextPath =
+    url.pathname.match(/^(.*)\/rest\/api\/[^/]+\/?$/)?.[1] ?? '';
+  const normalizedContextPath = contextPath.replace(/\/+$/, '');
+  return `${url.protocol}//${host}${normalizedContextPath}/scm/${project}/${repo}.git`;
 };
 /**
  * Creates a BitbucketServer Pull Request action.
@@ -416,10 +426,12 @@ export function createPublishBitbucketServerPullRequestAction(options: {
           startPoint: latestCommit,
         });
 
-        const isHttps: boolean = isApiBaseUrlHttps(apiBaseUrl);
-        const remoteUrl = `${
-          isHttps ? 'https' : 'http'
-        }://${host}/scm/${project}/${repo}.git`;
+        const remoteUrl = getRemoteUrl({
+          apiBaseUrl,
+          host,
+          project,
+          repo,
+        });
 
         const auth = authConfig.token
           ? {

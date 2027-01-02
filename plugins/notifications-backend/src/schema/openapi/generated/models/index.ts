@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-
 export * from '../models/ChannelSetting.model'
 export * from '../models/EntityRef.model'
 export * from '../models/ErrorError.model'

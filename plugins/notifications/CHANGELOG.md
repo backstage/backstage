@@ -1,5 +1,75 @@
 # @backstage/plugin-notifications
 
+## 0.6.4-next.1
+
+### Patch Changes
+
+- 9cb35c1: Fixed colors in the unread notifications card and the notifications table that were only meant for light themes. In a dark theme, the column header, the lines between notifications and the icon of the empty state in the card are now visible, and so is the highlight of a linked notification.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/core-components@0.18.18-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/plugin-home-react@0.1.46-next.1
+  - @backstage/plugin-signals-react@0.0.30-next.0
+  - @backstage/errors@1.4.2-next.0
+  - @backstage/plugin-notifications-common@0.2.8-next.0
+
+## 0.6.4-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-home-react@0.1.46-next.0
+
+## 0.6.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/theme@0.7.5
+  - @backstage/plugin-home-react@0.1.45
+  - @backstage/plugin-signals-react@0.0.29
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-notifications-common@0.2.7
+  - @backstage/core-plugin-api@1.13.1
+
+## 0.6.3-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-home-react@0.1.45-next.2
+  - @backstage/plugin-signals-react@0.0.29-next.1
+
+## 0.6.3-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-home-react@0.1.45-next.1
+  - @backstage/plugin-signals-react@0.0.29-next.0
+
+## 0.6.3-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.0
+  - @backstage/plugin-home-react@0.1.45-next.0
+
 ## 0.6.2
 
 ### Patch Changes

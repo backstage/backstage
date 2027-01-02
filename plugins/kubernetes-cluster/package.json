@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-kubernetes-cluster",
-  "version": "0.0.43",
+  "version": "0.0.45-next.1",
   "description": "A Backstage plugin that shows details of Kubernetes clusters",
   "backstage": {
     "role": "frontend-plugin",
@@ -57,12 +57,12 @@
     "@backstage/catalog-model": "workspace:^",
     "@backstage/core-components": "workspace:^",
     "@backstage/core-plugin-api": "workspace:^",
+    "@backstage/frontend-plugin-api": "workspace:^",
     "@backstage/plugin-catalog-react": "workspace:^",
     "@backstage/plugin-kubernetes-common": "workspace:^",
     "@backstage/plugin-kubernetes-react": "workspace:^",
     "@backstage/plugin-permission-react": "workspace:^",
-    "@material-ui/core": "^4.12.2",
-    "@material-ui/lab": "4.0.0-alpha.61",
+    "@backstage/ui": "workspace:^",
     "react-use": "^17.2.4"
   },
   "devDependencies": {
@@ -74,6 +74,7 @@
     "@testing-library/react": "^16.0.0",
     "@types/node": "^24.0.0",
     "@types/react": "^18.0.0",
+    "@types/react-dom": "^18.0.0",
     "kubernetes-models": "^4.1.0",
     "react": "^18.0.2",
     "react-dom": "^18.0.2",

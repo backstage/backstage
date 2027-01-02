@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "kind": "client",
+  "spec": {
+    "path": "../../../../../scaffolder-backend/src/schema/openapi.yaml",
+    "sha256": "5cda8f734bba5a5f8ead776c8257da133128110d6ba80230f8fa056e11a46c7c"
+  },
+  "generator": {
+    "openapiGenerator": "7.18.0",
+    "templateSha256": "6fdab14aaf21733bf1159ff309281275c0f38d41d54c0ca79be9c0bb338a398d"
+  },
+  "additionalProperties": null,
+  "filesSha256": "43870cd4647cdc78e1e72ff0fcf92f9e21f982a8d5edbb23f08362207245ac99"
+}

@@ -17,7 +17,7 @@
 import { forwardRef, Ref, useRef, useLayoutEffect, useState } from 'react';
 import { useToast, useButton } from 'react-aria';
 import { motion } from 'motion/react';
-import { Box } from '@backstage/ui';
+import { BgReset, Box } from '@backstage/ui';
 import {
   RiInformationLine,
   RiCheckLine,
@@ -27,8 +27,6 @@ import {
 } from '@remixicon/react';
 import type { ToastApiMessageProps } from './types';
 import styles from './Toast.module.css';
-// eslint-disable-next-line @backstage/no-relative-monorepo-imports
-import { BgReset } from '../../../../../packages/ui/src/hooks/useBg';
 
 // Track which toasts are being manually closed (vs auto-timeout)
 // This allows different exit animations for each case

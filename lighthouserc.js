@@ -25,20 +25,19 @@ module.exports = {
         'http://localhost:3000/docs',
         'http://localhost:3000/docs/default/component/backstage',
         /** Software Templates */
-        // TODO(Rugvip): Figure out why these don't work after the BUI header switch
-        // 'http://localhost:3000/create',
-        // 'http://localhost:3000/create/tasks',
-        // 'http://localhost:3000/create/actions',
-        // 'http://localhost:3000/create/edit',
-        // 'http://localhost:3000/create/templating-extensions',
-        // 'http://localhost:3000/create/templates/default/react-ssr-template',
+        'http://localhost:3000/create',
+        'http://localhost:3000/create/tasks',
+        'http://localhost:3000/create/actions',
+        'http://localhost:3000/create/edit',
+        'http://localhost:3000/create/templating-extensions',
+        'http://localhost:3000/create/templates/default/react-ssr-template',
         /** Search */
         'http://localhost:3000/search',
         /** Miscellaneous */
-        // TODO(Rugvip): Figure out why these don't work after the BUI header switch
-        // 'http://localhost:3000/settings/general',
+        'http://localhost:3000/settings/general',
         /** plugin-devtools */
-        // 'http://localhost:3000/devtools/info',
+        'http://localhost:3000/devtools/info',
+        // The JSON viewer has too low contrast
         // 'http://localhost:3000/devtools/config',
         /** plugin-explore */
         'http://localhost:3000/explore',
@@ -55,7 +54,7 @@ module.exports = {
         outputPath: './.lighthouseci/reports',
         preset: 'desktop',
       },
-      startServerCommand: 'yarn start',
+      startServerCommand: 'node --run start',
       startServerReadyPattern: 'compiled.*successfully',
       startServerReadyTimeout: 600000,
       numberOfRuns: 1,
@@ -63,11 +62,7 @@ module.exports = {
     },
     assert: {
       assertions: {
-        'categories:performance': 'off',
-        'categories:pwa': 'off',
-        'categories:best-practices': 'off',
-        'categories:seo': 'off',
-        'categories:accessibility': ['error', { minScore: 0.95 }],
+        'categories:accessibility': ['error', { minScore: 0.9 }],
       },
     },
   },

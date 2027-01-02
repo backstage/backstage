@@ -4,15 +4,15 @@ CLI module that provides migration and version management commands for the Backs
 
 ## Commands
 
-| Command                        | Description                                                       |
-| :----------------------------- | :---------------------------------------------------------------- |
-| `versions:bump`                | Bump Backstage packages to the latest versions                    |
-| `versions:migrate`             | Migrate plugins moved to the @backstage-community namespace       |
-| `migrate package-roles`        | Add package role field to packages that don't have it             |
-| `migrate package-scripts`      | Set package scripts according to each package role                |
-| `migrate package-exports`      | Synchronize package subpath export definitions                    |
-| `migrate package-lint-configs` | Migrates all packages to use @backstage/cli/config/eslint-factory |
-| `migrate react-router-deps`    | Migrates the react-router dependencies to be peer dependencies    |
+| Command                        | Description                                                              |
+| :----------------------------- | :----------------------------------------------------------------------- |
+| `versions:bump`                | Bump Backstage packages to the latest versions                           |
+| `versions:migrate`             | Migrate plugins moved to the @backstage-community namespace              |
+| `migrate package-roles`        | Add package role field to packages that don't have it                    |
+| `migrate package-scripts`      | Set package scripts according to each package role                       |
+| `migrate package-exports`      | Synchronize package subpath export definitions                           |
+| `migrate package-lint-configs` | Migrates all packages to use @backstage/cli-module-eslint/config/factory |
+| `migrate react-router-deps`    | Migrates the react-router dependencies to be peer dependencies           |
 
 ## Documentation
 

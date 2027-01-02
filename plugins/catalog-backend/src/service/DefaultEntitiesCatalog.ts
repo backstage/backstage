@@ -42,7 +42,9 @@ import {
   DbRelationsRow,
   DbSearchRow,
 } from '../database/tables';
+import { processingSchedule } from '../database/util';
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
+import { retryOnDeadlock } from '../database/util';
 
 import {
   isQueryEntitiesCursorRequest,
@@ -64,6 +66,16 @@ import { processRawEntitiesResult } from './response';
  * see `request/longInLists.ts`.
  */
 const SMALL_PAGE_LIMIT = 100;
+
+// Search keys that every entity has exactly one search row for, because the
+// stitcher always writes them (see `buildEntitySearch`) in the same
+// transaction as the final entity. The value of that row is null only when
+// it is too long to index, so an entity lacks a value for such a sort field
+// exactly when it has a null row for it. The count checks for that rare null
+// row instead of probing every match for a value. `metadata.namespace` is not
+// one of them, since an entity without a namespace gets both a null row and a
+// row for the default namespace.
+const SINGLE_ROW_SORT_KEYS = new Set(['kind', 'metadata.name', 'metadata.uid']);
 const DEFAULT_LIMIT = 200;
 
 function parsePagination(input?: EntityPagination): EntityPagination {
@@ -408,7 +420,10 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     const sortField = cursor.orderFields.at(0);
     const sortKey = sortField?.field.toLowerCase();
 
-    const normalizedFullTextFilterTerm = cursor.fullTextFilter?.term?.trim();
+    const escapedFullTextTerm = cursor.fullTextFilter?.term
+      ?.trim()
+      .toLowerCase()
+      .replace(/[%_\\]/g, c => `\\${c}`);
     const textFilterFields = cursor.fullTextFilter?.fields ?? [
       sortKey || 'metadata.uid',
     ];
@@ -454,17 +469,18 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         applyFilter(combinedFilter);
       }
 
-      if (normalizedFullTextFilterTerm) {
+      if (escapedFullTextTerm) {
+        const match = this.database.raw('search.value like ? escape ?', [
+          `%${escapedFullTextTerm}%`,
+          '\\',
+        ]);
         if (
           options?.searchInScope &&
           sortField &&
           textFilterFields.length === 1 &&
           textFilterFields[0] === sortKey
         ) {
-          q.andWhereRaw(
-            'search.value like ?',
-            `%${normalizedFullTextFilterTerm.toLowerCase()}%`,
-          );
+          q.andWhere(match);
         } else {
           const matchQuery = this.database<DbSearchRow>('search')
             .select('search.entity_id')
@@ -472,12 +488,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
               'search.key',
               textFilterFields.map(field => field.toLowerCase()),
             )
-            .andWhere(function keyFilter() {
-              this.andWhereRaw(
-                'search.value like ?',
-                `%${normalizedFullTextFilterTerm.toLowerCase()}%`,
-              );
-            });
+            .andWhere(match);
           q.andWhere('final_entities.entity_id', 'in', matchQuery);
         }
       }
@@ -534,7 +545,15 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         .whereNotNull('final_entities.final_entity')
         .count('*', { as: 'count' });
 
-      if (sortField) {
+      if (sortField && SINGLE_ROW_SORT_KEYS.has(sortKey!)) {
+        countQuery.whereNotExists(
+          this.database('search')
+            .select(this.database.raw(1))
+            .whereRaw('search.entity_id = final_entities.entity_id')
+            .where('search.key', sortKey!)
+            .whereNull('search.value'),
+        );
+      } else if (sortField) {
         countQuery.whereExists(
           this.database('search')
             .select(this.database.raw(1))
@@ -554,6 +573,12 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       if (cursor.orderFieldValues.length === 2) {
         // The first will be the sortField value, the second the entity_id
         const [first, second] = cursor.orderFieldValues;
+        const after = isFetchingBackwards !== isOrderingDescending ? '<' : '>';
+        // Redundant with the condition below, but usable as an index range,
+        // so the ordered scan starts at the cursor instead of the beginning.
+        if (first !== null) {
+          dbQuery.andWhere('filtered.value', `${after}=`, first);
+        }
         dbQuery.andWhere(function nested() {
           this.where(
             'filtered.value',
@@ -680,8 +705,15 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
   }
 
   async removeEntityByUid(uid: string): Promise<void> {
-    const relationPeerRefs = await this.database.transaction(async tx => {
+    const remove = async (tx: Knex.Transaction) => {
       const dbConfig = tx.client.config;
+
+      // Wait for any processor replacing this entity's relations before the
+      // parent lookup establishes MySQL's repeatable-read snapshot.
+      await tx('refresh_state')
+        .where('entity_id', uid)
+        .forUpdate()
+        .first('entity_id');
 
       // Clear the hashed state of the immediate parents of the deleted entity.
       // This makes sure that when they get reprocessed, their output is written
@@ -712,7 +744,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         await tx<DbRefreshStateRow>('refresh_state')
           .update({
             result_hash: 'child-was-deleted',
-            next_update_at: tx.fn.now(),
+            ...processingSchedule(tx),
           })
           .whereIn(
             'entity_id',
@@ -722,7 +754,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         await tx<DbRefreshStateRow>('refresh_state')
           .update({
             result_hash: 'child-was-deleted',
-            next_update_at: tx.fn.now(),
+            ...processingSchedule(tx),
           })
           .whereIn('entity_ref', function parents(builder) {
             return builder
@@ -762,20 +794,23 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         .where('entity_id', uid)
         .delete();
 
-      return new Set(relationPeers.map(p => p.ref));
-    });
-
-    if (relationPeerRefs.size > 0) {
+      // Once the deletion commits the cascaded relations can no longer be
+      // used to recover a missing stitch request.
       await markForStitching({
-        knex: this.database,
-        entityRefs: relationPeerRefs,
+        knex: tx,
+        entityRefs: new Set(relationPeers.map(p => p.ref)),
       });
-    }
+    };
+    await retryOnDeadlock(
+      () => this.database.transaction(remove),
+      this.database,
+    );
   }
 
   async entityAncestry(rootRef: string): Promise<EntityAncestryResponse> {
     const [rootRow] = await this.database<DbFinalEntitiesRow>('final_entities')
       .where('final_entities.entity_ref', '=', rootRef)
+      .whereNotNull('final_entities.final_entity')
       .select({
         entityJson: 'final_entities.final_entity',
       });
@@ -805,6 +840,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
             'final_entities.entity_ref',
         })
         .where('refresh_state_references.target_entity_ref', '=', currentRef)
+        .whereNotNull('final_entities.final_entity')
         .select({
           parentEntityRef: 'final_entities.entity_ref',
           parentEntityJson: 'final_entities.final_entity',

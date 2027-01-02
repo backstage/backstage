@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { JSX } from 'react';
 import {
   createPlugin,
   createRoutableExtension,
@@ -37,7 +38,7 @@ export const todoListPlugin = createPlugin({
  *
  * @public
  */
-export const TodoListPage = todoListPlugin.provide(
+export const TodoListPage: () => JSX.Element = todoListPlugin.provide(
   createRoutableExtension({
     name: 'TodoListPage',
     component: () =>

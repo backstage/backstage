@@ -32,6 +32,18 @@ import type * as OpenApiPlugin from 'docusaurus-plugin-openapi-docs';
 
 const backstageTheme = themes.vsDark;
 backstageTheme.plain.backgroundColor = '#232323';
+// vsDark has no styles for these tokens, which leaves YAML keys, booleans and
+// nulls unstyled
+backstageTheme.styles.push(
+  {
+    types: ['atrule', 'key'],
+    style: { color: 'rgb(86, 156, 214)' },
+  },
+  {
+    types: ['important', 'boolean', 'null'],
+    style: { color: 'rgb(86, 156, 214)' },
+  },
+);
 
 const useVersionedDocs = existsSync('versions.json');
 // Agent skills live in the repo root so that agents working in the repo find
@@ -147,6 +159,7 @@ const config: Config = {
       src: 'https://widget.kapa.ai/kapa-widget.bundle.js',
       'data-website-id': '4f3b7b51-4ea6-4a5b-aede-44fbe128c0f2',
       'data-project-name': 'Backstage',
+      'data-view-mode': 'sidebar',
       'data-project-color': '#36baa2',
       'data-project-logo': 'https://backstage.io/img/favicon.svg',
       'data-launcher-button-image': 'https://backstage.io/img/favicon.svg',
@@ -238,6 +251,18 @@ const config: Config = {
         sassOptions: {
           loadPaths: [resolvePath(__dirname)],
         },
+      },
+    ],
+    [
+      'docusaurus-plugin-llms',
+      {
+        docsDir: [
+          { path: '../docs', routeBasePath: 'docs', label: 'Documentation' },
+        ],
+        generateMarkdownFiles: true,
+        title: 'Backstage',
+        description:
+          'Backstage is an open source framework for building developer portals.',
       },
     ],
     // Workaround: postcss-preset-env polyfills @layer by converting it to
@@ -345,6 +370,18 @@ const config: Config = {
         toExtensions: [],
         fromExtensions: [],
         redirects: [
+          {
+            from: '/docs/tutorials/migrate-to-mui5',
+            to: '/docs/conf/user-interface#material-ui-v5-compatibility',
+          },
+          ...(useVersionedDocs
+            ? [
+                {
+                  from: '/docs/next/tutorials/migrate-to-mui5',
+                  to: '/docs/next/conf/user-interface#material-ui-v5-compatibility',
+                },
+              ]
+            : []),
           {
             from: '/docs',
             to: '/docs/landing-page/doc-landing-page',
@@ -770,7 +807,17 @@ const config: Config = {
       theme: backstageTheme,
       // Supported languages: https://prismjs.com/#supported-languages
       // Default languages: https://github.com/FormidableLabs/prism-react-renderer/blob/master/packages/generate-prism-languages/index.ts#L9-L23
-      additionalLanguages: ['docker', 'bash', 'log', 'shell-session'],
+      additionalLanguages: [
+        'docker',
+        'bash',
+        'log',
+        'shell-session',
+        'java',
+        'http',
+        'groovy',
+        'bicep',
+        'diff',
+      ],
       magicComments: [
         // Extend the default highlight class name
         {

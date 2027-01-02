@@ -20,11 +20,16 @@
 import { ListTemplatingExtensionsResponseGlobals } from '../models/ListTemplatingExtensionsResponseGlobals.model';
 import { TemplateFilter } from '../models/TemplateFilter.model';
 
+
+
 /**
- * The response shape for the `listTemplatingExtensions` call to the `scaffolder-backend`
- * @public
- */
-export interface ListTemplatingExtensionsResponse {
-  filters: { [key: string]: TemplateFilter };
-  globals: ListTemplatingExtensionsResponseGlobals;
+* The response shape for the `listTemplatingExtensions` call to the `scaffolder-backend`
+* @public
+*/
+export interface ListTemplatingExtensionsResponse  {
+
+    'filters': { [key: string]: TemplateFilter; };
+    'globals': ListTemplatingExtensionsResponseGlobals;
 }
+
+

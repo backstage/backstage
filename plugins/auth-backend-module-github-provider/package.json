@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-auth-backend-module-github-provider",
-  "version": "0.5.9",
+  "version": "0.5.11-next.1",
   "description": "The github-provider backend module for the auth plugin.",
   "backstage": {
     "role": "backend-plugin-module",
@@ -40,7 +40,7 @@
     "@backstage/plugin-auth-node": "workspace:^",
     "@backstage/plugin-catalog-node": "workspace:^",
     "passport-github2": "^0.1.12",
-    "zod": "^3.25.76 || ^4.0.0"
+    "zod": "^4.2.0"
   },
   "devDependencies": {
     "@backstage/backend-defaults": "workspace:^",
@@ -49,6 +49,7 @@
     "@backstage/plugin-auth-backend": "workspace:^",
     "@backstage/types": "workspace:^",
     "@types/passport-github2": "^1.2.4",
+    "@types/supertest": "^2.0.8",
     "supertest": "^7.0.0"
   },
   "configSchema": "config.d.ts"

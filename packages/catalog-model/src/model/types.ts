@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-import { OpaqueType } from '@internal/opaque';
 import { CatalogModelOp } from './operations';
-import { JsonObject } from '@backstage/types';
+import { createOpaqueType, JsonObject } from '@backstage/types';
 
 // #region CatalogModelLayer
 
@@ -50,7 +49,7 @@ export interface CatalogModelLayer {
  * Model layers are essentially an array of operations. Several such model
  * layers are merged together to form a final outcome.
  */
-export const OpaqueCatalogModelLayer = OpaqueType.create<{
+export const OpaqueCatalogModelLayer = createOpaqueType<{
   public: CatalogModelLayer;
   versions: {
     readonly version: 'v1';

@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-import type { FetchResponse } from '@backstage/plugin-kubernetes-common';
-import { GroupedResponses } from '../types';
+import type { FetchResponse, GroupedResponses } from '../types';
 
 /** @public */
 export const groupResponses = (

@@ -20,6 +20,7 @@ import { ValidateClusterApiServerUrlOptions } from './validateClusterApiServerUr
 export type CatalogClusterLocatorOptions =
   ValidateClusterApiServerUrlOptions & {
     dangerouslyAllowSkipTLSVerify?: boolean;
+    trustedLocations?: string[];
   };
 
 export function readCatalogClusterLocatorOptions(
@@ -32,5 +33,27 @@ export function readCatalogClusterLocatorOptions(
     dangerouslyAllowSkipTLSVerify: config.getOptionalBoolean(
       'dangerouslyAllowSkipTLSVerify',
     ),
+    trustedLocations: readTrustedLocations(config),
   };
+}
+
+/**
+ * A trailing `*` must follow a `/`, or cover a whole location type such as
+ * `my-provider:*`. Directly after a hostname or port, `url:https://example.com*`
+ * would also match a URL whose host is elsewhere, such as
+ * `https://example.com@other.host/`; a `*` anywhere else is matched literally
+ * and silently matches nothing.
+ */
+const VALID_WILDCARD_PATTERN = /^(?:[^*]*\/|[^:/*]+:)\*$/;
+
+function readTrustedLocations(config: Config): string[] | undefined {
+  const patterns = config.getOptionalStringArray('trustedLocations');
+  for (const pattern of patterns ?? []) {
+    if (pattern.includes('*') && !VALID_WILDCARD_PATTERN.test(pattern)) {
+      throw new Error(
+        `Invalid trustedLocations entry "${pattern}": a wildcard is only allowed as a trailing "/*", or as "<type>:*"`,
+      );
+    }
+  }
+  return patterns;
 }

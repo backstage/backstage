@@ -16,9 +16,11 @@
 
 import { Entity } from '@backstage/catalog-model';
 import { JsonObject } from '@backstage/types';
+import { ConflictError } from '@backstage/errors';
 import { DateTime } from 'luxon';
 import {
   EntityRelationSpec,
+  EntityProviderMutation,
   DeferredEntity,
 } from '@backstage/plugin-catalog-node';
 import { SyncRelationsResult } from './operations/relations/syncRelations';
@@ -31,76 +33,60 @@ import { Knex } from 'knex';
 export type Transaction = {
   rollback(): Promise<unknown>;
 };
-export type UpdateProcessedEntityOptions = {
+
+export class StaleProcessingError extends ConflictError {}
+
+export type ProcessingClaim = {
   id: string;
+  /** Exact BIGINT value claimed by this worker, independent of driver number handling. */
+  processingRevision: string;
+  locationKey?: string;
+};
+
+export type UpdateProcessedEntityOptions = ProcessingClaim & {
   processedEntity: Entity;
   resultHash: string;
   errors?: string;
   relations: EntityRelationSpec[];
-  deferredEntities: DeferredEntity[];
-  locationKey?: string;
+  deferredEntities: ReadonlyMap<string, DeferredEntity>;
   refreshKeys: RefreshKeyData[];
 };
 
-export type UpdateEntityCacheOptions = {
-  id: string;
+export type UpdateEntityCacheOptions = ProcessingClaim & {
   state?: JsonObject;
 };
 
-export type UpdateProcessedEntityErrorsOptions = {
-  id: string;
+export type UpdateProcessedEntityErrorsOptions = ProcessingClaim & {
   errors?: string;
   resultHash: string;
 };
 
-export type RefreshStateItem = {
-  id: string;
+export type RefreshStateItem = ProcessingClaim & {
   entityRef: string;
   unprocessedEntity: Entity;
   resultHash: string;
   nextUpdateAt: DateTime;
   state?: JsonObject;
   errors?: string;
-  locationKey?: string;
 };
 
 export type GetProcessableEntitiesResult = {
   items: RefreshStateItem[];
 };
 
-export type PreparedDeferredEntity = {
-  deferred: DeferredEntity;
+export type PreparedDeferredEntity = DeferredEntity & {
   entityRef: string;
   hash: string;
 };
 
-export type PrepareUnprocessedEntitiesOptions =
-  | {
-      sourceKey: string;
-      items: DeferredEntity[];
-      type: 'full';
-    }
-  | {
-      sourceKey: string;
-      added: DeferredEntity[];
-      removed: (DeferredEntity | { entityRef: string; locationKey?: string })[];
-      type: 'delta';
-    };
+export type PrepareUnprocessedEntitiesOptions = EntityProviderMutation & {
+  sourceKey: string;
+};
 
-export type ReplaceUnprocessedEntitiesOptions =
-  | {
-      sourceKey: string;
-      items: DeferredEntity[];
-      preparedItems?: PreparedDeferredEntity[];
-      type: 'full';
-    }
-  | {
-      sourceKey: string;
-      added: DeferredEntity[];
-      removed: { entityRef: string; locationKey?: string }[];
-      preparedItems?: PreparedDeferredEntity[];
-      type: 'delta';
-    };
+export type ReplaceUnprocessedEntitiesOptions = {
+  sourceKey: string;
+  items: PreparedDeferredEntity[];
+} & ({ type: 'full' } | { type: 'delta'; removed: string[] });
 
 export type RefreshByKeyOptions = {
   keys: string[];
@@ -124,6 +110,8 @@ export type ListParentsOptions = {
 
 export type ListParentsResult = {
   entityRefs: string[];
+  /** Requested refs with no incoming reference from a provider or parent. */
+  unreferencedRefs: Set<string>;
 };
 
 /**
@@ -131,6 +119,8 @@ export type ListParentsResult = {
  */
 export interface ProcessingDatabase {
   transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>;
+
+  assertProcessingClaim(claim: ProcessingClaim): Promise<void>;
 
   getProcessableEntities(
     txOpaque: Transaction | Knex,
@@ -164,10 +154,10 @@ export interface ProcessingDatabase {
     options: UpdateProcessedEntityErrorsOptions,
   ): Promise<void>;
 
-  listParents(
-    txOpaque: Transaction,
-    options: ListParentsOptions,
-  ): Promise<ListParentsResult>;
+  listParents(options: ListParentsOptions): Promise<ListParentsResult>;
+
+  /** Checks whether any of the given refs are absent from refresh state. */
+  hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean>;
 }
 
 /**

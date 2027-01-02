@@ -1,4 +1,3 @@
-import preview from '../../../../../.storybook/preview';
 /*
  * Copyright 2024 The Backstage Authors
  *
@@ -15,6 +14,7 @@ import preview from '../../../../../.storybook/preview';
  * limitations under the License.
  */
 
+import preview from '../../../../../.storybook/preview';
 import { ReactNode } from 'react';
 import { Box } from './Box';
 import { Flex } from '../Flex';

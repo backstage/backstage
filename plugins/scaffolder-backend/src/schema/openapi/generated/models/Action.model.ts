@@ -20,13 +20,18 @@
 import { ActionExample } from '../models/ActionExample.model';
 import { ActionSchema } from '../models/ActionSchema.model';
 
+
+
 /**
- * The response shape for a single action in the `listActions` call to the `scaffolder-backend`
- * @public
- */
-export interface Action {
-  id: string;
-  description?: string;
-  examples?: Array<ActionExample>;
-  schema?: ActionSchema;
+* The response shape for a single action in the `listActions` call to the `scaffolder-backend`
+* @public
+*/
+export interface Action  {
+
+    'id': string;
+    'description'?: string;
+    'examples'?: Array<ActionExample>;
+    'schema'?: ActionSchema;
 }
+
+

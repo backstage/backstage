@@ -27,7 +27,7 @@ import {
   useEntityRefLink,
 } from '@backstage/plugin-catalog-react';
 import { makeStyles } from '@material-ui/core/styles';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, JSX } from 'react';
 import useAsync from 'react-use/esm/useAsync';
 
 import { Progress, ResponseErrorPanel } from '@backstage/core-components';

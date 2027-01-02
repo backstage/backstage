@@ -6,13 +6,44 @@ A collection of ESLint rules useful to Backstage projects.
 
 This ESLint plugin is part of the default lint configuration provided by the [Backstage CLI](https://www.npmjs.com/package/@backstage/cli), so you generally do not need to install it manually.
 
-If you do wish to install this plugin manually, start by adding it as a development dependency to your project:
+If you do wish to install this plugin manually, start by adding it as a development dependency to your project. The plugin requires ESLint 8.57.1 or later.
 
 ```sh
 yarn add --dev @backstage/eslint-plugin
 ```
 
-Then add it to your ESLint configuration:
+Then add it to your ESLint configuration. The plugin supports both the flat config format and the legacy `.eslintrc` format.
+
+### Flat config
+
+In your `eslint.config.js`, add the `flat/recommended` config:
+
+```js
+const backstage = require('@backstage/eslint-plugin');
+
+module.exports = [backstage.configs['flat/recommended']];
+```
+
+Alternatively, if you want to enable individual rules manually, register the plugin with the `@backstage` prefix:
+
+```js
+const backstage = require('@backstage/eslint-plugin');
+
+module.exports = [
+  {
+    plugins: {
+      '@backstage': backstage,
+    },
+    rules: {
+      '@backstage/no-forbidden-package-imports': 'error',
+    },
+  },
+];
+```
+
+### Legacy config
+
+In your `.eslintrc.js`, extend the `recommended` config:
 
 ```js
 extends: [
@@ -43,3 +74,4 @@ The following rules are provided by this plugin:
 | [@backstage/no-top-level-material-ui-4-imports](./docs/rules/no-top-level-material-ui-4-imports.md) | Forbid top level import from Material UI v4 packages.                                                                    |
 | [@backstage/no-mixed-plugin-imports](./docs/rules/no-mixed-plugin-imports.md)                       | Disallow mixed plugin imports.                                                                                           |
 | [@backstage/no-ui-css-imports-in-non-frontend](./docs/rules/no-ui-css-imports-in-non-frontend.md)   | Ensure that only packages with the `frontend` role can import CSS files from `@backstage/ui`.                            |
+| [@backstage/require-copyright-header](./docs/rules/require-copyright-header.md)                     | Require a copyright header at the top of each file. Not part of the recommended configuration.                           |

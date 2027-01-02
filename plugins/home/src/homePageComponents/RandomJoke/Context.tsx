@@ -20,6 +20,7 @@ import {
   useEffect,
   useContext,
   createContext,
+  JSX,
 } from 'react';
 
 export type JokeType = 'any' | 'programming';

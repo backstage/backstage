@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-scaffolder-backend-module-confluence-to-markdown",
-  "version": "0.3.28",
+  "version": "0.3.30-next.1",
   "description": "The confluence-to-markdown module for @backstage/plugin-scaffolder-backend",
   "backstage": {
     "role": "backend-plugin-module",
@@ -59,6 +59,8 @@
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^",
+    "@types/fs-extra": "^11.0.0",
+    "@types/git-url-parse": "^9.0.0",
     "msw": "^3.0.4"
   },
   "configSchema": "config.d.ts"

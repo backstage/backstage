@@ -27,6 +27,7 @@ import TableCell from '@material-ui/core/TableCell';
 import TableRow from '@material-ui/core/TableRow';
 import { ReactNode } from 'react';
 
+/** @deprecated `MetadataView` from `@backstage/ui-devx` only supports styling the outer container. */
 export type MetadataTableTitleCellClassKey = 'root';
 
 const tableTitleCellStyles = (theme: Theme) =>
@@ -40,6 +41,7 @@ const tableTitleCellStyles = (theme: Theme) =>
     },
   });
 
+/** @deprecated `MetadataView` from `@backstage/ui-devx` only supports styling the outer container. */
 export type MetadataTableCellClassKey = 'root';
 
 const tableContentCellStyles = {
@@ -49,6 +51,7 @@ const tableContentCellStyles = {
   },
 };
 
+/** @deprecated `MetadataView` from `@backstage/ui-devx` only supports styling the outer container. */
 export type MetadataTableListClassKey = 'root';
 
 const listStyles = (theme: Theme) =>
@@ -58,6 +61,7 @@ const listStyles = (theme: Theme) =>
     },
   });
 
+/** @deprecated `MetadataView` from `@backstage/ui-devx` only supports styling the outer container. */
 export type MetadataTableListItemClassKey = 'root' | 'random';
 
 const listItemStyles = (theme: Theme) =>

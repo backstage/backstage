@@ -16,9 +16,14 @@
 
 import { loadConfigSchema } from '@backstage/config-loader';
 import { createConfigSecretEnumerator } from './createConfigSecretEnumerator';
-import { mockServices } from '@backstage/backend-test-utils';
+import {
+  createMockDirectory,
+  mockServices,
+} from '@backstage/backend-test-utils';
 
 describe('createConfigSecretEnumerator', () => {
+  const mockDir = createMockDirectory();
+
   it('should enumerate secrets', async () => {
     const logger = mockServices.logger.mock();
 
@@ -34,6 +39,35 @@ describe('createConfigSecretEnumerator', () => {
     );
     expect(Array.from(secrets)).toEqual(['my-secret-password']);
   }, 20_000); // Bit higher timeout since we're loading all config schemas in the repo
+
+  it('should read the schemas of packages that are not resolvable by name', async () => {
+    mockDir.setContent({
+      'package.json': JSON.stringify({
+        name: 'root',
+        private: true,
+        workspaces: ['packages/*'],
+      }),
+      'yarn.lock': '',
+      'packages/unlinked/package.json': JSON.stringify({
+        name: 'unlinked-package',
+        version: '1.0.0',
+        configSchema: {
+          type: 'object',
+          properties: { custom: { type: 'string', visibility: 'secret' } },
+        },
+      }),
+    });
+
+    const enumerate = await createConfigSecretEnumerator({
+      logger: mockServices.logger.mock(),
+      dir: mockDir.path,
+    });
+    expect(
+      Array.from(
+        enumerate(mockServices.rootConfig({ data: { custom: 'my-secret' } })),
+      ),
+    ).toEqual(['my-secret']);
+  });
 
   it('should enumerate secrets with explicit schema', async () => {
     const logger = mockServices.logger.mock();

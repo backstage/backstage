@@ -15,11 +15,7 @@
  */
 
 import * as tar from 'tar';
-import concatStream from 'concat-stream';
-import { promisify } from 'node:util';
-import { pipeline as pipelineCb, Readable } from 'node:stream';
 
-const pipeline = promisify(pipelineCb);
 /**
  * Serializes provided path into tar archive
  *
@@ -28,14 +24,26 @@ const pipeline = promisify(pipelineCb);
 export const serializeWorkspace = async (opts: {
   path: string;
 }): Promise<{ contents: Buffer }> => {
-  return new Promise<{ contents: Buffer }>(async resolve => {
-    await pipeline(
-      tar.create({ cwd: opts.path }, ['']),
-      concatStream(buffer => {
-        return resolve({ contents: buffer });
-      }),
-    );
-  });
+  // Files that can't be read are only warnings by default, which would let a
+  // missing workspace become an empty archive that replaces the saved one
+  let error: unknown;
+  const data = await new Response(
+    tar.create(
+      {
+        cwd: opts.path,
+        onwarn: (code, message, warnData) => {
+          if (code === 'TAR_ENTRY_ERROR') {
+            error ??= warnData instanceof Error ? warnData : new Error(message);
+          }
+        },
+      },
+      [''],
+    ),
+  ).arrayBuffer();
+  if (error) {
+    throw error;
+  }
+  return { contents: Buffer.from(data) };
 };
 
 /**
@@ -49,11 +57,6 @@ export const restoreWorkspace = async (opts: {
 }): Promise<void> => {
   const { buffer, path } = opts;
   if (buffer) {
-    await pipeline(
-      Readable.from(buffer),
-      tar.extract({
-        C: path,
-      }),
-    );
+    await tar.extract({ input: buffer, cwd: path });
   }
 };

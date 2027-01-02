@@ -16,10 +16,27 @@
 
 import { Entity } from '@backstage/catalog-model';
 import { ErrorLike, isError } from '@backstage/errors';
+import { DeferredEntity } from '@backstage/plugin-catalog-node';
+import type { PreparedDeferredEntity } from './types';
 import stableStringify from 'fast-json-stable-stringify';
 import { Knex } from 'knex';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+
+/** Rescheduling and superseding the previous claim must be one atomic write. */
+export function processingSchedule(knex: Knex) {
+  return {
+    next_update_at: knex.fn.now(),
+    processing_revision: knex.raw('processing_revision + 1'),
+  };
+}
+
+export function prepareDeferredEntity(
+  entityRef: string,
+  { entity, locationKey }: DeferredEntity,
+): PreparedDeferredEntity {
+  return { entityRef, entity, locationKey, hash: generateStableHash(entity) };
+}
 
 export function generateStableHash(entity: Entity) {
   return createHash('sha1')

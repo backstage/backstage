@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-scaffolder-backend-module-sentry",
-  "version": "0.4.2",
+  "version": "0.4.4-next.1",
   "backstage": {
     "role": "backend-plugin-module",
     "pluginId": "scaffolder",
@@ -54,7 +54,8 @@
     "@backstage/cli": "workspace:^",
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^",
     "@backstage/types": "workspace:^",
-    "msw": "^3.0.4"
+    "msw": "^3.0.4",
+    "winston": "^3.2.1"
   },
   "configSchema": "config.d.ts"
 }

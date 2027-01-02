@@ -15,7 +15,6 @@
  */
 
 import { InputError } from '@backstage/errors';
-import { isPromise } from '@internal/backend';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { z } from 'zod/v3';
 import zodToJsonSchema from 'zod-to-json-schema';
@@ -47,6 +46,15 @@ function supportsJsonSchema(
   return (
     typeof standard?.validate === 'function' &&
     typeof standard.jsonSchema?.input === 'function'
+  );
+}
+
+function isPromise(value: unknown): value is Promise<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'then' in value &&
+    typeof value.then === 'function'
   );
 }
 

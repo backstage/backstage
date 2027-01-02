@@ -1,5 +1,86 @@
 # @backstage/core-components
 
+## 0.18.18-next.1
+
+### Patch Changes
+
+- 90af2bd: Added `@backstage/frontend-plugin-api` to the dependencies. The type declarations of the package import its `TranslationRef` type, which package managers that don't hoist dependencies, such as pnpm, could not resolve.
+- 8966d24: Deprecated `EmptyState`, `EmptyStateClassKey` and `EmptyStateImageClassKey`. Use `EmptyState` from `@backstage/ui-devx` and replace the `missing` illustration with an optional `icon` element.
+- b3007ac: Deprecated `InfoCard`, `InfoCardVariants`, `InfoCardClassKey` and `CardActionsTopRightClassKey`. Use `Card`, `CardHeader`, `CardBody` and `CardFooter` from `@backstage/ui`. The new card does not provide an error boundary.
+- e5d2409: Deprecated `Progress`. In the new frontend system, use `Progress` from `@backstage/frontend-plugin-api` for indeterminate loading. For determinate progress, use a native `<progress>` element with `value` and `max`.
+- 3464a50: Fixed horizontal padding on the action buttons in `OAuthRequestDialog` so the `REJECT ALL` button is no longer flush against the right edge of the dialog.
+- e42c8c9: Deprecated `StatusOK`, `StatusWarning`, `StatusError`, `StatusPending`, `StatusRunning`, `StatusAborted`, and `StatusClassKey`. Use `Status` from `@backstage/ui-devx` with the corresponding `status` value of `success`, `warning`, `danger`, `pending`, `running`, or `aborted`.
+- 6d66ec5: Fixed `LogViewer` dropping the browser's text selection whenever the surrounding component re-rendered with the same log text. The row component was recreated on every render, which made React remount the visible rows and replace their DOM nodes. It is now defined once, so re-rendering the viewer no longer replaces the rows.
+- ef0d43e: Deprecated `ProxiedSignInPage` and `ProxiedSignInPageProps`. For the new frontend system, import them from `@backstage/plugin-auth-react` instead.
+- a9b5fb5: Deprecated `SignInPage`, `SignInProviderConfig`, `IdentityProviders`, and the sign-in page's Material UI class keys. For the new frontend system, import the component and provider types from `@backstage/plugin-auth-react` and use Backstage UI theming.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.1
+  - @backstage/frontend-plugin-api@1.1.1-next.0
+  - @backstage/core-plugin-api@1.13.2-next.0
+  - @backstage/config@1.3.13-next.0
+  - @backstage/errors@1.4.2-next.0
+
+## 0.18.18-next.0
+
+### Patch Changes
+
+- d86adf0: Deprecated `HorizontalScrollGrid` and `HorizontalScrollGridClassKey`. Use a flex container with `overflow-x: auto` for native horizontal scrolling.
+- 52d2b56: Deprecated `OAuthRequestDialog` and `OAuthRequestDialogClassKey`. The new frontend system provides the dialog automatically, so you can remove it from your app root when migrating.
+- 71e3f01: Fixed `LogViewer` styles not being reset by ANSI reset codes such as `ESC[0m`, which made colors leak into the following text and lines. Combined codes such as `ESC[1;31m` are now applied as well.
+- 1351e00: Updated dependency `@dagrejs/dagre` to `^3.0.0`.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.0
+
+## 0.18.17
+
+### Patch Changes
+
+- a518f65: Added support for the `preserveLocation` option in `IdentityApi.signOut`, allowing `AutoLogout` to preserve deep links upon disconnected session expiry. Note that when `preserveLocation` is enabled (including on idle auto-logout), the configured `signOutTargetUrl` is skipped, so apps pointing `signOutTargetUrl` at a proxy logout endpoint will no longer end the proxy session on idle auto-logout.
+- 113ef6e: Improved the rendering performance of sidebars with many items. Sidebar items now share their styles instead of each adding their own style sheets.
+- 1dd1e39: The published type declarations no longer import `@material-ui/styles`, which isn't a dependency, so they resolve with package managers that don't hoist dependencies, such as pnpm.
+- 831ae9c: Updated dependency `linkify-react` to `4.4.0`.
+  Updated dependency `linkifyjs` to `4.4.0`.
+- 393107a: Deprecated `Lifecycle`, `TrendLine`, `GaugeCard`, `FeatureCalloutCircular`, `SimpleStepper`, `SimpleStepperStep`, and their associated types. Existing behavior is unchanged.
+
+  Use `Text` or `Badge` from `@backstage/ui` for lifecycle labels, a suitable charting library for trend visualizations, and compose a gauge with a card. Compose application-specific onboarding and workflows in place of the callout and stepper components.
+
+- 58b73b1: Replaced the Material UI `Divider` with the Backstage UI `Separator` component where it was used as a plain horizontal line, such as in `InfoCard`, `TabbedCard`, `BottomLink`, the scaffolder template cards and editor, and the search modal.
+- Updated dependencies
+  - @backstage/ui@0.20.1
+  - @backstage/theme@0.7.5
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/core-plugin-api@1.13.1
+
+## 0.18.17-next.2
+
+### Patch Changes
+
+- 1dd1e39: The published type declarations no longer import `@material-ui/styles`, which isn't a dependency, so they resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/theme@0.7.5-next.0
+
+## 0.18.17-next.1
+
+### Patch Changes
+
+- a518f65: Added support for the `preserveLocation` option in `IdentityApi.signOut`, allowing `AutoLogout` to preserve deep links upon disconnected session expiry. Note that when `preserveLocation` is enabled (including on idle auto-logout), the configured `signOutTargetUrl` is skipped, so apps pointing `signOutTargetUrl` at a proxy logout endpoint will no longer end the proxy session on idle auto-logout.
+- 113ef6e: Improved the rendering performance of sidebars with many items. Sidebar items now share their styles instead of each adding their own style sheets.
+- 393107a: Deprecated `Lifecycle`, `TrendLine`, `GaugeCard`, `FeatureCalloutCircular`, `SimpleStepper`, `SimpleStepperStep`, and their associated types. Existing behavior is unchanged.
+
+  Use `Text` or `Badge` from `@backstage/ui` for lifecycle labels, a suitable charting library for trend visualizations, and compose a gauge with a card. Compose application-specific onboarding and workflows in place of the callout and stepper components.
+
+- Updated dependencies
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/core-plugin-api@1.13.1-next.0
+
+## 0.18.17-next.0
+
+### Patch Changes
+
+- 831ae9c: Updated dependency `linkify-react` to `4.4.0`.
+  Updated dependency `linkifyjs` to `4.4.0`.
+
 ## 0.18.16
 
 ### Patch Changes

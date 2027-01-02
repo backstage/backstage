@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Knex } from 'knex';
+import knexFactory, { Knex } from 'knex';
 import { TestDatabases } from '@backstage/backend-test-utils';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -48,6 +48,15 @@ it('runs the search entity ID statistics migration without a transaction wrapper
   const migration = jest.requireActual<{
     config?: { transaction?: boolean };
   }>('../../migrations/20260904000000_fix_search_entity_id_ndistinct');
+
+  expect(migration.config).toEqual({ transaction: false });
+});
+
+it('runs the tombstone migration without a transaction wrapper', () => {
+  // SQLite can only rebuild final_entities safely outside a transaction.
+  const migration = jest.requireActual<{
+    config?: { transaction?: boolean };
+  }>('../../migrations/20261020000000_final_entity_tombstones');
 
   expect(migration.config).toEqual({ transaction: false });
 });
@@ -275,10 +284,17 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
 
     await knex.delete().from('refresh_state').where({ entity_id: 'i1' });
 
-    await expect(knex('search')).resolves.toEqual([]);
     await expect(knex('refresh_state_references')).resolves.toEqual([]);
     await expect(knex('relations')).resolves.toEqual([]);
-    await expect(knex('final_entities')).resolves.toEqual([]);
+    // The final row and its search rows stay until the stitcher turns them
+    // into a tombstone, which the trigger asks it to do.
+    await expect(knex('final_entities').pluck('entity_id')).resolves.toEqual([
+      'i1',
+    ]);
+    await expect(knex('search').pluck('entity_id')).resolves.toEqual(['i1']);
+    await expect(
+      knex('stitch_queue').select('entity_ref', 'failure_count'),
+    ).resolves.toEqual([{ entity_ref: 'k:ns/n1', failure_count: 0 }]);
   });
 
   it('20221109192547_search_add_original_value_column.js', async () => {
@@ -1397,6 +1413,59 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     await migrateDownOnce(knex);
   });
 
+  it('scopes PostgreSQL search index and statistics migrations to current_schema()', async () => {
+    const knex = await databases.init(databaseId);
+
+    if (!knex.client.config.client.includes('pg')) {
+      return;
+    }
+
+    // Migrate the default schema through all migrations so its search indexes
+    // and extended statistics exist in the same database.
+    await knex.migrate.latest({ directory: migrationsDir });
+
+    const otherSchema = 'catalog_schema_scope_test';
+    await knex.raw(`CREATE SCHEMA "${otherSchema}"`);
+    const otherKnex = knexFactory({
+      ...knex.client.config,
+      searchPath: [otherSchema],
+    });
+
+    try {
+      await otherKnex.migrate.latest({ directory: migrationsDir });
+
+      const indexRows = await otherKnex.raw(
+        `SELECT indexname
+         FROM pg_indexes
+         WHERE schemaname = ? AND tablename = 'search'
+         ORDER BY indexname`,
+        [otherSchema],
+      );
+      expect(
+        indexRows.rows.map((r: { indexname: string }) => r.indexname),
+      ).toEqual([
+        'search_entity_key_value_idx',
+        'search_facets_covering_idx',
+        'search_key_value_entity_idx',
+      ]);
+
+      const statsRows = await otherKnex.raw(
+        `SELECT s.stxname
+         FROM pg_statistic_ext s
+         JOIN pg_namespace n ON n.oid = s.stxnamespace
+         WHERE n.nspname = ?
+         ORDER BY s.stxname`,
+        [otherSchema],
+      );
+      expect(statsRows.rows.map((r: { stxname: string }) => r.stxname)).toEqual(
+        ['search_key_value_stats'],
+      );
+    } finally {
+      await otherKnex.destroy();
+      await knex.raw(`DROP SCHEMA IF EXISTS "${otherSchema}" CASCADE`);
+    }
+  });
+
   it('20260403000000_add_location_entity_ref.js', async () => {
     const knex = await databases.init(databaseId);
 
@@ -1582,7 +1651,11 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     async function statsExist(): Promise<boolean> {
       if (!isPg) return false;
       const r = await knex.raw(
-        `SELECT 1 FROM pg_statistic_ext WHERE stxname = 'search_key_value_stats'`,
+        `SELECT 1
+         FROM pg_statistic_ext s
+         JOIN pg_namespace n ON n.oid = s.stxnamespace
+         WHERE s.stxname = 'search_key_value_stats'
+           AND n.nspname = current_schema()`,
       );
       return r.rows.length > 0;
     }
@@ -1812,6 +1885,363 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
 
     await migrateDownOnce(knex);
     expect(await hasAutovacuumOptions()).toBe(false);
+  });
+
+  it('20261020000000_final_entity_tombstones.js', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20261020000000_final_entity_tombstones.js');
+    const insertCandidate = (id: string, ref: string) =>
+      knex('refresh_state').insert({
+        entity_id: id,
+        entity_ref: ref,
+        unprocessed_entity: '{}',
+        processed_entity: '{"processed":true}',
+        errors: '[]',
+        next_update_at: knex.fn.now(),
+        last_discovery_at: knex.fn.now(),
+      });
+
+    // A small but complete catalog. On SQLite the migration rebuilds
+    // final_entities, which must not disturb anything referencing it.
+    await insertCandidate('a', 'k:ns/a');
+    await insertCandidate('b', 'k:ns/b');
+    await knex('final_entities').insert([
+      {
+        entity_id: 'a',
+        entity_ref: 'k:ns/a',
+        hash: 'ha',
+        final_entity: '{"a":1}',
+        generation: 7,
+        last_updated_at: knex.fn.now(),
+      },
+      {
+        entity_id: 'b',
+        entity_ref: 'k:ns/b',
+        hash: 'hb',
+        final_entity: '{"b":1}',
+      },
+    ]);
+    await knex('search').insert([
+      { entity_id: 'a', key: 'kind', value: 'k', original_value: 'K' },
+      { entity_id: 'a', key: 'metadata.name', value: 'a', original_value: 'a' },
+      { entity_id: 'b', key: 'kind', value: 'k', original_value: 'K' },
+    ]);
+    await knex('refresh_state_references').insert([
+      { source_key: 'provider', target_entity_ref: 'k:ns/a' },
+      { source_entity_ref: 'k:ns/a', target_entity_ref: 'k:ns/b' },
+    ]);
+    await knex('relations').insert({
+      originating_entity_id: 'a',
+      source_entity_ref: 'k:ns/a',
+      target_entity_ref: 'k:ns/b',
+      type: 'dependsOn',
+    });
+    await knex('refresh_keys').insert({ entity_id: 'a', key: 'url:a' });
+    await knex('stitch_queue').insert({
+      entity_ref: 'k:ns/b',
+      stitch_ticket: 'queued-ticket',
+      failure_count: 1,
+      next_stitch_at: '2099-01-01 00:00:00',
+    });
+
+    const tables = [
+      'refresh_state',
+      'final_entities',
+      'search',
+      'refresh_state_references',
+      'relations',
+      'refresh_keys',
+      'stitch_queue',
+      'catalog_generation_counter',
+    ];
+    const snapshot = async () => {
+      const result: Record<string, unknown[]> = {};
+      for (const table of tables) {
+        const rows = await knex(table);
+        result[table] = rows
+          .map(row => ({ ...row }))
+          .sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y)));
+      }
+      return result;
+    };
+    const finalEntitiesIndexes = async () => {
+      if (databaseId.startsWith('POSTGRES')) {
+        const { rows } = await knex.raw(
+          `SELECT indexdef FROM pg_indexes
+           WHERE schemaname = current_schema() AND tablename = 'final_entities'`,
+        );
+        return rows.map((row: { indexdef: string }) => row.indexdef).sort();
+      }
+      if (databaseId.startsWith('MYSQL')) {
+        const [rows] = await knex.raw(
+          `SELECT INDEX_NAME AS name, COLUMN_NAME AS col, NON_UNIQUE AS nu
+           FROM information_schema.STATISTICS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'final_entities'
+           ORDER BY INDEX_NAME, SEQ_IN_INDEX`,
+        );
+        return rows.map(
+          (row: { name: string; col: string; nu: number }) =>
+            `${row.name}:${row.col}:${row.nu}`,
+        );
+      }
+      const rows = await knex.raw("PRAGMA index_list('final_entities')");
+      const result = [];
+      for (const row of rows) {
+        const columns = await knex.raw(`PRAGMA index_info('${row.name}')`);
+        result.push(
+          `${row.unique}:${row.partial}:${columns
+            .map((c: { name: string }) => c.name)
+            .join(',')}`,
+        );
+      }
+      return result.sort();
+    };
+
+    const original = await snapshot();
+    const originalIndexes = await finalEntitiesIndexes();
+
+    // Up: everything intact, only the new column added.
+    await migrateUpOnce(knex);
+    expect(await snapshot()).toEqual({
+      ...original,
+      final_entities: original.final_entities.map(row => ({
+        ...(row as object),
+        deleted_at: null,
+        winner_candidate_id: null,
+      })),
+    });
+    expect(await finalEntitiesIndexes()).toEqual(originalIndexes);
+
+    // Down: back to exactly where we started.
+    await migrateDownOnce(knex);
+    expect(await snapshot()).toEqual(original);
+    expect(await finalEntitiesIndexes()).toEqual(originalIndexes);
+
+    await migrateUpOnce(knex);
+    expect(await finalEntitiesIndexes()).toEqual(originalIndexes);
+
+    // Search still cascades from final_entities after any table rebuild.
+    await knex('final_entities').where('entity_id', 'b').delete();
+    expect(await knex('search').pluck('entity_id')).toEqual(['a', 'a']);
+    await knex('search').where('entity_id', 'a').delete();
+    await knex('final_entities').delete();
+    await knex('refresh_state').delete();
+    await knex('stitch_queue').delete();
+
+    // A queued request keeps its lease when the trigger replaces its ticket.
+    await insertCandidate('gone', 'k:ns/gone');
+    await knex('stitch_queue').insert({
+      entity_ref: 'k:ns/gone',
+      stitch_ticket: 'old-ticket',
+      failure_count: 2,
+      next_stitch_at: '2099-01-01 00:00:00',
+    });
+    const [before] = await knex('stitch_queue');
+    await knex('refresh_state').where('entity_id', 'gone').delete();
+    const [after] = await knex('stitch_queue');
+    const { stitch_ticket: ticketAfter, ...restAfter } = after;
+    const { stitch_ticket: _ticketBefore, ...restBefore } = before;
+    expect(restAfter).toEqual({ ...restBefore, failure_count: 0 });
+    expect(ticketAfter).not.toBe('old-ticket');
+    await knex('stitch_queue').delete();
+
+    // Going down removes final rows whose ID matches no candidate, and asks
+    // for the ones whose ref still has a candidate to be stitched again.
+    await insertCandidate('kept', 'k:ns/kept');
+    await knex('final_entities').insert([
+      {
+        entity_id: 'kept',
+        entity_ref: 'k:ns/kept',
+        hash: 'h',
+        final_entity: '{}',
+      },
+      {
+        entity_id: 'old-slot',
+        entity_ref: 'k:ns/recreated',
+        hash: 'h',
+        final_entity: '{}',
+      },
+      {
+        entity_id: 'tombstone',
+        entity_ref: 'k:ns/tombstone',
+        hash: '',
+        final_entity: null,
+        deleted_at: knex.fn.now(),
+      },
+    ]);
+    await insertCandidate('new-candidate', 'k:ns/recreated');
+
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasColumn('final_entities', 'deleted_at')).toBe(
+      false,
+    );
+    expect(
+      await knex.schema.hasColumn('final_entities', 'winner_candidate_id'),
+    ).toBe(false);
+    expect(await knex('final_entities').pluck('entity_id')).toEqual(['kept']);
+    expect(await knex('stitch_queue').pluck('entity_ref')).toEqual([
+      'k:ns/recreated',
+    ]);
+    // The cascade is back.
+    await knex('refresh_state').where('entity_id', 'kept').delete();
+    expect(await knex('final_entities')).toEqual([]);
+
+    await migrateUpOnce(knex);
+    expect(await knex.schema.hasColumn('final_entities', 'deleted_at')).toBe(
+      true,
+    );
+    expect(
+      await knex.schema.hasColumn('final_entities', 'winner_candidate_id'),
+    ).toBe(true);
+
+    // A retry after a partial run, with the foreign key already gone, keeps
+    // tracking deletions.
+    await jest
+      .requireActual<{ up(knex: Knex): Promise<void> }>(
+        '../../migrations/20261020000000_final_entity_tombstones',
+      )
+      .up(knex);
+    await insertCandidate('retried', 'k:ns/retried');
+    await knex('refresh_state').where('entity_id', 'retried').delete();
+    expect(await knex('stitch_queue').pluck('entity_ref')).toContain(
+      'k:ns/retried',
+    );
+  });
+
+  it('adds processing revisions without resetting existing values on restart', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20261227000000_processing_revision.js');
+    const row = {
+      entity_id: 'existing',
+      entity_ref: 'component:default/existing',
+      unprocessed_entity: '{}',
+      errors: '[]',
+      next_update_at: knex.fn.now(),
+      last_discovery_at: knex.fn.now(),
+    };
+    await knex('refresh_state').insert(row);
+    await migrateUpOnce(knex);
+    const existing = () =>
+      knex('refresh_state').where({ entity_id: row.entity_id });
+    expect(String((await existing().first()).processing_revision)).toBe('0');
+    await existing().update({ processing_revision: 42 });
+    const migration = jest.requireActual<{
+      up(db: Knex): Promise<void>;
+    }>('../../migrations/20261227000000_processing_revision');
+    await migration.up(knex);
+    expect(String((await existing().first()).processing_revision)).toBe('42');
+    await migrateDownOnce(knex);
+    expect(
+      await knex.schema.hasColumn('refresh_state', 'processing_revision'),
+    ).toBe(false);
+    expect(await existing().first('entity_ref')).toEqual({
+      entity_ref: row.entity_ref,
+    });
+  });
+
+  it('20261221000000_locations_unique_target.js', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20261221000000_locations_unique_target.js');
+
+    const isMysql = databaseId.startsWith('MYSQL');
+    if (isMysql) {
+      // The hash must not depend on the column's character set
+      await knex.raw(
+        'ALTER TABLE locations MODIFY target text CHARACTER SET latin1 NOT NULL',
+      );
+    }
+
+    const target = 'https://example.com/a/catalog-info.yaml';
+    const accented = 'https://example.com/café/catalog-info.yaml';
+    const location = (id: string, t: string, type = 'url') => ({
+      id,
+      type,
+      target: t,
+      location_entity_ref: 'location:default/generated-a',
+    });
+    await knex('locations').insert([
+      location('aaaaaaaa-0000-0000-0000-000000000002', target),
+      location('aaaaaaaa-0000-0000-0000-000000000001', target),
+      location('aaaaaaaa-0000-0000-0000-000000000003', target.toUpperCase()),
+      location('aaaaaaaa-0000-0000-0000-000000000005', target, 'URL'),
+      location('aaaaaaaa-0000-0000-0000-000000000006', accented),
+      location('aaaaaaaa-0000-0000-0000-000000000007', target, 'url '),
+    ]);
+
+    await migrateUpOnce(knex);
+    if (isMysql) {
+      // A restart after a partial run on MySQL skips the steps that ran
+      await jest
+        .requireActual<{ up(knex: Knex): Promise<void> }>(
+          '../../migrations/20261221000000_locations_unique_target',
+        )
+        .up(knex);
+    }
+
+    // Duplicates keep the lowest ID, and types and targets are compared
+    // exactly
+    expect(
+      await knex('locations')
+        .whereNot('type', 'bootstrap')
+        .orderBy('id')
+        .select('id', 'type', 'target'),
+    ).toEqual([
+      { id: 'aaaaaaaa-0000-0000-0000-000000000001', type: 'url', target },
+      {
+        id: 'aaaaaaaa-0000-0000-0000-000000000003',
+        type: 'url',
+        target: target.toUpperCase(),
+      },
+      { id: 'aaaaaaaa-0000-0000-0000-000000000005', type: 'URL', target },
+      {
+        id: 'aaaaaaaa-0000-0000-0000-000000000006',
+        type: 'url',
+        target: accented,
+      },
+      { id: 'aaaaaaaa-0000-0000-0000-000000000007', type: 'url ', target },
+    ]);
+
+    // The hash is over UTF-8, and lookups hash their input the same way
+    const md5 = (t: string) => createHash('md5').update(t).digest('hex');
+    const lookupHash = isMysql ? 'md5(CONVERT(? USING utf8mb4))' : 'md5(?)';
+    const hashes = databaseId.startsWith('SQLITE')
+      ? []
+      : await knex('locations')
+          .whereIn('id', [
+            'aaaaaaaa-0000-0000-0000-000000000001',
+            'aaaaaaaa-0000-0000-0000-000000000006',
+          ])
+          .orderBy('id')
+          .pluck('target_hash');
+    const found = databaseId.startsWith('SQLITE')
+      ? []
+      : await knex('locations')
+          .whereRaw(`target_hash = ${lookupHash}`, [accented])
+          .pluck('id');
+    expect({ hashes, found }).toEqual(
+      databaseId.startsWith('SQLITE')
+        ? { hashes: [], found: [] }
+        : {
+            hashes: [md5(target), md5(accented)],
+            found: ['aaaaaaaa-0000-0000-0000-000000000006'],
+          },
+    );
+
+    // Older code that doesn't know about the hash is still held to it
+    await expect(
+      knex('locations').insert(
+        location('aaaaaaaa-0000-0000-0000-000000000004', target),
+      ),
+    ).rejects.toThrow();
+    await knex('locations')
+      .where('id', 'aaaaaaaa-0000-0000-0000-000000000003')
+      .update({ target: 'https://example.com/b/catalog-info.yaml' });
+
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasColumn('locations', 'target_hash')).toBe(false);
+    await knex('locations').insert(
+      location('aaaaaaaa-0000-0000-0000-000000000004', target),
+    );
   });
 
   it('20261007000000_stitch_failure_count.js', async () => {

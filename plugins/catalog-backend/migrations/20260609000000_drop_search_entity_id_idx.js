@@ -55,7 +55,12 @@ exports.up = async function up(knex) {
 
   if (client.includes('pg')) {
     const result = await knex.raw(
-      `SELECT 1 FROM pg_class WHERE relname = 'search_entity_id_idx' AND relkind = 'i'`,
+      `SELECT 1
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE c.relname = 'search_entity_id_idx'
+         AND c.relkind = 'i'
+         AND n.nspname = current_schema()`,
     );
     if (result.rows.length > 0) {
       await knex.raw('DROP INDEX CONCURRENTLY IF EXISTS search_entity_id_idx');

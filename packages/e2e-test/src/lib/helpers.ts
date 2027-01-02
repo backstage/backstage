@@ -25,6 +25,7 @@ export function waitFor(fn: () => boolean, maxSeconds: number = 120) {
   return new Promise<void>((resolve, reject) => {
     const handle = setInterval(() => {
       if (count++ > maxSeconds * 10) {
+        clearInterval(handle);
         reject(new Error('Timed out while waiting for condition'));
         return;
       }
@@ -39,4 +40,46 @@ export function waitFor(fn: () => boolean, maxSeconds: number = 120) {
 
 export function print(msg: string) {
   return process.stdout.write(`${msg}\n`);
+}
+
+// taskkill reports children that exited before it could terminate them, and
+// refuses to terminate those that are just exiting, for one of two reasons.
+// Returns the PIDs of the latter, or undefined if there is any other diagnostic,
+// since that is a real failure.
+export function findExitingChildren(stderr: string): number[] | undefined {
+  const exiting = new Array<number>();
+  for (const report of stderr.trim().split(/(?=ERROR: )/)) {
+    const match = report
+      .trim()
+      .match(
+        /^ERROR: The process with PID (\d+) \(child process of PID \d+\) could not be terminated\.\s+Reason: (There is no running instance of the task|Access is denied|The operation attempted is not supported)\.$/,
+      );
+    if (!match) {
+      return undefined;
+    }
+    if (match[2] !== 'There is no running instance of the task') {
+      exiting.push(Number(match[1]));
+    }
+  }
+  return exiting;
+}
+
+export function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+// A new release can take a few minutes to show up in full in the npm registry.
+// Until then, Yarn finds no candidates for a package that is released together
+// with another one, or gets a 404 for the tarball of a version.
+export function isIncompleteRelease(output: string) {
+  return (
+    /YN0082.*No candidates found/.test(output) ||
+    (/YN0035.*Response Code.*404/.test(output) &&
+      /YN0035.*Request URL.*\.tgz/.test(output))
+  );
 }

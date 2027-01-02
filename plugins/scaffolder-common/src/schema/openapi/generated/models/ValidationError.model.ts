@@ -20,16 +20,21 @@
 import { ValidationErrorArgument } from '../models/ValidationErrorArgument.model';
 import { ValidationErrorPathInner } from '../models/ValidationErrorPathInner.model';
 
+
+
 /**
- * @public
- */
-export interface ValidationError {
+* @public
+*/
+export interface ValidationError  {
+
   [key: string]: any;
-  path: Array<ValidationErrorPathInner>;
-  property: string;
-  message: string;
-  instance: any;
-  name: string;
-  argument: ValidationErrorArgument;
-  stack: string;
+    'path': Array<ValidationErrorPathInner>;
+    'property': string;
+    'message': string;
+    'instance': any;
+    'name': string;
+    'argument': ValidationErrorArgument;
+    'stack': string;
 }
+
+

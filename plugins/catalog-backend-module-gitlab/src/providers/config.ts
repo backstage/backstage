@@ -21,8 +21,6 @@ import { GitlabProviderConfig } from '../lib';
 /**
  * Extracts the gitlab config from a config object
  *
- * @public
- *
  * @param id - The provider key
  * @param config - The config object to extract from
  */
@@ -65,6 +63,8 @@ function readGitlabConfig(id: string, config: Config): GitlabProviderConfig {
 
   const includeArchivedRepos: boolean =
     config.getOptionalBoolean('includeArchivedRepos') ?? false;
+  const skipReposMarkedForDeletion: boolean =
+    config.getOptionalBoolean('skipReposMarkedForDeletion') ?? false;
   const excludeRepos: string[] =
     config.getOptionalStringArray('excludeRepos') ?? [];
 
@@ -101,6 +101,7 @@ function readGitlabConfig(id: string, config: Config): GitlabProviderConfig {
     relations,
     skipForkedRepos,
     includeArchivedRepos,
+    skipReposMarkedForDeletion,
     excludeRepos,
     restrictUsersToGroup,
     includeUsersWithoutSeat,
@@ -111,8 +112,6 @@ function readGitlabConfig(id: string, config: Config): GitlabProviderConfig {
 
 /**
  * Extracts the gitlab config from a config object array
- *
- * @public
  *
  * @param config - The config object to extract from
  */

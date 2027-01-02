@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { execFile } from 'node:child_process';
 import os from 'node:os';
 import fs from 'fs-extra';
 import handlebars from 'handlebars';
@@ -21,7 +22,13 @@ import killTree from 'tree-kill';
 import { resolve as resolvePath, join as joinPath } from 'node:path';
 import path from 'node:path';
 
-import { waitFor, print } from '../lib/helpers';
+import {
+  waitFor,
+  print,
+  findExitingChildren,
+  isIncompleteRelease,
+  isRunning,
+} from '../lib/helpers';
 
 import mysql from 'mysql2/promise';
 import pgtools from 'pgtools';
@@ -60,8 +67,8 @@ export async function runCommand(opts: OptionValues) {
   print('Creating a Backstage Backend Plugin');
   await createPlugin({ appDir, pluginId, select: 'backend-plugin' });
 
-  print(`Running 'yarn test:e2e' in newly created app with new plugin`);
-  await runOutput(['yarn', 'test:e2e'], {
+  print(`Running 'node --run test:e2e' in newly created app with new plugin`);
+  await runOutput([process.execPath, '--run', 'test:e2e'], {
     cwd: appDir,
     env: { ...process.env, CI: undefined },
   });
@@ -172,17 +179,22 @@ async function buildDistWorkspace(workspaceName: string, rootDir: string) {
   appendDeps(require('@backstage/create-app/package.json'));
 
   print(`Preparing workspace`);
-  await runOutput([
-    'yarn',
-    'backstage-cli',
-    'build-workspace',
-    workspaceDir,
-    '@backstage/create-app',
-    ...createAppDeps,
-  ]);
+  await runOutput(
+    [
+      process.execPath,
+      '--run',
+      'backstage-cli',
+      '--',
+      'build-workspace',
+      workspaceDir,
+      '@backstage/create-app',
+      ...createAppDeps,
+    ],
+    { cwd: ownPaths.resolveRoot('.') },
+  );
 
   print('Pinning yarn version in workspace');
-  await pinYarnVersion(workspaceDir);
+  await pinYarnVersion(workspaceDir, { enableScripts: true });
 
   const yarnPatchesPath = ownPaths.resolveRoot('.yarn/patches');
   if (await fs.pathExists(yarnPatchesPath)) {
@@ -201,7 +213,10 @@ async function buildDistWorkspace(workspaceName: string, rootDir: string) {
 /**
  * Pin the yarn version in a directory to the one we're using in the Backstage repo
  */
-async function pinYarnVersion(dir: string) {
+async function pinYarnVersion(
+  dir: string,
+  options: { enableScripts: boolean },
+) {
   const yarnRc = await fs.readFile(ownPaths.resolveRoot('.yarnrc.yml'), 'utf8');
   const yarnRcLines = yarnRc.split(/\r?\n/);
   const yarnPathLine = yarnRcLines.find(line => line.startsWith('yarnPath:'));
@@ -228,7 +243,7 @@ async function pinYarnVersion(dir: string) {
     `yarnPath: ${yarnPath}
 nodeLinker: node-modules
 enableGlobalCache: true
-enableScripts: true
+enableScripts: ${options.enableScripts}
 npmMinimalAgeGate: 0
 approvedGitRepositories: []
 plugins:
@@ -291,7 +306,8 @@ async function createApp(
     }
 
     print('Pinning yarn version and registry in app');
-    await pinYarnVersion(appDir);
+    // As in the template, where no package needs its install script
+    await pinYarnVersion(appDir, { enableScripts: false });
     await fs.writeFile(
       resolvePath(appDir, '.npmrc'),
       'registry=https://registry.npmjs.org/\n',
@@ -299,21 +315,51 @@ async function createApp(
 
     print('Test app created');
 
+    await installApp(appDir);
+
     for (const cmd of [
-      'install',
       'tsc:full',
       'build:all',
       'lint:all',
       'prettier:check',
       'test:all',
     ]) {
-      print(`Running 'yarn ${cmd}' in newly created app`);
-      await runOutput(['yarn', cmd], { cwd: appDir });
+      print(`Running 'node --run ${cmd}' in newly created app`);
+      await runOutput([process.execPath, '--run', cmd], { cwd: appDir });
     }
 
     return appDir;
   } finally {
     child.kill();
+  }
+}
+
+/**
+ * Installs the dependencies of the app, which resolves to the latest releases
+ * of the packages that the seed file doesn't cover. Waits for releases that
+ * aren't fully available in the registry yet.
+ */
+async function installApp(appDir: string) {
+  const retryDelaysInMinutes = [1, 2, 4];
+  for (;;) {
+    print(`Running 'yarn install' in the app`);
+    try {
+      await runOutput(['yarn', 'install'], { cwd: appDir });
+      return;
+    } catch (error) {
+      const output = String((error as { stdout?: string }).stdout);
+      const delay = isIncompleteRelease(output)
+        ? retryDelaysInMinutes.shift()
+        : undefined;
+      if (!delay) {
+        throw error;
+      }
+      print(output);
+      print(
+        `A package version is missing from the registry, trying again in ${delay} min`,
+      );
+      await new Promise(resolve => setTimeout(resolve, delay * 60_000));
+    }
   }
 }
 
@@ -371,7 +417,16 @@ async function createPlugin(options: {
 }) {
   const { appDir, pluginId, select } = options;
   const child = run(
-    ['yarn', 'new', '--select', select, '--option', `pluginId=${pluginId}`],
+    [
+      process.execPath,
+      '--run',
+      'new',
+      '--',
+      '--select',
+      select,
+      '--option',
+      `pluginId=${pluginId}`,
+    ],
     {
       cwd: appDir,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -391,19 +446,38 @@ async function createPlugin(options: {
     print('Waiting for plugin create script to be done');
     await child.waitForExit();
 
+    // The create script only logs a warning if its own install fails
+    await installApp(appDir);
+
     const pluginDir = resolvePath(
       appDir,
       'plugins',
       select === 'backend-plugin' ? `${pluginId}-backend` : pluginId,
     );
 
-    print(`Running 'yarn tsc' in root for newly created plugin`);
-    await runOutput(['yarn', 'tsc'], { cwd: appDir });
+    print(`Running 'node --run tsc' in root for newly created plugin`);
+    await runOutput([process.execPath, '--run', 'tsc'], { cwd: appDir });
 
-    for (const cmd of [['lint'], ['test', '--no-watch']]) {
-      print(`Running 'yarn ${cmd.join(' ')}' in newly created plugin`);
-      await runOutput(['yarn', ...cmd], { cwd: pluginDir });
+    print(`Running 'node --run lint' in newly created plugin`);
+    await runOutput([process.execPath, '--run', 'lint'], { cwd: pluginDir });
+
+    if (select === 'frontend-plugin') {
+      // The first render can take longer than the default timeouts on slow
+      // Windows runners
+      await fs.appendFile(
+        resolvePath(pluginDir, 'src/setupTests.ts'),
+        `
+import { configure } from '@testing-library/react';
+configure({ asyncUtilTimeout: 20_000 });
+jest.setTimeout(60_000);
+`,
+      );
     }
+
+    print(`Running 'node --run test -- --no-watch' in newly created plugin`);
+    await runOutput([process.execPath, '--run', 'test', '--', '--no-watch'], {
+      cwd: pluginDir,
+    });
   } finally {
     child.kill();
   }
@@ -460,8 +534,8 @@ async function dropClientDatabases(client: string) {
  * Start serving the newly created backend and make sure that all db migrations works correctly
  */
 async function testBackendStart(appDir: string, ...args: string[]) {
-  const child = run(['yarn', 'workspace', 'backend', 'start', ...args], {
-    cwd: appDir,
+  const child = run([process.execPath, '--run', 'start', '--', ...args], {
+    cwd: resolvePath(appDir, 'packages/backend'),
     // Windows does not like piping stdin here, the child process will hang when requiring the 'process' module
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
@@ -569,7 +643,30 @@ async function testBackendStart(appDir: string, ...args: string[]) {
     print('Stopping the child process');
     // Kill entire process group, otherwise we'll end up with hanging serve processes
     await new Promise<void>((res, rej) => {
-      killTree(child.pid!, err => (err ? rej(err) : res()));
+      if (process.platform === 'win32') {
+        execFile(
+          'taskkill',
+          ['/pid', String(child.pid), '/T', '/F'],
+          (err, _, diagnostics) => {
+            if (!err) {
+              res();
+              return;
+            }
+            const exiting = [128, 255].includes(Number(err.code))
+              ? findExitingChildren(diagnostics)
+              : undefined;
+            if (exiting) {
+              waitFor(() => !exiting.some(isRunning), 10).then(res, () =>
+                rej(err),
+              );
+            } else {
+              rej(err);
+            }
+          },
+        );
+      } else {
+        killTree(child.pid!, err => (err ? rej(err) : res()));
+      }
     });
   }
 

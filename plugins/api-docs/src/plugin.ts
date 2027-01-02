@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import { ApiEntity } from '@backstage/catalog-model';
 import { defaultDefinitionWidgets } from './components/ApiDefinitionCard';
 import { apiDocsConfigRef } from './config';
@@ -24,6 +25,19 @@ import {
   createPlugin,
   createRoutableExtension,
 } from '@backstage/core-plugin-api';
+import type {
+  DefaultApiExplorerPageProps,
+  ConsumedApisCardProps,
+  ConsumedApisCardLegacyProps,
+  ConsumingComponentsCardProps,
+  ConsumingComponentsCardLegacyProps,
+  ProvidedApisCardProps,
+  ProvidedApisCardLegacyProps,
+  ProvidingComponentsCardProps,
+  ProvidingComponentsCardLegacyProps,
+  HasApisCardProps,
+  HasApisCardLegacyProps,
+} from './components';
 
 /** @public */
 export const apiDocsPlugin = createPlugin({
@@ -51,7 +65,9 @@ export const apiDocsPlugin = createPlugin({
 });
 
 /** @public */
-export const ApiExplorerPage = apiDocsPlugin.provide(
+export const ApiExplorerPage: (
+  props: DefaultApiExplorerPageProps,
+) => JSX.Element = apiDocsPlugin.provide(
   createRoutableExtension({
     name: 'ApiExplorerPage',
     component: () =>
@@ -61,7 +77,7 @@ export const ApiExplorerPage = apiDocsPlugin.provide(
 );
 
 /** @public */
-export const EntityApiDefinitionCard = apiDocsPlugin.provide(
+export const EntityApiDefinitionCard: () => JSX.Element = apiDocsPlugin.provide(
   createComponentExtension({
     name: 'EntityApiDefinitionCard',
     component: {
@@ -72,7 +88,9 @@ export const EntityApiDefinitionCard = apiDocsPlugin.provide(
 );
 
 /** @public */
-export const EntityConsumedApisCard = apiDocsPlugin.provide(
+export const EntityConsumedApisCard: (
+  props: ConsumedApisCardProps | ConsumedApisCardLegacyProps,
+) => JSX.Element = apiDocsPlugin.provide(
   createComponentExtension({
     name: 'EntityConsumedApisCard',
     component: {
@@ -83,7 +101,9 @@ export const EntityConsumedApisCard = apiDocsPlugin.provide(
 );
 
 /** @public */
-export const EntityConsumingComponentsCard = apiDocsPlugin.provide(
+export const EntityConsumingComponentsCard: (
+  props: ConsumingComponentsCardProps | ConsumingComponentsCardLegacyProps,
+) => JSX.Element = apiDocsPlugin.provide(
   createComponentExtension({
     name: 'EntityConsumingComponentsCard',
     component: {
@@ -96,7 +116,9 @@ export const EntityConsumingComponentsCard = apiDocsPlugin.provide(
 );
 
 /** @public */
-export const EntityProvidedApisCard = apiDocsPlugin.provide(
+export const EntityProvidedApisCard: (
+  props: ProvidedApisCardProps | ProvidedApisCardLegacyProps,
+) => JSX.Element = apiDocsPlugin.provide(
   createComponentExtension({
     name: 'EntityProvidedApisCard',
     component: {
@@ -107,7 +129,9 @@ export const EntityProvidedApisCard = apiDocsPlugin.provide(
 );
 
 /** @public */
-export const EntityProvidingComponentsCard = apiDocsPlugin.provide(
+export const EntityProvidingComponentsCard: (
+  props: ProvidingComponentsCardProps | ProvidingComponentsCardLegacyProps,
+) => JSX.Element = apiDocsPlugin.provide(
   createComponentExtension({
     name: 'EntityProvidingComponentsCard',
     component: {
@@ -120,7 +144,9 @@ export const EntityProvidingComponentsCard = apiDocsPlugin.provide(
 );
 
 /** @public */
-export const EntityHasApisCard = apiDocsPlugin.provide(
+export const EntityHasApisCard: (
+  props: HasApisCardProps | HasApisCardLegacyProps,
+) => JSX.Element = apiDocsPlugin.provide(
   createComponentExtension({
     name: 'EntityHasApisCard',
     component: {

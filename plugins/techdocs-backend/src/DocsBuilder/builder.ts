@@ -29,7 +29,8 @@ import {
   PreparerBuilder,
   PublisherBase,
 } from '@backstage/plugin-techdocs-node';
-import fs from 'fs-extra';
+import { realpathSync } from 'node:fs';
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
@@ -124,6 +125,7 @@ export class DocsBuilder {
     }
 
     let preparedDir: string | undefined;
+    let cleanPreparedDir = false;
     let outputDir: string | undefined;
 
     try {
@@ -135,6 +137,9 @@ export class DocsBuilder {
         });
 
         preparedDir = preparerResponse.preparedDir;
+        cleanPreparedDir =
+          preparerResponse.shouldCleanPreparedDirectory ??
+          this.preparer.shouldCleanPreparedDirectory();
         newEtag = preparerResponse.etag;
       } catch (err) {
         if (isError(err) && err.name === 'NotModifiedError') {
@@ -172,7 +177,7 @@ export class DocsBuilder {
       );
       const tmpdirPath = workingDir || os.tmpdir();
       // Fixes a problem with macOS returning a path that is a symlink
-      const tmpdirResolvedPath = fs.realpathSync(tmpdirPath);
+      const tmpdirResolvedPath = realpathSync(tmpdirPath);
       outputDir = await fs.mkdtemp(
         path.join(tmpdirResolvedPath, 'techdocs-tmp-'),
       );
@@ -216,31 +221,23 @@ export class DocsBuilder {
         await this.cache.invalidateMultiple(published.objects);
       }
     } finally {
-      // Remove Prepared directory since it is no longer needed.
-      // Caveat: Can not remove prepared directory in case of git preparer since the
-      // local git repository is used to get etag on subsequent requests.
-      if (preparedDir && this.preparer.shouldCleanPreparedDirectory()) {
+      // Preparers can hand back the source itself rather than a copy, which must survive
+      if (preparedDir && cleanPreparedDir) {
         this.logger.debug(`Removing prepared directory ${preparedDir}`);
-        try {
-          // Not a blocker hence no need to await this.
-          fs.remove(preparedDir);
-        } catch (error) {
+        fs.rm(preparedDir, { recursive: true, force: true }).catch(error => {
           this.logger.debug(
             `Error removing prepared directory ${toError(error).message}`,
           );
-        }
+        });
       }
 
       if (outputDir) {
         this.logger.debug(`Removing generated directory ${outputDir}`);
-        try {
-          // Not a blocker hence no need to await this.
-          fs.remove(outputDir);
-        } catch (error) {
+        fs.rm(outputDir, { recursive: true, force: true }).catch(error => {
           this.logger.debug(
             `Error removing generated directory ${toError(error).message}`,
           );
-        }
+        });
       }
     }
 

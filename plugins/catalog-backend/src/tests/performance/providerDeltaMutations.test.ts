@@ -73,13 +73,19 @@ describePerformanceTest('providerDeltaMutations', () => {
           }),
         );
 
+        const apply = async () => {
+          const mutation = await sut.prepareUnprocessedEntities({
+            type: 'delta',
+            sourceKey,
+            added: entities,
+            removed: [],
+          });
+          await sut.transaction(tx =>
+            sut.replaceUnprocessedEntities(tx, mutation),
+          );
+        };
         let start = Date.now();
-        await sut.replaceUnprocessedEntities(knex, {
-          type: 'delta',
-          sourceKey,
-          added: entities,
-          removed: [],
-        });
+        await apply();
         let perSecond = Math.round(batchSize / ((Date.now() - start) / 1000));
         traceLog(
           `${databaseId} inserted ${perSecond} entities per second at a batch size of ${batchSize}`,
@@ -88,12 +94,7 @@ describePerformanceTest('providerDeltaMutations', () => {
         start = Date.now();
         const rounds = 20;
         for (let i = 0; i < rounds; i++) {
-          await sut.replaceUnprocessedEntities(knex, {
-            type: 'delta',
-            sourceKey,
-            added: entities,
-            removed: [],
-          });
+          await apply();
         }
         perSecond = Math.round(
           (batchSize * rounds) / ((Date.now() - start) / 1000),

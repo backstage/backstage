@@ -1,13 +1,16 @@
 # @backstage/cli-module-lint
 
-CLI module that provides linting commands for the Backstage CLI.
+CLI module that owns the shared `repo run lint` target for the Backstage CLI.
+Lint engines such as [`@backstage/cli-module-eslint`](../cli-module-eslint) and
+[`@backstage/cli-module-oxlint`](../cli-module-oxlint) register the
+`package lint` command itself; defining the target here means no engine needs
+to keep a copy of the target definition in sync.
 
 ## Commands
 
-| Command        | Description       |
-| :------------- | :---------------- |
-| `package lint` | Lint a package    |
-| `repo lint`    | Lint a repository |
+| Command         | Description                                                |
+| :-------------- | :--------------------------------------------------------- |
+| `repo run lint` | Run `package lint` in every package that has a lint script |
 
 ## Documentation
 

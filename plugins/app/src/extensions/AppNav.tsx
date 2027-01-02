@@ -25,9 +25,7 @@ import {
   RouteRef,
   RouteResolutionApi,
   useApi,
-  appLanguageApiRef,
-  errorApiRef,
-  translationApiRef,
+  useTranslationRefTuples,
 } from '@backstage/frontend-plugin-api';
 import { IconComponent } from '@backstage/core-plugin-api';
 import { legacyNavItemTargetDataRef } from './legacyNavItem';
@@ -39,8 +37,7 @@ import {
   NavContentNavItems,
 } from '@backstage/plugin-app-react';
 import { Sidebar, SidebarItem } from '@backstage/core-components';
-import { useMemo } from 'react';
-import { useTranslatedTitles } from '@internal/frontend';
+import { useMemo, JSX } from 'react';
 
 class NavItemBag implements NavContentNavItems {
   readonly #items: NavContentNavItem[];
@@ -233,12 +230,7 @@ function NavContentRenderer(props: {
       ),
     [items],
   );
-  const translatedTitles = useTranslatedTitles({
-    translationApi: useApi(translationApiRef),
-    languageApi: useApi(appLanguageApiRef),
-    errorApi: useApi(errorApiRef),
-    selections,
-  });
+  const translatedTitles = useTranslationRefTuples(selections);
   const navItems = useMemo(
     () =>
       translatedTitles &&

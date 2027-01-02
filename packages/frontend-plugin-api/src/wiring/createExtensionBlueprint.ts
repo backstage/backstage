@@ -15,8 +15,7 @@
  */
 
 import { ApiHolder, AppNode } from '../apis';
-import { Expand } from '@backstage/types';
-import { OpaqueType } from '@internal/opaque';
+import { createOpaqueType, Expand } from '@backstage/types';
 import {
   ExtensionDefinitionAttachTo,
   OverridableExtensionDefinition,
@@ -73,7 +72,7 @@ export type ExtensionBlueprintParams<T extends object = object> = {
   T: T;
 };
 
-const OpaqueBlueprintParams = OpaqueType.create<{
+const OpaqueBlueprintParams = createOpaqueType<{
   public: ExtensionBlueprintParams;
   versions: {
     version: 'v1';
@@ -96,7 +95,7 @@ const OpaqueBlueprintParams = OpaqueType.create<{
 export function createExtensionBlueprintParams<T extends object = object>(
   params: T,
 ): ExtensionBlueprintParams<T> {
-  return OpaqueBlueprintParams.createInstance('v1', { T: null as any, params });
+  return OpaqueBlueprintParams.create('v1', { T: null as any, params });
 }
 
 /**

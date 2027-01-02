@@ -266,7 +266,7 @@ export function createFrontendPlugin<
     },
   );
 
-  return OpaqueFrontendPlugin.createInstance('v1', {
+  return OpaqueFrontendPlugin.create('v1', {
     pluginId,
     id: pluginId,
     title: options.title,

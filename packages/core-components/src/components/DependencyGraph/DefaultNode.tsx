@@ -34,7 +34,6 @@ const useStyles = makeStyles(
   { name: 'BackstageDependencyGraphDefaultNode' },
 );
 
-/** @public */
 export function DefaultNode({ node: { id } }: Types.RenderNodeProps) {
   const classes = useStyles();
   const [width, setWidth] = useState(0);

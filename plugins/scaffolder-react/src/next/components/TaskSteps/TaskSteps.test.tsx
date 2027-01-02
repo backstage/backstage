@@ -18,6 +18,21 @@ import { renderInTestApp } from '@backstage/test-utils';
 import { ScaffolderTaskStatus } from '../../../api';
 
 describe('TaskSteps', () => {
+  it('distinguishes cancelled steps from unstarted and skipped steps', async () => {
+    const steps = (['open', 'cancelled', 'skipped'] as const).map(status => ({
+      id: status,
+      name: status,
+      action: 'debug:log',
+      status,
+    }));
+    const { getAllByTitle, getByText } = await renderInTestApp(
+      <TaskSteps steps={steps} />,
+    );
+    const icons = getAllByTitle('Cancelled');
+    expect(icons).toHaveLength(1);
+    expect(getByText('cancelled').closest('button')).toContainElement(icons[0]);
+  });
+
   it('should render each of the steps', async () => {
     const steps = [
       {

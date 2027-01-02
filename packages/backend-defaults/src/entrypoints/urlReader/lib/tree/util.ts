@@ -17,6 +17,7 @@
 import { Readable, pipeline as pipelineCb } from 'node:stream';
 import { promisify } from 'node:util';
 import concatStream from 'concat-stream';
+import * as tar from 'tar';
 
 const pipeline = promisify(pipelineCb);
 
@@ -27,6 +28,30 @@ const directoryNameRegex = /^[^\/]+\//;
 // Removes the first segment of a forward-slash-separated path
 export function stripFirstDirectoryFromPath(path: string): string {
   return path.replace(directoryNameRegex, '');
+}
+
+// Packs the contents of a directory into an uncompressed tar archive
+export async function packDirectory(dir: string): Promise<Buffer> {
+  // Files that can't be read are only warnings by default, which would let
+  // a missing directory become an empty archive
+  let error: unknown;
+  const data = await new Response(
+    tar.create(
+      {
+        cwd: dir,
+        onwarn: (code, message, warnData) => {
+          if (code === 'TAR_ENTRY_ERROR') {
+            error ??= warnData instanceof Error ? warnData : new Error(message);
+          }
+        },
+      },
+      [''],
+    ),
+  ).arrayBuffer();
+  if (error) {
+    throw error;
+  }
+  return Buffer.from(data);
 }
 
 // Collect the stream into a buffer and return

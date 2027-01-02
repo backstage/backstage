@@ -1,6 +1,6 @@
 {
   "name": "@backstage/config-loader",
-  "version": "1.11.5",
+  "version": "1.11.7-next.1",
   "description": "Config loading functionality used by Backstage backend, and CLI",
   "backstage": {
     "role": "node-library"
@@ -48,15 +48,17 @@
     "json-schema-traverse": "^1.0.0",
     "lodash": "^4.17.21",
     "minimist": "^1.2.5",
-    "ts-json-schema-generator": "^2.9.0",
-    "typescript": "^5.9.3",
+    "ts-json-schema-generator": "^2.10.0",
     "yaml": "^2.0.0"
   },
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
+    "@types/fs-extra": "^11.0.0",
     "@types/json-schema-merge-allof": "^0.6.0",
+    "@types/lodash": "^4.14.151",
     "@types/minimist": "^1.2.5",
+    "@types/zen-observable": "^0.8.0",
     "msw": "^3.0.4",
     "zen-observable": "^0.10.0"
   }

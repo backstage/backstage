@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import fs from 'fs-extra';
+import fs from 'node:fs';
 import { findOwnPaths } from '@backstage/cli-common';
 
 /* eslint-disable-next-line no-restricted-syntax */

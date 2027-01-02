@@ -15,18 +15,24 @@
  */
 
 import { stringifyEntityRef } from '@backstage/catalog-model';
-import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
 import lodash from 'lodash';
 import { randomUUID as uuid } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { setImmediate } from 'node:timers/promises';
+import {
+  normalizeEmissions,
+  PREPARATION_TIME_SLICE_MS,
+} from '../util/normalizeEmissions';
 import { rethrowError } from './conversion';
 import { deleteWithEagerPruningOfChildren } from './operations/provider/deleteWithEagerPruningOfChildren';
 import { refreshByRefreshKeys } from './operations/provider/refreshByRefreshKeys';
 import { checkLocationKeyConflict } from './operations/refreshState/checkLocationKeyConflict';
 import { insertUnprocessedEntity } from './operations/refreshState/insertUnprocessedEntity';
-import { updateUnprocessedEntity } from './operations/refreshState/updateUnprocessedEntity';
+import {
+  moveOwnedEntities,
+  updateUnprocessedEntity,
+} from './operations/refreshState/updateUnprocessedEntity';
 import { DbRefreshStateReferencesRow, DbRefreshStateRow } from './tables';
 import {
   PrepareUnprocessedEntitiesOptions,
@@ -37,8 +43,8 @@ import {
   Transaction,
 } from './types';
 import {
-  generateStableHash,
   isDeadlockError,
+  prepareDeferredEntity,
   retryOnDeadlock,
   whereInArray,
 } from './util';
@@ -52,66 +58,6 @@ import {
 // errors in the underlying engine due to exceeding query limits, but large
 // enough to get the speed benefits.
 const BATCH_SIZE = 50;
-const PREPARATION_TIME_SLICE_MS = 3;
-
-async function forEachWithYield<T>(
-  items: readonly T[],
-  fn: (item: T, index: number) => void,
-): Promise<void> {
-  let sliceStart = performance.now();
-  for (let index = 0; index < items.length; index++) {
-    fn(items[index], index);
-    if (
-      index + 1 < items.length &&
-      performance.now() - sliceStart >= PREPARATION_TIME_SLICE_MS
-    ) {
-      await setImmediate();
-      sliceStart = performance.now();
-    }
-  }
-}
-
-async function prepareDeferredEntities(
-  items: readonly DeferredEntity[],
-): Promise<PreparedDeferredEntity[]> {
-  const prepared = new Array<PreparedDeferredEntity>();
-  await forEachWithYield(items, deferred => {
-    const entityRef = stringifyEntityRef(deferred.entity);
-    const hash = generateStableHash(deferred.entity);
-    prepared.push({ deferred, entityRef, hash });
-  });
-  return prepared;
-}
-
-async function prepareRemovedEntities(
-  items: readonly (
-    | DeferredEntity
-    | { entityRef: string; locationKey?: string }
-  )[],
-): Promise<{ entityRef: string; locationKey?: string }[]> {
-  const prepared = new Array<{ entityRef: string; locationKey?: string }>();
-  let sliceStart = performance.now();
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index];
-    if ('entityRef' in item) {
-      prepared.push(item);
-      continue;
-    }
-
-    prepared.push({
-      entityRef: stringifyEntityRef(item.entity),
-      locationKey: item.locationKey,
-    });
-    if (
-      index + 1 < items.length &&
-      performance.now() - sliceStart >= PREPARATION_TIME_SLICE_MS
-    ) {
-      await setImmediate();
-      sliceStart = performance.now();
-    }
-  }
-  return prepared;
-}
 
 export class DefaultProviderDatabase implements ProviderDatabase {
   private readonly options: {
@@ -126,17 +72,46 @@ export class DefaultProviderDatabase implements ProviderDatabase {
   async prepareUnprocessedEntities(
     options: PrepareUnprocessedEntitiesOptions,
   ): Promise<ReplaceUnprocessedEntitiesOptions> {
-    if (options.type === 'full') {
-      return {
-        ...options,
-        preparedItems: await prepareDeferredEntities(options.items),
-      };
+    const { type, sourceKey } = options;
+    const emissions = await normalizeEmissions(
+      type === 'full' ? options.entities : options.added,
+      `applying mutation from ${sourceKey}`,
+      this.options.logger,
+    );
+
+    let start = performance.now();
+    const prepared: PreparedDeferredEntity[] = [];
+    for (const [entityRef, item] of emissions) {
+      prepared.push(prepareDeferredEntity(entityRef, item));
+      if (
+        prepared.length < emissions.size &&
+        performance.now() - start >= PREPARATION_TIME_SLICE_MS
+      ) {
+        await setImmediate();
+        start = performance.now();
+      }
     }
-    return {
-      ...options,
-      removed: await prepareRemovedEntities(options.removed),
-      preparedItems: await prepareDeferredEntities(options.added),
-    };
+    if (type === 'full') {
+      return { type, sourceKey, items: prepared };
+    }
+
+    // An explicit addition wins over a direct removal, regardless of key.
+    const removed = new Set<string>();
+    for (const item of options.removed) {
+      const ref =
+        'entityRef' in item ? item.entityRef : stringifyEntityRef(item.entity);
+      if (!emissions.has(ref)) {
+        removed.add(ref);
+      }
+      if (
+        !('entityRef' in item) &&
+        performance.now() - start >= PREPARATION_TIME_SLICE_MS
+      ) {
+        await setImmediate();
+        start = performance.now();
+      }
+    }
+    return { type, sourceKey, items: prepared, removed: [...removed] };
   }
 
   /**
@@ -170,44 +145,28 @@ export class DefaultProviderDatabase implements ProviderDatabase {
   }
 
   async replaceUnprocessedEntities(
-    txOpaque: Knex | Transaction,
+    txOpaque: Transaction,
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<void> {
-    const tx = txOpaque as Knex | Knex.Transaction;
-    const { toAdd, toUpsert, toRemove } = await this.createDelta(tx, options);
-
-    if (toRemove.length) {
-      const removedCount = await deleteWithEagerPruningOfChildren({
-        knex: tx,
-        entityRefs: toRemove,
-        sourceKey: options.sourceKey,
-      });
-      this.options.logger.debug(
-        `removed, ${removedCount} entities: ${JSON.stringify(toRemove)}`,
-      );
-    }
+    const tx = txOpaque as Knex.Transaction;
+    const { toAdd, toUpsert, moves } = await this.pruneAndPlanAdditions(
+      tx,
+      options,
+    );
 
     if (toAdd.length) {
-      // The reason for this chunking, rather than just massively batch
-      // inserting the entire payload, is that we fall back to the individual
-      // upsert mechanism below on conflicts. That path is massively slower than
-      // the fast batch path, so we don't want to end up accidentally having to
-      // for example item-by-item upsert tens of thousands of entities in a
-      // large initial delivery dump. The implication is that the size of these
-      // chunks needs to weigh the benefit of fast successful inserts, against
-      // the drawback of super slow but more rare fallbacks. There's quickly
-      // diminishing returns though with turning up this value way high.
-      for (const chunk of lodash.chunk(toAdd, 50)) {
+      // Limit the cost of falling back to individual upserts on a conflict.
+      for (const chunk of lodash.chunk(toAdd, BATCH_SIZE)) {
         try {
           await tx.batchInsert(
             'refresh_state',
             chunk.map(item => ({
               entity_id: uuid(),
               entity_ref: item.entityRef,
-              unprocessed_entity: JSON.stringify(item.deferred.entity),
+              unprocessed_entity: JSON.stringify(item.entity),
               unprocessed_hash: item.hash,
               errors: '',
-              location_key: item.deferred.locationKey,
+              location_key: item.locationKey,
               next_update_at: tx.fn.now(),
               last_discovery_at: tx.fn.now(),
             })),
@@ -235,29 +194,21 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     }
 
     if (toUpsert.length) {
-      for (const {
-        deferred: { entity, locationKey },
-        entityRef,
-        hash,
-      } of toUpsert) {
+      const moved = await moveOwnedEntities(
+        tx,
+        { sourceKey: options.sourceKey },
+        moves,
+      );
+      for (const item of toUpsert) {
+        const { entityRef, locationKey } = item;
+        if (moved.has(entityRef)) {
+          continue;
+        }
+        const changingKey = moves.has(entityRef);
         try {
-          let ok = await updateUnprocessedEntity({
-            tx,
-            entity,
-            entityRef,
-            hash,
-            locationKey,
-          });
-          if (!ok) {
-            ok = await insertUnprocessedEntity({
-              tx,
-              entity,
-              entityRef,
-              hash,
-              locationKey,
-              logger: this.options.logger,
-            });
-          }
+          const ok =
+            (await updateUnprocessedEntity(tx, item)) ||
+            (await insertUnprocessedEntity(tx, item, this.options.logger));
           if (ok) {
             await tx<DbRefreshStateReferencesRow>('refresh_state_references')
               .where('target_entity_ref', entityRef)
@@ -270,10 +221,22 @@ export class DefaultProviderDatabase implements ProviderDatabase {
               target_entity_ref: entityRef,
             });
           } else {
-            await tx<DbRefreshStateReferencesRow>('refresh_state_references')
-              .where('target_entity_ref', entityRef)
-              .andWhere({ source_key: options.sourceKey })
-              .delete();
+            // A rejected move relinquishes only this provider's reference.
+            if (options.type === 'full' || changingKey) {
+              await tx<DbRefreshStateReferencesRow>('refresh_state_references')
+                .where('target_entity_ref', entityRef)
+                .andWhere({ source_key: options.sourceKey })
+                .modify(qb => {
+                  // MySQL's default collation can match a different provider.
+                  if (tx.client.config.client.includes('mysql')) {
+                    qb.whereRaw(
+                      'CAST(source_key AS BINARY) = CAST(? AS BINARY)',
+                      [options.sourceKey],
+                    );
+                  }
+                })
+                .delete();
+            }
 
             const conflictingKey = await checkLocationKeyConflict({
               tx,
@@ -287,7 +250,8 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             }
           }
         } catch (error) {
-          if (isDeadlockError(tx, error)) {
+          // A failed move must roll back the entity and its ownership together.
+          if (changingKey || isDeadlockError(tx, error)) {
             throw error;
           }
           this.options.logger.error(
@@ -320,68 +284,56 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     await refreshByRefreshKeys({ tx, keys: options.keys });
   }
 
-  private async createDelta(
-    tx: Knex | Knex.Transaction,
+  private async pruneAndPlanAdditions(
+    tx: Knex,
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<{
     toAdd: PreparedDeferredEntity[];
     toUpsert: PreparedDeferredEntity[];
-    toRemove: string[];
+    moves: Map<string, PreparedDeferredEntity>;
   }> {
+    const toAdd: PreparedDeferredEntity[] = [];
+    const toUpsert: PreparedDeferredEntity[] = [];
+    const moves = new Map<string, PreparedDeferredEntity>();
+    const prune = async (entityRefs: string[]) => {
+      if (entityRefs.length) {
+        const removedCount = await deleteWithEagerPruningOfChildren({
+          knex: tx,
+          entityRefs,
+          sourceKey: options.sourceKey,
+        });
+        this.options.logger.debug(
+          `removed, ${removedCount} entities: ${JSON.stringify(entityRefs)}`,
+        );
+      }
+    };
+
     if (options.type === 'delta') {
-      const toAdd = new Array<PreparedDeferredEntity>();
-      const toUpsert = new Array<PreparedDeferredEntity>();
-      const toRemove = options.removed.map(e => e.entityRef);
-
-      const prepared =
-        options.preparedItems ?? (await prepareDeferredEntities(options.added));
-
-      for (const chunk of lodash.chunk(prepared, 1_000)) {
+      // Pruning a parent can remove an unchanged child that is now a root.
+      await prune(options.removed);
+      for (const chunk of lodash.chunk(options.items, 1_000)) {
         const entityRefs = chunk.map(item => item.entityRef);
         const rows = await tx<DbRefreshStateRow>('refresh_state')
           .select(['entity_ref', 'unprocessed_hash', 'location_key'])
           .where(whereInArray('entity_ref', entityRefs));
-        const oldStates = new Map(
-          rows.map(row => [
-            row.entity_ref,
-            {
-              unprocessed_hash: row.unprocessed_hash,
-              location_key: row.location_key,
-            },
-          ]),
-        );
-
+        const oldStates = new Map(rows.map(row => [row.entity_ref, row]));
         for (const item of chunk) {
-          const { deferred, entityRef, hash } = item;
-          const oldState = oldStates.get(entityRef);
-          if (oldState === undefined) {
-            // Add any entity that does not exist in the database
+          const old = oldStates.get(item.entityRef);
+          if (!old) {
             toAdd.push(item);
           } else if (
-            (deferred.locationKey ?? null) !== (oldState.location_key ?? null)
+            (item.locationKey ?? null) !== (old.location_key ?? null)
           ) {
-            // Remove and then re-add any entity that exists, but with a different location key
-            toRemove.push(entityRef);
-            toAdd.push(item);
-          } else if (hash !== oldState.unprocessed_hash) {
-            // Entities with modifications should be pushed through too
+            moves.set(item.entityRef, item);
+            toUpsert.push(item);
+          } else if (item.hash !== old.unprocessed_hash) {
             toUpsert.push(item);
           }
         }
       }
-
-      return { toAdd, toUpsert, toRemove };
+      return { toAdd, toUpsert, moves };
     }
 
-    const items =
-      options.preparedItems ?? (await prepareDeferredEntities(options.items));
-    const newRefsSet = new Set<string>();
-    for (const item of items) {
-      newRefsSet.add(item.entityRef);
-    }
-
-    // Do the yielding preparation above before reading the existing state, so
-    // that it does not widen the interval between the read and the writes.
     const oldRefs = await tx<DbRefreshStateReferencesRow>(
       'refresh_state_references',
     )
@@ -395,40 +347,20 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         unprocessed_hash: 'refresh_state.unprocessed_hash',
       });
 
-    const oldRefsSet = new Map(
-      oldRefs.map(r => [
-        r.target_entity_ref,
-        {
-          locationKey: r.location_key,
-          oldEntityHash: r.unprocessed_hash,
-        },
-      ]),
-    );
-
-    const toAdd = new Array<PreparedDeferredEntity>();
-    const toUpsert = new Array<PreparedDeferredEntity>();
-    const toRemove = oldRefs
-      .map(row => row.target_entity_ref)
-      .filter(ref => !newRefsSet.has(ref));
-
-    for (const item of items) {
-      const oldRef = oldRefsSet.get(item.entityRef);
-      if (!oldRef) {
-        // Add any entity that does not exist in the database
+    const remaining = new Map(oldRefs.map(row => [row.target_entity_ref, row]));
+    for (const item of options.items) {
+      const old = remaining.get(item.entityRef);
+      if (!old || (old.location_key ?? null) !== (item.locationKey ?? null)) {
+        // Full replacement prunes the previous key before re-adding the entity.
         toAdd.push(item);
-      } else if (
-        (oldRef.locationKey ?? undefined) !==
-        (item.deferred.locationKey ?? undefined)
-      ) {
-        // Remove and then re-add any entity that exists, but with a different location key
-        toRemove.push(item.entityRef);
-        toAdd.push(item);
-      } else if (oldRef.oldEntityHash !== item.hash) {
-        // Entities with modifications should be pushed through too
-        toUpsert.push(item);
+      } else {
+        remaining.delete(item.entityRef);
+        if (old.unprocessed_hash !== item.hash) {
+          toUpsert.push(item);
+        }
       }
     }
-
-    return { toAdd, toUpsert, toRemove };
+    await prune([...remaining.keys()]);
+    return { toAdd, toUpsert, moves };
   }
 }

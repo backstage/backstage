@@ -17,14 +17,16 @@
 import { exportJWK, generateKeyPair, JWK } from 'jose';
 import { DateTime } from 'luxon';
 import { randomUUID as uuid } from 'node:crypto';
-import { LoggerService } from '@backstage/backend-plugin-api';
+import { DiscoveryService, LoggerService } from '@backstage/backend-plugin-api';
 import {
   BackstageSignInResult,
   TokenParams,
   tokenTypes,
 } from '@backstage/plugin-auth-node';
-import { AnyJWK, KeyStore, TokenIssuer } from './types';
+import { UserTokenClaimsProvider } from '@backstage/plugin-auth-node/alpha';
+import { AnyJWK, IdTokenParams, KeyStore, TokenIssuer } from './types';
 import { JsonValue } from '@backstage/types';
+import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
 
 /**
@@ -67,6 +69,12 @@ export interface BackstageTokenPayload {
   uip: string;
 
   /**
+   * The claims of the user token that the user identity proof was signed
+   * over, in order
+   */
+  uipc: string[];
+
+  /**
    * Any other custom claims that the adopter may have added
    */
   [claim: string]: JsonValue;
@@ -74,8 +82,8 @@ export interface BackstageTokenPayload {
 
 type Options = {
   logger: LoggerService;
-  /** Value of the issuer claim in issued tokens */
-  issuer: string;
+  /** Used to look up the issuer claim of each issued token */
+  discovery: DiscoveryService;
   /** Key store used for storing signing keys */
   keyStore: KeyStore;
   /** Expiration time of signing keys in seconds */
@@ -91,6 +99,14 @@ type Options = {
    * A list of claims to omit from issued tokens and only store in the user info database
    */
   omitClaimsFromToken?: string[];
+  /**
+   * Whether to include the issuer in the signed user identity proof, see `auth.experimentalUserIdentityProofIssuer`
+   */
+  includeIssuerInProof?: boolean;
+  /**
+   * Providers of additional claims to include in issued user tokens
+   */
+  claimsProviders?: UserTokenClaimsProvider[];
 };
 
 /**
@@ -108,23 +124,27 @@ type Options = {
  * in circulation that could have been signed by that key.
  */
 export class TokenFactory implements TokenIssuer {
-  private readonly issuer: string;
+  private readonly discovery: DiscoveryService;
   private readonly logger: LoggerService;
   private readonly keyStore: KeyStore;
   private readonly keyDurationSeconds: number;
   private readonly algorithm: string;
   private readonly omitClaimsFromToken?: string[];
+  private readonly includeIssuerInProof?: boolean;
+  private readonly claimsProviders?: UserTokenClaimsProvider[];
 
   private keyExpiry?: Date;
   private privateKeyPromise?: Promise<JWK>;
 
   constructor(options: Options) {
-    this.issuer = options.issuer;
+    this.discovery = options.discovery;
     this.logger = options.logger;
     this.keyStore = options.keyStore;
     this.keyDurationSeconds = options.keyDurationSeconds;
     this.algorithm = options.algorithm ?? 'ES256';
     this.omitClaimsFromToken = options.omitClaimsFromToken;
+    this.includeIssuerInProof = options.includeIssuerInProof;
+    this.claimsProviders = options.claimsProviders;
   }
 
   async issueToken(
@@ -133,13 +153,24 @@ export class TokenFactory implements TokenIssuer {
     const key = await this.getKey();
 
     return issueUserToken({
-      issuer: this.issuer,
+      issuer: await this.discovery.getExternalBaseUrl('auth'),
       key,
       keyDurationSeconds: this.keyDurationSeconds,
       logger: this.logger,
       omitClaimsFromToken: this.omitClaimsFromToken,
       params,
+      includeIssuerInProof: this.includeIssuerInProof,
+      claimsProviders: this.claimsProviders,
     });
+  }
+
+  async issueIdToken(params: IdTokenParams): Promise<string> {
+    return issueIdToken(
+      params,
+      await this.getKey(),
+      await this.discovery.getExternalBaseUrl('auth'),
+      this.keyDurationSeconds,
+    );
   }
 
   // This will be called by other services that want to verify ID tokens.

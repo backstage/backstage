@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { JSX } from 'react';
 import useCopyToClipboard from 'react-use/esm/useCopyToClipboard';
 import { capitalize } from 'lodash';
 import {
@@ -62,8 +63,6 @@ export type EntityListDocsTableProps = {
 
 /**
  * Component which renders a table with entities from catalog.
- *
- * @public
  */
 const EntityListDocsTableComponent = (
   props: EntityListDocsTableProps,

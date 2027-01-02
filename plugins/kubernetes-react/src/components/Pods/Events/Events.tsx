@@ -29,7 +29,7 @@ import { DateTime } from 'luxon';
 
 import { useEvents } from './useEvents';
 import Skeleton from '@material-ui/lab/Skeleton';
-import { DismissableBanner } from '@backstage/core-components';
+import { PodErrorAlert } from '../PodErrorAlert';
 import { Event } from 'kubernetes-models/v1';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { kubernetesReactTranslationRef } from '../../../translation';
@@ -134,16 +134,7 @@ export const Events = ({
 
   return (
     <>
-      {error && (
-        <DismissableBanner
-          {...{
-            message: error.message,
-            variant: 'error',
-            fixed: false,
-          }}
-          id="events"
-        />
-      )}
+      {error && <PodErrorAlert id="events" message={error.message} />}
       {loading && <Skeleton variant="rect" width="100%" height="100%" />}
       {!loading && value !== undefined && (
         <EventsContent warningEventsOnly={warningEventsOnly} events={value} />

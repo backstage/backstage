@@ -20,6 +20,7 @@ import { Routes, Route, useNavigate } from 'react-router-dom';
 import { Content } from '@backstage/core-components';
 import { BreadcrumbEntry } from '@backstage/frontend-plugin-api';
 import { useApi } from '@backstage/core-plugin-api';
+import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { makeStyles } from '@material-ui/core/styles';
 import { RequirePermission } from '@backstage/plugin-permission-react';
 import { templateManagementPermission } from '@backstage/plugin-scaffolder-common/alpha';
@@ -36,6 +37,7 @@ import { TemplateEditor } from './TemplateEditorPage/TemplateEditor';
 import { TemplateFormPreviewer } from './TemplateEditorPage/TemplateFormPreviewer';
 import { CustomFieldExplorer } from './TemplateEditorPage/CustomFieldExplorer';
 import { useTemplateDirectory } from './TemplateEditorPage/useTemplateDirectory';
+import { scaffolderTranslationRef } from '../../translation';
 
 const useEditorStyles = makeStyles({
   editorContent: {
@@ -146,6 +148,7 @@ function CustomFieldsContent(props: {
  * @internal
  */
 export function EditorSubPage() {
+  const { t } = useTranslationRef(scaffolderTranslationRef);
   const formFieldsApi = useApi(formFieldsApiRef);
   const [{ result: customFieldExtensions = [] }, { execute }] = useAsync(
     async () => {
@@ -170,7 +173,10 @@ export function EditorSubPage() {
             path="template"
             element={
               <BreadcrumbEntry
-                entry={{ label: 'Edit Template', href: 'template' }}
+                entry={{
+                  label: t('templateEditorPage.breadcrumbs.editTemplate'),
+                  href: 'template',
+                }}
               >
                 <EditorContent fieldExtensions={fieldExtensions} />
               </BreadcrumbEntry>
@@ -180,7 +186,10 @@ export function EditorSubPage() {
             path="template-form"
             element={
               <BreadcrumbEntry
-                entry={{ label: 'Template Form', href: 'template-form' }}
+                entry={{
+                  label: t('templateEditorPage.breadcrumbs.templateForm'),
+                  href: 'template-form',
+                }}
               >
                 <FormPreviewContent fieldExtensions={fieldExtensions} />
               </BreadcrumbEntry>
@@ -190,7 +199,10 @@ export function EditorSubPage() {
             path="custom-fields"
             element={
               <BreadcrumbEntry
-                entry={{ label: 'Custom Fields', href: 'custom-fields' }}
+                entry={{
+                  label: t('templateEditorPage.breadcrumbs.customFields'),
+                  href: 'custom-fields',
+                }}
               >
                 <CustomFieldsContent fieldExtensions={fieldExtensions} />
               </BreadcrumbEntry>

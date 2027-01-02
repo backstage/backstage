@@ -22,11 +22,17 @@ import {
   DbRefreshStateReferencesRow,
   DbRefreshStateRow,
   DbRelationsRow,
+  DbStitchQueueRow,
 } from '../../tables';
 import { deleteWithEagerPruningOfChildren } from './deleteWithEagerPruningOfChildren';
 import { markForStitching } from '../stitcher/markForStitching';
 import { performStitching } from '../stitcher/performStitching';
 import { getDeferredStitchableEntities } from '../stitcher/getDeferredStitchableEntities';
+
+jest.mock('../stitcher/markForStitching', () => {
+  const actual = jest.requireActual('../stitcher/markForStitching');
+  return { markForStitching: jest.fn(actual.markForStitching) };
+});
 
 jest.setTimeout(60_000);
 
@@ -52,13 +58,14 @@ describe.each(databases.eachSupportedId())(
 
     async function insertRelation(
       knex: Knex,
-      ...relations: { from: string; to: string }[]
+      ...relations: { from: string; to: string; origin?: string }[]
     ) {
       for (const rel of relations) {
         await knex<DbRelationsRow>('relations').insert({
           originating_entity_id: await knex<DbRefreshStateRow>('refresh_state')
+            .where('entity_ref', rel.origin ?? rel.to)
             .select('entity_id')
-            .then(rows => rows[0].entity_id), // doesn't matter which one, this is consumed pre-deletion
+            .then(rows => rows[0].entity_id),
           source_entity_ref: rel.from,
           target_entity_ref: rel.to,
           type: 'fake',
@@ -87,11 +94,63 @@ describe.each(databases.eachSupportedId())(
       return rows.map(r => r.entity_ref);
     }
 
+    // A trigger also queues every deleted ref, so that the stitcher can turn
+    // its final row into a tombstone.
+    function withDeletions(expected: string[], deleted: string[]) {
+      return [...new Set([...expected, ...deleted])].sort();
+    }
+
     async function entitiesMarkedForStitching(knex: Knex) {
       const rows = await knex('stitch_queue')
         .orderBy('entity_ref')
         .select('entity_ref');
       return rows.map(r => r.entity_ref);
+    }
+
+    it('rolls back root Knex deletion if stitching fails', async () => {
+      const knex = await createDatabase();
+      await insertEntity(knex, 'A', 'X');
+      await insertReference(knex, { source_key: 'P1', target_entity_ref: 'X' });
+      await insertRelation(knex, { from: 'A', to: 'X' });
+      jest
+        .mocked(markForStitching)
+        .mockRejectedValueOnce(new Error('stitching failed'));
+
+      await expect(
+        deleteWithEagerPruningOfChildren({
+          knex,
+          sourceKey: 'P1',
+          entityRefs: ['X'],
+        }),
+      ).rejects.toThrow('stitching failed');
+      await expect(remainingEntities(knex)).resolves.toEqual(['A', 'X']);
+      await expect(knex('relations')).resolves.toHaveLength(1);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual([]);
+    });
+
+    if (databaseId.startsWith('MYSQL_')) {
+      it('restitches a source committed after the transaction snapshot', async () => {
+        const knex = await createDatabase();
+        await insertEntity(knex, 'A', 'X');
+        await insertReference(knex, {
+          source_key: 'P1',
+          target_entity_ref: 'X',
+        });
+
+        await knex.transaction(
+          async tx => {
+            await tx('relations').select('source_entity_ref');
+            await insertRelation(knex, { from: 'A', to: 'X' });
+            await deleteWithEagerPruningOfChildren({
+              knex: tx,
+              sourceKey: 'P1',
+              entityRefs: ['X'],
+            });
+          },
+          { isolationLevel: 'repeatable read' },
+        );
+        await expect(entitiesMarkedForStitching(knex)).resolves.toContain('A');
+      });
     }
 
     it('leaves queued deleted entities for the stitcher to settle', async () => {
@@ -110,9 +169,15 @@ describe.each(databases.eachSupportedId())(
         entityRefs: ['E1'],
       });
       await expect(remainingEntities(knex)).resolves.toEqual([]);
-      await expect(knex('stitch_queue').orderBy('entity_ref')).resolves.toEqual(
-        queued,
-      );
+      // The deletion replaces the tickets but keeps each row's schedule, so
+      // the stitcher still settles them.
+      const withoutTicket = ({ stitch_ticket: _, ...row }: DbStitchQueueRow) =>
+        row;
+      await expect(
+        knex<DbStitchQueueRow>('stitch_queue')
+          .orderBy('entity_ref')
+          .then(rows => rows.map(withoutTicket)),
+      ).resolves.toEqual(queued.map(withoutTicket));
       const claims = await getDeferredStitchableEntities({
         knex,
         batchSize: 10,
@@ -184,6 +249,23 @@ describe.each(databases.eachSupportedId())(
       await expect(knex('stitch_queue')).resolves.toEqual([]);
     });
 
+    it('restitches a relation source when a third entity emitted the relation', async () => {
+      const knex = await createDatabase();
+      await insertEntity(knex, 'A', 'B', 'X');
+      await insertReference(knex, {
+        source_key: 'provider',
+        target_entity_ref: 'X',
+      });
+      await insertRelation(knex, { from: 'A', to: 'B', origin: 'X' });
+      await deleteWithEagerPruningOfChildren({
+        knex,
+        entityRefs: ['X'],
+        sourceKey: 'provider',
+      });
+      expect(await knex('relations')).toEqual([]);
+      expect(await entitiesMarkedForStitching(knex)).toEqual(['A', 'X']);
+    });
+
     it('works for the simple path', async () => {
       /*
           P1 - E1 - E2
@@ -215,7 +297,9 @@ describe.each(databases.eachSupportedId())(
         entityRefs: ['E1', 'E3'],
       });
       await expect(remainingEntities(knex)).resolves.toEqual(['E4', 'E5']);
-      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(['E4']);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(
+        withDeletions(['E4'], ['E1', 'E2', 'E3']),
+      );
     });
 
     it('works when there are multiple identical references', async () => {
@@ -247,7 +331,9 @@ describe.each(databases.eachSupportedId())(
         entityRefs: ['E1'],
       });
       await expect(remainingEntities(knex)).resolves.toEqual(['E2']);
-      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(['E2']);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(
+        withDeletions(['E2'], ['E1']),
+      );
     });
 
     it('leaves out things that have roots in other source keys', async () => {
@@ -282,7 +368,9 @@ describe.each(databases.eachSupportedId())(
         entityRefs: ['E1'],
       });
       await expect(remainingEntities(knex)).resolves.toEqual(['E2', 'E3']);
-      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(['E2']);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(
+        withDeletions(['E2'], ['E1']),
+      );
     });
 
     it('leaves out things that have several different roots for the same source key', async () => {
@@ -312,7 +400,9 @@ describe.each(databases.eachSupportedId())(
         entityRefs: ['E1'],
       });
       await expect(remainingEntities(knex)).resolves.toEqual(['E2', 'E3']);
-      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual([]);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(
+        withDeletions([], ['E1']),
+      );
     });
 
     it('handles cycles and diamonds gracefully', async () => {
@@ -353,14 +443,18 @@ describe.each(databases.eachSupportedId())(
         'E5',
         'E6',
       ]);
-      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(['E4']);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(
+        withDeletions(['E4'], ['E1', 'E2']),
+      );
       await deleteWithEagerPruningOfChildren({
         knex,
         sourceKey: 'P1',
         entityRefs: ['E3'],
       });
       await expect(remainingEntities(knex)).resolves.toEqual([]);
-      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(['E4']);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(
+        withDeletions(['E4'], ['E1', 'E2', 'E3', 'E5', 'E6']),
+      );
     });
 
     it('silently ignores attempts to delete things that are not your own and/or are not roots', async () => {
@@ -394,7 +488,9 @@ describe.each(databases.eachSupportedId())(
         'E2',
         'E4',
       ]);
-      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual([]);
+      await expect(entitiesMarkedForStitching(knex)).resolves.toEqual(
+        withDeletions([], ['E3']),
+      );
     });
   },
 );

@@ -111,7 +111,6 @@ const DEFAULT_EXPORT_COLUMNS = [
  * A button that opens a dialog to export the current catalog selection.
  *
  * @param settings - Optional export configuration settings including columns, custom exporters, and callbacks
- * @public
  */
 export const CatalogExportButton = ({
   settings,
