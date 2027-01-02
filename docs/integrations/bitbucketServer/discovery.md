@@ -36,14 +36,14 @@ backend.add(
 
 You need to decide how you want to receive events from external sources like
 
-- [via HTTP endpoint](https://github.com/backstage/backstage/tree/master/plugins/events-backend/README.md)
+- [via HTTP endpoint](../../events/backend.md)
 - [via an AWS SQS queue](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-aws-sqs/README.md)
 - [via Google Pub/Sub](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-google-pubsub/README.md)
 - [via a Kafka topic](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-kafka/README.md)
 
 Further documentation:
 
-- <https://github.com/backstage/backstage/tree/master/plugins/events-backend/README.md>
+- [Events Backend](../../events/backend.md)
 - <https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-aws-sqs/README.md>
 - <https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-bitbucket-server/README.md>
 

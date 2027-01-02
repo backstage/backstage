@@ -132,7 +132,7 @@ In order to receive Webhook events by GitHub, you have to decide how you want th
 to be ingested into Backstage and published to its `EventsService`.
 You can decide between the following options (extensible):
 
-- [via HTTP endpoint](https://github.com/backstage/backstage/tree/master/plugins/events-backend/README.md)
+- [via HTTP endpoint](../../events/backend.md)
 - [via an AWS SQS queue](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-aws-sqs/README.md)
 - [via Google Pub/Sub](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-google-pubsub/README.md)
 - [via a Kafka topic](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-kafka/README.md)
