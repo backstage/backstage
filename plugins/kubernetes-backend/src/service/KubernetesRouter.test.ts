@@ -1020,22 +1020,33 @@ metadata:
       .set('authorization', mockCredentials.service.header());
 
     expect(response.status).toEqual(200);
-    expect(response.body).toMatchObject({
-      permissions: expect.arrayContaining([
-        { type: 'basic', name: 'kubernetes.proxy', attributes: {} },
-        {
+    expect(response.body.permissions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'resource',
+          name: 'kubernetes.proxy',
+          attributes: {},
+          resourceType: 'kubernetes-proxy-request',
+        }),
+        expect.objectContaining({
           type: 'basic',
           name: 'kubernetes.resources.read',
           attributes: { action: 'read' },
-        },
-        {
+        }),
+        expect.objectContaining({
           type: 'basic',
           name: 'kubernetes.clusters.read',
           attributes: { action: 'read' },
-        },
+        }),
       ]),
-      rules: [],
-    });
+    );
+    expect(response.body.rules).toHaveLength(1);
+    expect(response.body.rules[0]).toEqual(
+      expect.objectContaining({
+        name: 'IS_CLUSTER',
+        resourceType: 'kubernetes-proxy-request',
+      }),
+    );
   });
 
   it('fails when an unsupported serviceLocator type is specified', () => {

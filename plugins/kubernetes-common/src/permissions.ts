@@ -16,12 +16,28 @@
 
 import { createPermission } from '@backstage/plugin-permission-common';
 
-/** This permission is used to check access to the proxy endpoint
+/**
+ * The resource type for Kubernetes proxy requests.
+ * Used to enable conditional permission policies on proxy operations.
+ * @public
+ */
+export const RESOURCE_TYPE_KUBERNETES_PROXY = 'kubernetes-proxy-request';
+
+/** This permission is used to check access to the proxy endpoint.
+ *
+ * @remarks
+ *
+ * This is a resource permission that supports cluster-scoped conditional
+ * policies. Frontend checks that pass a cluster-name `resourceRef` resolve a
+ * permission resource with that cluster name for conditions such as
+ * `isCluster`.
+ *
  * @public
  */
 export const kubernetesProxyPermission = createPermission({
   name: 'kubernetes.proxy',
   attributes: {},
+  resourceType: RESOURCE_TYPE_KUBERNETES_PROXY,
 });
 
 /** This permission is used to check access to the /resources and /services/:serviceId endpoints

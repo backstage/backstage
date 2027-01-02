@@ -19,7 +19,11 @@ import {
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
-import { kubernetesPermissions } from '@backstage/plugin-kubernetes-common';
+import {
+  kubernetesClustersReadPermission,
+  kubernetesProxyPermission,
+  kubernetesResourcesReadPermission,
+} from '@backstage/plugin-kubernetes-common';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 
 import {
@@ -45,9 +49,11 @@ import {
   kubernetesServiceLocatorExtensionPoint,
   type KubernetesServiceLocatorExtensionPoint,
   KubernetesServiceLocatorFactory,
+  kubernetesProxyPermissionResourceRef,
 } from '@backstage/plugin-kubernetes-node';
 import { KubernetesRouter } from './service/KubernetesRouter';
 import { KubernetesInitializer } from './service/KubernetesInitializer';
+import { kubernetesProxyPermissionRules } from './permissions/rules';
 import { createKubernetesActions } from './actions';
 
 class ObjectsProvider implements KubernetesObjectsProviderExtensionPoint {
@@ -244,6 +250,19 @@ export const kubernetesPlugin = createBackendPlugin({
         auditor,
         actionsRegistry,
       }) {
+        permissionsRegistry.addResourceType({
+          resourceRef: kubernetesProxyPermissionResourceRef,
+          rules: Object.values(kubernetesProxyPermissionRules),
+          permissions: [kubernetesProxyPermission],
+          // Resource refs are cluster names so frontend checks such as
+          // RequirePermission / usePermission can evaluate isCluster conditions.
+          getResources: async resourceRefs =>
+            resourceRefs.map(cluster => (cluster ? { cluster } : undefined)),
+        });
+        permissionsRegistry.addPermissions([
+          kubernetesResourcesReadPermission,
+          kubernetesClustersReadPermission,
+        ]);
         // TODO: this could do with a cleanup and push some of this initialization somewhere else
         if (config.has('kubernetes')) {
           const initializer = KubernetesInitializer.create({
@@ -271,6 +290,7 @@ export const kubernetesPlugin = createBackendPlugin({
             config,
             catalog,
             permissions,
+            permissionsRegistry,
             discovery,
             auth,
             httpAuth,
@@ -284,8 +304,6 @@ export const kubernetesPlugin = createBackendPlugin({
           });
 
           http.use(await router.getRouter());
-
-          permissionsRegistry.addPermissions(kubernetesPermissions);
 
           createKubernetesActions({
             actionsRegistry,

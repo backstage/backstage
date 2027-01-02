@@ -62,6 +62,14 @@ export class AzureIdentityStrategy
 }
 
 // @public
+export const createKubernetesProxyConditionalDecision: (
+  permission: import('@backstage/plugin-permission-common').ResourcePermission<'kubernetes-proxy-request'>,
+  conditions: import('@backstage/plugin-permission-common').PermissionCriteria<
+    import('@backstage/plugin-permission-common').PermissionCondition<'kubernetes-proxy-request'>
+  >,
+) => import('@backstage/plugin-permission-common').ConditionalPolicyDecision;
+
+// @public
 const kubernetesPlugin: import('@backstage/backend-plugin-api').BackendFeature;
 
 // @public
@@ -128,6 +136,18 @@ export const HEADER_KUBERNETES_AUTH: string;
 export const HEADER_KUBERNETES_CLUSTER: string;
 
 // @public
+export const kubernetesConditions: import('@backstage/plugin-permission-node').Conditions<{
+  isCluster: import('@backstage/plugin-permission-node').PermissionRule<
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyPermissionResource,
+    {},
+    'kubernetes-proxy-request',
+    {
+      clusters: string[];
+    }
+  >;
+}>;
+
+// @public
 export interface KubernetesObjectsProviderOptions {
   logger: import('@backstage/backend-plugin-api').LoggerService;
   config: import('@backstage/config').Config;
@@ -148,6 +168,7 @@ export class KubernetesProxy {
 // @public
 export type KubernetesProxyCreateRequestHandlerOptions = {
   permissionApi: import('@backstage/backend-plugin-api').PermissionsService;
+  permissionsRegistry: import('@backstage/backend-plugin-api').PermissionsRegistryService;
 };
 
 // @public

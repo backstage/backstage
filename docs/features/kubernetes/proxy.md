@@ -98,6 +98,89 @@ would leverage the permission framework to return the following response:
 
 even if a valid ID token was attached that a cluster would authorize.
 
+## Attribute-based access control
+
+`kubernetes.proxy` is a resource permission with resource type
+`kubernetes-proxy-request`. A permission policy can return a conditional
+decision, and the proxy evaluates that decision against the target cluster.
+
+When the request includes a `Backstage-Kubernetes-Cluster` header, the proxy
+checks that cluster name before it resolves the cluster. A denied name stays a
+`403` response even when the name is not a configured cluster. When the header
+is absent and only one cluster is configured, the proxy checks the resolved
+cluster name.
+
+`@backstage/plugin-kubernetes-backend` exports `kubernetesConditions` and
+`createKubernetesProxyConditionalDecision` for permission policies. This policy
+allows proxy requests for the `production` cluster:
+
+```typescript
+import { RESOURCE_TYPE_KUBERNETES_PROXY } from '@backstage/plugin-kubernetes-common';
+import {
+  kubernetesConditions,
+  createKubernetesProxyConditionalDecision,
+} from '@backstage/plugin-kubernetes-backend';
+import {
+  AuthorizeResult,
+  isResourcePermission,
+  PolicyDecision,
+} from '@backstage/plugin-permission-common';
+import {
+  PermissionPolicy,
+  PolicyQuery,
+  PolicyQueryUser,
+} from '@backstage/plugin-permission-node';
+
+class KubernetesProductionClusterProxyPolicy implements PermissionPolicy {
+  async handle(
+    request: PolicyQuery,
+    user?: PolicyQueryUser,
+  ): Promise<PolicyDecision> {
+    if (
+      isResourcePermission(request.permission, RESOURCE_TYPE_KUBERNETES_PROXY)
+    ) {
+      return createKubernetesProxyConditionalDecision(
+        request.permission,
+        kubernetesConditions.isCluster({ clusters: ['production'] }),
+      );
+    }
+    return { result: AuthorizeResult.ALLOW };
+  }
+}
+```
+
+`kubernetesConditions.isCluster` matches when the target cluster name is one of
+the names in `clusters`. The comparison is exact and case-sensitive, matching
+how the proxy resolves clusters from the `Backstage-Kubernetes-Cluster` header.
+
+A policy that returns `ALLOW` for `kubernetes.proxy` grants proxy access for
+every cluster. Return a conditional decision when access depends on the target
+cluster.
+
+### Frontend checks
+
+Frontend code that gates UI on `kubernetes.proxy` (for example pod logs) must
+pass a `resourceRef` set to the **target cluster name** — the same value used in
+the `Backstage-Kubernetes-Cluster` header. That resolves to a permission
+resource with that cluster name, so `RequirePermission` / `usePermission`
+support cluster-scoped conditions such as `isCluster`. Treat permission errors
+as not granted.
+
+```tsx
+import { RequirePermission } from '@backstage/plugin-permission-react';
+import { kubernetesProxyPermission } from '@backstage/plugin-kubernetes-common';
+
+<RequirePermission
+  permission={kubernetesProxyPermission}
+  resourceRef={clusterName}
+>
+  {/* e.g. pod logs UI */}
+</RequirePermission>;
+```
+
+For more background on conditional policies, see
+[Writing a policy](../../permissions/writing-a-policy.md).
+
 ## Other known limitations
 
 The proxy as it was released in [Backstage 1.9](../../releases/v1.9.0-changelog.md)
