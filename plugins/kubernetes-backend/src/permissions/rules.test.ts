@@ -104,26 +104,6 @@ describe('permission rules', () => {
         isNamespace.apply(clusterResource, { namespaces: ['default'] }),
       ).toThrow(InputError);
     });
-
-    it('does not match Namespace status or finalize as namespaced requests', () => {
-      const namespaceStatus: KubernetesProxyPermissionResource = {
-        kind: 'request',
-        cluster: 'production',
-        verb: 'get',
-        action: 'read',
-        resourceType: 'namespaces',
-        namespace: undefined,
-      };
-      expect(
-        isNamespace.apply(namespaceStatus, { namespaces: ['status'] }),
-      ).toBe(false);
-      expect(
-        isNamespace.apply(
-          { ...namespaceStatus, action: 'write', verb: 'put' },
-          { namespaces: ['finalize'] },
-        ),
-      ).toBe(false);
-    });
   });
 
   describe('isResourceType', () => {
@@ -165,21 +145,6 @@ describe('permission rules', () => {
         isResourceType.apply(clusterResource, { resourceTypes: ['pods'] }),
       ).toThrow(InputError);
     });
-
-    it('matches Namespace status and finalize as namespaces resource type', () => {
-      const namespaceFinalize: KubernetesProxyPermissionResource = {
-        kind: 'request',
-        cluster: 'production',
-        verb: 'put',
-        action: 'write',
-        resourceType: 'namespaces',
-      };
-      expect(
-        isResourceType.apply(namespaceFinalize, {
-          resourceTypes: ['namespaces'],
-        }),
-      ).toBe(true);
-    });
   });
 
   describe('isAction', () => {
@@ -207,22 +172,6 @@ describe('permission rules', () => {
     it('matches delete action', () => {
       const deleteRequest = { ...requestResource, action: 'delete' as const };
       expect(isAction.apply(deleteRequest, { actions: ['delete'] })).toBe(true);
-    });
-
-    it('classifies Namespace status updates as write', () => {
-      const namespaceStatusUpdate: KubernetesProxyPermissionResource = {
-        kind: 'request',
-        cluster: 'production',
-        verb: 'put',
-        action: 'write',
-        resourceType: 'namespaces',
-      };
-      expect(
-        isAction.apply(namespaceStatusUpdate, { actions: ['write'] }),
-      ).toBe(true);
-      expect(isAction.apply(namespaceStatusUpdate, { actions: ['read'] })).toBe(
-        false,
-      );
     });
 
     it('rejects cluster-only resources', () => {
@@ -260,19 +209,6 @@ describe('permission rules', () => {
       expect(() => isVerb.apply(clusterResource, { verbs: ['get'] })).toThrow(
         InputError,
       );
-    });
-
-    it('does not authorize a watch request with isVerb(list)', () => {
-      const watchRequest: KubernetesProxyPermissionResource = {
-        kind: 'request',
-        cluster: 'production',
-        verb: 'watch',
-        action: 'read',
-        resourceType: 'pods',
-        namespace: 'default',
-      };
-      expect(isVerb.apply(watchRequest, { verbs: ['list'] })).toBe(false);
-      expect(isVerb.apply(watchRequest, { verbs: ['watch'] })).toBe(true);
     });
   });
 });

@@ -166,7 +166,7 @@ export const isAction = createPermissionRule({
 export const isVerb = createPermissionRule({
   name: 'IS_VERB',
   description:
-    'Allow requests with one of the specified Kubernetes API verbs (get, list, create, update, patch, delete, watch, deletecollection)',
+    'Allow requests with one of the specified Kubernetes API verbs (get, list, create, update, patch, delete, watch, deletecollection, proxy)',
   resourceRef: kubernetesProxyPermissionResourceRef,
   paramsSchema: z.object({
     verbs: z
