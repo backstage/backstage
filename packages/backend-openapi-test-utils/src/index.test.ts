@@ -15,7 +15,7 @@
  */
 
 import { createValidatedOpenApiRouter } from '@backstage/backend-openapi-utils';
-import express from 'express';
+import express, { Router } from 'express';
 import request from 'supertest';
 import { wrapServer } from './index';
 import { Proxy } from './proxy/setup';
@@ -40,7 +40,10 @@ describe('wrapServer', () => {
         },
       },
     } as const);
-    router.get('/ping', (_, res) => res.json('pong'));
+    // Instantiating the typed route handler exceeds the type comparison
+    // depth limit on TypeScript 7.0, and this test verifies the runtime proxy
+    // behavior rather than the handler types.
+    (router as Router).get('/ping', (_, res) => res.json('pong'));
     const server = await wrapServer(express().use(router));
 
     expect(server.address()).toMatchObject({

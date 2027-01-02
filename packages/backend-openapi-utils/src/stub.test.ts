@@ -15,7 +15,7 @@
  */
 
 import { createValidatedOpenApiRouter, getOpenApiSpecRoute } from './stub';
-import express from 'express';
+import express, { Router } from 'express';
 import request from 'supertest';
 import singlePathSpec from './___fixtures__/single-path';
 import { Response } from './utility';
@@ -59,7 +59,10 @@ describe('createRouter', () => {
   it('does NOT override originalUrl and basePath after execution', async () => {
     expect.assertions(2);
     const router = createValidatedOpenApiRouter(singlePathSpec);
-    router.get('/pet/:petId', (req, res) => {
+    // Instantiating the typed route handler for this path exceeds the type
+    // comparison depth limit on TypeScript 7.0, and this test verifies runtime
+    // URL handling rather than the handler types.
+    (router as Router).get('/pet/:petId', (req, res) => {
       expect(req.baseUrl).toBe('/pet-store');
       expect(req.originalUrl).toBe(`/pet-store/pet/${req.params.petId}`);
       res.status(400).send();
@@ -75,7 +78,9 @@ describe('createRouter', () => {
     expect.assertions(1);
     const router = createValidatedOpenApiRouter(singlePathSpec);
     const routerGetFn = jest.fn();
-    router.get('/pet/:petId', (_, res) => {
+    // Same type comparison depth limit as above; this test verifies the
+    // runtime nesting behavior rather than the handler types.
+    (router as Router).get('/pet/:petId', (_, res) => {
       routerGetFn();
       res.json(pet);
     });
@@ -93,7 +98,9 @@ describe('createRouter', () => {
     '%s handles coercing parameters correctly',
     async (prefix, app, router) => {
       expect.assertions(1);
-      router.get('/pet/:petId', (req, res) => {
+      // Same type comparison depth limit as above; this test verifies
+      // runtime parameter coercion rather than the handler types.
+      (router as Router).get('/pet/:petId', (req, res) => {
         expect(typeof req.params.petId).toBe('integer');
         res.send(pet);
       });
