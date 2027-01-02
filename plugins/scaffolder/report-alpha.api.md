@@ -694,6 +694,18 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
             }
           >;
       inputs: {
+        taskStatus: import('@backstage/frontend-plugin-api').ExtensionInput<
+          import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+            import('@backstage/plugin-scaffolder-react/alpha').ScaffolderTaskStatusComponent,
+            'scaffolder.task-status-component',
+            {}
+          >,
+          {
+            singleton: true;
+            optional: true;
+            internal: true;
+          }
+        >;
         templateOutputsComponents: import('@backstage/frontend-plugin-api').ExtensionInput<
           | import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
               string[],

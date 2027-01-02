@@ -316,6 +316,38 @@ export const scaffolderReactTranslationRef: import('@backstage/frontend-plugin-a
 >;
 
 // @alpha
+export const ScaffolderTaskStatusBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
+  kind: 'scaffolder-task-status';
+  params: ScaffolderTaskStatusBlueprintParams;
+  output: import('@backstage/frontend-plugin-api').ExtensionDataRef<
+    ScaffolderTaskStatusComponent,
+    'scaffolder.task-status-component',
+    {}
+  >;
+  inputs: {};
+  config: {};
+  configInput: {};
+  dataRefs: {
+    component: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      ScaffolderTaskStatusComponent,
+      'scaffolder.task-status-component',
+      {}
+    >;
+  };
+}>;
+
+// @alpha
+export interface ScaffolderTaskStatusBlueprintParams {
+  component: ScaffolderTaskStatusComponent;
+}
+
+// @alpha
+export type ScaffolderTaskStatusComponent = import('react').ComponentType<{
+  task: import('@backstage/plugin-scaffolder-common').ScaffolderTask;
+  children: import('react').ReactNode;
+}>;
+
+// @alpha
 export type ScaffolderTemplateFilter = (
   template: import('@backstage/plugin-scaffolder-common').TemplateEntityV1beta3,
 ) => boolean;
