@@ -19,6 +19,7 @@ import { retry } from '@octokit/plugin-retry';
 import { mockServices } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
 import {
+  DefaultGithubCredentialsProvider,
   GithubCredentialsProvider,
   ScmIntegrations,
 } from '@backstage/integration';
@@ -214,5 +215,93 @@ describe('getOctokitOptions', () => {
       }),
     );
     expect(getCredentials).not.toHaveBeenCalled();
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('throws a clear error when GitHub Apps are configured but no token is returned', async () => {
+    const appIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          github: [
+            {
+              host: 'github.com',
+              apps: [
+                {
+                  appId: 123,
+                  clientId: 'client-id',
+                  clientSecret: 'client-secret',
+                  webhookSecret: 'webhook-secret',
+                  privateKey: 'private-key',
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    jest
+      .spyOn(DefaultGithubCredentialsProvider, 'fromIntegrations')
+      .mockReturnValue({
+        getCredentials: jest.fn().mockResolvedValue({
+          token: undefined,
+          type: 'app',
+        }),
+      } as any);
+
+    await expect(
+      getOctokitOptions({
+        integrations: appIntegrations,
+        host: 'github.com',
+        owner: 'backstage',
+        repo: 'backstage',
+      }),
+    ).rejects.toThrow(
+      'None of the GitHub Apps configured for github.com are installed on backstage, or the owner may be filtered out by allowedInstallationOwners. See https://backstage.io/docs/auth/github/provider for more details.',
+    );
+  });
+
+  it('throws the generic no-token error when a custom credentialsProvider returns no token', async () => {
+    const appIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          github: [
+            {
+              host: 'github.com',
+              apps: [
+                {
+                  appId: 123,
+                  clientId: 'client-id',
+                  clientSecret: 'client-secret',
+                  webhookSecret: 'webhook-secret',
+                  privateKey: 'private-key',
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    const customProvider: GithubCredentialsProvider = {
+      getCredentials: jest.fn().mockResolvedValue({
+        token: undefined,
+        type: 'token',
+      }),
+    };
+
+    await expect(
+      getOctokitOptions({
+        integrations: appIntegrations,
+        credentialsProvider: customProvider,
+        host: 'github.com',
+        owner: 'backstage',
+        repo: 'backstage',
+      }),
+    ).rejects.toThrow(
+      'No token available for host: github.com, with owner backstage, and repo backstage. Make sure GitHub auth is configured correctly. See https://backstage.io/docs/auth/github/provider for more details.',
+    );
   });
 });
