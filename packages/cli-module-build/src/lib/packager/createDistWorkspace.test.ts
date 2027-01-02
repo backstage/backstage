@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { readFile } from 'node:fs/promises';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { PackageGraph } from '@backstage/cli-node';
@@ -25,6 +26,13 @@ import {
   createDistWorkspace,
   getDefaultWorkspaceFiles,
 } from './createDistWorkspace';
+
+jest.mock('@backstage/cli-common', () => ({
+  ...jest.requireActual('@backstage/cli-common'),
+  runOutput: jest.fn(async ([, , , key]: string[]) =>
+    key === 'catalog' ? '{"typescript":"^5.9.0"}' : 'undefined',
+  ),
+}));
 
 jest.mock('@backstage/cli-node/alpha', () => ({
   ...jest.requireActual('@backstage/cli-node/alpha'),
@@ -48,6 +56,31 @@ describe('createDistWorkspace', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('resolves catalog ranges in the root manifest without changing the source', async () => {
+    const root = JSON.stringify({
+      devDependencies: { typescript: 'catalog:' },
+    });
+    mockDir.setContent({
+      'package.json': root,
+      'yarn.lock': '# yarn',
+      dist: {},
+    });
+    mockPackageManager('yarn', 'yarn.lock');
+    await createDistWorkspace([], {
+      targetDir: mockDir.resolve('dist'),
+      alwaysPack: true,
+    });
+    expect(mockDir.content({ path: 'dist', shouldReadAsText: true })).toEqual({
+      'package.json': JSON.stringify(
+        { devDependencies: { typescript: '^5.9.0' } },
+        null,
+        2,
+      ).concat('\n'),
+      'yarn.lock': '# yarn',
+    });
+    expect(await readFile(mockDir.resolve('package.json'), 'utf8')).toBe(root);
   });
 
   it('copies the root files that the package manager needs', async () => {

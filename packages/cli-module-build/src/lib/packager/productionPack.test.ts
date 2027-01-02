@@ -134,6 +134,47 @@ describe('productionPack', () => {
     });
   });
 
+  it('resolves catalog ranges only when given Yarn catalogs', async () => {
+    const withCatalog = {
+      name: 'test-package',
+      version: '1.0.0',
+      dependencies: {
+        '@remixicon/react': 'catalog:',
+        '@backstage/types': 'workspace:^',
+      },
+    };
+    mockDir.setContent({
+      package: { 'package.json': JSON.stringify(withCatalog) },
+    });
+
+    await productionPack({
+      packageDir: mockDir.resolve('package'),
+      targetDir: mockDir.resolve('plain'),
+    });
+    await productionPack({
+      packageDir: mockDir.resolve('package'),
+      targetDir: mockDir.resolve('resolved'),
+      loadYarnCatalogs: async () => ({
+        '': { '@remixicon/react': '>=4.6.0 <4.9.0' },
+      }),
+    });
+
+    await expect(
+      fs.readJson(mockDir.resolve('plain/package.json')),
+    ).resolves.toMatchObject({ dependencies: withCatalog.dependencies });
+    await expect(
+      fs.readJson(mockDir.resolve('resolved/package.json')),
+    ).resolves.toMatchObject({
+      dependencies: {
+        '@remixicon/react': '>=4.6.0 <4.9.0',
+        '@backstage/types': 'workspace:^',
+      },
+    });
+    expect(mockDir.content({ path: 'package' })).toEqual({
+      'package.json': JSON.stringify(withCatalog),
+    });
+  });
+
   it('should add the generated schema to the package files', async () => {
     mockDir.setContent({
       package: {

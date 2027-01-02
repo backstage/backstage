@@ -41,6 +41,10 @@ import {
 import { readBuildOptions } from '../role';
 import { compilePackageConfigSchemas, productionPack } from './productionPack';
 import {
+  createYarnCatalogLoader,
+  resolveYarnCatalogRanges,
+} from './yarnCatalogs';
+import {
   BackstagePackage,
   PackageRoles,
   PackageGraph,
@@ -261,12 +265,20 @@ export async function createDistWorkspace(
   }
 
   const isPnpm = packageManager.name() === 'pnpm';
+  // `yarn pack` resolves `catalog:` ranges, but the fast pack flow and the
+  // copied root manifest have to do it themselves. A pnpm dist workspace
+  // instead gets a copy of the catalogs.
+  const loadYarnCatalogs =
+    packageManager.name() === 'yarn'
+      ? createYarnCatalogLoader(targetPaths.workspaceRootDir)
+      : undefined;
   await moveToDistWorkspace(
     targetDir,
     targets,
     Boolean(options.alwaysPack),
     Boolean(options.enableFeatureDetection),
     isPnpm,
+    loadYarnCatalogs,
     logger,
   );
 
@@ -277,6 +289,10 @@ export async function createDistWorkspace(
       targetPaths.resolveWorkspaceRoot(src),
       resolvePath(targetDir, dest),
     );
+  }
+
+  if (loadYarnCatalogs) {
+    await resolveRootManifestCatalogs(targetDir, loadYarnCatalogs);
   }
 
   // With pnpm, the skeleton also gets the lockfile and the files that the
@@ -385,12 +401,32 @@ export async function packToDirectory(options: {
   await fs.remove(archivePath);
 }
 
+/**
+ * Resolves `catalog:` ranges in the copied root manifest, if there is one.
+ * Packages are handled as they are moved into the dist workspace.
+ */
+async function resolveRootManifestCatalogs(
+  targetDir: string,
+  loadYarnCatalogs: ReturnType<typeof createYarnCatalogLoader>,
+) {
+  const manifestPath = resolvePath(targetDir, 'package.json');
+  if (!(await fs.pathExists(manifestPath))) {
+    return;
+  }
+  const pkg = await fs.readJson(manifestPath);
+  const catalogs = await loadYarnCatalogs(pkg);
+  if (catalogs && resolveYarnCatalogRanges(pkg, catalogs)) {
+    await fs.writeJson(manifestPath, pkg, { spaces: 2 });
+  }
+}
+
 async function moveToDistWorkspace(
   workspaceDir: string,
   localPackages: PackageGraphNode[],
   alwaysPack: boolean,
   enableFeatureDetection: boolean,
   isPnpm: boolean,
+  loadYarnCatalogs: ReturnType<typeof createYarnCatalogLoader> | undefined,
   logger: { log(msg: string): void; warn(msg: string): void },
 ): Promise<void> {
   const [fastPackPackages, slowPackPackages] = partition(
@@ -425,6 +461,7 @@ async function moveToDistWorkspace(
         targetDir: absoluteOutputPath,
         configSchema: configSchemas.get(target.name),
         featureDetectionProject,
+        loadYarnCatalogs,
       });
     }),
   );
