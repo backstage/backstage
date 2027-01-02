@@ -554,6 +554,7 @@ export const kubernetesReactTranslationRef: import('@backstage/frontend-plugin-a
     readonly 'events.eventTooltip': '{{eventType}} event';
     readonly 'events.firstEvent': 'First event {{timeAgo}} (count: {{count}})';
     readonly 'events.noEventsFound': 'No events found';
+    readonly 'externalLink.newWindow': 'Opens in a new window';
     readonly 'fixDialog.ariaLabels.close': 'close';
     readonly 'fixDialog.ariaLabels.fixIssue': 'fix issue';
     readonly 'fixDialog.causeExplanation': 'Cause explanation:';
@@ -572,7 +573,7 @@ export const kubernetesReactTranslationRef: import('@backstage/frontend-plugin-a
     readonly 'hpa.targetCpuUsage': 'target CPU usage:';
     readonly 'hpa.targetCpuUsageLabel': 'target CPU usage: {{value}}%';
     readonly 'kubernetesDialog.closeAriaLabel': 'close';
-    readonly 'kubernetesDrawer.closeDrawer': 'Close the drawer';
+    readonly 'kubernetesDrawer.closeDrawer': 'Close';
     readonly 'kubernetesDrawer.managedFields': 'Managed Fields';
     readonly 'kubernetesDrawer.unknownName': 'unknown name';
     readonly 'kubernetesDrawer.yaml': 'YAML';
@@ -609,6 +610,10 @@ export const kubernetesReactTranslationRef: import('@backstage/frontend-plugin-a
     readonly 'podsTable.status.ok': 'OK';
     readonly 'podsTable.status.running': 'Running';
     readonly 'podsTable.unknown': 'unknown';
+    readonly 'resourceTable.empty': 'No records to display';
+    readonly 'resourceTable.pageSize': 'Show {{pageSize}} results';
+    readonly 'resourceTable.range': '{{from}} - {{to}} of {{total}}';
+    readonly 'rolloutSteps.completed': 'Completed';
   }
 >;
 

@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import { EmptyState, LogViewer } from '@backstage/core-components';
-import Paper from '@material-ui/core/Paper';
-import Skeleton from '@material-ui/lab/Skeleton';
+import { EmptyState } from '@backstage/ui-devx';
+import { Card, Skeleton } from '@backstage/ui';
+import { LogViewer } from '@backstage/ui-log-viewer';
 
 import { PodErrorAlert } from '../PodErrorAlert';
 import { ContainerScope } from './types';
@@ -49,23 +49,20 @@ export function PodLogs({ containerScope, previous }: PodLogsProps) {
   return (
     <>
       {error && <PodErrorAlert id="pod-logs" message={error.message} />}
-      <Paper
-        elevation={1}
-        style={{ height: '100%', width: '100%', minHeight: '55rem' }}
-      >
-        {loading && <Skeleton variant="rect" width="100%" height="100%" />}
+      {/* The content uses flex, since percentage heights need a card with a fixed height */}
+      <Card style={{ height: '100%', minHeight: '55rem' }}>
+        {loading && <Skeleton width="100%" height="100%" style={{ flex: 1 }} />}
         {!loading &&
           value !== undefined &&
           (value.text === '' ? (
             <EmptyState
-              missing="data"
               title={t('podLogs.title')}
               description={t('podLogs.description')}
             />
           ) : (
-            <LogViewer text={value.text} />
+            <LogViewer text={value.text} style={{ flex: 1 }} />
           ))}
-      </Paper>
+      </Card>
     </>
   );
 }

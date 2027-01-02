@@ -13,11 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { EventsContent } from './Events';
-import { render } from '@testing-library/react';
+import { Events, EventsContent } from './Events';
+import { kubernetesProxyApiRef } from '../../../api';
+import { render, screen } from '@testing-library/react';
 import { Event } from 'kubernetes-models/v1';
 import { DateTime } from 'luxon';
-import { TestApiProvider, mockApis } from '@backstage/test-utils';
+import {
+  TestApiProvider,
+  mockApis,
+  renderInTestApp,
+} from '@backstage/test-utils';
 import { translationApiRef } from '@backstage/core-plugin-api/alpha';
 import { errorApiRef } from '@backstage/core-plugin-api';
 
@@ -118,5 +123,28 @@ describe('EventsContent', () => {
     expect(queryByText('something happened: hello there')).toBeNull();
     expect(getByText('First event 1 hour ago (count: 23)')).toBeInTheDocument();
     expect(getByText('something happened: uh oh')).toBeInTheDocument();
+  });
+});
+
+describe('Events', () => {
+  it('should show why the events could not be fetched', async () => {
+    const getEventsByInvolvedObjectName = jest
+      .fn()
+      .mockRejectedValue(new Error('no access to events'));
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[[kubernetesProxyApiRef, { getEventsByInvolvedObjectName }]]}
+      >
+        <Events
+          involvedObjectName="some-pod"
+          namespace="default"
+          clusterName="some-cluster"
+        />
+      </TestApiProvider>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'no access to events',
+    );
   });
 });

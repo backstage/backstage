@@ -13,11 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import Grid from '@material-ui/core/Grid';
-import Typography from '@material-ui/core/Typography';
+import { Flex, Text } from '@backstage/ui';
 
-import { GaugePropsGetColor, LinearGauge } from '@backstage/core-components';
 import { currentToDeclaredResourceToPerc } from '../../utils/resources';
+import styles from './ResourceUtilization.module.css';
 
 /**
  * Context for Pod Metrics
@@ -32,25 +31,11 @@ export interface ResourceUtilizationProps {
   totalFormatted: string;
 }
 
-const getProgressColor: GaugePropsGetColor = ({
-  palette,
-  value,
-  inverse,
-  max,
-}) => {
-  if (isNaN(value)) {
-    return palette.status.pending;
+const getLevel = (percent: number) => {
+  if (percent >= 100) {
+    return 'danger';
   }
-  const actualMax = max ? max : 100;
-  const actualValue = inverse ? actualMax - value : value;
-
-  if (actualValue >= actualMax) {
-    return palette.status.error;
-  } else if (actualValue > 90 || actualValue < 40) {
-    return palette.status.warning;
-  }
-
-  return palette.status.ok;
+  return percent > 90 || percent < 40 ? 'warning' : 'success';
 };
 
 /**
@@ -66,23 +51,35 @@ export const ResourceUtilization = ({
   totalFormatted,
 }: ResourceUtilizationProps) => {
   const utilization = currentToDeclaredResourceToPerc(usage, total);
+  const percent = Math.min(utilization, 100);
   return (
-    <Grid container spacing={0}>
-      <Grid item xs={12}>
-        <Typography
-          variant={compressed ? 'caption' : 'subtitle2'}
-        >{`${title}: ${totalFormatted}`}</Typography>
-      </Grid>
-      <Grid item xs={12}>
-        <LinearGauge
-          getColor={getProgressColor}
-          width={compressed ? 'thin' : 'thick'}
-          value={utilization / 100}
-        />
-        {!compressed && (
-          <Typography variant="caption">usage: {`${utilization}%`}</Typography>
+    <Flex direction="column" gap="0">
+      <Text
+        as="p"
+        variant={compressed ? 'body-small' : 'body-medium'}
+        weight={compressed ? 'regular' : 'bold'}
+      >{`${title}: ${totalFormatted}`}</Text>
+      <div>
+        {!isNaN(percent) && (
+          <div
+            role="meter"
+            aria-label={title}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            title={`${percent}%`}
+            className={`${styles.track} ${compressed ? styles.compressed : ''}`}
+          >
+            <div
+              className={`${styles.bar} ${styles[getLevel(percent)]}`}
+              style={{ width: `${percent}%` }}
+            />
+          </div>
         )}
-      </Grid>
-    </Grid>
+        {!compressed && (
+          <Text variant="body-small">usage: {`${utilization}%`}</Text>
+        )}
+      </div>
+    </Flex>
   );
 };

@@ -14,24 +14,21 @@
  * limitations under the License.
  */
 
-import { ReactNode, ChangeEvent, useContext, useState } from 'react';
-import Button from '@material-ui/core/Button';
-import Typography from '@material-ui/core/Typography';
-import IconButton from '@material-ui/core/IconButton';
-import Drawer from '@material-ui/core/Drawer';
-import Switch from '@material-ui/core/Switch';
-import FormControlLabel from '@material-ui/core/FormControlLabel';
-import Grid from '@material-ui/core/Grid';
-import { makeStyles, createStyles, Theme } from '@material-ui/core/styles';
-import Close from '@material-ui/icons/Close';
-import OpenInNewIcon from '@material-ui/icons/OpenInNew';
-import type { V1ObjectMeta } from '@kubernetes/client-node';
-import { withStyles } from '@material-ui/core/styles';
+import { ReactNode, useContext, useState } from 'react';
 import {
-  LinkButton as BackstageButton,
-  StructuredMetadataTable,
-  WarningPanel,
-} from '@backstage/core-components';
+  Alert,
+  ButtonLink,
+  DialogBody,
+  Flex,
+  Switch,
+  Text,
+  TextProps,
+  VisuallyHidden,
+} from '@backstage/ui';
+import { RiExternalLinkLine } from '@remixicon/react';
+import type { V1ObjectMeta } from '@kubernetes/client-node';
+import { ResourceMetadata } from '../ResourceMetadata';
+import { ContentDialog, ContentDialogTrigger } from '../ContentDialog';
 import { ClusterContext } from '../../hooks';
 import { ClusterAttributes } from '@backstage/plugin-kubernetes-common';
 import { ManifestYaml } from './ManifestYaml';
@@ -40,50 +37,7 @@ import { kubernetesClusterLinkFormatterApiRef } from '../../api';
 import useAsync from 'react-use/esm/useAsync';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { kubernetesReactTranslationRef } from '../../translation';
-
-const useDrawerStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    paper: {
-      width: '50%',
-      justifyContent: 'space-between',
-      padding: theme.spacing(2.5),
-    },
-  }),
-);
-
-const useDrawerContentStyles = makeStyles((_: Theme) =>
-  createStyles({
-    header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-    },
-    errorMessage: {
-      marginTop: '1em',
-      marginBottom: '1em',
-    },
-    options: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-    },
-    icon: {
-      fontSize: 20,
-    },
-    content: {
-      height: '80%',
-    },
-  }),
-);
-
-const PodDrawerButton = withStyles({
-  root: {
-    padding: '6px 5px',
-  },
-  label: {
-    textTransform: 'none',
-  },
-})(Button);
+import styles from './KubernetesStructuredMetadataTableDrawer.module.css';
 
 /**
  *
@@ -107,19 +61,25 @@ export const LinkErrorPanel = ({
 }: LinkErrorPanelProps) => {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
   return (
-    <WarningPanel
+    <Alert
+      role="alert"
+      status="warning"
+      icon
       title={t('linkErrorPanel.title')}
-      message={t('linkErrorPanel.message', {
-        clusterName: cluster.name,
-        dashboardApp: cluster.dashboardApp || 'standard',
-      })}
-    >
-      {errorMessage && (
-        <Typography variant="body2">
-          {t('linkErrorPanel.errorsLabel')} {errorMessage}
-        </Typography>
-      )}
-    </WarningPanel>
+      description={
+        <>
+          {t('linkErrorPanel.message', {
+            clusterName: cluster.name,
+            dashboardApp: cluster.dashboardApp || 'standard',
+          })}{' '}
+          {errorMessage && (
+            <Text as="p" variant="body-small" style={{ color: 'inherit' }}>
+              {t('linkErrorPanel.errorsLabel')} {errorMessage}
+            </Text>
+          )}
+        </>
+      }
+    />
   );
 };
 
@@ -135,7 +95,6 @@ export interface KubernetesDrawerable {
 interface KubernetesStructuredMetadataTableDrawerContentProps<
   T extends KubernetesDrawerable,
 > {
-  toggleDrawer: (e: ChangeEvent<{}>, isOpen: boolean) => void;
   object: T;
   renderObject: (obj: T) => object;
   kind: string;
@@ -153,7 +112,6 @@ function replaceNullsWithUndefined(someObj: any) {
 const KubernetesStructuredMetadataTableDrawerContent = <
   T extends KubernetesDrawerable,
 >({
-  toggleDrawer,
   object,
   renderObject,
   kind,
@@ -162,7 +120,6 @@ const KubernetesStructuredMetadataTableDrawerContent = <
   const [isYaml, setIsYaml] = useState<boolean>(false);
 
   const formatter = useApi(kubernetesClusterLinkFormatterApiRef);
-  const classes = useDrawerContentStyles();
   const cluster = useContext(ClusterContext);
   const { value: clusterLink, error } = useAsync(
     async () =>
@@ -177,79 +134,60 @@ const KubernetesStructuredMetadataTableDrawerContent = <
   );
 
   return (
-    <>
-      <div className={classes.header}>
-        <Grid container justifyContent="flex-start" alignItems="flex-start">
-          <Grid item xs={11}>
-            <Typography variant="h5">
-              {object.metadata?.name ?? t('kubernetesDrawer.unknownName')}
-            </Typography>
-          </Grid>
-          <Grid item xs={1}>
-            <IconButton
-              key="dismiss"
-              title={t('kubernetesDrawer.closeDrawer')}
-              onClick={e => toggleDrawer(e, false)}
-              color="inherit"
-            >
-              <Close className={classes.icon} />
-            </IconButton>
-          </Grid>
-          <Grid item xs={11}>
-            <Typography color="textSecondary" variant="body1">
-              {kind}
-            </Typography>
-          </Grid>
-          <Grid item xs={11}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={isYaml}
-                  onChange={event => {
-                    setIsYaml(event.target.checked);
-                  }}
-                  name={t('kubernetesDrawer.yaml')}
-                />
-              }
-              label={t('kubernetesDrawer.yaml')}
+    <DialogBody>
+      <Flex direction="column" gap="4">
+        <Text variant="body-large" color="secondary">
+          {kind}
+        </Text>
+        <Switch
+          style={{ alignSelf: 'start' }}
+          isSelected={isYaml}
+          onChange={setIsYaml}
+          name={t('kubernetesDrawer.yaml')}
+          label={t('kubernetesDrawer.yaml')}
+        />
+        {error && (
+          <div className={styles.errorMessage}>
+            <LinkErrorPanel
+              cluster={cluster}
+              errorMessage={error.message || error.toString()}
             />
-          </Grid>
-        </Grid>
-      </div>
-      {error && (
-        <div className={classes.errorMessage}>
-          <LinkErrorPanel
-            cluster={cluster}
-            errorMessage={error.message || error.toString()}
-          />
-        </div>
-      )}
-      <div className={classes.options}>
-        <div>
-          {clusterLink && (
-            <BackstageButton
-              variant="outlined"
-              color="primary"
+          </div>
+        )}
+        {clusterLink && (
+          <div>
+            <ButtonLink
+              variant="secondary"
               size="small"
-              to={clusterLink}
-              endIcon={<OpenInNewIcon />}
+              href={clusterLink}
+              target="_blank"
+              rel="noopener"
+              iconEnd={<RiExternalLinkLine size={16} />}
             >
               Open Kubernetes Dashboard
-            </BackstageButton>
+              <VisuallyHidden>, {t('externalLink.newWindow')}</VisuallyHidden>
+            </ButtonLink>
+          </div>
+        )}
+        <div>
+          {isYaml && <ManifestYaml object={object} />}
+          {!isYaml && (
+            <ResourceMetadata
+              data={renderObject(replaceNullsWithUndefined(object))}
+            />
           )}
         </div>
-      </div>
-      <div className={classes.content}>
-        {isYaml && <ManifestYaml object={object} />}
-        {!isYaml && (
-          <StructuredMetadataTable
-            metadata={renderObject(replaceNullsWithUndefined(object))}
-            options={{ nestedValuesAsYaml: true }}
-          />
-        )}
-      </div>
-    </>
+      </Flex>
+    </DialogBody>
   );
+};
+
+const buttonTextProps: Record<
+  'h5' | 'subtitle2',
+  Pick<TextProps, 'variant' | 'weight'>
+> = {
+  h5: { variant: 'title-small', weight: 'bold' },
+  subtitle2: { variant: 'body-medium', weight: 'bold' },
 };
 
 /**
@@ -282,43 +220,32 @@ export const KubernetesStructuredMetadataTableDrawer = <
   children,
 }: KubernetesStructuredMetadataTableDrawerProps<T>) => {
   const [isOpen, setIsOpen] = useState(expanded);
-  const classes = useDrawerStyles();
-
-  const toggleDrawer = (e: ChangeEvent<{}>, newValue: boolean) => {
-    e.stopPropagation();
-    setIsOpen(newValue);
-  };
+  const { t } = useTranslationRef(kubernetesReactTranslationRef);
 
   return (
     <>
-      <PodDrawerButton
-        onClick={e => toggleDrawer(e, true)}
-        onFocus={event => event.stopPropagation()}
-      >
+      <ContentDialogTrigger onOpen={() => setIsOpen(true)}>
         {children === undefined ? (
-          <Typography variant={buttonVariant}>
+          <Text {...buttonTextProps[buttonVariant]}>
             {object.metadata?.name ?? 'unknown object'}
-          </Typography>
+          </Text>
         ) : (
           children
         )}
-      </PodDrawerButton>
-      <Drawer
-        classes={{
-          paper: classes.paper,
-        }}
-        anchor="right"
-        open={isOpen}
-        onClose={(e: any) => toggleDrawer(e, false)}
-        onClick={event => event.stopPropagation()}
+      </ContentDialogTrigger>
+      <ContentDialog
+        width={960}
+        title={object.metadata?.name ?? t('kubernetesDrawer.unknownName')}
+        closeLabel={t('kubernetesDrawer.closeDrawer')}
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
       >
         <KubernetesStructuredMetadataTableDrawerContent
           kind={kind}
-          toggleDrawer={toggleDrawer}
           object={object}
           renderObject={renderObject}
         />
-      </Drawer>
+      </ContentDialog>
     </>
   );
 };

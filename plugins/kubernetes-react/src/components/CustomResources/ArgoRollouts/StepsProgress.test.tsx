@@ -87,7 +87,10 @@ describe('StepsProgress', () => {
     // It is ticked, so it's not visible
     expect(screen.queryByText('1')).toBeNull();
     // The current step
-    expect(screen.getByText('2')).toBeInTheDocument();
+    const steps = screen.getAllByRole('listitem');
+    expect(steps[1]).toHaveTextContent('2');
+    expect(steps[1]).toHaveAttribute('aria-current', 'step');
+    expect(steps[0]).toHaveTextContent('Completed');
     // The future step
     expect(screen.getByText('3')).toBeInTheDocument();
     // The canary promoted step should always be added at the end

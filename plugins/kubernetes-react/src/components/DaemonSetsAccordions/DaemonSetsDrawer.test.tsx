@@ -33,17 +33,17 @@ describe('DaemonsetsDrawer', () => {
     expect(getAllByText('fluentd-elasticsearch')).toHaveLength(2);
     expect(getAllByText('DaemonSet')).toHaveLength(2);
     expect(getByText('YAML')).toBeInTheDocument();
-    expect(getByText('Update Strategy Type')).toBeInTheDocument();
+    expect(getByText('updateStrategyType')).toBeInTheDocument();
     expect(getByText('RollingUpdate')).toBeInTheDocument();
-    expect(getByText('Min Ready Seconds')).toBeInTheDocument();
+    expect(getByText('minReadySeconds')).toBeInTheDocument();
     expect(getByText('???')).toBeInTheDocument();
-    expect(getByText('Min Ready Seconds')).toBeInTheDocument();
-    expect(getByText('Revision History Limit')).toBeInTheDocument();
-    expect(getByText('Current Number Scheduled')).toBeInTheDocument();
-    expect(getByText('Desired Number Scheduled')).toBeInTheDocument();
-    expect(getByText('Number Available')).toBeInTheDocument();
-    expect(getByText('Number Misscheduled')).toBeInTheDocument();
-    expect(getByText('Number Ready')).toBeInTheDocument();
+    expect(getByText('minReadySeconds')).toBeInTheDocument();
+    expect(getByText('revisionHistoryLimit')).toBeInTheDocument();
+    expect(getByText('currentNumberScheduled')).toBeInTheDocument();
+    expect(getByText('desiredNumberScheduled')).toBeInTheDocument();
+    expect(getByText('numberAvailable')).toBeInTheDocument();
+    expect(getByText('numberMisscheduled')).toBeInTheDocument();
+    expect(getByText('numberReady')).toBeInTheDocument();
     expect(getByText('namespace: default')).toBeInTheDocument();
   });
 

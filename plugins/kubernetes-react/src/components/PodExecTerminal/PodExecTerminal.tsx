@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Progress } from '@backstage/core-components';
+import { Skeleton } from '@backstage/ui';
 import { lazy, Suspense } from 'react';
 import type { PodExecTerminalProps } from './PodExecTerminalContent';
 
@@ -33,7 +33,7 @@ const LazyPodExecTerminalContent = lazy(() =>
  * @public
  */
 export const PodExecTerminal = (props: PodExecTerminalProps) => (
-  <Suspense fallback={<Progress />}>
+  <Suspense fallback={<Skeleton width="100%" height="100%" />}>
     <LazyPodExecTerminalContent {...props} />
   </Suspense>
 );

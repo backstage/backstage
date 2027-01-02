@@ -15,9 +15,8 @@
  */
 
 import { ReactNode } from 'react';
-import Typography from '@material-ui/core/Typography';
+import { Alert, Text } from '@backstage/ui';
 import { ClusterObjects } from '@backstage/plugin-kubernetes-common';
-import { WarningPanel } from '@backstage/core-components';
 import {
   useTranslationRef,
   TranslationFunction,
@@ -31,14 +30,19 @@ const clustersWithErrorsToErrorMessage = (
   return clustersWithErrors.map((c, i) => {
     return (
       <div key={i}>
-        <Typography variant="body2">
+        <Text as="p" variant="body-small" style={{ color: 'inherit' }}>
           {t('errorPanel.clusterLabelValue', {
             cluster: c.cluster.title || c.cluster.name,
           })}
-        </Typography>
+        </Text>
         {c.errors.map((e, j) => {
           return (
-            <Typography variant="body2" key={j}>
+            <Text
+              as="p"
+              variant="body-small"
+              style={{ color: 'inherit' }}
+              key={j}
+            >
               {e.errorType === 'FETCH_ERROR'
                 ? t('errorPanel.fetchError', {
                     errorType: e.errorType,
@@ -49,7 +53,7 @@ const clustersWithErrorsToErrorMessage = (
                     errorType: e.errorType,
                     statusCode: String(e.statusCode ?? ''),
                   })}
-            </Typography>
+            </Text>
           );
         })}
         <br />
@@ -82,21 +86,27 @@ export const ErrorPanel = ({
 }: ErrorPanelProps) => {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
   return (
-    <WarningPanel
+    <Alert
+      role="alert"
+      status="warning"
+      icon
       title={t('errorPanel.title')}
-      message={t('errorPanel.message', { entityName })}
-    >
-      {clustersWithErrors && (
-        <div>
-          {t('errorPanel.errorsLabel')}:{' '}
-          {clustersWithErrorsToErrorMessage(clustersWithErrors, t)}
-        </div>
-      )}
-      {errorMessage && (
-        <Typography variant="body2">
-          {t('errorPanel.errorsLabel')}: {errorMessage}
-        </Typography>
-      )}
-    </WarningPanel>
+      description={
+        <>
+          {t('errorPanel.message', { entityName })}{' '}
+          {clustersWithErrors && (
+            <div>
+              {t('errorPanel.errorsLabel')}:{' '}
+              {clustersWithErrorsToErrorMessage(clustersWithErrors, t)}
+            </div>
+          )}
+          {errorMessage && (
+            <Text as="p" variant="body-small" style={{ color: 'inherit' }}>
+              {t('errorPanel.errorsLabel')}: {errorMessage}
+            </Text>
+          )}
+        </>
+      }
+    />
   );
 };

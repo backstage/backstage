@@ -15,6 +15,7 @@
  */
 
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ConfigmapsAccordions } from './ConfigmapsAccordions';
 import * as oneConfigmapsFixture from '../../__fixtures__/1-configmaps.json';
 import * as twoConfigmapsFixture from '../../__fixtures__/2-configmaps.json';
@@ -34,6 +35,29 @@ describe('ConfigmapsAccordions', () => {
     expect(screen.getByText('ConfigMap')).toBeInTheDocument();
     expect(screen.getByText('namespace: default')).toBeInTheDocument();
     expect(screen.getByText('Data Count: 4')).toBeInTheDocument();
+  });
+
+  it('should keep the line breaks of files', async () => {
+    const file = 'server:\n  port: 8080\n';
+    const wrapper = kubernetesProviders(
+      {
+        configMaps: [
+          {
+            ...oneConfigmapsFixture.configMaps[0],
+            data: { 'my-app.config.yaml': file },
+          },
+        ],
+      },
+      new Set<string>(),
+    );
+
+    await renderInTestApp(wrapper(<ConfigmapsAccordions />));
+    await userEvent.click(screen.getByRole('button', { name: /Data Count/ }));
+
+    expect(await screen.findByText('my-app.config.yaml')).toBeVisible();
+    const value = screen.getByText(/port: 8080/);
+    expect(value.textContent).toBe(file);
+    expect(value.closest('[style*="white-space: pre-wrap"]')).not.toBeNull();
   });
 
   it('should render 2 configmaps', async () => {

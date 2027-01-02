@@ -30,6 +30,17 @@ export const kubernetesReactTranslationRef = createTranslationRef({
       podsWithErrors_other: '{{count}} pods with errors',
       noPodsWithErrors: 'No pods with errors',
     },
+    externalLink: {
+      newWindow: 'Opens in a new window',
+    },
+    rolloutSteps: {
+      completed: 'Completed',
+    },
+    resourceTable: {
+      empty: 'No records to display',
+      pageSize: 'Show {{pageSize}} results',
+      range: '{{from}} - {{to}} of {{total}}',
+    },
     podsTable: {
       columns: {
         id: 'ID',
@@ -129,7 +140,7 @@ export const kubernetesReactTranslationRef = createTranslationRef({
       firstEvent: 'First event {{timeAgo}} (count: {{count}})',
     },
     kubernetesDrawer: {
-      closeDrawer: 'Close the drawer',
+      closeDrawer: 'Close',
       yaml: 'YAML',
       managedFields: 'Managed Fields',
       unknownName: 'unknown name',

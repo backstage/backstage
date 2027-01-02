@@ -16,11 +16,7 @@
 
 import { screen } from '@testing-library/react';
 import * as services from './__fixtures__/2-services.json';
-import {
-  textContentMatcher,
-  renderInTestApp,
-  TestApiProvider,
-} from '@backstage/test-utils';
+import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { ServiceDrawer } from './ServiceDrawer';
 import { kubernetesClusterLinkFormatterApiRef } from '../../api';
 
@@ -35,13 +31,11 @@ describe('ServiceDrawer', () => {
     expect(screen.getAllByText('awesome-service-grpc')).toHaveLength(2);
     expect(screen.getAllByText('Service')).toHaveLength(2);
     expect(screen.getByText('YAML')).toBeInTheDocument();
-    expect(screen.getByText('Cluster IP')).toBeInTheDocument();
-    expect(screen.getByText('Ports')).toBeInTheDocument();
-    expect(
-      screen.getByText(textContentMatcher('targetPort: 1997')),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(textContentMatcher('app: awesome-service')),
-    ).toBeInTheDocument();
+    expect(screen.getByText('clusterIP')).toBeInTheDocument();
+    expect(screen.getByText('ports')).toBeInTheDocument();
+    expect(screen.getByText('targetPort')).toBeInTheDocument();
+    expect(screen.getAllByText('1997').length).toBeGreaterThan(0);
+    expect(screen.getByText('app')).toBeInTheDocument();
+    expect(screen.getByText('awesome-service')).toBeInTheDocument();
   });
 });

@@ -29,9 +29,9 @@ describe('JobDrawer', () => {
     expect(getAllByText('dice-roller-cronjob-1637025000')).toHaveLength(2);
     expect(getAllByText('Job')).toHaveLength(2);
     expect(getByText('YAML')).toBeInTheDocument();
-    expect(getByText('Parallelism')).toBeInTheDocument();
-    expect(getByText('Completions')).toBeInTheDocument();
-    expect(getByText('Backoff Limit')).toBeInTheDocument();
-    expect(getByText('Start Time')).toBeInTheDocument();
+    expect(getByText('parallelism')).toBeInTheDocument();
+    expect(getByText('completions')).toBeInTheDocument();
+    expect(getByText('backoffLimit')).toBeInTheDocument();
+    expect(getByText('startTime')).toBeInTheDocument();
   });
 });

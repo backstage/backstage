@@ -15,16 +15,17 @@
  */
 
 import { ReactNode } from 'react';
-import Step from '@material-ui/core/Step';
-import StepLabel from '@material-ui/core/StepLabel';
-import Stepper from '@material-ui/core/Stepper';
-import Typography from '@material-ui/core/Typography';
+import { VisuallyHidden } from '@backstage/ui';
+import { RiCheckLine } from '@remixicon/react';
+import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import { kubernetesReactTranslationRef } from '../../../translation';
 import {
   ArgoRolloutCanaryStep,
   SetWeightStep,
   PauseStep,
   AnalysisStep,
 } from './types';
+import styles from './StepsProgress.module.css';
 
 interface StepsProgressProps {
   currentStepIndex: number;
@@ -51,14 +52,14 @@ const createLabelForStep = (step: ArgoRolloutCanaryStep): ReactNode => {
       : `pause for ${step.pause.duration}`;
   } else if (isAnalysisStep(step)) {
     return (
-      <div>
-        <Typography paragraph>analysis templates:</Typography>
+      <>
+        <div>analysis templates:</div>
         {step.analysis.templates.map((t, i) => (
-          <Typography paragraph key={i}>{`${t.templateName}${
+          <div key={i}>{`${t.templateName}${
             t.clusterScope ? ' (cluster scoped)' : ''
-          }`}</Typography>
+          }`}</div>
         ))}
-      </div>
+      </>
     );
   }
   return 'unknown step';
@@ -69,31 +70,42 @@ export const StepsProgress = ({
   aborted,
   steps,
 }: StepsProgressProps) => {
-  // If the activeStep is greater/equal to the number of steps
-  // Then the canary is being promoted
-  // Increase the step index to mark the 'canary promoted' step as done also
-  const activeStepIndex =
-    currentStepIndex >= steps.length ? currentStepIndex + 1 : currentStepIndex;
+  const { t } = useTranslationRef(kubernetesReactTranslationRef);
+  const promoted = currentStepIndex >= steps.length;
+  const labels = [...steps.map(createLabelForStep), 'Canary promoted'];
 
-  /*
-   *  When the Rollout is aborted set the active step to -1
-   *  otherwise it appears to always be on the first step
-   */
   return (
-    <Stepper activeStep={aborted ? -1 : activeStepIndex} alternativeLabel>
-      {steps
-        .map((step, i) => (
-          <Step key={i}>
-            <StepLabel data-testid={`step-${i}`}>
-              {createLabelForStep(step)}
-            </StepLabel>
-          </Step>
-        ))
-        .concat(
-          <Step key="-1">
-            <StepLabel data-testid="step--1">Canary promoted</StepLabel>
-          </Step>,
-        )}
-    </Stepper>
+    <ol className={styles.steps}>
+      {labels.map((label, i) => {
+        // An aborted rollout has no current step, and none that are done
+        const isCompleted = !aborted && (promoted || i < currentStepIndex);
+        const isActive = !aborted && !promoted && i === currentStepIndex;
+        let state = '';
+        if (isCompleted) {
+          state = styles.completed;
+        } else if (isActive) {
+          state = styles.active;
+        }
+        return (
+          <li
+            key={i}
+            className={`${styles.step} ${state}`}
+            aria-current={isActive ? 'step' : undefined}
+          >
+            <div className={styles.marker}>
+              {isCompleted ? (
+                <>
+                  <RiCheckLine size={16} aria-hidden />
+                  <VisuallyHidden>{t('rolloutSteps.completed')}</VisuallyHidden>
+                </>
+              ) : (
+                i + 1
+              )}
+            </div>
+            {label}
+          </li>
+        );
+      })}
+    </ol>
   );
 };

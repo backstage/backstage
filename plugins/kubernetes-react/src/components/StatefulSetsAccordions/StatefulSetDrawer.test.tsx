@@ -15,11 +15,7 @@
  */
 
 import * as statefulsets from '../../__fixtures__/2-statefulsets.json';
-import {
-  renderInTestApp,
-  TestApiProvider,
-  textContentMatcher,
-} from '@backstage/test-utils';
+import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { StatefulSetDrawer } from './StatefulSetDrawer';
 import { kubernetesClusterLinkFormatterApiRef } from '../../api';
 
@@ -38,23 +34,19 @@ describe('StatefulSetDrawer', () => {
     expect(getAllByText('dice-roller')).toHaveLength(4);
     expect(getByText('StatefulSet')).toBeInTheDocument();
     expect(getByText('YAML')).toBeInTheDocument();
-    expect(
-      getByText(textContentMatcher('type: RollingUpdate')),
-    ).toBeInTheDocument();
-    expect(getByText('rollingUpdate:')).toBeInTheDocument();
-    expect(getByText(textContentMatcher('maxSurge: 25%'))).toBeInTheDocument();
-    expect(
-      getByText(textContentMatcher('maxUnavailable: 25%')),
-    ).toBeInTheDocument();
-    expect(getByText('Pod Management Policy')).toBeInTheDocument();
+    expect(getByText('type')).toBeInTheDocument();
+    expect(getByText('RollingUpdate')).toBeInTheDocument();
+    expect(getByText('rollingUpdate')).toBeInTheDocument();
+    expect(getByText('maxSurge')).toBeInTheDocument();
+    expect(getByText('maxUnavailable')).toBeInTheDocument();
+    expect(getAllByText('25%')).toHaveLength(2);
+    expect(getByText('podManagementPolicy')).toBeInTheDocument();
     expect(getByText('Parallel')).toBeInTheDocument();
-    expect(getByText('Service Name')).toBeInTheDocument();
-    expect(getByText('Selector')).toBeInTheDocument();
-    expect(getByText('matchLabels:')).toBeInTheDocument();
-    expect(
-      getByText(textContentMatcher('app: dice-roller')),
-    ).toBeInTheDocument();
-    expect(getByText('Revision History Limit')).toBeInTheDocument();
+    expect(getByText('serviceName')).toBeInTheDocument();
+    expect(getByText('selector')).toBeInTheDocument();
+    expect(getByText('matchLabels')).toBeInTheDocument();
+    expect(getByText('app')).toBeInTheDocument();
+    expect(getByText('revisionHistoryLimit')).toBeInTheDocument();
     expect(getByText('10')).toBeInTheDocument();
     expect(getByText('namespace: default')).toBeInTheDocument();
   });

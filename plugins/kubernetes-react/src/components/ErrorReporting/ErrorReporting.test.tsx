@@ -77,7 +77,6 @@ describe('ErrorReporting', () => {
         ),
         { selector: 'tr' },
       ),
-      expect.anything(),
     ]);
   });
 
@@ -110,7 +109,7 @@ describe('ErrorReporting', () => {
     );
 
     expect(
-      screen.getByRole('cell', { name: 'my-cluster' }),
+      screen.getByRole('gridcell', { name: 'my-cluster' }),
     ).toBeInTheDocument();
   });
 
@@ -143,7 +142,7 @@ describe('ErrorReporting', () => {
     );
 
     expect(
-      screen.getByRole('cell', { name: 'cluster-title' }),
+      screen.getByRole('gridcell', { name: 'cluster-title' }),
     ).toBeInTheDocument();
   });
 });

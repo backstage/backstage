@@ -14,15 +14,11 @@
  * limitations under the License.
  */
 
-import { ReactNode } from 'react';
+import { ReactNode, useMemo } from 'react';
 import { PersistentVolumeClaimsDrawer } from './PersistentVolumeClaimsDrawer';
-import { Table, TableColumn } from '@backstage/core-components';
 import type { V1PersistentVolumeClaim } from '@kubernetes/client-node';
-import {
-  StatusError,
-  StatusOK,
-  StatusPending,
-} from '@backstage/core-components';
+import { Status } from '@backstage/ui-devx';
+import { ResourceTable, ResourceTableColumn } from '../ResourceTable';
 
 export type PersistentVolumeClaimsTableProps = {
   persistentVolumeClaims: V1PersistentVolumeClaim[];
@@ -45,92 +41,70 @@ const renderPhaseStatus = (persistentVolumeClaim: V1PersistentVolumeClaim) => {
   const phase = persistentVolumeClaim.status?.phase;
 
   if (phase === 'Bound') {
-    return <StatusOK>Bound</StatusOK>;
+    return <Status status="success">Bound</Status>;
   }
   if (phase === 'Pending') {
-    return <StatusPending>Pending</StatusPending>;
+    return <Status status="pending">Pending</Status>;
   }
   if (phase === 'Lost') {
-    return <StatusError>Lost</StatusError>;
+    return <Status status="danger">Lost</Status>;
   }
   return <>{phase ?? 'Unknown'}</>;
 };
 
-export const PersistentVolumeClaimsTable = ({
-  persistentVolumeClaims,
-}: PersistentVolumeClaimsTableProps) => {
-  const defaultColumns: TableColumn<V1PersistentVolumeClaim>[] = [
+const columns: ResourceTableColumn<V1PersistentVolumeClaim & { id: string }>[] =
+  [
     {
-      title: 'ID',
-      field: 'metadata.uid',
-      hidden: true,
-    },
-    {
-      title: 'name',
-      highlight: true,
-      render: (persistentVolumeClaim: V1PersistentVolumeClaim) => {
+      id: 'name',
+      isRowHeader: true,
+      label: 'name',
+      render: persistentVolumeClaim => {
         return (
           <PersistentVolumeClaimDrawerTrigger
             persistentVolumeClaim={persistentVolumeClaim}
           />
         );
       },
-      cellStyle: {
-        width: '25%',
-      },
+      size: 2.5,
     },
+    { id: 'phase', label: 'phase', render: renderPhaseStatus, size: 1 },
     {
-      title: 'phase',
-      render: renderPhaseStatus,
-      cellStyle: {
-        width: '10%',
-      },
-    },
-    {
-      title: 'status',
-      render: (persistentVolumeClaim: V1PersistentVolumeClaim) =>
+      id: 'status',
+      label: 'status',
+      render: persistentVolumeClaim =>
         persistentVolumeClaim.status?.phase ?? 'Unknown',
-      cellStyle: {
-        width: '10%',
-      },
+      size: 1,
     },
     {
-      title: 'capacity',
-      render: (persistentVolumeClaim: V1PersistentVolumeClaim) =>
+      id: 'capacity',
+      label: 'capacity',
+      render: persistentVolumeClaim =>
         persistentVolumeClaim.status?.capacity?.storage ?? 'N/A',
-      cellStyle: {
-        width: '10%',
-      },
+      size: 1,
     },
     {
-      title: 'volume',
-      render: (persistentVolumeClaim: V1PersistentVolumeClaim) =>
+      id: 'volume',
+      label: 'volume',
+      render: persistentVolumeClaim =>
         persistentVolumeClaim.spec?.volumeName ?? 'N/A',
-      cellStyle: {
-        width: '45%',
-      },
+      size: 4,
     },
   ];
 
-  const columns: TableColumn<V1PersistentVolumeClaim>[] = [...defaultColumns];
-
-  const tableStyle = {
-    minWidth: '0',
-    width: '100%',
-  };
-
-  return (
-    <div style={tableStyle}>
-      <Table
-        options={{ paging: true, search: false, emptyRowsWhenPaging: false }}
-        data={
-          persistentVolumeClaims.map((pvc: V1PersistentVolumeClaim) => ({
-            ...pvc,
-            id: pvc?.metadata?.uid,
-          })) as any as V1PersistentVolumeClaim[]
-        }
-        columns={columns}
-      />
-    </div>
+export const PersistentVolumeClaimsTable = ({
+  persistentVolumeClaims,
+}: PersistentVolumeClaimsTableProps) => {
+  const data = useMemo(
+    () =>
+      persistentVolumeClaims.map((persistentVolumeClaim, i) => ({
+        ...persistentVolumeClaim,
+        id:
+          persistentVolumeClaim.metadata?.uid ??
+          persistentVolumeClaim.metadata?.name ??
+          String(i),
+      })),
+    [persistentVolumeClaims],
   );
+
+  return <ResourceTable columns={columns} data={data} />;
 };

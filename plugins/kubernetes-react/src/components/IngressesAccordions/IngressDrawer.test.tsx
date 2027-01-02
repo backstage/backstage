@@ -14,11 +14,7 @@
  * limitations under the License.
  */
 
-import {
-  renderInTestApp,
-  TestApiProvider,
-  textContentMatcher,
-} from '@backstage/test-utils';
+import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { screen } from '@testing-library/react';
 import { IngressDrawer } from './IngressDrawer';
 import * as ingresses from './__fixtures__/2-ingresses.json';
@@ -34,15 +30,9 @@ describe('IngressDrawer', () => {
 
     expect(screen.getAllByText('awesome-service')).toHaveLength(4);
     expect(screen.getByText('YAML')).toBeInTheDocument();
-    expect(screen.getByText('Rules')).toBeInTheDocument();
-    expect(
-      screen.getByText(textContentMatcher('host: api.awesome-host.io')),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText(textContentMatcher('servicePort: 80')),
-    ).toHaveLength(2);
-    expect(
-      screen.getAllByText(textContentMatcher('serviceName: awesome-service')),
-    ).toHaveLength(2);
+    expect(screen.getByText('rules')).toBeInTheDocument();
+    expect(screen.getByText('api.awesome-host.io')).toBeInTheDocument();
+    expect(screen.getAllByText('servicePort')).toHaveLength(2);
+    expect(screen.getAllByText('serviceName')).toHaveLength(2);
   });
 });
