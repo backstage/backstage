@@ -14,10 +14,7 @@
  * limitations under the License.
  */
 
-import {
-  createPermission,
-  ResourcePermission,
-} from '@backstage/plugin-permission-common';
+import { createPermission } from '@backstage/plugin-permission-common';
 
 /**
  * The resource type for Kubernetes proxy requests.
@@ -25,15 +22,6 @@ import {
  * @public
  */
 export const RESOURCE_TYPE_KUBERNETES_PROXY = 'kubernetes-proxy-request';
-
-/**
- * Convenience type for Kubernetes proxy request
- * {@link @backstage/plugin-permission-common#ResourcePermission}s.
- * @public
- */
-export type KubernetesProxyPermission = ResourcePermission<
-  typeof RESOURCE_TYPE_KUBERNETES_PROXY
->;
 
 /** This permission is used to check access to the proxy endpoint.
  *

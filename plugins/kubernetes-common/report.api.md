@@ -281,12 +281,6 @@ export const kubernetesPermissions: (
 export const kubernetesProxyPermission: import('@backstage/plugin-permission-common').ResourcePermission<'kubernetes-proxy-request'>;
 
 // @public
-export type KubernetesProxyPermission =
-  import('@backstage/plugin-permission-common').ResourcePermission<
-    typeof RESOURCE_TYPE_KUBERNETES_PROXY
-  >;
-
-// @public
 export type KubernetesRequestAuth = {
   [providerKey: string]: import('@backstage/types').JsonValue | undefined;
 };

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-export { kubernetesProxyPermissionRules, isCluster } from './rules';
 export {
   kubernetesConditions,
   createKubernetesProxyConditionalDecision,

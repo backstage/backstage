@@ -40,12 +40,13 @@ export const isCluster = createPermissionRule({
     // Exact match — same identity rules as KubernetesProxy.getClusterForRequest.
     return clusters.some(c => c === resource.cluster);
   },
-  toQuery({ clusters }) {
-    return { key: 'cluster', values: clusters };
-  },
+  toQuery: () => ({}),
 });
 
 /**
  * Permission rules for the Kubernetes proxy.
+ * Used when registering the resource type and building condition exports.
  */
-export const kubernetesProxyPermissionRules = [isCluster];
+export const kubernetesProxyPermissionRules = {
+  isCluster,
+};

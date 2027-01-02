@@ -21,7 +21,6 @@ import {
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
 import {
   kubernetesClustersReadPermission,
-  kubernetesPermissions,
   kubernetesProxyPermission,
   kubernetesResourcesReadPermission,
 } from '@backstage/plugin-kubernetes-common';
@@ -254,7 +253,7 @@ export const kubernetesPlugin = createBackendPlugin({
       }) {
         permissionsRegistry.addResourceType({
           resourceRef: kubernetesProxyPermissionResourceRef,
-          rules: kubernetesProxyPermissionRules,
+          rules: Object.values(kubernetesProxyPermissionRules),
           permissions: [kubernetesProxyPermission],
           // Resource refs are cluster names so frontend checks such as
           // RequirePermission / usePermission can evaluate isCluster conditions.
@@ -306,8 +305,6 @@ export const kubernetesPlugin = createBackendPlugin({
           });
 
           http.use(await router.getRouter());
-
-          permissionsRegistry.addPermissions(kubernetesPermissions);
 
           createKubernetesActions({
             actionsRegistry,

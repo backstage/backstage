@@ -83,7 +83,10 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
 
     permissionsRegistry.getPermissionRuleset.mockReturnValue({
       getRuleByName: (name: string) => {
-        return kubernetesProxyPermissionRules.find(r => r.name === name);
+        const rule = Object.values(kubernetesProxyPermissionRules).find(
+          r => r.name === name,
+        );
+        return rule;
       },
     });
 

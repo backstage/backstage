@@ -138,8 +138,8 @@ export const HEADER_KUBERNETES_CLUSTER: string;
 // @public
 export const kubernetesConditions: import('@backstage/plugin-permission-node').Conditions<{
   isCluster: import('@backstage/plugin-permission-node').PermissionRule<
-    import('@backstage/plugin-kubernetes-node').KubernetesProxyClusterPermissionResource,
-    import('@backstage/plugin-kubernetes-node').KubernetesProxyFilter,
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyPermissionResource,
+    {},
     'kubernetes-proxy-request',
     {
       clusters: string[];

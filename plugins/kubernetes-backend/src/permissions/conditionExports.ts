@@ -15,12 +15,12 @@
  */
 
 import { createConditionExports } from '@backstage/plugin-permission-node';
-import { isCluster } from './rules';
+import { kubernetesProxyPermissionRules } from './rules';
 import { kubernetesProxyPermissionResourceRef } from '@backstage/plugin-kubernetes-node';
 
 const { conditions, createConditionalDecision } = createConditionExports({
   resourceRef: kubernetesProxyPermissionResourceRef,
-  rules: { isCluster },
+  rules: kubernetesProxyPermissionRules,
 });
 
 /**

@@ -15,26 +15,16 @@
  */
 
 /**
- * Cluster-only Kubernetes proxy permission resource.
+ * Resource object evaluated by Kubernetes proxy permission rules.
  *
- * Produced by frontend `resourceRef` resolution (cluster name). Supports
- * cluster-scoped rules such as `isCluster`.
+ * This PR introduces the cluster-only variant (`kind: 'cluster'`) used for
+ * frontend `resourceRef` resolution. A later change adds a `request` variant
+ * with parsed path attributes for path-based rules.
  *
  * @public
  */
-export type KubernetesProxyClusterPermissionResource = {
+export type KubernetesProxyPermissionResource = {
   kind: 'cluster';
   /** The target cluster name */
   cluster: string;
 };
-
-/**
- * Resource object evaluated by Kubernetes proxy permission rules.
- *
- * This PR introduces the cluster-only variant. A later change adds a
- * `request` variant with parsed path attributes for path-based rules.
- *
- * @public
- */
-export type KubernetesProxyPermissionResource =
-  KubernetesProxyClusterPermissionResource;
