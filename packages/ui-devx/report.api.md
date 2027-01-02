@@ -19,6 +19,20 @@ export interface EmptyStateProps
 }
 
 // @public
+export const ErrorPanel: import('react').ForwardRefExoticComponent<
+  ErrorPanelProps & import('react').RefAttributes<HTMLDivElement>
+>;
+
+// @public
+export interface ErrorPanelProps
+  extends Pick<React.HTMLAttributes<HTMLDivElement>, 'className' | 'style'> {
+  error: Error;
+  title?: string;
+  defaultExpanded?: boolean;
+  children?: React.ReactNode;
+}
+
+// @public
 export function MetadataView(
   props: MetadataViewProps,
 ): import('react/jsx-runtime').JSX.Element;

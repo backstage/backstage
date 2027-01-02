@@ -11,5 +11,6 @@
  */
 export * from '../../../packages/ui/src/definitions';
 export { EmptyStateDefinition } from '../../../packages/ui-devx/src/components/EmptyState/definition';
+export { ErrorPanelDefinition } from '../../../packages/ui-devx/src/components/ErrorPanel/definition';
 export { LogViewerDefinition } from '../../../packages/ui-log-viewer/src/components/LogViewer/definition';
 export { StatusDefinition } from '../../../packages/ui-devx/src/components/Status/definition';
