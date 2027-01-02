@@ -16,7 +16,12 @@
 
 export { parseKubernetesPath } from './parseKubernetesPath';
 export type { ParsedKubernetesRequest } from './parseKubernetesPath';
-export { kubernetesProxyPermissionRules, isCluster } from './rules';
+export {
+  kubernetesProxyPermissionRules,
+  isCluster,
+  isNamespace,
+  isResourceType,
+} from './rules';
 export {
   kubernetesConditions,
   createKubernetesProxyConditionalDecision,

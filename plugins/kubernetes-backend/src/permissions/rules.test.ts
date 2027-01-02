@@ -15,7 +15,7 @@
  */
 
 import { KubernetesProxyRequest } from '@backstage/plugin-kubernetes-node';
-import { isCluster } from './rules';
+import { isCluster, isNamespace, isResourceType } from './rules';
 
 const baseRequest: KubernetesProxyRequest = {
   cluster: 'production',
@@ -51,6 +51,68 @@ describe('permission rules', () => {
       expect(
         isCluster.apply(baseRequest, {
           clusters: ['staging', 'production', 'dev'],
+        }),
+      ).toBe(true);
+    });
+  });
+
+  describe('isNamespace', () => {
+    it('allows matching namespace', () => {
+      expect(isNamespace.apply(baseRequest, { namespaces: ['default'] })).toBe(
+        true,
+      );
+    });
+
+    it('allows case-insensitive match', () => {
+      expect(isNamespace.apply(baseRequest, { namespaces: ['Default'] })).toBe(
+        true,
+      );
+    });
+
+    it('denies non-matching namespace', () => {
+      expect(
+        isNamespace.apply(baseRequest, { namespaces: ['kube-system'] }),
+      ).toBe(false);
+    });
+
+    it('denies cluster-scoped requests (no namespace)', () => {
+      const clusterScoped = { ...baseRequest, namespace: undefined };
+      expect(
+        isNamespace.apply(clusterScoped, { namespaces: ['default'] }),
+      ).toBe(false);
+    });
+  });
+
+  describe('isResourceType', () => {
+    it('allows matching resource type', () => {
+      expect(
+        isResourceType.apply(baseRequest, { resourceTypes: ['pods'] }),
+      ).toBe(true);
+    });
+
+    it('allows case-insensitive match', () => {
+      expect(
+        isResourceType.apply(baseRequest, { resourceTypes: ['Pods'] }),
+      ).toBe(true);
+    });
+
+    it('denies non-matching resource type', () => {
+      expect(
+        isResourceType.apply(baseRequest, { resourceTypes: ['secrets'] }),
+      ).toBe(false);
+    });
+
+    it('denies when resourceType is undefined', () => {
+      const noResource = { ...baseRequest, resourceType: undefined };
+      expect(
+        isResourceType.apply(noResource, { resourceTypes: ['pods'] }),
+      ).toBe(false);
+    });
+
+    it('allows when any resource type matches', () => {
+      expect(
+        isResourceType.apply(baseRequest, {
+          resourceTypes: ['secrets', 'pods', 'deployments'],
         }),
       ).toBe(true);
     });

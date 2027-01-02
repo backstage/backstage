@@ -15,12 +15,12 @@
  */
 
 import { createConditionExports } from '@backstage/plugin-permission-node';
-import { isCluster } from './rules';
+import { isCluster, isNamespace, isResourceType } from './rules';
 import { kubernetesProxyPermissionResourceRef } from '@backstage/plugin-kubernetes-node';
 
 const { conditions, createConditionalDecision } = createConditionExports({
   resourceRef: kubernetesProxyPermissionResourceRef,
-  rules: { isCluster },
+  rules: { isCluster, isNamespace, isResourceType },
 });
 
 /**
@@ -46,7 +46,7 @@ export const kubernetesConditions = conditions;
 /**
  * Creates a conditional decision for Kubernetes proxy requests.
  *
- * Use this in your PermissionPolicy implementation to create cluster-scoped
+ * Use this in your PermissionPolicy implementation to create conditional
  * access control decisions for the Kubernetes proxy endpoint.
  *
  * @public

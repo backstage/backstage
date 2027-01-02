@@ -49,6 +49,78 @@ export const isCluster = createPermissionRule({
 });
 
 /**
+ * Permission rule that checks if the request targets a specific namespace.
+ *
+ * @example
+ * ```
+ * conditions: kubernetesConditions.isNamespace({ namespaces: ['default', 'kube-system'] })
+ * ```
+ */
+export const isNamespace = createPermissionRule({
+  name: 'IS_NAMESPACE',
+  description:
+    'Allow requests targeting one of the specified Kubernetes namespaces',
+  resourceRef: kubernetesProxyPermissionResourceRef,
+  paramsSchema: z.object({
+    namespaces: z
+      .array(z.string())
+      .describe('List of namespace names to match at least one of'),
+  }),
+  apply(resource, { namespaces }) {
+    if (!resource.namespace) {
+      return false;
+    }
+    return namespaces.some(
+      ns =>
+        ns.toLocaleLowerCase('en-US') ===
+        resource.namespace!.toLocaleLowerCase('en-US'),
+    );
+  },
+  toQuery({ namespaces }) {
+    return { key: 'namespace', values: namespaces };
+  },
+});
+
+/**
+ * Permission rule that checks the Kubernetes resource type being accessed.
+ *
+ * @example
+ * ```
+ * conditions: kubernetesConditions.isResourceType({ resourceTypes: ['secrets', 'configmaps'] })
+ * ```
+ */
+export const isResourceType = createPermissionRule({
+  name: 'IS_RESOURCE_TYPE',
+  description:
+    'Allow requests accessing one of the specified Kubernetes resource types',
+  resourceRef: kubernetesProxyPermissionResourceRef,
+  paramsSchema: z.object({
+    resourceTypes: z
+      .array(z.string())
+      .describe(
+        'List of plural resource types to match at least one of (e.g., pods, secrets, deployments)',
+      ),
+  }),
+  apply(resource, { resourceTypes }) {
+    if (!resource.resourceType) {
+      return false;
+    }
+    return resourceTypes.some(
+      rt =>
+        rt.toLocaleLowerCase('en-US') ===
+        resource.resourceType!.toLocaleLowerCase('en-US'),
+    );
+  },
+  toQuery({ resourceTypes }) {
+    return { key: 'resourceType', values: resourceTypes };
+  },
+});
+
+/**
  * Permission rules for the Kubernetes proxy.
  */
-export const kubernetesProxyPermissionRules = [isCluster];
+export const kubernetesProxyPermissionRules = [
+  isCluster,
+  isNamespace,
+  isResourceType,
+];

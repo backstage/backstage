@@ -1040,13 +1040,20 @@ metadata:
         }),
       ]),
     );
-    expect(response.body.rules).toHaveLength(1);
-    expect(response.body.rules[0]).toEqual(
+    expect(response.body.rules).toEqual([
       expect.objectContaining({
         name: 'IS_CLUSTER',
         resourceType: 'kubernetes-proxy-request',
       }),
-    );
+      expect.objectContaining({
+        name: 'IS_NAMESPACE',
+        resourceType: 'kubernetes-proxy-request',
+      }),
+      expect.objectContaining({
+        name: 'IS_RESOURCE_TYPE',
+        resourceType: 'kubernetes-proxy-request',
+      }),
+    ]);
   });
 
   it('fails when an unsupported serviceLocator type is specified', () => {
