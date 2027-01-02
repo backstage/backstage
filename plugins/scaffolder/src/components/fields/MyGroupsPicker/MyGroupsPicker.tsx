@@ -172,7 +172,8 @@ export const MyGroupsPicker = (props: MyGroupsPickerProps) => {
   const handleSelectionChange = useCallback(
     (key: Key | null) => {
       if (key === null) {
-        if (loading) {
+        // A saved group outside the options has no selected key on blur.
+        if (loading || (!selectedOption && inputValueRef.current)) {
           return;
         }
         inputValueRef.current = '';
@@ -202,7 +203,7 @@ export const MyGroupsPicker = (props: MyGroupsPickerProps) => {
       setInputValue(nextLabel);
       commitValue(nextValue);
     },
-    [buiOptions, commitValue, loading],
+    [buiOptions, commitValue, loading, selectedOption],
   );
 
   const handleKeyDown = useCallback(
@@ -212,7 +213,8 @@ export const MyGroupsPicker = (props: MyGroupsPickerProps) => {
       if (
         event.key === 'Tab' &&
         committedFromEmptyRef.current &&
-        lastCommittedRef.current
+        lastCommittedRef.current &&
+        !event.currentTarget.getAttribute('aria-activedescendant')
       ) {
         committedFromEmptyRef.current = false;
         clearingOnBlurRef.current = true;

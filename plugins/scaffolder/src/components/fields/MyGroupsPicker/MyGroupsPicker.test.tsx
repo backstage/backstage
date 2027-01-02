@@ -323,9 +323,9 @@ describe('<MyGroupsPicker />', () => {
   describe('BUI theme', () => {
     const groupRef = 'group:default/group1';
 
-    async function renderPicker() {
+    async function renderPicker(initialGroup = groupRef) {
       const Picker = () => {
-        const [formData, setFormData] = useState(groupRef);
+        const [formData, setFormData] = useState(initialGroup);
         const props = {
           formData,
           onChange: (value: string) => {
@@ -449,6 +449,40 @@ describe('<MyGroupsPicker />', () => {
       expect(nextField).toHaveFocus();
       expect(input).toHaveValue('group1');
       expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('commits the highlighted group on Tab from an empty input', async () => {
+      await renderPicker('');
+
+      const input = screen.getByRole('combobox');
+      await userEvent.click(input);
+      await screen.findByRole('option', { name: 'group1' });
+      await userEvent.keyboard('{ArrowDown}');
+      await userEvent.tab();
+
+      expect(screen.getByRole('button', { name: 'Next field' })).toHaveFocus();
+      expect(input).toHaveValue('group1');
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(groupRef);
+    });
+
+    it('keeps a saved group outside the options unless explicitly cleared', async () => {
+      const savedGroup = 'group:default/other';
+      await renderPicker(savedGroup);
+
+      const input = screen.getByRole('combobox');
+      await userEvent.click(input);
+      await screen.findByRole('option', { name: 'group1' });
+      await userEvent.tab();
+
+      expect(input).toHaveValue(savedGroup);
+      expect(onChange).not.toHaveBeenCalled();
+
+      await userEvent.clear(input);
+      await userEvent.tab();
+      expect(input).toHaveValue('');
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith('');
     });
 
     it('preserves the preselected group when focus leaves before groups load', async () => {
