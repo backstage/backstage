@@ -101,18 +101,14 @@ even if a valid ID token was attached that a cluster would authorize.
 ## Attribute-based access control
 
 `kubernetes.proxy` is a resource permission with resource type
-`kubernetes-proxy-request`. A permission policy can return a conditional
-decision, and the proxy evaluates that decision against the target cluster.
+`kubernetes-proxy-request`. The proxy parses each request's HTTP method, path,
+and query string into attributes: the target cluster, namespace, plural
+resource type, Kubernetes API verb, subresource, API group, and a high-level
+action category (`read`, `write`, `delete`, or `exec`).
 
-When the request includes a `Backstage-Kubernetes-Cluster` header, the proxy
-checks that cluster name before it resolves the cluster. A denied name stays a
-`403` response even when the name is not a configured cluster. When the header
-is absent and only one cluster is configured, the proxy checks the resolved
-cluster name.
-
-`@backstage/plugin-kubernetes-backend` exports `kubernetesConditions` and
-`createKubernetesProxyConditionalDecision` for permission policies. This policy
-allows proxy requests for the `production` cluster:
+A permission policy can return a conditional decision, and the proxy evaluates
+that decision against those attributes. This policy allows read requests for
+the `production` cluster:
 
 ```typescript
 import { RESOURCE_TYPE_KUBERNETES_PROXY } from '@backstage/plugin-kubernetes-common';
@@ -131,7 +127,7 @@ import {
   PolicyQueryUser,
 } from '@backstage/plugin-permission-node';
 
-class KubernetesProductionClusterProxyPolicy implements PermissionPolicy {
+class KubernetesReadOnlyProxyPolicy implements PermissionPolicy {
   async handle(
     request: PolicyQuery,
     user?: PolicyQueryUser,
@@ -139,22 +135,54 @@ class KubernetesProductionClusterProxyPolicy implements PermissionPolicy {
     if (
       isResourcePermission(request.permission, RESOURCE_TYPE_KUBERNETES_PROXY)
     ) {
-      return createKubernetesProxyConditionalDecision(
-        request.permission,
-        kubernetesConditions.isCluster({ clusters: ['production'] }),
-      );
+      return createKubernetesProxyConditionalDecision(request.permission, {
+        allOf: [
+          kubernetesConditions.isAction({ actions: ['read'] }),
+          kubernetesConditions.isCluster({ clusters: ['production'] }),
+        ],
+      });
     }
     return { result: AuthorizeResult.ALLOW };
   }
 }
 ```
 
-`kubernetesConditions.isCluster` matches when the target cluster name is one of
-the names in `clusters`. The comparison ignores letter case.
+`@backstage/plugin-kubernetes-backend` exports `kubernetesConditions` and
+`createKubernetesProxyConditionalDecision` for permission policies. These
+conditions are available:
 
-A policy that returns `ALLOW` for `kubernetes.proxy` grants proxy access for
-every cluster. Return a conditional decision when access depends on the target
-cluster.
+| Condition                             | Registered rule    | Matches                                                                                                                                              |
+| ------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kubernetesConditions.isCluster`      | `IS_CLUSTER`       | Resolved target cluster name. The comparison ignores letter case.                                                                                    |
+| `kubernetesConditions.isNamespace`    | `IS_NAMESPACE`     | Namespace from the API path, when the request has one. The comparison ignores letter case.                                                           |
+| `kubernetesConditions.isResourceType` | `IS_RESOURCE_TYPE` | Plural resource name, such as `pods` or `deployments`. The comparison ignores letter case.                                                           |
+| `kubernetesConditions.isAction`       | `IS_ACTION`        | Action category: `read`, `write`, `delete`, or `exec`.                                                                                               |
+| `kubernetesConditions.isVerb`         | `IS_VERB`          | Kubernetes API verb derived from the method, path, and query string, such as `get`, `list`, `watch`, or `patch`. The comparison ignores letter case. |
+
+When the request includes a `Backstage-Kubernetes-Cluster` header, the proxy
+checks that cluster name before it resolves the cluster. A denied name stays a
+`403` response even when the name is not a configured cluster. When the header
+is absent and only one cluster is configured, the proxy checks the resolved
+cluster name.
+
+Requests with a `proxy`, `exec`, `attach`, or `portforward` subresource are
+classified as `exec`. Restrict them with
+`kubernetesConditions.isAction({ actions: ['exec'] })`.
+
+A policy that returns `ALLOW` for `kubernetes.proxy` grants proxy access
+without evaluating these attributes. Return a conditional decision when access
+depends on the request.
+
+Name the actions, resource types, namespaces, or clusters a caller may access.
+For example, combine `kubernetesConditions.isAction({ actions: ['read'] })`
+with `kubernetesConditions.isNamespace({ namespaces: ['team-a'] })`. A
+conditional decision denies a request when its path cannot be parsed
+unambiguously.
+
+Cluster-scoped resources, including a list across all namespaces, have no
+namespace attribute. `isNamespace` matches only requests that include a
+namespace. Allow those cluster-scoped requests with a separate condition when
+they should be permitted.
 
 For more background on conditional policies, see
 [Writing a policy](../../permissions/writing-a-policy.md).
