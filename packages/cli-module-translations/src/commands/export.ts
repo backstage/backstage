@@ -25,6 +25,7 @@ import {
 import {
   createTranslationProject,
   extractTranslationRefsFromSourceFile,
+  selectPreferredTranslationRefs,
   TranslationRefInfo,
 } from '../lib/extractTranslations';
 import {
@@ -92,7 +93,7 @@ export default async ({ args, info }: CliCommandContext) => {
   console.log('Creating TypeScript project...');
   const project = createTranslationProject(tsconfigPath);
 
-  const allRefs: TranslationRefInfo[] = [];
+  const discoveredRefs: TranslationRefInfo[] = [];
 
   for (const pkg of packages) {
     for (const [exportPath, filePath] of pkg.entryPoints) {
@@ -103,7 +104,7 @@ export default async ({ args, info }: CliCommandContext) => {
           pkg.name,
           exportPath,
         );
-        allRefs.push(...refs);
+        discoveredRefs.push(...refs);
       } catch (error) {
         console.warn(
           `  Warning: failed to process ${pkg.name} (${exportPath}): ${error}`,
@@ -111,6 +112,9 @@ export default async ({ args, info }: CliCommandContext) => {
       }
     }
   }
+
+  // A ref can be exported from several entry points, keep the preferred one
+  const allRefs = selectPreferredTranslationRefs(discoveredRefs);
 
   if (allRefs.length === 0) {
     console.log('No translation refs found.');
