@@ -191,7 +191,6 @@ export type KubernetesObjectTypes =
 
 // @public
 export type KubernetesProxyPermissionResource = {
-  kind: 'cluster';
   cluster: string;
 };
 

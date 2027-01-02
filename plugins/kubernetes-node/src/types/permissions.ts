@@ -17,14 +17,13 @@
 /**
  * Resource object evaluated by Kubernetes proxy permission rules.
  *
- * The cluster-only variant (`kind: 'cluster'`) is produced by frontend
- * `resourceRef` resolution so cluster-scoped conditions such as `isCluster`
- * can run in the UI.
+ * Contains the target cluster name used by cluster-scoped conditions such as
+ * `isCluster`. Frontend checks that pass a cluster-name `resourceRef` resolve
+ * to this shape.
  *
  * @public
  */
 export type KubernetesProxyPermissionResource = {
-  kind: 'cluster';
   /** The target cluster name */
   cluster: string;
 };

@@ -20,8 +20,7 @@ import type { KubernetesProxyPermissionResource } from '@backstage/plugin-kubern
  * Resolves Kubernetes proxy permission resource refs for frontend checks.
  *
  * The resource ref encoding is the target cluster name (the same value used in
- * the `Backstage-Kubernetes-Cluster` header). Returns a cluster-only resource;
- * path-based rules are not evaluated for these refs.
+ * the `Backstage-Kubernetes-Cluster` header).
  *
  * @internal
  */
@@ -32,6 +31,6 @@ export function getKubernetesProxyResources(
     if (!resourceRef) {
       return undefined;
     }
-    return { kind: 'cluster', cluster: resourceRef };
+    return { cluster: resourceRef };
   });
 }

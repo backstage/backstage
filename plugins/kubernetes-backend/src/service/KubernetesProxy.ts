@@ -248,7 +248,6 @@ export class KubernetesProxy {
 
       const matchesConditions = (clusterName: string) =>
         conditionAuthorizer(decision, {
-          kind: 'cluster',
           cluster: clusterName,
         });
 
@@ -307,10 +306,9 @@ export class KubernetesProxy {
    */
   private async prepareProxyTarget(
     req: Request,
-    cluster?: ClusterDetails,
+    cluster: ClusterDetails,
   ): Promise<PreparedProxyTarget> {
-    const resolvedCluster = cluster ?? (await this.getClusterForRequest(req));
-    const url = new URL(resolvedCluster.url);
+    const url = new URL(cluster.url);
 
     const { bufferFromFileOrString } = await import('@kubernetes/client-node');
 
@@ -318,10 +316,7 @@ export class KubernetesProxy {
       protocol: url.protocol,
       host: url.hostname,
       port: url.port,
-      ca: bufferFromFileOrString(
-        resolvedCluster.caFile,
-        resolvedCluster.caData,
-      )?.toString(),
+      ca: bufferFromFileOrString(cluster.caFile, cluster.caData)?.toString(),
     };
 
     // The inbound Authorization header carries the user's Backstage identity
@@ -342,7 +337,7 @@ export class KubernetesProxy {
       );
 
       const credential = await this.authStrategy.getCredential(
-        resolvedCluster,
+        cluster,
         authObj,
       );
 
@@ -362,7 +357,7 @@ export class KubernetesProxy {
       url.pathname || '',
     );
 
-    return { proxyTarget: target, rewrittenPath, cluster: resolvedCluster };
+    return { proxyTarget: target, rewrittenPath, cluster };
   }
 
   // We create one middleware per remote cluster and hold on to them, because
