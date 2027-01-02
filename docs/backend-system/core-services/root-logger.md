@@ -160,3 +160,19 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### Logging messages and metadata
+
+The second argument to `error`, `warn`, `info` and `debug` is metadata, either an `Error` or an object. Its fields are added to the log entry, and for an `Error` the stack and cause are included. Printf-style interpolation of the second argument is not supported, so interpolate values into the message before logging:
+
+```ts
+// Not supported: the value is not interpolated into the message
+logger.info('Processed %s entities', count);
+
+// Interpolate first, and pass structured data as metadata
+logger.info(`Processed ${count} entities`, { count });
+```
+
+### Uncaught exceptions and unhandled rejections
+
+The backend logs uncaught exceptions and unhandled rejections through the root logger, with the `type` field set to `uncaughtException` or `unhandledRejection`. To receive these logs in a custom transport, attach the transport to the root logger. Configure any separate crash reporting, flushing and process exit behavior explicitly.
