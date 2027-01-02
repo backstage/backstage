@@ -15,8 +15,7 @@
  */
 
 import { ComponentType, PropsWithChildren } from 'react';
-import Grid from '@material-ui/core/Grid';
-import Paper from '@material-ui/core/Paper';
+import { Box } from '@backstage/ui';
 
 import { TestApiProvider } from '@backstage/test-utils';
 
@@ -31,11 +30,9 @@ export default {
     (Story: ComponentType<PropsWithChildren<{}>>) => (
       <TestApiProvider apis={[[searchApiRef, new MockSearchApi()]]}>
         <SearchContextProvider>
-          <Grid container direction="row">
-            <Grid item xs={4}>
-              <Story />
-            </Grid>
-          </Grid>
+          <Box maxWidth="320px">
+            <Story />
+          </Box>
         </SearchContextProvider>
       </TestApiProvider>
     ),
@@ -45,88 +42,74 @@ export default {
 
 export const CheckBoxFilter = () => {
   return (
-    <Paper style={{ padding: 10 }}>
-      <SearchFilter.Checkbox
-        name="Search Checkbox Filter"
-        values={['value1', 'value2']}
-      />
-    </Paper>
+    <SearchFilter.Checkbox
+      name="Search Checkbox Filter"
+      values={['value1', 'value2']}
+    />
   );
 };
 
 export const SelectFilter = () => {
   return (
-    <Paper style={{ padding: 10 }}>
-      <SearchFilter.Select
-        label="Search Select Filter"
-        name="select_filter"
-        values={['value1', 'value2']}
-      />
-    </Paper>
+    <SearchFilter.Select
+      label="Search Select Filter"
+      name="select_filter"
+      values={['value1', 'value2']}
+    />
   );
 };
 
 export const AsyncSelectFilter = () => {
   return (
-    <Paper style={{ padding: 10 }}>
-      <SearchFilter.Select
-        label="Asynchronous Values"
-        name="async_values"
-        values={async () => {
-          const response = await fetch('https://swapi.dev/api/planets');
-          const json: { results: Array<{ name: string }> } =
-            await response.json();
-          return json.results.map(r => r.name);
-        }}
-      />
-    </Paper>
+    <SearchFilter.Select
+      label="Asynchronous Values"
+      name="async_values"
+      values={async () => {
+        const response = await fetch('https://swapi.dev/api/planets');
+        const json: { results: Array<{ name: string }> } =
+          await response.json();
+        return json.results.map(r => r.name);
+      }}
+    />
   );
 };
 
 export const Autocomplete = () => {
   return (
-    <Paper style={{ padding: 10 }}>
-      <SearchFilter.Autocomplete
-        name="autocomplete"
-        label="Single-Select Autocomplete Filter"
-        values={['value1', 'value2']}
-      />
-    </Paper>
+    <SearchFilter.Autocomplete
+      name="autocomplete"
+      label="Single-Select Autocomplete Filter"
+      values={['value1', 'value2']}
+    />
   );
 };
 
 export const MultiSelectAutocomplete = () => {
   return (
-    <Paper style={{ padding: 10 }}>
-      <SearchFilter.Autocomplete
-        multiple
-        name="autocomplete"
-        label="Multi-Select Autocomplete Filter"
-        values={['value1', 'value2']}
-      />
-    </Paper>
+    <SearchFilter.Autocomplete
+      multiple
+      name="autocomplete"
+      label="Multi-Select Autocomplete Filter"
+      values={['value1', 'value2']}
+    />
   );
 };
 
 export const AsyncMultiSelectAutocomplete = () => {
   return (
-    <Paper style={{ padding: 10 }}>
-      <SearchFilter.Autocomplete
-        multiple
-        name="starwarsPerson"
-        label="Starwars Character"
-        values={async partial => {
-          if (partial === '') return [];
-          const response = await fetch(
-            `https://swapi.dev/api/people?search=${encodeURIComponent(
-              partial,
-            )}`,
-          );
-          const json: { results: Array<{ name: string }> } =
-            await response.json();
-          return json.results.map(r => r.name);
-        }}
-      />
-    </Paper>
+    <SearchFilter.Autocomplete
+      multiple
+      name="starwarsPerson"
+      label="Starwars Character"
+      values={async partial => {
+        if (partial === '') return [];
+        const response = await fetch(
+          `https://swapi.dev/api/people?search=${encodeURIComponent(partial)}`,
+        );
+        const json: { results: Array<{ name: string }> } =
+          await response.json();
+        return json.results.map(r => r.name);
+      }}
+    />
   );
 };

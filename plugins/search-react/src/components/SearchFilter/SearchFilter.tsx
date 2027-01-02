@@ -14,15 +14,9 @@
  * limitations under the License.
  */
 
-import { ReactElement, ChangeEvent, useRef } from 'react';
+import { ReactElement } from 'react';
 import { capitalize } from 'lodash';
-
-import FormControl from '@material-ui/core/FormControl';
-import FormControlLabel from '@material-ui/core/FormControlLabel';
-import Checkbox from '@material-ui/core/Checkbox';
-import FormLabel from '@material-ui/core/FormLabel';
-import { makeStyles } from '@material-ui/core/styles';
-import { Select, SelectedItems } from '@backstage/core-components';
+import { Checkbox, CheckboxGroup, Select } from '@backstage/ui';
 
 import { useSearch } from '../../context';
 import {
@@ -30,25 +24,11 @@ import {
   SearchAutocompleteFilterProps,
 } from './SearchFilter.Autocomplete';
 import { useAsyncFilterValues, useDefaultFilterValue } from './hooks';
+import { ALL_KEY, fromKey, toKey, useFilterOptions } from './options';
 import { ensureFilterValueWithLabel, FilterValue } from './types';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { searchReactTranslationRef } from '../../translation';
-
-const useStyles = makeStyles({
-  label: {
-    textTransform: 'capitalize',
-  },
-  checkboxWrapper: {
-    display: 'flex',
-    alignItems: 'center',
-    width: '100%',
-  },
-  textWrapper: {
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-});
+import styles from './SearchFilter.module.css';
 
 /**
  * @public
@@ -92,7 +72,6 @@ export const CheckboxFilter = (props: SearchFilterComponentProps) => {
     values: givenValues = [],
     valuesDebounceMs,
   } = props;
-  const classes = useStyles();
   const { filters, setFilters } = useSearch();
   useDefaultFilterValue(name, defaultValue);
   const asyncValues =
@@ -108,50 +87,29 @@ export const CheckboxFilter = (props: SearchFilterComponentProps) => {
     valuesDebounceMs,
   );
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const {
-      target: { value, checked },
-    } = e;
-
+  const handleChange = (items: string[]) => {
     setFilters(prevFilters => {
       const { [name]: filter, ...others } = prevFilters;
-      const rest = ((filter as string[]) || []).filter(i => i !== value);
-      const items = checked ? [...rest, value] : rest;
       return items.length ? { ...others, [name]: items } : others;
     });
   };
 
   return (
-    <FormControl
+    <CheckboxGroup
       className={className}
-      disabled={loading}
-      fullWidth
+      label={formLabel?.replace(/(^|\s)\S/g, c => c.toLocaleUpperCase('en-US'))}
+      aria-label={formLabel ? undefined : capitalize(name)}
+      isDisabled={loading}
+      value={[(filters[name] as string | string[]) || []].flat()}
+      onChange={handleChange}
       data-testid="search-checkboxfilter-next"
     >
-      {!!formLabel && (
-        <FormLabel className={classes.label}>{formLabel}</FormLabel>
-      )}
       {values.map(({ value, label }) => (
-        <FormControlLabel
-          key={value}
-          classes={{
-            root: classes.checkboxWrapper,
-            label: classes.textWrapper,
-          }}
-          label={label}
-          control={
-            <Checkbox
-              color="primary"
-              inputProps={{ 'aria-labelledby': label }}
-              value={value}
-              name={label}
-              onChange={handleChange}
-              checked={((filters[name] as string[]) ?? []).includes(value)}
-            />
-          }
-        />
+        <Checkbox key={value} value={value}>
+          {label}
+        </Checkbox>
       ))}
-    </FormControl>
+    </CheckboxGroup>
   );
 };
 
@@ -181,39 +139,34 @@ export const SelectFilter = (props: SearchFilterComponentProps) => {
     defaultValues,
     valuesDebounceMs,
   );
-  const allOptionValue = useRef(globalThis.crypto.randomUUID());
-  const allOption = {
-    value: allOptionValue.current,
-    label: t('searchFilter.allOptionTitle'),
-  };
   const { filters, setFilters } = useSearch();
-
-  const handleChange = (value: SelectedItems) => {
-    setFilters(prevFilters => {
-      const { [name]: filter, ...others } = prevFilters;
-      return value !== allOptionValue.current
-        ? { ...others, [name]: value as string }
-        : others;
-    });
-  };
-
-  const items = [allOption, ...values];
+  const selected = [(filters[name] as string | string[]) || []].flat()[0];
+  const options = useFilterOptions(
+    values,
+    selected === undefined ? [] : [selected],
+  );
 
   return (
-    <FormControl
-      disabled={loading}
-      className={className}
-      variant="filled"
-      fullWidth
+    <Select
+      className={[styles.select, className].filter(Boolean).join(' ')}
+      selectionMode="single"
+      label={label ?? capitalize(name)}
+      isDisabled={loading}
+      options={[
+        { id: ALL_KEY, label: t('searchFilter.allOptionTitle') },
+        ...options,
+      ]}
+      value={selected === undefined ? ALL_KEY : toKey(selected)}
+      onChange={key => {
+        setFilters(prevFilters => {
+          const { [name]: filter, ...others } = prevFilters;
+          return key === null || key === ALL_KEY
+            ? others
+            : { ...others, [name]: fromKey(key) };
+        });
+      }}
       data-testid="search-selectfilter-next"
-    >
-      <Select
-        label={label ?? capitalize(name)}
-        selected={(filters[name] || allOptionValue.current) as string}
-        onChange={handleChange}
-        items={items}
-      />
-    </FormControl>
+    />
   );
 };
 
@@ -235,8 +188,8 @@ const SearchFilter = Object.assign(
         SearchFilterComponentProps,
     ) => <SearchFilter {...props} component={SelectFilter} />,
     /**
-     * A control surface for a given filter field name, rendered as an autocomplete
-     * textfield. A hard-coded list of values may be provided, or an async function
+     * A control surface for a given filter field name, rendered as a select
+     * with a search field. A hard-coded list of values may be provided, or an async function
      * which returns values may be provided instead.
      *
      * @public

@@ -14,464 +14,171 @@
  * limitations under the License.
  */
 
-import { mockApis, TestApiProvider } from '@backstage/test-utils';
-import { screen, render, waitFor, within } from '@testing-library/react';
+import {
+  mockApis,
+  renderInTestApp,
+  TestApiProvider,
+} from '@backstage/test-utils';
+import { JsonObject } from '@backstage/types';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { searchApiRef } from '../../api';
 import { SearchContextProvider, useSearch } from '../../context';
 import { SearchFilter } from './SearchFilter';
+import { SearchAutocompleteFilterProps } from './SearchFilter.Autocomplete';
 import { configApiRef } from '@backstage/core-plugin-api';
 
-const SearchContextFilterSpy = ({ name }: { name: string }) => {
+const SearchContextFilterSpy = () => {
   const { filters } = useSearch();
-  const value = filters[name];
-  return (
-    <span data-testid={`${name}-filter-spy`}>
-      {Array.isArray(value) ? value.join(',') : value?.toString()}
-    </span>
-  );
+  return <output>{JSON.stringify(filters)}</output>;
 };
 
 describe('SearchFilter.Autocomplete', () => {
   const configApiMock = mockApis.config({
-    data: {
-      search: {
-        query: {
-          pageLimit: 100,
-        },
-      },
-    },
+    data: { search: { query: { pageLimit: 100 } } },
   });
-
   const searchApiMock = { query: jest.fn().mockResolvedValue({ results: [] }) };
-
-  const emptySearchContext = {
-    term: '',
-    types: [],
-    filters: {},
-  };
 
   const name = 'field';
   const values = ['value1', 'value2'];
 
-  it('renders as expected', async () => {
-    render(
+  const renderFilter = (
+    props: Partial<SearchAutocompleteFilterProps> = {},
+    filters: JsonObject = {},
+  ) =>
+    renderInTestApp(
       <TestApiProvider
         apis={[
           [searchApiRef, searchApiMock],
           [configApiRef, configApiMock],
         ]}
       >
-        <SearchContextProvider>
-          <SearchFilter.Autocomplete name={name} values={values} />
+        <SearchContextProvider initialState={{ term: '', types: [], filters }}>
+          <SearchFilter.Autocomplete name={name} values={values} {...props} />
+          <SearchContextFilterSpy />
         </SearchContextProvider>
       </TestApiProvider>,
     );
 
-    const autocomplete = screen.getByRole('combobox');
-    const input = within(autocomplete).getByRole('textbox');
-    await userEvent.click(input);
+  const expectFilters = (filters: JsonObject) =>
+    expect(screen.getByRole('status', { hidden: true })).toHaveTextContent(
+      JSON.stringify(filters),
+    );
 
-    await waitFor(() => {
-      screen.getByRole('listbox');
-    });
+  it('loads values for the input and keeps the label of the selected value', async () => {
+    const loadValues = jest.fn(async (partial: string) =>
+      partial === 'two'
+        ? [{ value: '2', label: 'Number two' }]
+        : [{ value: '1', label: 'Number one' }],
+    );
+    await renderFilter({ values: loadValues, valuesDebounceMs: 0 });
 
-    expect(screen.getByRole('option', { name: values[0] })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: values[1] })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Field/ }));
+    expect(
+      await screen.findByRole('option', { name: 'Number one' }),
+    ).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('searchbox'), 'two');
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Number two' }),
+    );
+
+    expectFilters({ [name]: '2' });
+    expect(loadValues).toHaveBeenCalledWith('two');
+    expect(screen.getByRole('button', { name: /Field/ })).toHaveTextContent(
+      'Number two',
+    );
   });
 
-  it('renders as expected with async values', async () => {
-    render(
-      <TestApiProvider
-        apis={[
-          [searchApiRef, searchApiMock],
-          [configApiRef, configApiMock],
-        ]}
-      >
-        <SearchContextProvider>
-          <SearchFilter.Autocomplete name={name} values={async () => values} />
-        </SearchContextProvider>
-      </TestApiProvider>,
-    );
+  it('shows that values are loading', async () => {
+    await renderFilter({ values: () => new Promise(() => {}) });
 
-    const autocomplete = screen.getByRole('combobox');
-    const input = within(autocomplete).getByRole('textbox');
-    await userEvent.click(input);
+    const button = screen.getByRole('button', { name: /Field/ });
+    expect(button).toHaveTextContent('All');
+    await userEvent.click(button);
 
-    await waitFor(() => {
-      screen.getByRole('listbox');
-    });
-
-    expect(screen.getByRole('option', { name: values[0] })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: values[1] })).toBeInTheDocument();
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('option', { name: 'All' }),
+    ).not.toBeInTheDocument();
   });
 
-  it('does not affect unrelated filter state', async () => {
-    render(
-      <TestApiProvider
-        apis={[
-          [searchApiRef, searchApiMock],
-          [configApiRef, configApiMock],
-        ]}
-      >
-        <SearchContextProvider
-          initialState={{
-            ...emptySearchContext,
-            ...{ filters: { unrelated: 'value' } },
-          }}
-        >
-          <SearchFilter.Autocomplete name={name} values={values} />
-          <SearchContextFilterSpy name={name} />
-          <SearchContextFilterSpy name="unrelated" />
-        </SearchContextProvider>
-      </TestApiProvider>,
+  it('filters the values by the input', async () => {
+    await renderFilter({ values: async () => values, valuesDebounceMs: 0 });
+
+    await userEvent.click(screen.getByRole('button', { name: /Field/ }));
+    await screen.findByRole('option', { name: values[0] });
+    await userEvent.type(screen.getByRole('searchbox'), '2');
+
+    expect(
+      await screen.findByRole('option', { name: values[1] }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('option', { name: values[0] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('selects and clears a single value', async () => {
+    await renderFilter(
+      { label: 'My field', defaultValue: values[1] },
+      { unrelated: 'value' },
     );
 
-    // The spy should show the initial value.
-    expect(screen.getByTestId('unrelated-filter-spy')).toHaveTextContent(
-      'value',
+    const button = screen.getByRole('button', { name: /My field/ });
+    expect(button).toHaveTextContent(values[1]);
+    expectFilters({ unrelated: 'value', [name]: values[1] });
+
+    await userEvent.click(button);
+    await userEvent.click(
+      await screen.findByRole('option', { name: values[0] }),
+    );
+    expect(button).toHaveTextContent(values[0]);
+    expectFilters({ unrelated: 'value', [name]: values[0] });
+
+    await userEvent.click(button);
+    await userEvent.click(await screen.findByRole('option', { name: 'All' }));
+    expect(button).toHaveTextContent('All');
+    expectFilters({ unrelated: 'value' });
+  });
+
+  it('selects and clears multiple values', async () => {
+    await renderFilter(
+      { multiple: true, defaultValue: [values[0]] },
+      { unrelated: 'value' },
     );
 
-    // Select a value from the autocomplete filter.
-    const autocomplete = screen.getByRole('combobox');
-    const input = within(autocomplete).getByRole('textbox');
-    await userEvent.click(input);
-    await waitFor(() => {
-      screen.getByRole('listbox');
-    });
+    const button = screen.getByRole('button', { name: /Field/ });
+    expect(button).toHaveTextContent(values[0]);
+
+    await userEvent.click(button);
+    await userEvent.type(screen.getByRole('searchbox'), 'value');
+    await userEvent.click(
+      await screen.findByRole('option', { name: values[1] }),
+    );
+    expect(screen.getByRole('searchbox')).toHaveValue('value');
+    expectFilters({ unrelated: 'value', [name]: values });
+
+    await userEvent.click(screen.getByRole('option', { name: values[0] }));
     await userEvent.click(screen.getByRole('option', { name: values[1] }));
+    expectFilters({ unrelated: 'value' });
 
-    // Wait for the autocomplete filter's value to change.
-    await waitFor(() => {
-      expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent(
-        values[1],
-      );
-    });
-
-    // Unrelated filter spy should maintain the same value.
-    expect(screen.getByTestId('unrelated-filter-spy')).toHaveTextContent(
-      'value',
-    );
+    await userEvent.click(screen.getByRole('option', { name: values[0] }));
+    await userEvent.click(screen.getByRole('option', { name: values[1] }));
+    expectFilters({ unrelated: 'value', [name]: values });
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.click(await screen.findByRole('option', { name: 'All' }));
+    expectFilters({ unrelated: 'value' });
+    await userEvent.keyboard('{Escape}');
+    expect(button).toHaveTextContent('All');
   });
 
-  describe('single', () => {
-    it('renders as expected with defaultValue', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider>
-            <SearchFilter.Autocomplete
-              name={name}
-              values={values}
-              defaultValue={values[1]}
-            />
-            <SearchContextFilterSpy name={name} />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
+  it('shows the values from the context', async () => {
+    await renderFilter({ multiple: true }, { [name]: [...values, 'other'] });
 
-      const autocomplete = screen.getByRole('combobox');
-      const input = within(autocomplete).getByRole('textbox');
-
-      await waitFor(() => {
-        expect(input).toHaveValue(values[1]);
-        expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent(
-          values[1],
-        );
-      });
-    });
-
-    it('renders as expected with initial context', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider
-            initialState={{
-              ...emptySearchContext,
-              ...{ filters: { [name]: values[0] } },
-            }}
-          >
-            <SearchFilter.Autocomplete name={name} values={values} />
-            <SearchContextFilterSpy name={name} />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
-
-      const autocomplete = screen.getByRole('combobox');
-      const input = within(autocomplete).getByRole('textbox');
-
-      await waitFor(() => {
-        expect(input).toHaveValue(values[0]);
-        expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent(
-          values[0],
-        );
-      });
-    });
-
-    it('sets filter state when selecting a value', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider>
-            <SearchFilter.Autocomplete name={name} values={values} />
-            <SearchContextFilterSpy name={name} />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
-
-      // Select the first option in the autocomplete.
-      const autocomplete = screen.getByRole('combobox');
-      const input = within(autocomplete).getByRole('textbox');
-      await userEvent.click(input);
-      await waitFor(() => {
-        screen.getByRole('listbox');
-      });
-      await userEvent.click(screen.getByRole('option', { name: values[0] }));
-
-      // The value should be present in the context.
-      await waitFor(() => {
-        expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent(
-          values[0],
-        );
-      });
-
-      // Click the "Clear" button to remove the value.
-      const clearButton = within(autocomplete).getByLabelText('Clear');
-      await userEvent.click(clearButton);
-
-      // That value should have been unset from the context.
-      await waitFor(() => {
-        expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent('');
-      });
-    });
-  });
-
-  describe('multiple', () => {
-    it('renders as expected with defaultValue', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider>
-            <SearchFilter.Autocomplete
-              multiple
-              name={name}
-              values={values}
-              defaultValue={values}
-            />
-            <SearchContextFilterSpy name={name} />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByText(values[0])).toBeInTheDocument();
-        expect(screen.getByText(values[1])).toBeInTheDocument();
-        expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent(
-          values.join(','),
-        );
-      });
-    });
-
-    it('renders as expected with initial context', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider
-            initialState={{
-              ...emptySearchContext,
-              ...{ filters: { [name]: values } },
-            }}
-          >
-            <SearchFilter.Autocomplete multiple name={name} values={values} />
-            <SearchContextFilterSpy name={name} />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByText(values[0])).toBeInTheDocument();
-        expect(screen.getByText(values[1])).toBeInTheDocument();
-        expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent(
-          values.join(','),
-        );
-      });
-    });
-
-    it('keeps typed text after a value is selected', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider
-            initialState={{
-              ...emptySearchContext,
-              ...{ filters: { [name]: [values[0]] } },
-            }}
-          >
-            <SearchFilter.Autocomplete multiple name={name} values={values} />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
-
-      const autocomplete = screen.getByRole('combobox');
-      const input = within(autocomplete).getByRole('textbox');
-      await userEvent.type(input, 'value');
-
-      expect(input).toHaveValue('value');
-    });
-
-    it('respects tag limit configuration', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider>
-            <SearchFilter.Autocomplete
-              multiple
-              limitTags={1}
-              name={name}
-              values={values}
-            />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
-
-      const autocomplete = screen.getByRole('combobox');
-      const input = within(autocomplete).getByRole('textbox');
-
-      // Select the second value.
-      await userEvent.click(input);
-      await waitFor(() => {
-        screen.getByRole('listbox');
-      });
-      await userEvent.click(screen.getByRole('option', { name: values[1] }));
-      await waitFor(() => {
-        expect(
-          screen.getByRole('button', { name: values[1] }),
-        ).toBeInTheDocument();
-      });
-
-      // Select the first value.
-      await userEvent.click(input);
-      await waitFor(() => {
-        screen.getByRole('listbox');
-      });
-      await userEvent.click(screen.getByRole('option', { name: values[0] }));
-      await waitFor(() => {
-        expect(
-          screen.getByRole('button', { name: values[0] }),
-        ).toBeInTheDocument();
-      });
-
-      // Blur the field and only one tag should be shown with a +1.
-      await userEvent.tab();
-      expect(
-        screen.queryByRole('button', { name: values[0] }),
-      ).not.toBeInTheDocument();
-      expect(screen.getByText('+1')).toBeInTheDocument();
-    });
-
-    it('sets filter state when selecting a value', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider>
-            <SearchFilter.Autocomplete multiple name={name} values={values} />
-            <SearchContextFilterSpy name={name} />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
-
-      const autocomplete = screen.getByRole('combobox');
-
-      // Select both values in the autocomplete.
-      const input = within(autocomplete).getByRole('textbox');
-      await userEvent.click(input);
-      await waitFor(() => {
-        screen.getByRole('listbox');
-      });
-      await userEvent.click(screen.getByRole('option', { name: values[0] }));
-      await userEvent.click(input);
-      await waitFor(() => {
-        screen.getByRole('listbox');
-      });
-      await userEvent.click(screen.getByRole('option', { name: values[1] }));
-
-      // Both options should be present in the context.
-      await waitFor(() => {
-        expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent(
-          values.join(','),
-        );
-      });
-
-      // Click the "Clear" button to remove the value.
-      const clearButton = within(autocomplete).getByLabelText('Clear');
-      await userEvent.click(clearButton);
-
-      // There should be no content in the filter context.
-      await waitFor(() => {
-        expect(screen.getByTestId(`${name}-filter-spy`)).toHaveTextContent('');
-      });
-    });
-
-    it('allows typing a value and shows suggestions', async () => {
-      render(
-        <TestApiProvider
-          apis={[
-            [searchApiRef, searchApiMock],
-            [configApiRef, configApiMock],
-          ]}
-        >
-          <SearchContextProvider>
-            <SearchFilter.Autocomplete multiple name={name} values={values} />
-          </SearchContextProvider>
-        </TestApiProvider>,
-      );
-
-      const input = screen.getByRole('textbox');
-      await userEvent.type(input, 'value');
-
-      await waitFor(() => {
-        expect(input).toHaveValue('value');
-        expect(screen.getByRole('listbox')).toBeInTheDocument();
-        expect(
-          screen.getByRole('option', { name: values[0] }),
-        ).toBeInTheDocument();
-        expect(
-          screen.getByRole('option', { name: values[1] }),
-        ).toBeInTheDocument();
-      });
-    });
+    const button = screen.getByRole('button', { name: /Field/ });
+    for (const value of [...values, 'other']) {
+      expect(button).toHaveTextContent(value);
+    }
   });
 });

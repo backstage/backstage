@@ -14,24 +14,32 @@
  * limitations under the License.
  */
 
-import { ChangeEvent, useState, useMemo } from 'react';
-import Chip from '@material-ui/core/Chip';
-import TextField from '@material-ui/core/TextField';
-import Autocomplete, {
-  AutocompleteGetTagProps,
-  AutocompleteRenderInputParams,
-} from '@material-ui/lab/Autocomplete';
+import { useState } from 'react';
+import { capitalize } from 'lodash';
+import { Select } from '@backstage/ui';
+import { useTranslationRef } from '@backstage/frontend-plugin-api';
 
 import { useSearch } from '../../context';
+import { searchReactTranslationRef } from '../../translation';
 import { useAsyncFilterValues, useDefaultFilterValue } from './hooks';
+import { ALL_KEY, fromKey, toKey, useFilterOptions } from './options';
 import { SearchFilterComponentProps } from './SearchFilter';
-import { ensureFilterValueWithLabel, FilterValueWithLabel } from './types';
+import { ensureFilterValueWithLabel } from './types';
+import styles from './SearchFilter.module.css';
 
 /**
  * @public
  */
 export type SearchAutocompleteFilterProps = SearchFilterComponentProps & {
+  /**
+   * @deprecated This has no effect anymore. Selected options stay in the list,
+   * where they can be deselected.
+   */
   filterSelectedOptions?: boolean;
+  /**
+   * @deprecated This has no effect anymore. The selected values are shown on a
+   * single line.
+   */
   limitTags?: number;
   multiple?: boolean;
 };
@@ -47,10 +55,9 @@ export const AutocompleteFilter = (props: SearchAutocompleteFilterProps) => {
     values: givenValues,
     valuesDebounceMs,
     label,
-    filterSelectedOptions,
-    limitTags,
     multiple,
   } = props;
+  const { t } = useTranslationRef(searchReactTranslationRef);
   const [inputValue, setInputValue] = useState<string>('');
   useDefaultFilterValue(name, defaultValue);
   const asyncValues =
@@ -59,77 +66,75 @@ export const AutocompleteFilter = (props: SearchAutocompleteFilterProps) => {
     typeof givenValues === 'function'
       ? undefined
       : givenValues?.map(v => ensureFilterValueWithLabel(v));
-  const { value: values, loading } = useAsyncFilterValues(
+  const { value: values = [], loading } = useAsyncFilterValues(
     asyncValues,
     inputValue,
     defaultValues,
     valuesDebounceMs,
   );
   const { filters, setFilters } = useSearch();
-  const rawFilterValue = filters[name] as string | string[] | undefined;
-  // Memoize on the raw context value: MUI resets the input of a multi-select
-  // Autocomplete whenever `value` changes identity, so building a new array on
-  // every render would wipe each keystroke once a value is selected.
-  const filterValue = useMemo(
-    () => ensureFilterValueWithLabel(rawFilterValue) || (multiple ? [] : null),
-    [rawFilterValue, multiple],
-  );
+  const selected = [(filters[name] as string | string[]) || []].flat();
+  const options = useFilterOptions(values, selected);
 
-  // Set new filter values on input change.
-  const handleChange = (
-    _: ChangeEvent<{}>,
-    newValue: FilterValueWithLabel | FilterValueWithLabel[] | null,
-  ) => {
-    setFilters(prevState => {
-      const { [name]: filter, ...others } = prevState;
-
-      if (newValue) {
-        return {
-          ...others,
-          [name]: Array.isArray(newValue)
-            ? newValue.map(v => v.value)
-            : newValue.value,
-        };
-      }
-      return { ...others };
+  const setFilter = (value: string | string[] | undefined) => {
+    setFilters(prevFilters => {
+      const { [name]: filter, ...others } = prevFilters;
+      return value?.length ? { ...others, [name]: value } : others;
     });
   };
 
-  // Provide the input field.
-  const renderInput = (params: AutocompleteRenderInputParams) => (
-    <TextField
-      {...params}
-      name="search"
-      variant="outlined"
-      label={label}
-      fullWidth
-    />
-  );
+  const commonProps = {
+    className: [styles.select, className].filter(Boolean).join(' '),
+    label,
+    placeholder: t('searchFilter.allOptionTitle'),
+    'aria-label': label ? undefined : capitalize(name),
+    // The loading state is only shown while the list is empty
+    options:
+      loading && !options.length
+        ? []
+        : [
+            { id: ALL_KEY, label: t('searchFilter.allOptionTitle') },
+            ...options,
+          ],
+    loading: loading ? ({ state: 'loading' } as const) : undefined,
+    onOpenChange: (isOpen: boolean) => {
+      if (!isOpen) {
+        setInputValue('');
+      }
+    },
+    search: {
+      inputValue,
+      onInputChange: setInputValue,
+      placeholder: t('searchBar.title'),
+    },
+  };
 
-  // Render tags as primary-colored chips.
-  const renderTags = (
-    tagValue: FilterValueWithLabel[],
-    getTagProps: AutocompleteGetTagProps,
-  ) =>
-    tagValue.map((option, index: number) => (
-      <Chip label={option.label} color="primary" {...getTagProps({ index })} />
-    ));
+  if (multiple) {
+    return (
+      <Select
+        {...commonProps}
+        selectionMode="multiple"
+        value={selected.length ? selected.map(toKey) : [ALL_KEY]}
+        onChange={keys => {
+          const isCleared = selected.length > 0 && keys.includes(ALL_KEY);
+          setFilter(
+            isCleared
+              ? undefined
+              : keys.filter(key => key !== ALL_KEY).map(fromKey),
+          );
+        }}
+      />
+    );
+  }
 
   return (
-    <Autocomplete
-      filterSelectedOptions={filterSelectedOptions}
-      limitTags={limitTags}
-      multiple={multiple}
-      className={className}
-      id={`${multiple ? 'multi-' : ''}select-filter-${name}--select`}
-      options={values || []}
-      loading={loading}
-      value={filterValue}
-      onChange={handleChange}
-      onInputChange={(_, newValue) => setInputValue(newValue)}
-      getOptionLabel={option => option.label}
-      renderInput={renderInput}
-      renderTags={renderTags}
+    <Select
+      {...commonProps}
+      selectionMode="single"
+      value={selected.length ? toKey(selected[0]) : ALL_KEY}
+      onChange={key =>
+        setFilter(key === null || key === ALL_KEY ? undefined : fromKey(key))
+      }
     />
   );
 };

@@ -112,7 +112,9 @@ export type SearchAutocompleteDefaultOptionProps = {
 
 // @public
 export type SearchAutocompleteFilterProps = SearchFilterComponentProps & {
+  /** @deprecated */
   filterSelectedOptions?: boolean;
+  /** @deprecated */
   limitTags?: number;
   multiple?: boolean;
 };

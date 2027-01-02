@@ -52,12 +52,8 @@ describe('searchPage', () => {
       },
     });
 
-    const kindFilter = within(await screen.findByLabelText('Kind')).getByRole(
-      'button',
-    );
-    await waitFor(() =>
-      expect(kindFilter).not.toHaveAttribute('aria-disabled'),
-    );
+    const kindFilter = await screen.findByRole('button', { name: /Kind/ });
+    await waitFor(() => expect(kindFilter).toBeEnabled());
     await userEvent.click(kindFilter);
 
     expect(
