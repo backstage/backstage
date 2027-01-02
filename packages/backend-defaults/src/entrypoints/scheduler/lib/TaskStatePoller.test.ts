@@ -121,6 +121,7 @@ describe.each(databases.eachSupportedId())(
           {
             result: 'ready',
             settings: defaultSettings,
+            settingsJson: JSON.stringify(defaultSettings),
           },
           { result: 'abort' },
           { result: 'abort' },
@@ -227,8 +228,16 @@ describe.each(databases.eachSupportedId())(
       await expect(
         Promise.all([futurePromise, runningPromise]),
       ).resolves.toEqual([
-        { result: 'ready', settings: defaultSettings },
-        { result: 'ready', settings: defaultSettings },
+        {
+          result: 'ready',
+          settings: defaultSettings,
+          settingsJson: JSON.stringify(defaultSettings),
+        },
+        {
+          result: 'ready',
+          settings: defaultSettings,
+          settingsJson: JSON.stringify(defaultSettings),
+        },
       ]);
     });
 

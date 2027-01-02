@@ -39,6 +39,84 @@ createBackendPlugin({
 });
 ```
 
+## Continuous execution
+
+Use continuous execution for a consumer or worker that should keep processing on
+one backend instance. The owner runs callbacks sequentially and waits one second
+after each success. After a failure, the retry delay starts at one second and
+doubles up to one minute. A success resets the delay. Lease renewal continues
+during these waits.
+Continuous tasks use the default `global` scope; `local` scope is not supported.
+
+```ts
+await scheduler.scheduleTask({
+  id: 'consume-events',
+  frequency: { trigger: 'continuous' },
+  timeout: { seconds: 15 }, // Renewable lease duration
+  fn: async signal => {
+    await consumeNextBatch({ signal });
+  },
+});
+```
+
+Have the callback wait for work when the queue is empty. The scheduler records
+each completed invocation in the database, so returning immediately when idle
+causes about one database write per second per task in addition to heartbeats.
+
+`timeout` is required and must be at least five seconds. For continuous tasks it
+controls the renewable lease duration, rather than callback duration. Ownership
+can continue indefinitely while renewals succeed. There is no invocation deadline:
+callbacks may run until completion, cancellation, shutdown, or loss of ownership.
+Each invocation waits for the previous callback to settle. Callbacks must observe
+their abort signal and stop promptly.
+
+Heartbeats run independently of callbacks. Their interval is 30% of the usable
+lease duration (the configured duration minus 500 ms), bounded between one second
+and one hour:
+`min(1 hour, max(1 second, (timeout - 500 ms) * 0.3))`. With a 15-second lease,
+heartbeats are nominally 4.35 seconds apart and the local safety deadline is
+14.5 seconds after the start of the last successful claim or renewal request.
+Scheduling from request starts prevents ordinary database latency from accumulating
+between heartbeats. Only one renewal request runs at a time.
+
+A transient renewal error is retried after one second while the last confirmed
+lease remains valid. Definite ownership loss aborts the callback immediately when
+detected. The local safety deadline also aborts it if renewal fails or stalls.
+Backend shutdown or the task's `signal` stops renewal, aborts the callback and
+pending waits, and releases ownership after the callback settles.
+
+Database time determines expiration. On second-precision databases, expiration is
+rounded upward by less than a second to preserve the local safety margin. A healthy
+standby normally discovers expired ownership within five seconds. With the
+15-second example lease, crash failover typically takes roughly 10–21 seconds;
+longer leases increase failover time. Remote cancellation is detected on renewal
+or callback completion; settings changes are detected on renewal. Long heartbeat
+intervals can delay that detection by up to an hour. Database latency, event loop delays, and availability
+can extend these timings; they are not strict latency guarantees.
+
+Paused instances and callbacks that ignore cancellation may keep doing work after
+another instance takes over. Continuous execution does not guarantee exactly-once
+processing or strict global non-overlap; use idempotent operations or resource-level
+fencing where needed.
+
+To read continuous schedules from configuration, explicitly enable them:
+
+```ts
+const schedule = readSchedulerServiceTaskScheduleDefinitionFromConfig(
+  config.getConfig('schedule'),
+  { allowContinuous: true },
+);
+await scheduler.createScheduledTaskRunner(schedule).run({ id: 'consumer', fn });
+```
+
+The one-argument config reader and `SchedulerServiceTaskScheduleDefinition` retain
+their duration, cron, and manual schedule contracts. Use
+`SchedulerServiceContinuousTaskScheduleDefinition` and its `Config` counterpart to
+annotate continuous definitions.
+
+The cancellation REST endpoint invalidates current ownership. Continuous execution
+can then resume on any instance; cancellation does not permanently disable a task.
+
 ## REST API
 
 The scheduler exposes a REST API on top of each plugin's base URL, that lets you inspect and affect the current state of all of that plugin's tasks.
@@ -93,24 +171,24 @@ Each task has the following properties:
 | ------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `taskId`                        | string               | A unique (per plugin) ID for the task                                                                                                                                          |
 | `pluginId`                      | string               | The plugin where the task is scheduled                                                                                                                                         |
-| `scope`                         | string               | Either `local` (runs on each worker node with potential overlaps, similar to `setInterval`), or `global` (runs on one worker node at a time, without overlaps)                 |
+| `scope`                         | string               | Either `local` (runs on each worker node with potential overlaps, similar to `setInterval`), or `global` (coordinates execution across worker nodes using a lease)             |
 | `settings`                      | object               | Serialized form of the initial settings passed in when scheduling the task. The only completely fixed well known field is `version`; the others depend on what version is used |
 | `settings.version`              | string               | Internal identifier of the format of the settings object. The format of this object can change completely for each version. This document describes version 2 specifically     |
-| `settings.cadence`              | string; ISO duration | How often the task runs. Either the string `manual` (only runs when manually triggered), or an ISO duration string starting with the letter P, or a `cron` format string       |
+| `settings.cadence`              | string; ISO duration | How often the task runs. Either `continuous`, `manual` (only runs when manually triggered), or an ISO duration string starting with the letter P, or a `cron` format string    |
 | `settings.initialDelayDuration` | string; ISO duration | How long workers wait at service startup before starting to look for work, to give the service some time to stabilize, as an ISO duration string (if configured)               |
-| `settings.timeoutAfterDuration` | string; ISO duration | How long after a task starts that it's considered timed out and available for retries                                                                                          |
+| `settings.timeoutAfterDuration` | string; ISO duration | Invocation timeout for scheduled tasks, or renewable lease duration for continuous tasks                                                                                       |
 | `taskState`                     | object               | The current state of the task (see below for details)                                                                                                                          |
 | `workerState`                   | object               | The status of the worker responsible for task                                                                                                                                  |
 
 The `taskState` shape depends on whether the task is currently running or not. When running:
 
-| Field                      | Format                        | Optional | Description                                                               |
-| -------------------------- | ----------------------------- | -------- | ------------------------------------------------------------------------- |
-| `taskState.status`         | string                        |          | `running`                                                                 |
-| `taskState.startedAt`      | string; ISO timestamp         |          | When the current task run started                                         |
-| `taskState.timesOutAt`     | string; ISO timestamp         |          | When the current task run will time out if it does not finish before that |
-| `taskState.lastRunError`   | string; JSON serialized error | optional | When the task last ran, if it threw an error, this field contains it      |
-| `taskState.lastRunEndedAt` | string; ISO timestamp         | optional | When the task last ran, it ended at this time                             |
+| Field                      | Format                        | Optional | Description                                                              |
+| -------------------------- | ----------------------------- | -------- | ------------------------------------------------------------------------ |
+| `taskState.status`         | string                        |          | `running`                                                                |
+| `taskState.startedAt`      | string; ISO timestamp         |          | When the current task run started (ownership began for continuous tasks) |
+| `taskState.timesOutAt`     | string; ISO timestamp         |          | When the task run times out, or ownership expires for continuous tasks   |
+| `taskState.lastRunError`   | string; JSON serialized error | optional | When the task last ran, if it threw an error, this field contains it     |
+| `taskState.lastRunEndedAt` | string; ISO timestamp         | optional | When the task last ran, it ended at this time                            |
 
 When the task is idle:
 
@@ -176,13 +254,13 @@ A working example would be:
 curl -X POST "https://demo.backstage.io/api/catalog/.backstage/scheduler/v1/tasks/InternalOpenApiDocumentationProvider%3Arefresh/cancel"
 ```
 
-Note that there can still be an additional small delay before a worker discovers
-that the task is cancelled. This can take up to a few seconds. Note also that it
-is up to the task implementation to properly react to the abort signal that was
-passed into it.
+Scheduled workers can take a few seconds to detect cancellation. For continuous
+tasks, see [Continuous execution](#continuous-execution) for how the heartbeat
+interval affects cancellation.
 
-The scheduler aborts the signal passed to a task when the task is cancelled, when
-it exceeds its timeout, or when the backend shuts down. Tasks should stop their
+The scheduler aborts the signal passed to a task when the task is cancelled or the
+backend shuts down. Scheduled invocations also abort when they exceed their timeout;
+continuous invocations abort when ownership is lost. Tasks should stop their
 work when that happens, for example by calling `signal.throwIfAborted()` between
 steps. Errors that a task throws after the signal is aborted are reported based
 on why it was aborted:
@@ -204,7 +282,7 @@ Responds with
 
 ## Testing
 
-The `@backstage/backend-test-utils` package provides `mockServices.scheduler`, which provides a mocked implementation of the scheduler service that can be used in tests. This mocked implementation is used by default in `startTestBackend`, and it will immediately run any registered tasks on startup as long as they're not configured to run manually or with an initial delay.
+The `@backstage/backend-test-utils` package provides `mockServices.scheduler`, which provides a mocked implementation of the scheduler service that can be used in tests. By default, `startTestBackend` uses this mock and runs registered tasks on startup, except for manual tasks, continuous tasks, and tasks with an initial delay. Use `triggerTask` to run a continuous callback once.
 
 A dedicated instance can be used for more control during testing:
 

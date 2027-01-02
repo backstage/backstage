@@ -76,6 +76,8 @@ export type {
   SchedulerServiceTaskInvocationDefinition,
   SchedulerServiceTaskRunner,
   SchedulerServiceTaskScheduleDefinition,
+  SchedulerServiceContinuousTaskScheduleDefinition,
+  SchedulerServiceContinuousTaskScheduleDefinitionConfig,
   SchedulerServiceTaskScheduleDefinitionConfig,
 } from './SchedulerService';
 export type {

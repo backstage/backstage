@@ -61,6 +61,7 @@ export class PluginTaskSchedulerJanitor {
         .select('id')
         .where('current_run_expires_at', '<', this.knex.fn.now());
       await this.knex<DbTasksRow>(DB_TASKS_TABLE)
+        .where('current_run_expires_at', '<', this.knex.fn.now())
         .whereIn(
           'id',
           tasks.map(t => t.id),

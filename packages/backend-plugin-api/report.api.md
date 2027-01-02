@@ -608,6 +608,16 @@ export interface PluginServiceFactoryOptions<
 // @public
 export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
   config: import('@backstage/config').Config,
+  options: {
+    allowContinuous: boolean;
+  },
+):
+  | SchedulerServiceTaskScheduleDefinition
+  | SchedulerServiceContinuousTaskScheduleDefinition;
+
+// @public
+export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
+  config: import('@backstage/config').Config,
 ): SchedulerServiceTaskScheduleDefinition;
 
 // @public
@@ -708,13 +718,41 @@ export interface SchedulerService {
   triggerTask(id: string): Promise<void>;
   cancelTask(id: string): Promise<void>;
   scheduleTask(
-    task: SchedulerServiceTaskScheduleDefinition &
+    task: (
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition
+    ) &
       SchedulerServiceTaskInvocationDefinition,
   ): Promise<void>;
   createScheduledTaskRunner(
-    schedule: SchedulerServiceTaskScheduleDefinition,
+    schedule:
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition,
   ): SchedulerServiceTaskRunner;
   getScheduledTasks(): Promise<SchedulerServiceTaskDescriptor[]>;
+}
+
+// @public
+export interface SchedulerServiceContinuousTaskScheduleDefinition
+  extends Omit<SchedulerServiceTaskScheduleDefinition, 'frequency' | 'scope'> {
+  frequency: {
+    trigger: 'continuous';
+  };
+  timeout: import('luxon').Duration | import('@backstage/types').HumanDuration;
+  scope?: 'global';
+}
+
+// @public
+export interface SchedulerServiceContinuousTaskScheduleDefinitionConfig
+  extends Omit<
+    SchedulerServiceTaskScheduleDefinitionConfig,
+    'frequency' | 'scope'
+  > {
+  frequency: {
+    trigger: 'continuous';
+  };
+  timeout: string | import('@backstage/types').HumanDuration;
+  scope?: 'global';
 }
 
 // @public

@@ -45,12 +45,24 @@ describe('MockSchedulerService', () => {
     await scheduler.triggerTask('test');
 
     expect(taskFn).toHaveBeenCalled();
+
+    const continuousFn = jest.fn();
+    await scheduler
+      .createScheduledTaskRunner({
+        frequency: { trigger: 'continuous' },
+        timeout: { seconds: 15 },
+      })
+      .run({ id: 'continuous', fn: continuousFn });
+    expect(continuousFn).not.toHaveBeenCalled();
+    await scheduler.triggerTask('continuous');
+    expect(continuousFn).toHaveBeenCalledTimes(1);
   });
 
   it('should run tasks on startup', async () => {
     const testFnPlain = jest.fn();
     const testFnInitialDelay = jest.fn();
     const testFnManual = jest.fn();
+    const testFnContinuous = jest.fn();
     const testFnLocal = jest.fn();
 
     // Relying on the fact that the mock scheduler service is used by default
@@ -77,6 +89,12 @@ describe('MockSchedulerService', () => {
                 // Should not run by default
                 scheduler.scheduleTask({
                   ...baseOpts,
+                  id: 'test-continuous',
+                  frequency: { trigger: 'continuous' },
+                  fn: testFnContinuous,
+                });
+                scheduler.scheduleTask({
+                  ...baseOpts,
                   id: 'test-with-initial-delay',
                   initialDelay: { seconds: 1 },
                   fn: testFnInitialDelay,
@@ -98,6 +116,7 @@ describe('MockSchedulerService', () => {
     expect(testFnLocal).toHaveBeenCalled();
     expect(testFnInitialDelay).not.toHaveBeenCalled();
     expect(testFnManual).not.toHaveBeenCalled();
+    expect(testFnContinuous).not.toHaveBeenCalled();
   });
 
   it('should not run tasks on startup if skipped', async () => {

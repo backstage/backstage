@@ -23,6 +23,7 @@ import {
   SchedulerServiceTaskInvocationDefinition,
   SchedulerServiceTaskRunner,
   SchedulerServiceTaskScheduleDefinition,
+  SchedulerServiceContinuousTaskScheduleDefinition,
 } from '@backstage/backend-plugin-api';
 import { trace } from '@opentelemetry/api';
 import {
@@ -126,15 +127,25 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
   }
 
   async scheduleTask(
-    task: SchedulerServiceTaskScheduleDefinition &
+    task: (
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition
+    ) &
       SchedulerServiceTaskInvocationDefinition,
   ): Promise<void> {
     validateId(task.id);
     const scope = task.scope ?? 'global';
+    const cadence = parseDuration(task.frequency);
+    if (cadence === 'continuous' && scope !== 'global') {
+      throw new Error('Continuous tasks require global scope');
+    }
+    if (!task.timeout) {
+      throw new Error('Task timeout is required');
+    }
 
     const settings: TaskSettingsV2 = {
       version: 2,
-      cadence: parseDuration(task.frequency),
+      cadence,
       initialDelayDuration:
         task.initialDelay && parseDuration(task.initialDelay),
       timeoutAfterDuration: parseDuration(task.timeout),
@@ -182,7 +193,9 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
   }
 
   createScheduledTaskRunner(
-    schedule: SchedulerServiceTaskScheduleDefinition,
+    schedule:
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition,
   ): SchedulerServiceTaskRunner {
     return {
       run: async task => {
@@ -309,9 +322,16 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
 }
 
 export function parseDuration(
-  frequency: SchedulerServiceTaskScheduleDefinition['frequency'],
+  frequency:
+    | SchedulerServiceTaskScheduleDefinition['frequency']
+    | SchedulerServiceContinuousTaskScheduleDefinition['frequency'],
 ): string {
   if (typeof frequency === 'object' && 'cron' in frequency) {
+    if (frequency.cron === 'continuous') {
+      throw new Error(
+        "Invalid cron expression 'continuous', use { trigger: 'continuous' }",
+      );
+    }
     return frequency.cron;
   }
   if (typeof frequency === 'object' && 'trigger' in frequency) {
