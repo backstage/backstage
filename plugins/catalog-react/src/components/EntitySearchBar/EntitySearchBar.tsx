@@ -52,6 +52,7 @@ export const EntitySearchBar = () => {
   const { t } = useTranslationRef(catalogReactTranslationRef);
 
   const {
+    filters,
     updateFilters,
     queryParameters: { text: textParameter },
   } = useEntityList();
@@ -61,7 +62,9 @@ export const EntitySearchBar = () => {
     [textParameter],
   );
 
-  const [search, setSearch] = useState(queryParamTextFilter ?? '');
+  const [search, setSearch] = useState(
+    queryParamTextFilter ?? filters.text?.value ?? '',
+  );
 
   useDebounce(
     () => {
