@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { createDeferred } from '@backstage/types';
 import { fireEvent, screen } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
@@ -58,7 +59,19 @@ function Fields() {
   );
 }
 
-it('loads BUI overrides on language change and falls back for unknown and untranslated keys', async () => {
+afterEach(() => {
+  localStorage.removeItem('language');
+});
+
+function renderFields(defaultLanguage: string, pending?: Promise<void>) {
+  // The translations CLI reads literal English templates from the ref type.
+  const ref = buiTranslationRef satisfies {
+    T: {
+      'passwordField.showValue': 'Show value';
+      'tablePagination.items_one': '{{count}} item';
+      'tablePagination.items_other': '{{count}} items';
+    };
+  };
   renderTestApp({
     features: [
       createFrontendModule({
@@ -72,21 +85,24 @@ it('loads BUI overrides on language change and falls back for unknown and untran
             name: 'bui',
             params: {
               resource: createTranslationResource({
-                ref: buiTranslationRef,
+                ref,
                 translations: {
-                  pl: async () => ({
-                    default: createTranslationMessages({
-                      ref: buiTranslationRef,
-                      messages: {
-                        'passwordField.showValue': 'Pokaż hasło',
-                        'tablePagination.items_one': '{{count}} wynik',
-                        'tablePagination.items_few': '{{count}} wyniki',
-                        'tablePagination.items_many': '{{count}} wyników',
-                        'tablePagination.range':
-                          'Łącznie {{total}}, wyniki {{from}}–{{to}}',
-                      },
-                    }),
-                  }),
+                  pl: async () => {
+                    await pending;
+                    return {
+                      default: createTranslationMessages({
+                        ref,
+                        messages: {
+                          'passwordField.showValue': 'Pokaż hasło',
+                          'tablePagination.items_one': '{{count}} wynik',
+                          'tablePagination.items_few': '{{count}} wyniki',
+                          'tablePagination.items_many': '{{count}} wyników',
+                          'tablePagination.range':
+                            'Łącznie {{total}}, wyniki {{from}}–{{to}}',
+                        },
+                      }),
+                    };
+                  },
                 },
               }),
             },
@@ -102,7 +118,7 @@ it('loads BUI overrides on language change and falls back for unknown and untran
             'api:app/app-language': {
               config: {
                 availableLanguages: ['en', 'pl'],
-                defaultLanguage: 'en',
+                defaultLanguage,
               },
             },
           },
@@ -110,6 +126,24 @@ it('loads BUI overrides on language change and falls back for unknown and untran
       },
     },
   });
+}
+
+it('renders English defaults while the initial BUI resource loads', async () => {
+  const pending = createDeferred<void>();
+  renderFields('pl', pending);
+  expect(
+    await screen.findByRole('button', { name: 'Show value' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('2 items')).toBeInTheDocument();
+  pending.resolve();
+  expect(
+    await screen.findByRole('button', { name: 'Pokaż hasło' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('2 wyniki')).toBeInTheDocument();
+});
+
+it('loads BUI overrides on language change and falls back for unknown and untranslated keys', async () => {
+  renderFields('en');
   expect(
     await screen.findByRole('button', { name: 'Show value' }),
   ).toBeInTheDocument();

@@ -14,16 +14,18 @@
  * limitations under the License.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { BUIMessages } from '@backstage/ui';
 import {
   createTranslationRef,
-  useTranslationRef,
+  coreApis,
+  useApi,
 } from '@backstage/frontend-plugin-api';
 
 /**
  * Translation keys for Backstage UI components. Each component provides
- * its own English defaults, including for keys introduced by newer versions.
+ * its own English defaults while translations load and for missing keys,
+ * including keys introduced by newer versions.
  * @public
  */
 export const buiTranslationRef = createTranslationRef({
@@ -32,10 +34,37 @@ export const buiTranslationRef = createTranslationRef({
 });
 
 export function useBuiTranslation() {
-  const { t } = useTranslationRef(buiTranslationRef);
+  const translationApi = useApi(coreApis.translation);
+  const errorApi = useApi(coreApis.error);
+  // This provider wraps the entire app. Render component defaults instead
+  // of suspending the root while the initial translation resource loads.
+  const [snapshot, setSnapshot] = useState(() =>
+    translationApi.getTranslation(buiTranslationRef),
+  );
+  useEffect(() => {
+    const subscription = translationApi
+      .translation$(buiTranslationRef)
+      .subscribe({
+        next(next) {
+          if (next.ready) {
+            setSnapshot(next);
+          }
+        },
+        error(cause) {
+          errorApi.post(
+            new Error(
+              `Failed to load translation resource '${buiTranslationRef.id}'`,
+              { cause },
+            ),
+          );
+        },
+      });
+    return () => subscription.unsubscribe();
+  }, [translationApi, errorApi]);
+
   // The ref has no runtime templates to infer arguments from. BUI checks
   // the arguments at the call site, including keys newer than this app.
-  const lookup = t as (
+  const lookup = snapshot.t as (
     key: string,
     options?: {
       count?: number;
