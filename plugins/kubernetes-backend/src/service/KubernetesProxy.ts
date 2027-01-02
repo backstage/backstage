@@ -58,6 +58,7 @@ import {
   PermissionsService,
 } from '@backstage/backend-plugin-api';
 import { createConditionAuthorizer } from '@backstage/plugin-permission-node';
+import { parseKubernetesPath } from '../permissions/parseKubernetesPath';
 import { ProxyAuditSession } from './ProxyAuditSession';
 
 const PROXY_PREPARED_TARGET = Symbol('kubernetesProxyPreparedTarget');
@@ -235,6 +236,17 @@ export class KubernetesProxy {
     let cluster: ClusterDetails;
 
     if (decision.result === AuthorizeResult.CONDITIONAL) {
+      const path = req.path || req.url.split('?')[0] || '';
+      const queryString = req.url.includes('?')
+        ? req.url.split('?')[1]
+        : undefined;
+      const parsed = parseKubernetesPath(path, req.method, queryString);
+
+      // Fail closed: an unparseable path has no trustworthy attributes.
+      if (!parsed) {
+        return denyRequest();
+      }
+
       const clusterNameHeader =
         req.headers[HEADER_KUBERNETES_CLUSTER.toLowerCase()];
       const requestedClusterName =
@@ -245,6 +257,12 @@ export class KubernetesProxy {
       const matchesConditions = (clusterName: string) =>
         conditionAuthorizer(decision, {
           cluster: clusterName,
+          verb: parsed.verb,
+          action: parsed.action,
+          resourceType: parsed.resourceType,
+          namespace: parsed.namespace,
+          subresource: parsed.subresource,
+          apiGroup: parsed.apiGroup,
         });
 
       // When a cluster was explicitly requested, evaluate the conditions using
