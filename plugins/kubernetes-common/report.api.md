@@ -272,10 +272,19 @@ export type KubernetesErrorTypes =
 export type KubernetesFetchError = StatusError | RawFetchError;
 
 // @public
-export const kubernetesPermissions: import('@backstage/plugin-permission-common').BasicPermission[];
+export const kubernetesPermissions: (
+  | import('@backstage/plugin-permission-common').BasicPermission
+  | import('@backstage/plugin-permission-common').ResourcePermission<'kubernetes-proxy-request'>
+)[];
 
 // @public
-export const kubernetesProxyPermission: import('@backstage/plugin-permission-common').BasicPermission;
+export const kubernetesProxyPermission: import('@backstage/plugin-permission-common').ResourcePermission<'kubernetes-proxy-request'>;
+
+// @public
+export type KubernetesProxyPermission =
+  import('@backstage/plugin-permission-common').ResourcePermission<
+    typeof RESOURCE_TYPE_KUBERNETES_PROXY
+  >;
 
 // @public
 export type KubernetesRequestAuth = {
@@ -385,6 +394,9 @@ export interface ReplicaSetsFetchResponse {
   type: 'replicasets';
   resources: Array<import('@kubernetes/client-node').V1ReplicaSet>;
 }
+
+// @public
+export const RESOURCE_TYPE_KUBERNETES_PROXY = 'kubernetes-proxy-request';
 
 // @public
 export interface ResourceQuotaFetchResponse {
