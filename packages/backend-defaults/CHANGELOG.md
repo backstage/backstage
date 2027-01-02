@@ -1,5 +1,15 @@
 # @backstage/backend-defaults
 
+## 0.20.1-next.2
+
+### Patch Changes
+
+- 6dc541f: The configuration schemas of the packages in your project are now read from the directories of the packages. Secrets that those packages declare are therefore also redacted from the logs when the packages can't be resolved by name, for example with pnpm and `hoist: false`.
+- 9ab8763: Fixed a connection and memory leak in the Gerrit and Harness URL readers, where every failed request with a large error response body left its connection open indefinitely. The Harness URL reader now also reports a failed archive download as an error when reading a tree, and the Gerrit URL reader reports a failed file download as an error when reading search results, instead of treating the error response as content.
+- Updated dependencies
+  - @backstage/integration@2.4.1-next.1
+  - @backstage/config-loader@1.11.7-next.2
+
 ## 0.20.1-next.1
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @backstage/plugin-scaffolder-backend-module-confluence-to-markdown
 
+## 0.3.30-next.2
+
+### Patch Changes
+
+- 7eca868: The `confluence:transform:markdown` action now uses the Confluence Cloud REST API v2, since Atlassian has removed the v1 endpoints the action relied on. Confluence Data Center and Server, which don't provide the v2 API, keep using the v1 API automatically. No configuration changes are needed.
+- Updated dependencies
+  - @backstage/integration@2.4.1-next.1
+
 ## 0.3.30-next.1
 
 ### Patch Changes

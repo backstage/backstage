@@ -1,5 +1,12 @@
 # @backstage/frontend-adapter-tanstack-router
 
+## 0.3.1-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+
 ## 0.3.1-next.0
 
 ### Patch Changes

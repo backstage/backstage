@@ -1,5 +1,11 @@
 # @backstage/plugin-events-backend
 
+## 0.6.10-next.2
+
+### Patch Changes
+
+- f4bbd75: Fixed a bug where the event bus cleanup could remove subscriptions that were still in use after a period without any events, causing those subscribers to miss events. This only affected installations using PostgreSQL.
+
 ## 0.6.10-next.1
 
 ### Patch Changes

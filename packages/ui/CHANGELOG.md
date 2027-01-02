@@ -1,5 +1,25 @@
 # @backstage/ui
 
+## 0.20.2-next.2
+
+### Patch Changes
+
+- b51d85c: Added an optional `icon` to `AccordionTrigger`. Long titles and subtitles now wrap in narrow accordions.
+
+  **Affected components:** Accordion
+
+- 38f46f1: Added `BgReset` to clear the inherited background context for custom overlays rendered in React portals.
+
+  **Affected components:** Box
+
+- 4fe828d: Added `Grid` and `GridItem` as standalone components. Replace `Grid.Root` with `Grid` and `Grid.Item` with `GridItem`. The deprecated aliases still work with the same props and refs.
+
+  **Affected components:** Grid, GridItem
+
+- 387c901: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+
+  **Affected components:** Box, Slider
+
 ## 0.20.2-next.1
 
 ### Patch Changes

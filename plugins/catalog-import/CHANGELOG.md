@@ -1,5 +1,21 @@
 # @backstage/plugin-catalog-import
 
+## 0.13.22-next.2
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/plugin-catalog-react@4.1.1-next.2
+  - @backstage/core-components@0.18.18-next.2
+  - @backstage/catalog-client@1.16.6-next.1
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/integration@2.4.1-next.1
+  - @backstage/ui@0.20.2-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/plugin-permission-react@0.5.9-next.1
+  - @backstage/integration-react@1.3.2-next.1
+
 ## 0.13.22-next.1
 
 ### Patch Changes

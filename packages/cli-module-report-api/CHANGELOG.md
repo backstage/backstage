@@ -1,5 +1,13 @@
 # @backstage/cli-module-report-api
 
+## 0.1.0-next.2
+
+### Patch Changes
+
+- cef8245: CLI reports now request English `--help` output so localized headings no longer cause report generation to fail.
+
+  CLI command paths and SQL identifiers now use English sort order so reports stay consistent across locales.
+
 ## 0.1.0-next.1
 
 ### Minor Changes

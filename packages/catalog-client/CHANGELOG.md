@@ -1,5 +1,11 @@
 # @backstage/catalog-client
 
+## 1.16.6-next.1
+
+### Patch Changes
+
+- 7cf6bb2: `catalogApiMock` now correctly handles entity filters with a list of values, such as `{ kind: ['component', 'api'], 'spec.owner': ['team-a', 'team-b'] }`. Previously the other keys of the filter were ignored.
+
 ## 1.16.6-next.0
 
 ### Patch Changes

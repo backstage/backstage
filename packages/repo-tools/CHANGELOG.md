@@ -1,5 +1,19 @@
 # @backstage/repo-tools
 
+## 0.21.0-next.2
+
+### Patch Changes
+
+- efb07e3: build(deps): Bump `glob` from 14.0.9 to 15.0.5
+- d2b8b7d: Regenerating OpenAPI server and client files no longer changes the copyright year in their headers when nothing else in the file changed, and no longer leaves an empty `//` comment after the header when the copyright lint rule inserts the header instead of replacing the first comment.
+- 4362ce8: Generated OpenAPI code no longer starts with an empty `//` comment.
+- 14b035e: OpenAPI client and server generation now uses the generator version pinned by `@backstage/repo-tools` regardless of the working directory. This also prevents the generator from creating an unexpected `openapitools.json` in the calling package.
+- 8112878: Generated OpenAPI server code now keeps the schema in a standalone `generated/spec.ts` file that is re-exported from `generated/router.ts`, so the public exports are unchanged. This lets `repo schema openapi validate` load the schema on Node.js versions with native TypeScript support, without needing `NODE_OPTIONS` or the Backstage transform. Re-run `package schema openapi generate` in your packages to pick up the new layout.
+- e4908ba: The `type-deps` command now also reports packages that the published type declarations import or augment without declaring them in `dependencies` or `peerDependencies`. Before, it only checked that these packages could be resolved, which hoisting usually allows even when they aren't declared, while package managers that don't hoist dependencies, such as pnpm, can't resolve them. Declaring the matching `@types` package also counts. Packages may see new errors for dependencies that were previously missed.
+- Updated dependencies
+  - @backstage/config-loader@1.11.7-next.2
+  - @backstage/repo-tools-defaults@0.0.1-next.2
+
 ## 0.21.0-next.1
 
 ### Minor Changes

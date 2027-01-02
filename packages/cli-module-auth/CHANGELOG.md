@@ -1,5 +1,11 @@
 # @backstage/cli-module-auth
 
+## 0.1.8-next.2
+
+### Patch Changes
+
+- efb07e3: build(deps): Bump `glob` from 14.0.9 to 15.0.5
+
 ## 0.1.8-next.1
 
 ### Patch Changes

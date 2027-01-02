@@ -1,5 +1,14 @@
 # @backstage/cli
 
+## 0.37.1-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-module-build@0.3.0-next.2
+  - @backstage/cli-module-test-jest@0.1.10-next.2
+  - @backstage/cli-defaults@0.1.10-next.1
+
 ## 0.37.1-next.1
 
 ### Patch Changes

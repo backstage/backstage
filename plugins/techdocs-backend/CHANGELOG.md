@@ -1,5 +1,15 @@
 # @backstage/plugin-techdocs-backend
 
+## 2.5.1-next.2
+
+### Patch Changes
+
+- 1a7e1e0: Replaced the direct dependency on `fs-extra` with built-in Node.js file system APIs.
+- Updated dependencies
+  - @backstage/catalog-client@1.16.6-next.1
+  - @backstage/integration@2.4.1-next.1
+  - @backstage/plugin-techdocs-node@2.5.0-next.2
+
 ## 2.5.1-next.1
 
 ### Patch Changes

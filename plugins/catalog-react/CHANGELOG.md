@@ -1,5 +1,23 @@
 # @backstage/plugin-catalog-react
 
+## 4.1.1-next.2
+
+### Patch Changes
+
+- 2340ade: The entity list no longer re-runs the total count query when a filter update leaves the backend filter unchanged, such as when starring an entity, or when only the sort order changes. This stops the count in the catalog table title from briefly disappearing.
+- 99da640: `EntityContentBlueprint` now exposes configured English titles through `defaultLanguageOverride` on the title translation tuple. Update `@backstage/plugin-catalog` alongside this package so entity tabs honor these overrides.
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.2
+  - @backstage/catalog-client@1.16.6-next.1
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/ui@0.20.2-next.2
+  - @backstage/core-compat-api@0.6.2-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/plugin-permission-react@0.5.9-next.1
+  - @backstage/theme@0.7.6-next.0
+  - @backstage/integration-react@1.3.2-next.1
+
 ## 4.1.1-next.1
 
 ### Patch Changes

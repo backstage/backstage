@@ -1,5 +1,13 @@
 # @backstage/plugin-permission-react
 
+## 0.5.9-next.1
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/core-plugin-api@1.13.2-next.1
+
 ## 0.5.9-next.0
 
 ### Patch Changes

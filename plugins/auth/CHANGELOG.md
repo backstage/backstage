@@ -1,5 +1,19 @@
 # @backstage/plugin-auth
 
+## 0.1.16-next.2
+
+### Patch Changes
+
+- 6a2570d: Added the opt-in `app-root-element:auth/auto-logout` extension for the new frontend system. Enable it in `app.extensions`. By default, users are signed out after 15 minutes of inactivity and see a warning for the final 10 seconds. Set `idleTimeoutMinutes` and `promptBeforeIdleSeconds` in its `config` to control when inactive users are warned and signed out. Use the exported `authTranslationRef` to translate the warning dialog.
+
+  By default, users who close all Backstage tabs are signed out when they return if the idle timeout has elapsed since their last activity. Set `logoutIfDisconnected: false` in the extension's `config` to skip this check.
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/ui@0.20.2-next.2
+  - @backstage/theme@0.7.6-next.0
+
 ## 0.1.16-next.1
 
 ### Patch Changes

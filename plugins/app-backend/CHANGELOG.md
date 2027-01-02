@@ -1,5 +1,14 @@
 # @backstage/plugin-app-backend
 
+## 0.5.22-next.2
+
+### Patch Changes
+
+- bff1c7a: The app package that the app backend serves, and that the frontend config schemas of dynamic plugins are read from, is now also found when the package manager doesn't hoist it, or installs dependencies outside of the project, as with the global virtual store of pnpm. An app package that was found before is found the same way.
+- Updated dependencies
+  - @backstage/plugin-app-node@0.1.53-next.1
+  - @backstage/config-loader@1.11.7-next.2
+
 ## 0.5.22-next.1
 
 ### Patch Changes

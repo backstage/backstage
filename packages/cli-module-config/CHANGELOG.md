@@ -1,5 +1,13 @@
 # @backstage/cli-module-config
 
+## 0.1.11-next.2
+
+### Patch Changes
+
+- 6dc541f: Fixed commands that use the configuration schema, such as `config:check` and frontend builds, ignoring the schemas of the packages in your project when those can't be resolved by name, for example with pnpm and `hoist: false`.
+- Updated dependencies
+  - @backstage/config-loader@1.11.7-next.2
+
 ## 0.1.11-next.1
 
 ### Patch Changes

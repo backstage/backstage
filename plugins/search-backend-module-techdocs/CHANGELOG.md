@@ -1,5 +1,13 @@
 # @backstage/plugin-search-backend-module-techdocs
 
+## 0.4.22-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-client@1.16.6-next.1
+  - @backstage/plugin-techdocs-node@2.5.0-next.2
+
 ## 0.4.22-next.1
 
 ### Patch Changes

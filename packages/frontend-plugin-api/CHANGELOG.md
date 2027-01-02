@@ -1,5 +1,15 @@
 # @backstage/frontend-plugin-api
 
+## 1.2.0-next.1
+
+### Minor Changes
+
+- 99da640: Added `useTranslationRefTuples` to resolve groups of messages that need no formatting values. Set `defaultLanguageOverride` on a tuple to override its text when English (`en`) is selected without changing fallbacks in other languages.
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+
 ## 1.1.1-next.0
 
 ### Patch Changes

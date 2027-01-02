@@ -1,5 +1,11 @@
 # @backstage/cli-module-migrate
 
+## 0.2.5-next.2
+
+### Patch Changes
+
+- 4c3b813: `migrate package-lint-configs` now finds Prettier when only the project root declares it, also when dependencies aren't hoisted or the command runs in a package directory.
+
 ## 0.2.5-next.1
 
 ### Patch Changes

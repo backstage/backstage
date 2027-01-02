@@ -1,5 +1,16 @@
 # @backstage/plugin-kubernetes-react
 
+## 0.7.1-next.2
+
+### Patch Changes
+
+- e0064b0: Pod log and event errors now use Backstage UI alerts. Dismissals are saved separately for logs and events in the browser’s `localStorage`. Previously dismissed messages may reappear.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.2
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/ui@0.20.2-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+
 ## 0.7.1-next.1
 
 ### Patch Changes

@@ -1,5 +1,27 @@
 # @backstage/plugin-catalog
 
+## 2.2.1-next.2
+
+### Patch Changes
+
+- 87e72c8: Limited the `@remixicon/react` dependency to versions below 4.9.0, matching the other Backstage packages. Version 4.9.0 and later are published under the Remix Icon License 1.0 instead of Apache-2.0.
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- 99da640: Translated navigation and tab labels now honor `defaultLanguageOverride` on translation tuples when English (`en`) is selected. Configured titles from older plugins continue to work.
+- 4fe828d: Updated layouts to use the standalone `Grid` and `GridItem` components from `@backstage/ui` with no visual changes.
+- Updated dependencies
+  - @backstage/plugin-catalog-react@4.1.1-next.2
+  - @backstage/core-components@0.18.18-next.2
+  - @backstage/catalog-client@1.16.6-next.1
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/ui@0.20.2-next.2
+  - @backstage/core-compat-api@0.6.2-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/plugin-permission-react@0.5.9-next.1
+  - @backstage/plugin-search-react@1.13.1-next.2
+  - @backstage/plugin-techdocs-react@1.5.2-next.2
+  - @backstage/theme@0.7.6-next.0
+  - @backstage/integration-react@1.3.2-next.1
+
 ## 2.2.1-next.1
 
 ### Patch Changes

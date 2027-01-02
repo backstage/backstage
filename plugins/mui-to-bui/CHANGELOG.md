@@ -1,5 +1,18 @@
 # @backstage/plugin-mui-to-bui
 
+## 0.2.15-next.2
+
+### Patch Changes
+
+- 89d9832: Added the Emotion packages that Material UI needs as dependencies. They were missing when dependencies aren't hoisted.
+- 4c3b813: The theme converter no longer outputs `undefined` for colors that are missing from the MUI theme.
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/ui@0.20.2-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/theme@0.7.6-next.0
+
 ## 0.2.15-next.1
 
 ### Patch Changes

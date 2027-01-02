@@ -1,5 +1,11 @@
 # @backstage/cli-module-new
 
+## 0.1.11-next.2
+
+### Patch Changes
+
+- e0d5495: New frontend plugins created with `backstage-cli new` now use version 3 of `msw` in their tests.
+
 ## 0.1.11-next.1
 
 ### Patch Changes
