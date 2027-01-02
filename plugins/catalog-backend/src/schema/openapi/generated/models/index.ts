@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 The Backstage Authors
+ * Copyright 2027 The Backstage Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,10 @@ export * from '../models/EntitiesQueryResponsePageInfo.model'
 export * from '../models/Entity.model'
 export * from '../models/EntityAncestryResponse.model'
 export * from '../models/EntityAncestryResponseItemsInner.model'
+export * from '../models/EntityChange.model'
+export * from '../models/EntityChangesPageInfo.model'
+export * from '../models/EntityChangesResponse.model'
+export * from '../models/EntityChangeSubscription.model'
 export * from '../models/EntityFacet.model'
 export * from '../models/EntityFacetsResponse.model'
 export * from '../models/EntityLink.model'
@@ -49,10 +53,16 @@ export * from '../models/QueryEntitiesByPredicateRequest.model'
 export * from '../models/QueryEntitiesByPredicateRequestFullTextFilter.model'
 export * from '../models/QueryEntitiesByPredicateRequestOrderByInner.model'
 export * from '../models/QueryEntityFacetsByPredicateRequest.model'
+export * from '../models/ReadEntityChanges202Response.model'
+export * from '../models/ReadEntityChangesRequest.model'
+export * from '../models/ReadEntityChangeSubscription200Response.model'
+export * from '../models/ReadEntityChangeSubscriptionRequest.model'
 export * from '../models/RecursivePartialEntity.model'
 export * from '../models/RecursivePartialEntityMeta.model'
 export * from '../models/RecursivePartialEntityRelation.model'
 export * from '../models/RefreshEntityRequest.model'
+export * from '../models/UpsertEntityChangeSubscription200Response.model'
+export * from '../models/UpsertEntityChangeSubscriptionRequest.model'
 export * from '../models/ValidateEntity400Response.model'
 export * from '../models/ValidateEntity400ResponseErrorsInner.model'
 export * from '../models/ValidateEntityRequest.model'

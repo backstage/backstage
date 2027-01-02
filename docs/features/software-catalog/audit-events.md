@@ -31,6 +31,22 @@ The Catalog backend emits audit events for various operations. Events are groupe
 
 - **`entity-facets`**: Retrieves entity facets. (GET `/entity-facets`)
 
+## Entity Change Events
+
+These come from the experimental [entity change endpoints](./api.md#entity-changes).
+
+- **`entity-changes-fetch`**: Reads changed entity refs from the change feed. (POST `/entities/changes`)
+
+- **`entity-changes-subscription`**: Uses a subscription to the change feed.
+
+  Filter on `actionType`. Each event also has the `subscriptionId`.
+
+  - **`upsert`**: Creating a subscription, or marking it as active. (POST `/entities/changes/subscriptions`)
+  - **`read`**: Reading a batch of changes. (POST `/entities/changes/subscriptions/:subscriptionId/read`)
+  - **`ack`**: Acknowledging a batch. (POST `/entities/changes/subscriptions/:subscriptionId/ack/:ackId`)
+  - **`nack`**: Releasing a batch to be read again. (POST `/entities/changes/subscriptions/:subscriptionId/nack/:ackId`)
+  - **`delete`**: Deleting a subscription. (DELETE `/entities/changes/subscriptions/:subscriptionId`)
+
 ## Location Events
 
 - **`location-fetch`**: Retrieves locations.
