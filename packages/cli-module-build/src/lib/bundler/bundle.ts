@@ -29,6 +29,7 @@ import { resolveBundlingPaths, resolveOptionalBundlingPaths } from './paths';
 import chalk from 'chalk';
 import { createDetectedModulesEntryPoint } from './packageDetection';
 import { createRuntimeSharedDependenciesEntryPoint } from './moduleFederation';
+import { withPersistentCache } from './persistentCache';
 
 // TODO(Rugvip): Limits from CRA, we might want to tweak these though.
 const WARN_AFTER_BUNDLE_GZIP_SIZE = 512 * 1024;
@@ -93,6 +94,14 @@ export async function buildBundle(options: BuildOptions) {
           appMode: 'public',
         }),
       );
+    }
+  }
+
+  const cacheDir = process.env.EXPERIMENTAL_RSPACK_CACHE_DIR;
+  if (cacheDir && !webpack) {
+    configs[0] = await withPersistentCache(configs[0], paths, cacheDir);
+    if (publicPaths && configs[1]) {
+      configs[1] = await withPersistentCache(configs[1], publicPaths, cacheDir);
     }
   }
 
