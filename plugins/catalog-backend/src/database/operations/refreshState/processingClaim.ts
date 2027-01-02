@@ -40,6 +40,12 @@ function currentClaim(options: { knex: Knex; claim: ProcessingClaim }) {
   return query;
 }
 
+/**
+ * Check that the candidate still has the claimed revision and location key.
+ * Use this before reporting unchanged processing errors, when there is no
+ * guarded write to detect a stale result. This check does not reserve the
+ * candidate for a later write.
+ */
 export async function assertProcessingClaim(options: {
   knex: Knex;
   claim: ProcessingClaim;
@@ -52,6 +58,12 @@ export async function assertProcessingClaim(options: {
   }
 }
 
+/**
+ * Write processing results, errors or cache data only if the candidate still
+ * matches the claim. Checking in the update itself closes the race with an
+ * input change or deletion. A stale claim throws `StaleProcessingError` so
+ * the caller can roll back the entire processing transaction.
+ */
 export async function updateProcessingState(options: {
   tx: Knex.Transaction;
   claim: ProcessingClaim;

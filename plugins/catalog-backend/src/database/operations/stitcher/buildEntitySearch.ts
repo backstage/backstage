@@ -43,33 +43,39 @@ type Kv = {
   value: unknown;
 };
 
-// Helper for traversing through a nested structure and outputting a list of
-// path->value entries of the leaves.
-//
-// For example, this yaml structure
-//
-// a: 1
-// b:
-//   c: null
-//   e: [f, g]
-// h:
-//  - i: 1
-//    j: k
-//  - i: 2
-//    j: l
-//
-// will result in
-//
-// "a", 1
-// "b.c", null
-// "b.e": "f"
-// "b.e.f": true
-// "b.e": "g"
-// "b.e.g": true
-// "h.i": 1
-// "h.j": "k"
-// "h.i": 2
-// "h.j": "l"
+/**
+ * Flattens entity leaves into dotted search paths, skipping special keys and
+ * omitting array indices. Each distinct string in an array also gets a boolean
+ * path (case-insensitive) so filters can require several values at once.
+ *
+ * @example
+ * ```yaml
+ * a: 1
+ * b:
+ *   c: null
+ *   e: [f, g]
+ * h:
+ *  - i: 1
+ *    j: k
+ *  - i: 2
+ *    j: l
+ * ```
+ *
+ * Produces these key/value pairs:
+ *
+ * ```text
+ * "a": 1
+ * "b.c": null
+ * "b.e": "f"
+ * "b.e.f": true
+ * "b.e": "g"
+ * "b.e.g": true
+ * "h.i": 1
+ * "h.j": "k"
+ * "h.i": 2
+ * "h.j": "l"
+ * ```
+ */
 export function traverse(root: unknown): Kv[] {
   const output: Kv[] = [];
   // Use a Set for O(1) case-insensitive duplicate detection of synthetic
@@ -138,7 +144,11 @@ export function traverse(root: unknown): Kv[] {
   return output;
 }
 
-// Translates a number of raw data rows to search table rows
+/**
+ * Lowercases search keys and values for matching, retaining the original
+ * spelling of indexable values. Drops overlong keys but stores missing,
+ * overlong, or reserved sentinel values as null so the key remains searchable.
+ */
 export function mapToRows(input: Kv[], entityId: string): DbSearchRow[] {
   const result: DbSearchRow[] = [];
 
@@ -182,11 +192,14 @@ export function mapToRows(input: Kv[], entityId: string): DbSearchRow[] {
 }
 
 /**
- * Generates all of the search rows that are relevant for this entity.
+ * Builds the complete search index for a stitched entity, including relation
+ * targets and both null and default namespace entries for an omitted namespace.
+ * Keeps the first occurrence of each normalized key/value pair to satisfy the
+ * search table's uniqueness constraint.
  *
- * @param entityId - The uid of the entity
- * @param entity - The entity
- * @returns A list of entity search rows
+ * @param entityId - The final entity slot ID, which can differ from `metadata.uid`.
+ * @param entity - The stitched entity to index.
+ * @throws InputError if distinct search keys differ only in case.
  */
 export function buildEntitySearch(
   entityId: string,

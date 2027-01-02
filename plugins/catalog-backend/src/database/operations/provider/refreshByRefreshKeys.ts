@@ -19,11 +19,10 @@ import { DbRefreshStateRow } from '../../tables';
 import { generateTargetKey, processingSchedule } from '../../util';
 
 /**
- * Schedules a future refresh of entities, by so called "refresh keys" that may
- * be associated with one or more entities. Note that this does not mean that
- * the refresh happens immediately, but rather that their scheduling time gets
- * moved up the queue and will get picked up eventually by the regular
- * processing loop.
+ * Schedule every candidate that registered any of the supplied refresh keys.
+ * This lets a provider report a changed input without knowing which entities
+ * depend on it. Matching candidates become due immediately, but the regular
+ * processing loop does the work.
  */
 export async function refreshByRefreshKeys(options: {
   tx: Knex | Knex.Transaction;

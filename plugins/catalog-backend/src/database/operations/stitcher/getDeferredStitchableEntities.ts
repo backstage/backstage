@@ -33,7 +33,8 @@ export type StitchLeaseExpiresAt = DbStitchQueueRow['next_stitch_at'] & {
 };
 
 /**
- * Finds entities that are marked for deferred stitching.
+ * Claims up to `batchSize` due stitches, earliest deadline first. The returned
+ * `stitchRequestedAt` is the previous deadline, not the new lease expiry.
  *
  * @remarks
  *

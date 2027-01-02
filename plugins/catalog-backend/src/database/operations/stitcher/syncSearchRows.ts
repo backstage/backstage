@@ -39,10 +39,10 @@ function filterSentinelValues(entries: DbSearchRow[]): DbSearchRow[] {
 }
 
 /**
- * Synchronizes the search table rows for a given entity, applying only the
- * minimal set of changes needed. Rows that already exist with the correct
- * values are left untouched, new rows are inserted, and stale rows are
- * deleted — minimizing write churn, dead tuples, and WAL traffic.
+ * Synchronizes a final entity slot's search rows with the complete desired
+ * set, not a delta. All entries must belong to `entityId`. An empty set
+ * removes all rows for that slot. PostgreSQL and MySQL leave matching rows
+ * untouched to minimize write churn.
  *
  * Runs within the caller's publication transaction. The caller owns commit,
  * rollback, and whole-transaction retries; errors propagate unchanged.

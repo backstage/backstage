@@ -35,12 +35,16 @@ type Mutation = { items: PreparedDeferredEntity[] } & (
 );
 
 /**
- * Reconcile normalized inputs from one provider or emitting parent. A full
- * mutation withdraws missing refs; a delta only withdraws explicit removals.
- * Provider withdrawals prune the subtree, while child withdrawals mark the
- * child orphaned for the configured cleanup policy. The caller must hold the
- * emitting parent's processing claim, report any rejected assertions and
- * enqueue stitchRefs together with the parent's own changes.
+ * Reconcile normalized inputs from one provider or emitting parent. Scope
+ * changes to that source so other candidates for the same ref keep their own
+ * input and ancestry. A full mutation withdraws missing refs; a delta only
+ * withdraws explicit removals.
+ *
+ * Provider withdrawals prune the attached subtree. A parent that stops
+ * emitting a child leaves it orphaned for the configured cleanup policy.
+ * For parent emissions, the caller must hold the parent's row lock, report
+ * returned cycle or depth violations, and enqueue `stitchRefs` together with
+ * the parent's own changes.
  */
 export async function writeBucket(
   tx: Knex.Transaction,

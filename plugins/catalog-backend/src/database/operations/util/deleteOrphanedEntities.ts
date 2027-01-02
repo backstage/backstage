@@ -18,7 +18,12 @@ import { Knex } from 'knex';
 import { retryOnDeadlock } from '../../util';
 import { deleteCandidates } from '../provider/deleteCandidates';
 
-/** Delete orphaned candidates and their descendants. */
+/**
+ * Apply the delete policy to orphaned candidates and their attached subtrees.
+ * Check and lock the orphaned roots in the deletion transaction so cleanup
+ * cannot remove a candidate that its source has already reclaimed. Return
+ * the total number of candidates removed, including descendants.
+ */
 export async function deleteOrphanedEntities(options: {
   knex: Knex.Transaction | Knex;
 }): Promise<number> {

@@ -18,7 +18,15 @@ import { Knex } from 'knex';
 import chunk from 'lodash/chunk';
 import { markForStitching } from '../stitcher/markForStitching';
 
-/** Delete candidates by ID, orphaning their children unless cascading. */
+/**
+ * Delete candidates by ID and return the number removed. By default, orphan
+ * their direct children. Provider withdrawals and orphan cleanup use cascade
+ * mode to remove the entire attached subtree instead.
+ *
+ * Add affected refs to the caller's `entityRefs` and queue them together in
+ * this transaction. This lets a single mutation lock the queue in a consistent
+ * order, even when it deletes candidates across multiple batches.
+ */
 export async function deleteCandidates(
   tx: Knex.Transaction,
   ids: string[],

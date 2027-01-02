@@ -65,9 +65,9 @@ function compareCodeUnits(a: string, b: string): number {
 }
 
 /**
- * Performs the act of stitching - to take all of the various outputs from the
- * ingestion process, and stitching them together into the final entity JSON
- * shape.
+ * Assembles ingestion outputs for a claimed reference and publishes the final
+ * entity and its search rows atomically. Pass the claim's ticket and lease
+ * unchanged so a superseded worker cannot publish stale results.
  *
  * The final entity row is a stable slot for the entity ref. Its `entity_id`
  * starts out equal to the first candidate's ID and is kept across deletion
@@ -78,6 +78,10 @@ function compareCodeUnits(a: string, b: string): number {
  *
  * Requires a root connection so each publication can commit or roll back
  * independently and retry the entire transaction on deadlock.
+ *
+ * @returns `changed` for a published entity or tombstone, `unchanged` for a
+ * matching hash, or `abandoned` if there was nothing to publish or another
+ * write or claim superseded this attempt.
  */
 export async function performStitching(options: {
   knex: Knex;

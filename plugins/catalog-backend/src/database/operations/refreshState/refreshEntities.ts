@@ -20,6 +20,15 @@ import chunk from 'lodash/chunk';
 import { DbRefreshStateRow } from '../../tables';
 import { MAX_ANCESTOR_DEPTH, processingSchedule } from '../../util';
 
+/**
+ * Schedule every candidate for the requested ref and each of their active
+ * ancestors once. An ancestor may need to emit new input for its child, so
+ * refreshing just the published candidate can leave the old input in place.
+ *
+ * Follow parent IDs, not refs, to avoid refreshing unrelated trees. Advancing
+ * the processing revision prevents an in-flight result from superseding the
+ * explicit refresh.
+ */
 export async function refreshEntities(options: {
   tx: Knex.Transaction;
   entityRef: string;

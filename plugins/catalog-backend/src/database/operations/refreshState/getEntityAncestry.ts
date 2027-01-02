@@ -20,6 +20,12 @@ import { Knex } from 'knex';
 import { EntityAncestryResponse } from '../../../catalog/types';
 import { DbFinalEntitiesRow } from '../../tables';
 
+/**
+ * Return the published entity and its chain of published parents, starting
+ * at the root ref requested by the caller. Stop at a detached child or when
+ * the exact parent candidate is no longer published. Another winner at the
+ * same ref may never have emitted this child.
+ */
 export async function getEntityAncestry(options: {
   knex: Knex;
   rootRef: string;

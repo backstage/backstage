@@ -36,12 +36,13 @@ function tripletKey(r: RelationTriplet): string {
 }
 
 /**
- * Synchronizes the relations for a given originating entity, applying only
- * the minimal set of changes needed. Rows that already exist are left
- * untouched, new rows are inserted, and stale rows are deleted.
+ * Reconcile one candidate's relation assertions without rewriting unchanged
+ * rows. Keep assertions even for a losing candidate so they are available if
+ * it wins later, without requiring another processing run.
  *
- * Returns the deleted and inserted rows so the caller can compute the
- * exact set of entities that need stitching.
+ * Return the deleted and inserted triplets so the caller can request stitches
+ * for the affected source refs. The candidate that emitted a relation need
+ * not be either endpoint.
  *
  * Uses database-specific strategies:
  * - Postgres: Single writable CTE (one round-trip, fully atomic)
@@ -67,9 +68,8 @@ export async function syncRelations(
 // All CTE branches see the same pre-modification snapshot, so the DELETE
 // and INSERT do not interfere. This is a single atomic statement.
 //
-// Processing for a given entity is serialized (one processor claims it
-// at a time), so concurrent inserts are not a concern and we do not
-// need a unique constraint — NOT EXISTS is sufficient.
+// Processing attempts can overlap, but the guarded candidate update locks
+// the originating row before this diff, serializing writes for that candidate.
 // ---------------------------------------------------------------------------
 async function syncPostgres(
   knex: Knex | Knex.Transaction,

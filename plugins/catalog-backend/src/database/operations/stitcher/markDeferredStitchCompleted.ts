@@ -25,6 +25,11 @@ type StitchClaim = {
   stitchLeaseExpiresAt: StitchLeaseExpiresAt;
 };
 
+/**
+ * Deletes the queue row only if the ticket and lease still match and no new
+ * input arrived. Returns the number of rows deleted (zero or one). A zero
+ * means the caller must not commit a publication based on this claim.
+ */
 export async function consumeStitchTicket(
   option: StitchClaim,
 ): Promise<number> {
@@ -37,6 +42,10 @@ export async function consumeStitchTicket(
     .delete();
 }
 
+/**
+ * Makes input received during this claim eligible now rather than waiting for
+ * lease expiry. Leaves successor claims and already due requests untouched.
+ */
 export async function wakePendingStitch(option: StitchClaim): Promise<void> {
   const { knex, entityRef, stitchTicket, stitchLeaseExpiresAt } = option;
   // A successor may have the same deadline. Only wake our own follow-up,

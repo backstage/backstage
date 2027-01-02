@@ -30,7 +30,11 @@ type Claim = {
   stitchLeaseExpiresAt: StitchLeaseExpiresAt;
 };
 
-/** Resolve IDs before ordering: multiple candidates may share a reference. */
+/**
+ * Queues one stitch per distinct entity reference. Resolves candidate IDs
+ * before ordering queue writes because multiple candidates can share a
+ * reference. IDs no longer in refresh state contribute no request.
+ */
 export async function markForStitching(options: {
   knex: Knex | Knex.Transaction;
   entityRefs?: Iterable<string>;
@@ -57,7 +61,11 @@ export async function markForStitching(options: {
 /**
  * Apply the entire queue footprint of a transaction in reference order. Call
  * after writing processing or publication data, before assigning generations.
- * A lost claim must roll back all writes, including requests for other refs.
+ * A ref both consumed and requested stays queued for a follow-up stitch so
+ * that publication does not discard a peer's invalidation.
+ *
+ * @throws StitchPublicationSupersededError if a claim cannot be consumed.
+ * The caller must roll back all writes, including requests for other refs.
  */
 export async function applyStitchRequests(options: {
   tx: Knex.Transaction;

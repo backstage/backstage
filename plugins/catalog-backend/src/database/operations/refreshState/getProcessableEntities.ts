@@ -21,6 +21,15 @@ import { DbRefreshStateRow } from '../../tables';
 import { GetProcessableEntitiesResult, RefreshStateItem } from '../../types';
 import { whereInArray } from '../../util';
 
+/**
+ * Claim a batch of due candidates, oldest first, and advance their schedules
+ * in the same transaction. The returned items include the original due time
+ * and the input revision to check when storing processing results.
+ *
+ * The next due time lets another worker pick up work after a crash. It is
+ * not a write deadline: a slow worker can still finish if the input revision
+ * and location key have not changed.
+ */
 export async function getProcessableEntities(options: {
   knex: Knex | Knex.Transaction;
   processBatchSize: number;

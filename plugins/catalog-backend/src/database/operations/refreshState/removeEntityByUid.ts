@@ -19,7 +19,12 @@ import { DbRefreshStateRow } from '../../tables';
 import { processingSchedule } from '../../util';
 import { deleteCandidates } from '../provider/deleteCandidates';
 
-/** Remove one candidate and invalidate its emitting parent in the same transaction. */
+/**
+ * Remove only the candidate identified by the UID, not other candidates for
+ * its ref. Orphan its direct children rather than pruning their subtrees.
+ * If the candidate is still attached, force its parent to emit again so an
+ * accidental deletion can heal even when the parent's output is unchanged.
+ */
 export async function removeEntityByUid(
   tx: Knex.Transaction,
   uid: string,
@@ -31,8 +36,6 @@ export async function removeEntityByUid(
     .forUpdate()
     .first('source_type', 'source_key', 'orphan');
 
-  // Force the parent to emit its children again even if its output is
-  // unchanged, so an accidental deletion can heal.
   if (candidate?.source_type === 'entity' && !candidate.orphan) {
     await tx<DbRefreshStateRow>('refresh_state')
       .where('entity_id', candidate.source_key)
