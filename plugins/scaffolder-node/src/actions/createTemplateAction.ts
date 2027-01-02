@@ -21,6 +21,7 @@ import type {
 import { InputError } from '@backstage/errors';
 import { ActionContext, TemplateAction } from './types';
 import { z } from 'zod/v3';
+import { addAbortListener } from 'node:events';
 import { Expand, JsonObject, JsonValue } from '@backstage/types';
 import { parseSchemas } from './util';
 
@@ -148,6 +149,7 @@ export function createTemplateAction(
           input,
           'input',
           ctx.input,
+          ctx.signal,
           inputSchema.properties,
         );
         ctx.signal?.throwIfAborted();
@@ -163,7 +165,14 @@ export function createTemplateAction(
             values[String(name)] = value;
           },
         });
-        const result = await validate(action.id, output, 'output', values);
+        const result = await validate(
+          action.id,
+          output,
+          'output',
+          values,
+          ctx.signal,
+        );
+        ctx.signal?.throwIfAborted();
         for (const [name, value] of Object.entries(result)) {
           ctx.output(name, value);
         }
@@ -218,18 +227,31 @@ async function validate(
   schema: TemplateActionStandardSchemas['input'],
   direction: 'input' | 'output',
   value: JsonObject,
+  signal?: AbortSignal,
   inputProperties?: unknown,
 ) {
   const message =
     direction === 'input'
       ? `Invalid input to action "${id}"`
       : `Invalid output from action "${id}"`;
+  signal?.throwIfAborted();
+  let listener: Disposable | undefined;
   let result;
   try {
-    result = await schema['~standard'].validate(value);
+    const validation = schema['~standard'].validate(value);
+    if (signal && 'then' in validation) {
+      const { promise: cancelled, reject } = Promise.withResolvers<never>();
+      listener = addAbortListener(signal, () => reject(signal.reason));
+      result = await Promise.race([validation, cancelled]);
+    } else {
+      result = await validation;
+    }
   } catch {
+    signal?.throwIfAborted();
     // A validator can include a template secret in its error.
     throw new Error(`Failed to validate ${direction} for action "${id}"`);
+  } finally {
+    listener?.[Symbol.dispose]();
   }
   if (result.issues && inputProperties && typeof inputProperties === 'object') {
     // Issue messages and dynamic path keys can contain template secrets.

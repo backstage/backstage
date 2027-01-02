@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 import { mockServices } from '@backstage/backend-test-utils';
+import { createDeferred } from '@backstage/types';
+import { getEventListeners } from 'node:events';
 import { z as z4 } from 'zod/v4';
 import { createTemplateAction } from './createTemplateAction';
 
@@ -105,7 +107,9 @@ describe('createTemplateAction', () => {
       output: { properties: { total: { type: 'string' } } },
     });
     const output = jest.fn();
+    const { signal } = new AbortController();
     const context = {
+      signal,
       output,
       ...createContext(),
     };
@@ -115,6 +119,7 @@ describe('createTemplateAction', () => {
     expect(output).not.toHaveBeenCalled();
     await action.handler({ ...context, input: { amount: '3' } });
     expect(output).toHaveBeenCalledWith('total', '6');
+    expect(getEventListeners(signal, 'abort')).toHaveLength(0);
   });
 
   it('rejects a non-object input root when registering the action', () => {
@@ -154,6 +159,46 @@ describe('createTemplateAction', () => {
     await expect(result).rejects.toBe(reason);
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it.each(['input', 'output'])(
+    'stops waiting for pending %s validation on cancellation',
+    async direction => {
+      const controller = new AbortController();
+      const reason = new Error('Task cancelled');
+      const started = createDeferred();
+      const pending = createDeferred<boolean>();
+      const schema = z4.object({ name: z4.string() });
+      const validating = schema.refine(async () => {
+        started.resolve();
+        return pending;
+      });
+      const handler = jest.fn(async ctx => {
+        ctx.output('name', 'published');
+      });
+      const action = createTemplateAction({
+        id: 'publish',
+        schema: {
+          input: direction === 'input' ? validating : schema,
+          output: direction === 'output' ? validating : schema,
+        },
+        handler,
+      });
+      const output = jest.fn();
+      const result = action.handler({
+        ...createContext(),
+        input: { name: 'test' },
+        output,
+        signal: controller.signal,
+      });
+
+      await started;
+      controller.abort(reason);
+      await expect(result).rejects.toBe(reason);
+      expect(handler).toHaveBeenCalledTimes(direction === 'input' ? 0 : 1);
+      expect(output).not.toHaveBeenCalled();
+      expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+    },
+  );
 
   it('discards buffered output when the handler throws', async () => {
     const action = createTemplateAction({

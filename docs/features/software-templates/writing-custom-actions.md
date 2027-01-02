@@ -115,7 +115,7 @@ export const convertDuration = createTemplateAction({
 
 The Scaffolder checks permissions against the original template input. Only Standard Schema actions validate and transform input before invoking the handler. Actions that use deprecated Zod v3 callbacks rely on the workflow’s JSON Schema check. If you supply an output schema, the action collects the values from `ctx.output` and validates them together when the handler returns. If the handler throws or output validation fails, the action discards all buffered values. An output validation failure cannot undo changes the handler has already made.
 
-If the task is canceled during input validation, the Scaffolder skips the handler. Once the handler starts, use `ctx.signal` to stop ongoing work.
+If you cancel a task during validation, the Scaffolder stops waiting for the result. It skips the handler if input validation is pending and discards buffered values if output validation is pending. The validator itself can continue to run. Use `ctx.signal` to stop work in the handler.
 
 For a step with `each`, the Scaffolder checks the JSON Schema and permissions for all items before it starts the first item. It runs additional schema validation and transformations for each item just before it calls the handler. If a later item fails validation, changes made by earlier items remain.
 
