@@ -8,11 +8,11 @@ Audience: All
 
 ## Summary
 
-This guide will provide a quick tutorial on how to log in to your Backstage instance. It should be used as both an introduction to Backstage's authentication system as well as a debugging guide for any issues you may have while logging in.
+This guide will provide a quick tutorial on how to log in to your Backstage instance. It should be used as both an introduction to Backstage's [authentication](../references/glossary.md#authentication) system as well as a debugging guide for any issues you may have while logging in.
 
 ## Prerequisites
 
-You should have already [have a standalone app](./index.md) and completed the GitHub OAuth app setup defined in [the authentication tutorial](./config/authentication.md).
+You should have already [have a standalone app](./index.md) and completed the GitHub [OAuth](../references/glossary.md#oauth) app setup defined in [the authentication tutorial](./config/authentication.md).
 
 ## 1. Login to Backstage
 

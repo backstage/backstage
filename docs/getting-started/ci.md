@@ -9,9 +9,9 @@ Audience: Developers and Admins
 
 ## Why CI matters for Backstage
 
-A Backstage instance is a living project. As you add plugins, customize
+A Backstage instance is a living project. As you add [plugins](../references/glossary.md#plugin), customize
 configuration, and update dependencies, things can break in subtle ways: a
-TypeScript error in one package, a config typo that prevents the backend
+TypeScript error in one [package](../references/glossary.md#package), a config typo that prevents the backend
 from starting, or a Docker image that no longer builds. Continuous
 Integration (CI) catches these problems on every pull request, before they
 reach production.
@@ -19,9 +19,9 @@ reach production.
 A good CI pipeline for Backstage verifies that:
 
 - Code compiles and passes lint checks
-- Tests pass across all packages in the monorepo
+- Tests pass across all packages in the [monorepo](../references/glossary.md#monorepo)
 - Configuration files are valid
-- The deployment artifact (typically a Docker image) builds successfully
+- The [deployment artifact](../references/glossary.md#deployment-artifacts) (typically a Docker image) builds successfully
 
 ## What to check
 
@@ -67,7 +67,7 @@ options.
 yarn backstage-cli repo list-deprecations
 ```
 
-Scans your code for usage of deprecated Backstage APIs. This is especially
+Scans your code for usage of deprecated Backstage [APIs](../references/glossary.md#api). This is especially
 useful when preparing for version upgrades, but running it in CI ensures
 new code doesn't introduce deprecated patterns. See
 [repo list-deprecations](../tooling/cli/module-maintenance.md#repo-list-deprecations)
@@ -79,7 +79,7 @@ for available options.
 yarn build:all
 ```
 
-Builds all packages in the monorepo, including the backend bundle that the
+Builds all packages in the monorepo, including the backend [bundle](../references/glossary.md#bundle) that the
 Dockerfile needs. Running the build in CI catches compilation errors,
 missing dependencies, and broken imports that type checking alone might
 not surface. See

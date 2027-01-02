@@ -8,11 +8,11 @@ Audience: All
 
 ## Overview
 
-The Catalog can be filtered by any combination of owner, kind, type, lifecycle, processing status, namespace, and name. [Catalog filters](../features/software-catalog/catalog-customization.md#catalog-filters) provides information on how to modify the available filter criteria.
+The [Catalog](../references/glossary.md#software-catalog) can be filtered by any combination of owner, [kind](../references/glossary.md#kind), type, lifecycle, processing status, [namespace](../references/glossary.md#namespace-catalog-plugin), and [name](../references/glossary.md#name). [Catalog filters](../features/software-catalog/catalog-customization.md#catalog-filters) provides information on how to modify the available filter criteria.
 
 ![Catalog filter options](../assets/uiguide/catalog-filter-options.png)
 
-The [Technical Overview](../overview/technical-overview.md#software-catalog-system-model) provides a description of the types of entities displayed in the Catalog.
+The [Technical Overview](../overview/technical-overview.md#software-catalog-system-model) provides a description of the types of [entities](../references/glossary.md#entity) displayed in the Catalog.
 
 ## Filtering the Catalog
 
@@ -28,11 +28,11 @@ You can filter the Catalog using a combination of the following:
 
   Use the `Kind` dropdown list to select which kind of entity to show in the list:
 
-  - API
-  - Component
+  - [API](../references/glossary.md#api)
+  - [Component](../references/glossary.md#component-catalog-plugin)
   - Group
   - Location
-  - System
+  - [System](../references/glossary.md#system-catalog-plugin)
   - Template
   - User
 

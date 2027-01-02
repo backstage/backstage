@@ -7,7 +7,7 @@ description: Start populating your Backstage app with your data.
 Audience: Developers
 
 :::note
-Entity files are stored in YAML format, if you are not familiar with YAML, you can learn more about it [here](https://yaml.org).
+[Entity](../references/glossary.md#entity) files are stored in YAML format, if you are not familiar with YAML, you can learn more about it [here](https://yaml.org).
 
 [Descriptor Format of Catalog Entities](../features/software-catalog/descriptor-format.md) provides additional information on the format of the YAML entity files.
 :::
@@ -16,9 +16,9 @@ Entity files are stored in YAML format, if you are not familiar with YAML, you c
 
 This guide will walk you through how to pull Backstage data from other locations manually. There are integrations that will automatically do this for you.
 
-When registering a component, you can:
+When registering a [component](../references/glossary.md#component-catalog-plugin), you can:
 
-- Link to an existing entity file: The file is analyzed to determine which entities are defined, and the entities are added to the Scaffolded Backstage App Catalog. For example, `https://github.com/backstage/backstage/blob/master/catalog-info.yaml`.
+- Link to an existing entity file: The file is analyzed to determine which entities are defined, and the entities are added to the Scaffolded Backstage App [Catalog](../references/glossary.md#software-catalog). For example, `https://github.com/backstage/backstage/blob/master/catalog-info.yaml`.
 
 - Link to a repository: All `catalog-info.yaml` files are discovered in the repository and their defined entities are added to the Scaffolded Backstage App Catalog. For example, `https://github.com/backstage/backstage`.
 
