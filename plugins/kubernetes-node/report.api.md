@@ -190,28 +190,28 @@ export type KubernetesObjectTypes =
   | 'persistentvolumeclaims';
 
 // @public
-export type KubernetesProxyFilter = {
-  key: string;
-  values?: string[];
-};
-
-// @public
-export const kubernetesProxyPermissionResourceRef: import('@backstage/plugin-permission-node').PermissionResourceRef<
-  KubernetesProxyPermissionResource,
-  KubernetesProxyFilter,
-  'kubernetes-proxy-request',
-  'kubernetes'
->;
-
-// @public
 export type KubernetesProxyClusterPermissionResource = {
   kind: 'cluster';
   cluster: string;
 };
 
 // @public
+export type KubernetesProxyFilter = {
+  key: string;
+  values?: string[];
+};
+
+// @public
 export type KubernetesProxyPermissionResource =
   KubernetesProxyClusterPermissionResource;
+
+// @public
+export const kubernetesProxyPermissionResourceRef: import('@backstage/plugin-permission-node').PermissionResourceRef<
+  KubernetesProxyClusterPermissionResource,
+  KubernetesProxyFilter,
+  'kubernetes-proxy-request',
+  'kubernetes'
+>;
 
 // @public
 export const kubernetesRouterExtensionPoint: import('@backstage/backend-plugin-api').ExtensionPoint<KubernetesRouterExtensionPoint>;
