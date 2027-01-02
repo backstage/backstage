@@ -89,9 +89,9 @@ describe('<EntityTypePicker/>', () => {
         </MockEntityListContextProvider>
       </ApiProvider>,
     );
-    expect(screen.getByText('Type')).toBeInTheDocument();
+    expect(await screen.findByText('Type')).toBeInTheDocument();
 
-    const input = screen.getByTestId('select');
+    const input = await screen.findByTestId('select');
     fireEvent.mouseDown(within(input).getByRole('button'));
 
     await waitFor(() => screen.getByText('service'));
@@ -115,7 +115,7 @@ describe('<EntityTypePicker/>', () => {
         </MockEntityListContextProvider>
       </ApiProvider>,
     );
-    const input = screen.getByTestId('select');
+    const input = await screen.findByTestId('select');
     fireEvent.mouseDown(within(input).getByRole('button'));
 
     await waitFor(() => screen.getByText('service'));

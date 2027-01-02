@@ -19,6 +19,7 @@ import {
   CATALOG_FILTER_EXISTS,
   catalogApiRef,
 } from '@backstage/plugin-catalog-react';
+import { useEntityFacet } from '@backstage/plugin-catalog-react/alpha';
 import { searchPlugin, SearchType } from '@backstage/plugin-search';
 import {
   SearchBar,
@@ -39,7 +40,7 @@ import Button from '@material-ui/core/Button';
 import IconButton from '@material-ui/core/IconButton';
 import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
 import CloseIcon from '@material-ui/icons/Close';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const useStyles = makeStyles(theme => ({
@@ -81,10 +82,18 @@ const useStyles = makeStyles(theme => ({
 
 const rootRouteRef = searchPlugin.routes.root;
 
+// The values of a catalog facet, sorted by value. Uses remembered values right
+// away when there are any, so the filter does not wait for the catalog.
+function useFacetValues(facet: string): string[] {
+  const { values } = useEntityFacet(facet);
+  return useMemo(() => (values ?? []).map(v => v.value), [values]);
+}
+
 export const SearchModal = ({ toggleModal }: { toggleModal: () => void }) => {
   const classes = useStyles();
   const navigate = useNavigate();
   const catalogApi = useApi(catalogApiRef);
+  const lifecycleValues = useFacetValues('spec.lifecycle');
 
   const { types } = useSearch();
   const searchRootRoute = useRouteRef(rootRouteRef)();
@@ -178,14 +187,7 @@ export const SearchModal = ({ toggleModal }: { toggleModal: () => void }) => {
                 className={classes.filter}
                 label="Lifecycle"
                 name="lifecycle"
-                values={async () => {
-                  const { facets } = await catalogApi.getEntityFacets({
-                    facets: ['spec.lifecycle'],
-                  });
-                  return (facets['spec.lifecycle'] ?? [])
-                    .map(facet => facet.value)
-                    .sort((a, b) => a.localeCompare(b));
-                }}
+                values={lifecycleValues}
               />
             </Grid>
             <Grid

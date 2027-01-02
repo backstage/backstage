@@ -28,6 +28,8 @@ import {
   catalogApiRef,
   CATALOG_FILTER_EXISTS,
 } from '@backstage/plugin-catalog-react';
+import { ReactElement, useMemo } from 'react';
+import { useEntityFacet } from '@backstage/plugin-catalog-react/alpha';
 import { SearchResult } from '@backstage/plugin-search-common';
 import {
   DefaultResultListItem,
@@ -38,6 +40,7 @@ import {
   SearchResult as SearchResults,
   SearchResultPager,
   useSearch,
+  SearchFilterComponentProps,
 } from '@backstage/plugin-search-react';
 import {
   type SearchFilterExtensionComponent,
@@ -68,6 +71,21 @@ export interface SearchPageProps {
   }>;
   resultTypes: SearchFilterResultTypeBlueprintParams[];
   searchFilters: SearchFilterExtensionComponent[];
+}
+
+// A filter with the values of a catalog facet, sorted by value. Uses remembered
+// values right away when there are any, so the filter does not wait for the
+// catalog. The facet only loads while the filter is shown.
+function CatalogFacetFilter(
+  props: Omit<SearchFilterComponentProps, 'values'> & {
+    facet: string;
+    component: (props: SearchFilterComponentProps) => ReactElement;
+  },
+) {
+  const { facet, component: Filter, ...rest } = props;
+  const { values } = useEntityFacet(facet);
+  const names = useMemo(() => (values ?? []).map(v => v.value), [values]);
+  return <Filter {...rest} values={names} />;
 }
 
 function SearchPageContent(props: SearchPageProps) {
@@ -122,31 +140,19 @@ function SearchPageContent(props: SearchPageProps) {
                   }}
                 />
               )}
-              <SearchFilter.Select
+              <CatalogFacetFilter
+                component={SearchFilter.Select}
+                facet="kind"
                 className={classes.filter}
                 label="Kind"
                 name="kind"
-                values={async () => {
-                  const { facets } = await catalogApi.getEntityFacets({
-                    facets: ['kind'],
-                  });
-                  return (facets.kind ?? [])
-                    .map(facet => facet.value)
-                    .sort((a, b) => a.localeCompare(b));
-                }}
               />
-              <SearchFilter.Checkbox
+              <CatalogFacetFilter
+                component={SearchFilter.Checkbox}
+                facet="spec.lifecycle"
                 className={classes.filter}
                 label="Lifecycle"
                 name="lifecycle"
-                values={async () => {
-                  const { facets } = await catalogApi.getEntityFacets({
-                    facets: ['spec.lifecycle'],
-                  });
-                  return (facets['spec.lifecycle'] ?? [])
-                    .map(facet => facet.value)
-                    .sort((a, b) => a.localeCompare(b));
-                }}
               />
               {props.searchFilters.map((SearchFilterComponent, index) => (
                 <SearchFilterComponent key={index} className={classes.filter} />

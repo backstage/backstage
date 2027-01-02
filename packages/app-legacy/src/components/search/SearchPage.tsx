@@ -28,6 +28,8 @@ import {
   CATALOG_FILTER_EXISTS,
   catalogApiRef,
 } from '@backstage/plugin-catalog-react';
+import { ReactElement, useMemo } from 'react';
+import { useEntityFacet } from '@backstage/plugin-catalog-react/alpha';
 import { SearchType } from '@backstage/plugin-search';
 import {
   SearchBar,
@@ -36,6 +38,7 @@ import {
   SearchResult,
   SearchResultPager,
   useSearch,
+  SearchFilterComponentProps,
 } from '@backstage/plugin-search-react';
 import { TechDocsSearchResultListItem } from '@backstage/plugin-techdocs';
 import Paper from '@material-ui/core/Paper';
@@ -54,6 +57,21 @@ const useStyles = makeStyles((theme: Theme) => ({
     marginTop: theme.spacing(2),
   },
 }));
+
+// A filter with the values of a catalog facet, sorted by value. Uses remembered
+// values right away when there are any, so the filter does not wait for the
+// catalog. The facet only loads while the filter is shown.
+function CatalogFacetFilter(
+  props: Omit<SearchFilterComponentProps, 'values'> & {
+    facet: string;
+    component: (props: SearchFilterComponentProps) => ReactElement;
+  },
+) {
+  const { facet, component: Filter, ...rest } = props;
+  const { values } = useEntityFacet(facet);
+  const names = useMemo(() => (values ?? []).map(v => v.value), [values]);
+  return <Filter {...rest} values={names} />;
+}
 
 const SearchPage = () => {
   const classes = useStyles();
@@ -120,18 +138,12 @@ const SearchPage = () => {
                   name="kind"
                   values={['Component', 'Template']}
                 />
-                <SearchFilter.Select
+                <CatalogFacetFilter
+                  component={SearchFilter.Select}
+                  facet="spec.lifecycle"
                   className={classes.filter}
                   label="Lifecycle"
                   name="lifecycle"
-                  values={async () => {
-                    const { facets } = await catalogApi.getEntityFacets({
-                      facets: ['spec.lifecycle'],
-                    });
-                    return (facets['spec.lifecycle'] ?? [])
-                      .map(facet => facet.value)
-                      .sort((a, b) => a.localeCompare(b));
-                  }}
                 />
               </Paper>
             </Grid>
