@@ -21,6 +21,7 @@ import {
 import { mcpPlugin } from './plugin';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
 import { createBackendPlugin } from '@backstage/backend-plugin-api';
+import { createDeferred } from '@backstage/types';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -50,11 +51,14 @@ describe('Mcp Backend', () => {
     },
   });
 
-  const getContext = async (instructions?: string) => {
+  const getContext = async (
+    instructions?: string,
+    plugin = mockPluginWithActions,
+  ) => {
     const { server } = await startTestBackend({
       features: [
         mcpPlugin,
-        mockPluginWithActions,
+        plugin,
         metricsServiceMock.mock().factory,
         tracingServiceMock.mock().factory,
         mockServices.rootConfig.factory({
@@ -130,6 +134,47 @@ describe('Mcp Backend', () => {
       '/api/mcp-actions/v1/sse',
     );
     expect(legacyResponse.status).toBe(404);
+  });
+
+  it('cancels the running action when the MCP client disconnects', async () => {
+    const started = createDeferred();
+    const stopped = createDeferred();
+    const plugin = createBackendPlugin({
+      pluginId: 'local',
+      register({ registerInit }) {
+        registerInit({
+          deps: { registry: actionsRegistryServiceRef },
+          async init({ registry }) {
+            registry.register({
+              name: 'wait',
+              title: 'Wait',
+              description: 'Wait for cancellation',
+              schema: { input: z => z.object({}), output: z => z.object({}) },
+              async action({ signal }) {
+                signal.addEventListener('abort', () => stopped.resolve(), {
+                  once: true,
+                });
+                started.resolve();
+                await stopped;
+                return { output: {} };
+              },
+            });
+          },
+        });
+      },
+    });
+    const { client, serverAddress } = await getContext(undefined, plugin);
+    await client.connect(
+      new StreamableHTTPClientTransport(
+        new URL(`${serverAddress}/api/mcp-actions/v1`),
+      ),
+    );
+
+    const call = client.callTool({ name: 'local.wait', arguments: {} });
+    await started;
+    await client.close();
+    await expect(call).rejects.toThrow('Connection closed');
+    await stopped;
   });
 
   it('should return configured instructions for the default server', async () => {

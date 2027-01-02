@@ -55,6 +55,8 @@ export interface ActionsService {
     id: string;
     input?: JsonObject;
     secrets?: JsonObject;
+    /** Cancel the request and ask the action to stop. */
+    signal?: AbortSignal;
     credentials: BackstageCredentials;
   }): Promise<{ output: JsonValue }>;
 }

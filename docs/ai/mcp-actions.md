@@ -283,6 +283,11 @@ issued remain valid until they expire.
 
 The MCP server uses the **Streamable HTTP** protocol.
 
+If an MCP client closes the HTTP connection during a tool call, Backstage aborts the
+`signal` in the action handler. The handler must use this signal to stop its work.
+Each request uses a separate stateless server, so a `notifications/cancelled`
+message sent in a separate request cannot stop the original call.
+
 ### Endpoints
 
 The default endpoint is `http://localhost:7007/api/mcp-actions/v1`.

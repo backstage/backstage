@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { AsyncLocalStorage } from 'node:async_hooks';
 import PromiseRouter from 'express-promise-router';
 import { Router } from 'express';
 import { performance } from 'node:perf_hooks';
@@ -94,6 +93,11 @@ export const createStreamableRouter = ({
 
       await server.connect(transport);
 
+      // A client can disconnect while handleRequest is still streaming the response.
+      const closed = new Promise<void>(resolve => {
+        res.once('close', () => resolve());
+      }).then(() => server.close());
+
       const ctx = tracing.propagation.extract(
         tracing.context.active(),
         req.headers,
@@ -103,27 +107,7 @@ export const createStreamableRouter = ({
       );
 
       await connectionEvent.success();
-
-      // The close event is emitted from the socket, so bind the handler to
-      // the async context of this request.
-      res.on(
-        'close',
-        AsyncLocalStorage.bind(async () => {
-          transport.close();
-          server.close();
-
-          const durationSeconds = (performance.now() - sessionStart) / 1000;
-
-          sessionDuration.record(durationSeconds, baseAttributes);
-
-          const e = await auditor.createEvent({
-            eventId: 'connection',
-            request: req,
-            meta: { transport: 'streamable', actionType: 'closed' },
-          });
-          await e.success();
-        }),
-      );
+      await closed;
     } catch (error) {
       const err = toError(error);
       const errorType = err.name;
@@ -154,7 +138,18 @@ export const createStreamableRouter = ({
       });
 
       await connectionEvent?.fail({ error: err });
+      return;
     }
+
+    const durationSeconds = (performance.now() - sessionStart) / 1000;
+    sessionDuration.record(durationSeconds, baseAttributes);
+
+    const closedEvent = await auditor.createEvent({
+      eventId: 'connection',
+      request: req,
+      meta: { transport: 'streamable', actionType: 'closed' },
+    });
+    await closedEvent.success();
   });
 
   router.get('/', async (_, res) => {
