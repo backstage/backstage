@@ -1,5 +1,11 @@
 # @backstage/plugin-proxy-backend
 
+## 0.6.22-next.2
+
+### Patch Changes
+
+- a785e5d: Prevented proxy backend logs from including caller query strings in http-proxy-middleware messages.
+
 ## 0.6.22-next.1
 
 ### Patch Changes

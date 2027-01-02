@@ -1,5 +1,14 @@
 # @backstage/plugin-user-settings-backend
 
+## 0.4.11-next.2
+
+### Patch Changes
+
+- f79c700: Removed the outdated frontend setup example from the README, since new apps store user settings in the backend by default, and fixed the API path in the development example.
+- f79c700: The package README now links to the new User Settings guide on backstage.io, which covers customizing the settings page and how user settings are stored.
+- Updated dependencies
+  - @backstage/plugin-signals-node@0.2.9-next.2
+
 ## 0.4.11-next.1
 
 ### Patch Changes

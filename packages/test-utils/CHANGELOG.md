@@ -1,5 +1,16 @@
 # @backstage/test-utils
 
+## 1.8.2-next.2
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/core-app-api@1.20.10-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/plugin-permission-react@0.5.9-next.1
+  - @backstage/theme@0.7.6-next.0
+
 ## 1.8.2-next.1
 
 ### Patch Changes

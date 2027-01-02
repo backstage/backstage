@@ -1,5 +1,18 @@
 # @backstage/plugin-techdocs-module-addons-contrib
 
+## 1.2.2-next.2
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.2
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/integration@2.4.1-next.1
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/plugin-techdocs-react@1.5.2-next.2
+  - @backstage/integration-react@1.3.2-next.1
+
 ## 1.2.2-next.1
 
 ### Patch Changes

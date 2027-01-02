@@ -1,5 +1,16 @@
 # @backstage/frontend-app-api
 
+## 1.0.3-next.2
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/core-app-api@1.20.10-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/frontend-defaults@0.5.10-next.2
+
 ## 1.0.3-next.1
 
 ### Patch Changes

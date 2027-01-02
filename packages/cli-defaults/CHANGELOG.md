@@ -1,5 +1,19 @@
 # @backstage/cli-defaults
 
+## 0.1.10-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-module-build@0.3.0-next.2
+  - @backstage/cli-module-config@0.1.11-next.2
+  - @backstage/cli-module-eslint@0.1.2-next.2
+  - @backstage/cli-module-maintenance@0.1.9-next.2
+  - @backstage/cli-module-auth@0.1.8-next.2
+  - @backstage/cli-module-test-jest@0.1.10-next.2
+  - @backstage/cli-module-migrate@0.2.5-next.2
+  - @backstage/cli-module-new@0.1.11-next.2
+
 ## 0.1.10-next.0
 
 ### Patch Changes

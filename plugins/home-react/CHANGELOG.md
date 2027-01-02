@@ -1,5 +1,17 @@
 # @backstage/plugin-home-react
 
+## 0.1.46-next.2
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.2
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/core-compat-api@0.6.2-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/theme@0.7.6-next.0
+
 ## 0.1.46-next.1
 
 ### Patch Changes

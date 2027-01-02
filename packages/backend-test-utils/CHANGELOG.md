@@ -1,5 +1,13 @@
 # @backstage/backend-test-utils
 
+## 1.14.0-next.2
+
+### Patch Changes
+
+- 69623c7: Embedded PostgreSQL now works on Linux when your package manager blocks install scripts. This requires `embedded-postgres` `18.6.0-beta.19` or later, or the matching release for another PostgreSQL version. The missing library links are created in `node_modules` the first time the database starts.
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.1-next.2
+
 ## 1.14.0-next.1
 
 ### Patch Changes

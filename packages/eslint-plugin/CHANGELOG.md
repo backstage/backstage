@@ -1,5 +1,11 @@
 # @backstage/eslint-plugin
 
+## 0.4.1-next.1
+
+### Patch Changes
+
+- 5e37a17: Added the `require-copyright-header` rule, which requires a copyright header at the top of each file and can add it with `--fix`. It isn't part of the recommended configuration.
+
 ## 0.4.1-next.0
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @backstage/plugin-events-backend-module-gitlab
 
+## 0.4.2-next.2
+
+### Patch Changes
+
+- e33c751: Moved documentation into `backstage.io`.
+
 ## 0.4.2-next.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-module-package-manager-patch",
-  "version": "0.0.0",
+  "version": "0.0.1-next.0",
   "description": "CLI module for generating package patches for other repositories",
   "backstage": {
     "role": "cli-module"

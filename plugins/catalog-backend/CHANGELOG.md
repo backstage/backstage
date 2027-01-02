@@ -1,5 +1,17 @@
 # @backstage/plugin-catalog-backend
 
+## 4.1.1-next.2
+
+### Patch Changes
+
+- 830891c: If removing a parent deletes a child that the provider adds directly in the same delta mutation, the catalog now recreates the child even if its definition is unchanged. The recreated child may receive a new `metadata.uid`.
+- 91034f0: Fixed PostgreSQL `search` table migrations when using `pluginDivisionMode: schema` so `search` indexes and extended statistics are created even when another schema in the same database already has them, preventing missing indexes that broke entity stitching.
+- 1a7e1e0: Replaced the direct dependency on `fs-extra` with built-in Node.js file system APIs.
+- efb07e3: build(deps): Bump `glob` from 14.0.9 to 15.0.5
+- Updated dependencies
+  - @backstage/catalog-client@1.16.6-next.1
+  - @backstage/integration@2.4.1-next.1
+
 ## 4.1.1-next.1
 
 ### Patch Changes

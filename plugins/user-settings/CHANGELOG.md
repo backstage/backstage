@@ -1,5 +1,22 @@
 # @backstage/plugin-user-settings
 
+## 0.9.11-next.2
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- f79c700: The package README now links to the new User Settings guide on backstage.io, which covers customizing the settings page and how user settings are stored.
+- f79c700: Fixed the custom authentication providers example in the README to use `UserSettingsPage`.
+- Updated dependencies
+  - @backstage/plugin-catalog-react@4.1.1-next.2
+  - @backstage/core-components@0.18.18-next.2
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/ui@0.20.2-next.2
+  - @backstage/core-app-api@1.20.10-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/theme@0.7.6-next.0
+  - @backstage/plugin-signals-react@0.0.30-next.1
+
 ## 0.9.11-next.1
 
 ### Patch Changes

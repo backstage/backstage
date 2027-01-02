@@ -1,5 +1,13 @@
 # @backstage/ui-devx
 
+## 0.1.1-next.1
+
+### Patch Changes
+
+- 474260f: Added `MetadataView` for displaying key-value pairs with custom labels, React elements and nested values shown as an expanded tree.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.2
+
 ## 0.1.1-next.0
 
 ### Patch Changes

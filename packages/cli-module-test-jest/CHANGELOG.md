@@ -1,5 +1,11 @@
 # @backstage/cli-module-test-jest
 
+## 0.1.10-next.2
+
+### Patch Changes
+
+- eae5e3f: Fixed the `rejectFrontendNetworkRequests` option sometimes blocking network requests in backend tests that ran after a frontend test file where all tests were skipped.
+
 ## 0.1.10-next.1
 
 ### Patch Changes

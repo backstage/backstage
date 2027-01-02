@@ -1,5 +1,11 @@
 # @backstage/integration
 
+## 2.4.1-next.1
+
+### Patch Changes
+
+- 645c424: Avoid negative timeout warnings when throttling GitLab API requests.
+
 ## 2.4.1-next.0
 
 ### Patch Changes

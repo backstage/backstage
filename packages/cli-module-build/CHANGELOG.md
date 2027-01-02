@@ -1,5 +1,26 @@
 # @backstage/cli-module-build
 
+## 0.3.0-next.2
+
+### Minor Changes
+
+- 7a8f5b5: **BREAKING**: Package builds now handle CSS imports with `postcss-modules` directly instead of `rollup-plugin-postcss`, which is no longer maintained. The class names of CSS modules stay the same. A `composes` or `@value` import of a file that doesn't exist now fails the build instead of only logging an error, and imported values are now also replaced in selectors. CSS files no longer have a named `stylesheet` export.
+
+  Package builds still compile Sass, Less and Stylus files if the package has `sass`, `less` or `stylus` installed. This now also works with Sass 2, but no longer with `node-sass` or versions of `sass` before 1.45. The styles of CSS modules in these languages, such as `*.module.scss`, never applied in package builds, because their class names contained dots. They now do.
+
+  PostCSS config files in the directory of a CSS file or above it still apply, but are now found and loaded with `postcss-load-config` 6. It also finds `postcss.config.mjs` and TypeScript config files, and resolves plugins named in a config file relative to that file. A `.postcssrc` file without an extension must now contain JSON.
+
+### Patch Changes
+
+- 6dc541f: Fixed commands that use the configuration schema, such as `config:check` and frontend builds, ignoring the schemas of the packages in your project when those can't be resolved by name, for example with pnpm and `hoist: false`.
+- 6b06b0c: The linting in `package start --check` now supports the ESLint flat config format. Like the `eslint` command, it uses flat config when an `eslint.config.js`, `eslint.config.mjs`, or `eslint.config.cjs` file is found in the package directory or one of its parent directories, or when `ESLINT_USE_FLAT_CONFIG=true` is set, and the `.eslintrc` format otherwise.
+- efb07e3: build(deps): Bump `glob` from 14.0.9 to 15.0.5
+- 69623c7: Embedded PostgreSQL now works on Linux when your package manager blocks install scripts. This requires `embedded-postgres` `18.6.0-beta.19` or later, or the matching release for another PostgreSQL version. The missing library links are created in `node_modules` the first time the database starts.
+- 7e04b02: `package bundle` now supports pnpm projects. The bundle is installed offline with the dependency versions from the project's lockfile, so install the project before bundling. See the [`package bundle` documentation](https://backstage.io/docs/tooling/cli/module-build#package-bundle) for the pnpm settings that are carried into the bundle.
+- 40f4b10: Fixed package builds leaving out type declarations when the path of a source file contains the name of an asset type, such as `svgUtils.ts` or a package directory called `geotools`.
+- Updated dependencies
+  - @backstage/config-loader@1.11.7-next.2
+
 ## 0.2.1-next.1
 
 ### Patch Changes

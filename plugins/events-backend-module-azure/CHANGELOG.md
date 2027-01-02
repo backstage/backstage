@@ -1,5 +1,11 @@
 # @backstage/plugin-events-backend-module-azure
 
+## 0.3.2-next.2
+
+### Patch Changes
+
+- ea8ad0a: Moved setup and event routing documentation to backstage.io and trimmed package README.
+
 ## 0.3.2-next.1
 
 ### Patch Changes

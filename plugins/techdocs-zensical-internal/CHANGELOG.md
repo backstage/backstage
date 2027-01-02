@@ -1,5 +1,12 @@
 # @internal/techdocs-zensical
 
+## 0.0.3-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-techdocs-node@2.5.0-next.2
+
 ## 0.0.3-next.1
 
 ### Patch Changes

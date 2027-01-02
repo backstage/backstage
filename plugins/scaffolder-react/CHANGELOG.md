@@ -1,5 +1,27 @@
 # @backstage/plugin-scaffolder-react
 
+## 3.1.1-next.2
+
+### Patch Changes
+
+- 87e72c8: Limited the `@remixicon/react` dependency to versions below 4.9.0, matching the other Backstage packages. Version 4.9.0 and later are published under the Remix Icon License 1.0 instead of Apache-2.0.
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+- b9ffa88: Show a dedicated cancellation icon for cancelled task steps so they are distinguishable from steps that have not started or were skipped.
+
+  The icon appears only when a step has the `cancelled` status. With the default runner, this depends on the [completion fallback in #36471](https://github.com/backstage/backstage/pull/36471), which marks a running step as `cancelled` if a cancelled task completes without a final status for that step.
+
+- 474260f: The template review step now uses Backstage UI to display form values and wrap long labels and values in narrow layouts.
+- Updated dependencies
+  - @backstage/plugin-catalog-react@4.1.1-next.2
+  - @backstage/core-components@0.18.18-next.2
+  - @backstage/catalog-client@1.16.6-next.1
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/ui@0.20.2-next.2
+  - @backstage/core-plugin-api@1.13.2-next.1
+  - @backstage/plugin-permission-react@0.5.9-next.1
+  - @backstage/theme@0.7.6-next.0
+  - @backstage/ui-devx@0.1.1-next.1
+
 ## 3.1.1-next.1
 
 ### Patch Changes

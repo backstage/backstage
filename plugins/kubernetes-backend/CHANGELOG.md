@@ -1,5 +1,13 @@
 # @backstage/plugin-kubernetes-backend
 
+## 0.22.1-next.2
+
+### Patch Changes
+
+- 60b984b: Failing to get credentials for a cluster, for example when an AWS role cannot be assumed, no longer fails the whole request for an entity's Kubernetes objects. The error is now reported for that cluster only, and objects from the remaining clusters are still returned.
+- Updated dependencies
+  - @backstage/catalog-client@1.16.6-next.1
+
 ## 0.22.1-next.1
 
 ### Patch Changes

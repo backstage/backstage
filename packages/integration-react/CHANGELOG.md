@@ -1,5 +1,14 @@
 # @backstage/integration-react
 
+## 1.3.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.2.0-next.1
+  - @backstage/integration@2.4.1-next.1
+  - @backstage/core-plugin-api@1.13.2-next.1
+
 ## 1.3.2-next.0
 
 ### Patch Changes

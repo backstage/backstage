@@ -1,5 +1,11 @@
 # @backstage/theme
 
+## 0.7.6-next.0
+
+### Patch Changes
+
+- 53108fe: Prepared the published types for the React 19 type definitions. React 19 itself is not supported yet.
+
 ## 0.7.5
 
 ### Patch Changes

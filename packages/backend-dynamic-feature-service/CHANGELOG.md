@@ -1,5 +1,18 @@
 # @backstage/backend-dynamic-feature-service
 
+## 0.9.1-next.2
+
+### Patch Changes
+
+- 6dc541f: The configuration schemas of the packages in your project are now read from the directories of the packages. Secrets that those packages declare are therefore also redacted from the logs when the packages can't be resolved by name, for example with pnpm and `hoist: false`.
+- bff1c7a: The app package that the app backend serves, and that the frontend config schemas of dynamic plugins are read from, is now also found when the package manager doesn't hoist it, or installs dependencies outside of the project, as with the global virtual store of pnpm. An app package that was found before is found the same way.
+- Updated dependencies
+  - @backstage/plugin-app-node@0.1.53-next.1
+  - @backstage/plugin-catalog-backend@4.1.1-next.2
+  - @backstage/backend-defaults@0.20.1-next.2
+  - @backstage/plugin-events-backend@0.6.10-next.2
+  - @backstage/config-loader@1.11.7-next.2
+
 ## 0.9.1-next.1
 
 ### Patch Changes
