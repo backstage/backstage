@@ -305,6 +305,11 @@ In both cases, the catalog treats the entities as unprocessed. After they
 land in the database, the registered processors transform them into final,
 processed and stitched entities.
 
+Wait for each `applyMutation` call to finish before starting another for the
+same provider, including across replicas. PostgreSQL serializes writes from
+one provider, but an older snapshot can still arrive last and replace newer
+data. Other databases can also retain a mixture of concurrent snapshots.
+
 ### Location keys
 
 Every entity emitted by a provider can have a `locationKey`. This is a
@@ -335,12 +340,15 @@ exclusively owns. For example, if a registered location is the only source
 of a child and emits the same child reference after moving to a new target,
 the child keeps its `metadata.uid`.
 
-Exclusive ownership means that the catalog has at least one incoming reference
-and all such references come from that provider or parent. A different provider
-or parent may still emit the entity with the **same** location key. Becoming
-[orphaned](../life-of-an-entity.md#orphaning) does not clear the key.
+The original source can reclaim a retained [orphan](../life-of-an-entity.md#orphaning).
+For a child, the source is its immediate parent, not the provider that supplied
+that parent. A different source can replace the orphan only if the orphan has
+no location key and the new source supplies a non-empty key. A matching key
+isn't enough.
 
-Otherwise, the following rules apply:
+For an active entity, a delta that repeats the stored definition and location
+key leaves ownership unchanged. Otherwise, when a different source emits the
+same reference, the following rules apply:
 
 - If the existing entity has no location key, the new entity wins.
 - If the existing entity has a location key, the new entity only wins when

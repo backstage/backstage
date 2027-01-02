@@ -1,0 +1,182 @@
+/*
+ * Copyright 2023 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { TestDatabases } from '@backstage/backend-test-utils';
+import { Knex } from 'knex';
+import { performance } from 'node:perf_hooks';
+import { applyDatabaseMigrations } from '../../migrations';
+import { deleteCandidates } from './deleteCandidates';
+
+jest.setTimeout(60_000);
+
+const databases = TestDatabases.create();
+
+describe.each(databases.eachSupportedId())(
+  'deleteCandidates, %p',
+  databaseId => {
+    let knex: Knex;
+
+    async function insert(
+      ref: string,
+      sourceType: string,
+      sourceKey: string,
+      db: Knex = knex,
+    ) {
+      await db('refresh_state').insert({
+        entity_id: `id-${ref}`,
+        entity_ref: ref,
+        source_type: sourceType,
+        source_key: sourceKey,
+        unprocessed_entity: '{}',
+        errors: '[]',
+        processing_revision: 7,
+        next_update_at: '2037-01-01 00:00:00',
+        last_discovery_at: '2021-04-01 13:37:00',
+      });
+    }
+
+    beforeEach(async () => {
+      knex = await databases.init(databaseId);
+      await applyDatabaseMigrations(knex);
+      await insert('root', 'provider', 'P');
+      await insert('child', 'entity', 'id-root');
+      await insert('leaf', 'entity', 'id-child');
+      await insert('peer', 'provider', 'id-root');
+      await insert('other', 'entity', 'root');
+    });
+
+    it('reschedules and stitches only direct children by default', async () => {
+      await expect(
+        knex.transaction(tx => deleteCandidates(tx, ['id-root', 'id-root'])),
+      ).resolves.toBe(1);
+
+      const child = await knex('refresh_state')
+        .where({ entity_ref: 'child' })
+        .first();
+      expect(Boolean(child.orphan)).toBe(true);
+      expect(Number(child.processing_revision)).toBe(8);
+      expect(new Date(child.next_update_at).getTime()).toBeLessThan(
+        Date.parse('2037-01-01'),
+      );
+      await expect(
+        knex('refresh_state')
+          .where({ orphan: false, processing_revision: 7 })
+          .orderBy('entity_ref')
+          .pluck('entity_ref'),
+      ).resolves.toEqual(['leaf', 'other', 'peer']);
+      await expect(
+        knex('stitch_queue').orderBy('entity_ref').pluck('entity_ref'),
+      ).resolves.toEqual(['child', 'root']);
+    });
+
+    it('deletes overlapping subtrees once and restitches surviving relation sources', async () => {
+      await insert('twig', 'entity', 'id-leaf');
+      await knex('relations').insert({
+        originating_entity_id: 'id-twig',
+        source_entity_ref: 'peer',
+        target_entity_ref: 'other',
+        type: 'fake',
+      });
+      await expect(
+        knex.transaction(tx =>
+          deleteCandidates(tx, ['id-root', 'id-child'], true),
+        ),
+      ).resolves.toBe(4);
+      await expect(
+        knex('refresh_state').orderBy('entity_ref').pluck('entity_ref'),
+      ).resolves.toEqual(['other', 'peer']);
+      await expect(
+        knex('stitch_queue').orderBy('entity_ref').pluck('entity_ref'),
+      ).resolves.toEqual(['child', 'leaf', 'peer', 'root', 'twig']);
+    });
+
+    if (databaseId.startsWith('POSTGRES')) {
+      it('does not orphan children awaiting deletion in a later batch', async () => {
+        await knex.raw(`INSERT INTO refresh_state
+          (entity_id, entity_ref, source_type, source_key, unprocessed_entity, errors, next_update_at, last_discovery_at)
+          SELECT 'id-' || i, 'ref-' || i, 'entity', 'id-child', '{}', '[]', now(), now()
+          FROM generate_series(1, 1000) i`);
+        await knex.transaction(async tx => {
+          const updates = async () =>
+            (
+              await tx('pg_stat_xact_user_tables')
+                .whereRaw('schemaname = current_schema()')
+                .where({ relname: 'refresh_state' })
+                .first('n_tup_upd')
+            ).n_tup_upd;
+          const before = await updates();
+          expect(await deleteCandidates(tx, ['id-root'], true)).toBe(1003);
+          expect(await updates()).toBe(before);
+          expect(await tx('stitch_queue').pluck('entity_ref')).toHaveLength(
+            1003,
+          );
+        });
+      });
+
+      it('includes a new descendant committed while waiting for its parent lock', async () => {
+        const processor = await knex.transaction();
+        try {
+          await processor('refresh_state')
+            .where({ entity_id: 'id-child' })
+            .forUpdate()
+            .first();
+          await insert('late', 'entity', 'id-child', processor);
+          await knex.transaction(async remover => {
+            await remover.raw("SET LOCAL lock_timeout = '10s'");
+            const {
+              rows: [{ pid }],
+            } = await remover.raw('SELECT pg_backend_pid() AS pid');
+            // Do not release the parent until the deletion has taken its snapshot.
+            async function commitWhenBlocked() {
+              const deadline = performance.now() + 5000;
+              while (performance.now() < deadline) {
+                const { rows } = await processor.raw(
+                  'SELECT pg_backend_pid() = ANY(pg_blocking_pids(?)) AS blocked',
+                  [pid],
+                );
+                if (rows[0].blocked) {
+                  await processor.commit();
+                  return;
+                }
+              }
+              throw new Error('Deletion did not wait for the parent lock');
+            }
+            const [deleted] = await Promise.all([
+              deleteCandidates(remover, ['id-root'], true),
+              commitWhenBlocked(),
+            ]);
+            expect(deleted).toBe(4);
+          });
+        } finally {
+          if (!processor.isCompleted()) await processor.rollback();
+        }
+        expect(
+          await knex('refresh_state').orderBy('entity_ref').pluck('entity_ref'),
+        ).toEqual(['other', 'peer']);
+        expect(await knex('stitch_queue').pluck('entity_ref')).toContain(
+          'late',
+        );
+      });
+    }
+
+    it('does not follow a missing parent ID', async () => {
+      await expect(
+        knex.transaction(tx => deleteCandidates(tx, ['root'], true)),
+      ).resolves.toBe(0);
+      await expect(knex('stitch_queue')).resolves.toEqual([]);
+    });
+  },
+);

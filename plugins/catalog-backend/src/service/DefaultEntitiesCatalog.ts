@@ -37,13 +37,9 @@ import {
 import {
   DbFinalEntitiesRow,
   DbPageInfo,
-  DbRefreshStateReferencesRow,
-  DbRefreshStateRow,
-  DbRelationsRow,
   DbSearchRow,
 } from '../database/tables';
-import { processingSchedule } from '../database/util';
-import { markForStitching } from '../database/operations/stitcher/markForStitching';
+import { removeEntityByUid } from '../database/operations/refreshState/removeEntityByUid';
 import { retryOnDeadlock } from '../database/util';
 
 import {
@@ -705,114 +701,21 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
   }
 
   async removeEntityByUid(uid: string): Promise<void> {
-    const remove = async (tx: Knex.Transaction) => {
-      const dbConfig = tx.client.config;
-
-      // Wait for any processor replacing this entity's relations before the
-      // parent lookup establishes MySQL's repeatable-read snapshot.
-      await tx('refresh_state')
-        .where('entity_id', uid)
-        .forUpdate()
-        .first('entity_id');
-
-      // Clear the hashed state of the immediate parents of the deleted entity.
-      // This makes sure that when they get reprocessed, their output is written
-      // down again. The reason for wanting to do this, is that if the user
-      // deletes entities that ARE still emitted by the parent, the parent
-      // processing will still generate the same output hash as always, which
-      // means it'll never try to write down the children again (it assumes that
-      // they already exist). This means that without the code below, the database
-      // never "heals" from accidental deletes.
-      if (dbConfig.client.includes('mysql')) {
-        // MySQL doesn't support the syntax we need to do this in a single query,
-        // http://dev.mysql.com/doc/refman/5.6/en/update.html
-        const results = await tx<DbRefreshStateRow>('refresh_state')
-          .select('entity_id')
-          .whereIn('entity_ref', function parents(builder) {
-            return builder
-              .from<DbRefreshStateRow>('refresh_state')
-              .innerJoin<DbRefreshStateReferencesRow>(
-                'refresh_state_references',
-                {
-                  'refresh_state_references.target_entity_ref':
-                    'refresh_state.entity_ref',
-                },
-              )
-              .where('refresh_state.entity_id', '=', uid)
-              .select('refresh_state_references.source_entity_ref');
-          });
-        await tx<DbRefreshStateRow>('refresh_state')
-          .update({
-            result_hash: 'child-was-deleted',
-            ...processingSchedule(tx),
-          })
-          .whereIn(
-            'entity_id',
-            results.map(key => key.entity_id),
-          );
-      } else {
-        await tx<DbRefreshStateRow>('refresh_state')
-          .update({
-            result_hash: 'child-was-deleted',
-            ...processingSchedule(tx),
-          })
-          .whereIn('entity_ref', function parents(builder) {
-            return builder
-              .from<DbRefreshStateRow>('refresh_state')
-              .innerJoin<DbRefreshStateReferencesRow>(
-                'refresh_state_references',
-                {
-                  'refresh_state_references.target_entity_ref':
-                    'refresh_state.entity_ref',
-                },
-              )
-              .where('refresh_state.entity_id', '=', uid)
-              .select('refresh_state_references.source_entity_ref');
-          });
-      }
-
-      const relationPeers = await tx
-        .from<DbRelationsRow>('relations')
-        .innerJoin<DbRefreshStateRow>('refresh_state', {
-          'refresh_state.entity_ref': 'relations.target_entity_ref',
-        })
-        .where('relations.originating_entity_id', '=', uid)
-        .andWhere('refresh_state.entity_id', '!=', uid)
-        .select({ ref: 'relations.target_entity_ref' })
-        .union(other =>
-          other
-            .from<DbRelationsRow>('relations')
-            .innerJoin<DbRefreshStateRow>('refresh_state', {
-              'refresh_state.entity_ref': 'relations.source_entity_ref',
-            })
-            .where('relations.originating_entity_id', '=', uid)
-            .andWhere('refresh_state.entity_id', '!=', uid)
-            .select({ ref: 'relations.source_entity_ref' }),
-        );
-
-      await tx<DbRefreshStateRow>('refresh_state')
-        .where('entity_id', uid)
-        .delete();
-
-      // Once the deletion commits the cascaded relations can no longer be
-      // used to recover a missing stitch request.
-      await markForStitching({
-        knex: tx,
-        entityRefs: new Set(relationPeers.map(p => p.ref)),
-      });
-    };
     await retryOnDeadlock(
-      () => this.database.transaction(remove),
+      () => this.database.transaction(tx => removeEntityByUid(tx, uid)),
       this.database,
     );
   }
 
   async entityAncestry(rootRef: string): Promise<EntityAncestryResponse> {
     const [rootRow] = await this.database<DbFinalEntitiesRow>('final_entities')
-      .where('final_entities.entity_ref', '=', rootRef)
-      .whereNotNull('final_entities.final_entity')
+      .where('entity_ref', rootRef)
+      .whereNotNull('final_entity')
       .select({
-        entityJson: 'final_entities.final_entity',
+        entityJson: 'final_entity',
+        candidateId: this.database.raw(
+          'COALESCE(winner_candidate_id, entity_id)',
+        ),
       });
 
     if (!rootRow) {
@@ -820,51 +723,50 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     }
 
     const rootEntity = JSON.parse(rootRow.entityJson) as Entity;
-    const seenEntityRefs = new Set<string>();
-    const todo = new Array<Entity>();
+    const seenEntityRefs = new Set([stringifyEntityRef(rootEntity)]);
     const items = new Array<{ entity: Entity; parentEntityRefs: string[] }>();
+    let entity = rootEntity;
+    let candidateId: string = rootRow.candidateId;
 
-    for (
-      let current: Entity | undefined = rootEntity;
-      current;
-      current = todo.pop()
-    ) {
-      const currentRef = stringifyEntityRef(current);
-      seenEntityRefs.add(currentRef);
-
-      const parentRows = await this.database<DbRefreshStateReferencesRow>(
-        'refresh_state_references',
-      )
-        .innerJoin<DbFinalEntitiesRow>('final_entities', {
-          'refresh_state_references.source_entity_ref':
-            'final_entities.entity_ref',
-        })
-        .where('refresh_state_references.target_entity_ref', '=', currentRef)
-        .whereNotNull('final_entities.final_entity')
+    for (;;) {
+      // Only expose the parent if its published body belongs to that candidate.
+      const [parent] = await this.database('refresh_state as child')
+        .innerJoin(
+          'refresh_state as parent',
+          'parent.entity_id',
+          'child.source_key',
+        )
+        .innerJoin(
+          'final_entities as slot',
+          'slot.entity_ref',
+          'parent.entity_ref',
+        )
+        .where('child.entity_id', candidateId)
+        .where('child.source_type', 'entity')
+        .where('child.orphan', false)
+        .whereNotNull('slot.final_entity')
+        .whereRaw(
+          'COALESCE(slot.winner_candidate_id, slot.entity_id) = parent.entity_id',
+        )
         .select({
-          parentEntityRef: 'final_entities.entity_ref',
-          parentEntityJson: 'final_entities.final_entity',
+          candidateId: 'parent.entity_id',
+          entityRef: 'parent.entity_ref',
+          entityJson: 'slot.final_entity',
         });
 
-      const parentRefs: string[] = [];
-      for (const { parentEntityRef, parentEntityJson } of parentRows) {
-        parentRefs.push(parentEntityRef);
-        if (!seenEntityRefs.has(parentEntityRef)) {
-          seenEntityRefs.add(parentEntityRef);
-          todo.push(JSON.parse(parentEntityJson));
-        }
-      }
-
       items.push({
-        entity: current,
-        parentEntityRefs: parentRefs,
+        entity,
+        parentEntityRefs: parent ? [parent.entityRef] : [],
       });
+      if (!parent || seenEntityRefs.has(parent.entityRef)) {
+        break;
+      }
+      seenEntityRefs.add(parent.entityRef);
+      entity = JSON.parse(parent.entityJson);
+      candidateId = parent.candidateId;
     }
 
-    return {
-      rootEntityRef: stringifyEntityRef(rootEntity),
-      items,
-    };
+    return { rootEntityRef: stringifyEntityRef(rootEntity), items };
   }
 
   async facets(request: EntityFacetsRequest): Promise<EntityFacetsResponse> {

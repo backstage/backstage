@@ -31,7 +31,6 @@ import {
 import { applyDatabaseMigrations } from '../database/migrations';
 import {
   DbFinalEntitiesRow,
-  DbRefreshStateReferencesRow,
   DbRefreshStateRow,
   DbSearchRow,
 } from '../database/tables';
@@ -58,17 +57,27 @@ describe.each(databases.eachSupportedId())(
       await applyDatabaseMigrations(knex);
     }
 
-    async function addEntity(
-      entity: Entity,
-      parents: { source?: string; entity?: Entity }[],
-    ) {
+    async function addEntity(entity: Entity, parent?: Entity) {
       const id = uuid();
       const entityRef = stringifyEntityRef(entity);
       const entityJson = JSON.stringify(entity);
 
+      const owner =
+        parent &&
+        (await knex<DbRefreshStateRow>('refresh_state')
+          .where('entity_ref', stringifyEntityRef(parent))
+          .first('entity_id', 'entity_ref', 'ancestor_chain'));
       await knex<DbRefreshStateRow>('refresh_state').insert({
         entity_id: id,
         entity_ref: entityRef,
+        source_type: parent ? 'entity' : 'provider',
+        source_key: parent ? owner!.entity_id : 'test',
+        ancestor_chain: owner
+          ? JSON.stringify([
+              owner.entity_ref,
+              ...JSON.parse(owner.ancestor_chain ?? '[]'),
+            ])
+          : '[]',
         unprocessed_entity: entityJson,
         errors: '[]',
         next_update_at: '2031-01-01 23:00:00',
@@ -81,16 +90,6 @@ describe.each(databases.eachSupportedId())(
         final_entity: entityJson,
         hash: 'h',
       });
-
-      for (const parent of parents) {
-        await knex<DbRefreshStateReferencesRow>(
-          'refresh_state_references',
-        ).insert({
-          source_key: parent.source,
-          source_entity_ref: parent.entity && stringifyEntityRef(parent.entity),
-          target_entity_ref: stringifyEntityRef(entity),
-        });
-      }
 
       const search = await buildEntitySearch(id, entity);
       await knex<DbSearchRow>('search').insert(search);
@@ -106,6 +105,8 @@ describe.each(databases.eachSupportedId())(
       await knex<DbRefreshStateRow>('refresh_state').insert({
         entity_id: id,
         entity_ref: entityRef,
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: entityJson,
         errors: '[]',
         next_update_at: '2031-01-01 23:00:00',
@@ -156,9 +157,9 @@ describe.each(databases.eachSupportedId())(
           spec: {},
         };
 
-        await addEntity(grandparent, [{ source: 's' }]);
-        await addEntity(parent, [{ entity: grandparent }]);
-        await addEntity(root, [{ entity: parent }]);
+        await addEntity(grandparent);
+        await addEntity(parent, grandparent);
+        await addEntity(root, parent);
 
         const catalog = new DefaultEntitiesCatalog({
           database: knex,
@@ -187,6 +188,32 @@ describe.each(databases.eachSupportedId())(
         );
       });
 
+      it('does not expose a withdrawn parent as current ancestry', async () => {
+        await createDatabase();
+        const parent = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'parent' },
+        };
+        const child = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'child' },
+        };
+        await addEntity(parent);
+        const uid = await addEntity(child, parent);
+        await knex('refresh_state')
+          .where({ entity_id: uid })
+          .update({ orphan: true });
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+        expect((await catalog.entityAncestry('k:default/child')).items).toEqual(
+          [{ entity: child, parentEntityRefs: [] }],
+        );
+      });
+
       it('should throw error if the entity does not exist', async () => {
         await createDatabase();
         const catalog = new DefaultEntitiesCatalog({
@@ -198,72 +225,26 @@ describe.each(databases.eachSupportedId())(
         ).rejects.toThrow('No such entity k:default/root');
       });
 
-      it('should return the ancestry with multiple parents', async () => {
+      it('stops when the published parent belongs to another candidate', async () => {
         await createDatabase();
-
-        const grandparent: Entity = {
+        const parent = {
           apiVersion: 'a',
           kind: 'k',
-          metadata: { name: 'grandparent' },
-          spec: {},
+          metadata: { name: 'parent' },
         };
-        const parent1: Entity = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'parent1' },
-          spec: {},
-        };
-        const parent2: Entity = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'parent2' },
-          spec: {},
-        };
-        const root: Entity = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'root' },
-          spec: {},
-        };
-
-        await addEntity(grandparent, [{ source: 's' }]);
-        await addEntity(parent1, [{ entity: grandparent }]);
-        await addEntity(parent2, [{ entity: grandparent }]);
-        await addEntity(root, [{ entity: parent1 }, { entity: parent2 }]);
+        const root = { apiVersion: 'a', kind: 'k', metadata: { name: 'root' } };
+        const parentId = await addEntity(parent);
+        await addEntity(root, parent);
+        await knex('final_entities')
+          .where('entity_id', parentId)
+          .update({ winner_candidate_id: uuid() });
 
         const catalog = new DefaultEntitiesCatalog({
           database: knex,
           logger: mockServices.logger.mock(),
         });
         const result = await catalog.entityAncestry('k:default/root');
-        expect(result.rootEntityRef).toEqual('k:default/root');
-
-        expect(result.items).toEqual(
-          expect.arrayContaining([
-            {
-              entity: expect.objectContaining({ metadata: { name: 'root' } }),
-              parentEntityRefs: ['k:default/parent1', 'k:default/parent2'],
-            },
-            {
-              entity: expect.objectContaining({
-                metadata: { name: 'parent1' },
-              }),
-              parentEntityRefs: ['k:default/grandparent'],
-            },
-            {
-              entity: expect.objectContaining({
-                metadata: { name: 'parent2' },
-              }),
-              parentEntityRefs: ['k:default/grandparent'],
-            },
-            {
-              entity: expect.objectContaining({
-                metadata: { name: 'grandparent' },
-              }),
-              parentEntityRefs: [],
-            },
-          ]),
-        );
+        expect(result.items).toEqual([{ entity: root, parentEntityRefs: [] }]);
       });
     });
 
@@ -790,26 +771,20 @@ describe.each(databases.eachSupportedId())(
       it('queries for entities by ref, including duplicates, and gracefully returns null for missing entities', async () => {
         await createDatabase();
 
-        await addEntity(
-          {
-            apiVersion: 'a',
-            kind: 'k',
-            metadata: { name: 'one' },
-            spec: {},
-            relations: [],
-          },
-          [],
-        );
-        await addEntity(
-          {
-            apiVersion: 'a',
-            kind: 'k',
-            metadata: { name: 'two' },
-            spec: {},
-            relations: [],
-          },
-          [],
-        );
+        await addEntity({
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'one' },
+          spec: {},
+          relations: [],
+        });
+        await addEntity({
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'two' },
+          spec: {},
+          relations: [],
+        });
 
         const catalog = new DefaultEntitiesCatalog({
           database: knex,
@@ -842,26 +817,20 @@ describe.each(databases.eachSupportedId())(
       it('matches entity refs case insensitively, preserving order and returning null for missing or malformed refs', async () => {
         await createDatabase();
 
-        await addEntity(
-          {
-            apiVersion: 'a',
-            kind: 'Component',
-            metadata: { name: 'My-Service' },
-            spec: {},
-            relations: [],
-          },
-          [],
-        );
-        await addEntity(
-          {
-            apiVersion: 'a',
-            kind: 'Component',
-            metadata: { name: 'other' },
-            spec: {},
-            relations: [],
-          },
-          [],
-        );
+        await addEntity({
+          apiVersion: 'a',
+          kind: 'Component',
+          metadata: { name: 'My-Service' },
+          spec: {},
+          relations: [],
+        });
+        await addEntity({
+          apiVersion: 'a',
+          kind: 'Component',
+          metadata: { name: 'other' },
+          spec: {},
+          relations: [],
+        });
 
         const catalog = new DefaultEntitiesCatalog({
           database: knex,
@@ -903,16 +872,13 @@ describe.each(databases.eachSupportedId())(
 
         const names = Array.from({ length: 250 }, (_, i) => `item-${i}`);
         for (const name of names) {
-          await addEntity(
-            {
-              apiVersion: 'a',
-              kind: 'k',
-              metadata: { name },
-              spec: {},
-              relations: [],
-            },
-            [],
-          );
+          await addEntity({
+            apiVersion: 'a',
+            kind: 'k',
+            metadata: { name },
+            spec: {},
+            relations: [],
+          });
         }
 
         const catalog = new DefaultEntitiesCatalog({
@@ -934,26 +900,20 @@ describe.each(databases.eachSupportedId())(
       it('queries for entities by ref, including filtering', async () => {
         await createDatabase();
 
-        await addEntity(
-          {
-            apiVersion: 'a',
-            kind: 'k',
-            metadata: { name: 'one' },
-            spec: {},
-            relations: [],
-          },
-          [],
-        );
-        await addEntity(
-          {
-            apiVersion: 'a',
-            kind: 'k',
-            metadata: { name: 'two' },
-            spec: { owner: 'me' },
-            relations: [],
-          },
-          [],
-        );
+        await addEntity({
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'one' },
+          spec: {},
+          relations: [],
+        });
+        await addEntity({
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'two' },
+          spec: { owner: 'me' },
+          relations: [],
+        });
 
         const catalog = new DefaultEntitiesCatalog({
           database: knex,
@@ -2503,10 +2463,8 @@ describe.each(databases.eachSupportedId())(
             kind: 'k',
             metadata: { name },
           });
-          await addEntity(entity('peer'), []);
-          const uid = await addEntity(entity('root'), [
-            { entity: entity('peer') },
-          ]);
+          await addEntity(entity('peer'));
+          const uid = await addEntity(entity('root'), entity('peer'));
           await knex('relations').insert({
             originating_entity_id: uid,
             type: 't',
@@ -2538,8 +2496,8 @@ describe.each(databases.eachSupportedId())(
             kind: 'k',
             metadata: { name },
           });
-          await addEntity(entity('peer'), []);
-          const uid = await addEntity(entity('root'), []);
+          await addEntity(entity('peer'));
+          const uid = await addEntity(entity('root'));
           const catalog = new DefaultEntitiesCatalog({
             database: knex,
             logger: mockServices.logger.mock(),
@@ -2581,7 +2539,7 @@ describe.each(databases.eachSupportedId())(
           );
         });
       }
-      it('also clears parent hashes', async () => {
+      it('invalidates only the owning parent', async () => {
         await createDatabase();
 
         const grandparent: Entity = {
@@ -2621,15 +2579,12 @@ describe.each(databases.eachSupportedId())(
           spec: {},
         };
 
-        await addEntity(grandparent, [{ source: 's' }]);
-        await addEntity(parent1, [{ entity: grandparent }]);
-        await addEntity(parent2, [{ entity: grandparent }]);
-        const uid = await addEntity(root, [
-          { entity: parent1 },
-          { entity: parent2 },
-        ]);
-        await addEntity(unrelated1, []);
-        await addEntity(unrelated2, []);
+        await addEntity(grandparent);
+        await addEntity(parent1, grandparent);
+        await addEntity(parent2, grandparent);
+        const uid = await addEntity(root, parent1);
+        await addEntity(unrelated1);
+        await addEntity(unrelated2);
         await knex('refresh_state').update({
           result_hash: 'not-changed',
           processing_revision: 7,
@@ -2661,14 +2616,14 @@ describe.each(databases.eachSupportedId())(
         ).resolves.toEqual([
           { entity_ref: 'k:default/grandparent', result_hash: 'not-changed' },
           { entity_ref: 'k:default/parent1', result_hash: 'child-was-deleted' },
-          { entity_ref: 'k:default/parent2', result_hash: 'child-was-deleted' },
+          { entity_ref: 'k:default/parent2', result_hash: 'not-changed' },
           { entity_ref: 'k:default/unrelated1', result_hash: 'not-changed' },
           { entity_ref: 'k:default/unrelated2', result_hash: 'not-changed' },
         ]);
         const revisions = await knex('refresh_state')
           .orderBy('entity_ref')
           .pluck('processing_revision');
-        expect(revisions.map(Number)).toEqual([7, 8, 8, 7, 7]);
+        expect(revisions.map(Number)).toEqual([7, 8, 7, 7, 7]);
         const stitchQueue = await knex('stitch_queue')
           .select('entity_ref')
           .orderBy('entity_ref');
@@ -2697,8 +2652,8 @@ describe.each(databases.eachSupportedId())(
           metadata: { name: 'gone' },
           spec: { shared: 'x' },
         };
-        await addEntity(live, [{ source: 's' }]);
-        const goneId = await addEntity(gone, [{ source: 's' }]);
+        await addEntity(live);
+        const goneId = await addEntity(gone);
         // What the stitcher leaves behind once the candidate is deleted.
         await knex('refresh_state').where('entity_id', goneId).delete();
         await knex<DbSearchRow>('search').where('entity_id', goneId).delete();
@@ -3043,6 +2998,8 @@ describe.each(databases.eachSupportedId())(
         await knex<DbRefreshStateRow>('refresh_state').insert({
           entity_id: unstitchedId,
           entity_ref: 'component:default/unstitched',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: '{}',
           errors: '[]',
           next_update_at: '2031-01-01 23:00:00',

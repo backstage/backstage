@@ -34,6 +34,8 @@ it.each(databases.eachSupportedId())(
       {
         entity_id: '1',
         entity_ref: 'k:ns/one',
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: '{}',
         processed_entity: '{}',
         errors: '[]',
@@ -43,6 +45,8 @@ it.each(databases.eachSupportedId())(
       {
         entity_id: '2',
         entity_ref: 'k:ns/two',
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: '{}',
         processed_entity: '{}',
         errors: '[]',
@@ -52,6 +56,8 @@ it.each(databases.eachSupportedId())(
       {
         entity_id: '3',
         entity_ref: 'k:ns/three',
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: '{}',
         processed_entity: '{}',
         errors: '[]',
@@ -61,6 +67,8 @@ it.each(databases.eachSupportedId())(
       {
         entity_id: '4',
         entity_ref: 'k:ns/four',
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: '{}',
         processed_entity: '{}',
         errors: '[]',
@@ -199,6 +207,8 @@ describe.each(databases.eachSupportedId())(
         entityRefs.map((ref, i) => ({
           entity_id: `${i + 1}`,
           entity_ref: ref,
+          source_type: 'provider' as const,
+          source_key: 'test',
           unprocessed_entity: '{}',
           processed_entity: '{}',
           errors: '[]',

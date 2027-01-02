@@ -27,7 +27,7 @@ request with and without a conditional permission filter are very different.
 Scenarios 1-14 and 20 have `_nop` (as written) and `_perm` variants (the same
 request with the `<permission>` predicate from scenarios 15-19 combined with
 its filter using `$all`), except scenarios 8, 9 and 11, which only have a
-`_nop` variant. Scenarios 22-24 are background operations; use only the
+`_nop` variant. Scenarios 22-26 are background operations; use only the
 read-only SQL below, without permissions or claim lists.
 
 **Use several claim lists.** Long `$in` lists are matched differently from
@@ -349,30 +349,31 @@ catalog.entityAncestry('component:default/my-service', { credentials });
 **Reference SQL** (one step of the iterative traversal):
 
 ```sql
-SELECT
-  refresh_state_references.source_entity_ref,
-  final_entities.entity_ref,
-  final_entities.final_entity
-FROM refresh_state_references
-INNER JOIN final_entities
-  ON refresh_state_references.source_entity_ref = final_entities.entity_ref
-WHERE refresh_state_references.target_entity_ref = 'component:default/my-service'
-  AND final_entities.final_entity IS NOT NULL
-LIMIT 10;
+SELECT parent.entity_id, parent.entity_ref, slot.final_entity
+FROM refresh_state AS child
+JOIN refresh_state AS parent ON parent.entity_id = child.source_key
+JOIN final_entities AS slot ON slot.entity_ref = parent.entity_ref
+WHERE child.entity_id = :'candidate_id'
+  AND child.source_type = 'entity'
+  AND child.orphan = FALSE
+  AND slot.final_entity IS NOT NULL
+  AND COALESCE(slot.winner_candidate_id, slot.entity_id) = parent.entity_id;
 ```
 
-**Healthy plan**: Index Scan on
-`refresh_state_references_target_entity_ref_idx`, Nested Loop with
-Index Scan on `final_entities_entity_ref_uniq`.
+Bind `candidate_id` to `COALESCE(winner_candidate_id, entity_id)` from the
+root's published row, then to the parent ID returned by each step. Choose a
+root with a published parent to exercise all three lookups.
+
+**Healthy plan**: Primary key probes for child and parent, then a unique
+`final_entities.entity_ref` lookup to verify the published winner.
 
 **Anti-patterns**:
 
-- Seq Scan on `refresh_state_references` (missing target index)
-- Seq Scan on `relations` (missing `target_entity_ref` index)
+- Sequential scans of `refresh_state` or `final_entities`
 
 ---
 
-## 9. Stitching: incoming reference count
+## 9. Stitching: candidate and orphan status
 
 **Context**: Run on every stitch to determine orphan status. Not a
 user-facing action but critical for processing throughput.
@@ -380,13 +381,13 @@ user-facing action but critical for processing throughput.
 **Reference SQL**:
 
 ```sql
-SELECT count(*) AS count
-FROM refresh_state_references
-WHERE target_entity_ref = 'component:default/my-service';
+SELECT entity_id, processed_entity, errors, orphan
+FROM refresh_state
+WHERE entity_ref = 'component:default/my-service';
 ```
 
-**Healthy plan**: Index Only Scan on
-`refresh_state_references_target_entity_ref_idx`. Execution time <1ms.
+**Healthy plan**: One index scan on `refresh_state_entity_ref_uniq` returns
+both the processed entity and its orphan status. Execution time <1ms.
 
 **Anti-patterns**:
 
@@ -431,7 +432,7 @@ time proportional to total catalog size.
 
 ---
 
-## 11. Orphan detection anti-join
+## 11. Orphan candidate lookup
 
 **Context**: Periodic orphan cleanup (`deleteOrphanedEntities`). Runs
 every 30 seconds by default. Not user-facing but a constant background
@@ -440,25 +441,24 @@ load.
 **Reference SQL**:
 
 ```sql
-WITH orphan_refs(entity_ref) AS MATERIALIZED (
-  SELECT refresh_state.entity_ref
-  FROM refresh_state
-  LEFT OUTER JOIN refresh_state_references
-    ON refresh_state_references.target_entity_ref = refresh_state.entity_ref
-  WHERE refresh_state_references.target_entity_ref IS NULL
-)
-SELECT (SELECT entity_id FROM refresh_state
-        WHERE entity_ref = orphan_refs.entity_ref) AS id
-FROM orphan_refs;
+SELECT entity_id
+FROM refresh_state
+WHERE orphan = TRUE
+ORDER BY entity_id;
 ```
 
-**Healthy plan**: Compare narrow references, then look up each orphan's ID
-through the unique `refresh_state.entity_ref` index. Target <500ms.
+The read-only probe omits `FOR UPDATE`. On a disposable writable copy,
+compare it with the locking query in a transaction that you roll back.
+Row locks can prevent parallel scans and require heap access. Never run
+the locking variant against a live catalog or a read replica.
+
+**Healthy plan**: When orphans are rare, expect `refresh_state_orphan_idx`
+with an index scan or a bitmap scan and a small sort. Check rows scanned and
+heap reads. Target <500ms.
 
 **Anti-patterns**:
 
 - Scanning the wide `refresh_state` heap to retrieve IDs for a few orphans
-- Repeated full scans inside the scalar subquery
 
 ---
 
@@ -1296,6 +1296,45 @@ base separately from target lookup.
 - A sequential scan of outer `refresh_state`, especially for an exact miss.
 - Work on outer `refresh_state` that grows with the catalog size rather
   than with the number of matched candidates.
+
+---
+
+## 25. Full bucket reconciliation
+
+`writeBucket` reads the current assertions before pruning omissions. Bind
+`provider` to both a large and a small provider. Compare the number of rows
+returned with the number read, and watch for sorts spilling to disk.
+
+```sql
+SELECT entity_id, entity_ref
+FROM refresh_state
+WHERE source_type = 'provider' AND source_key = :'provider'
+  AND bucket = '' AND orphan = FALSE
+ORDER BY entity_id;
+```
+
+**Healthy plan**: The ownership index should support small buckets. A scan
+may be cheaper when a provider owns a large fraction of the catalog.
+
+## 26. Child discovery during subtree deletion
+
+`deleteCandidates` looks up one generation at a time, excluding withdrawn
+children. Bind `parent_id` to a candidate ID, not an entity ref. Check a
+leaf and a high fan-out parent. For a large deletion, also use a batch of
+up to 1,000 parent IDs in the `IN` list.
+
+```sql
+SELECT entity_id, entity_ref
+FROM refresh_state
+WHERE source_type = 'entity' AND source_key IN (:'parent_id') AND orphan = FALSE
+ORDER BY entity_id;
+```
+
+**Healthy plan**: For a single parent, an index lookup using the first two
+columns of `refresh_state_bucket_uniq`, not a scan per parent.
+
+Like scenario 11, scenarios 25 and 26 omit `FOR UPDATE` for read-only use.
+They do not measure lock contention or the cost of modifying rows.
 
 ---
 

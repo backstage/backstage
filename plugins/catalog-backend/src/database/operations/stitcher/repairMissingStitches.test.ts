@@ -58,6 +58,8 @@ async function insertCandidate(knex: Knex, name: string, id: string) {
   await knex<DbRefreshStateRow>('refresh_state').insert({
     entity_id: id,
     entity_ref: ref(name),
+    source_type: 'provider',
+    source_key: 'test',
     unprocessed_entity: entity(name),
     processed_entity: entity(name),
     result_hash: 'processed-hash',

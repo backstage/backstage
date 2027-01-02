@@ -171,6 +171,10 @@ Only the selected definition goes through the ownership check. The same rule
 applies within a [provider mutation](./external-integrations/entity-providers.md#location-keys).
 Location dry runs still report duplicate nested entities as errors.
 
+The catalog skips a child emission if it repeats the parent's own reference,
+repeats an ancestor's reference, or would give the child more than 32 ancestors.
+It logs a warning and continues processing the parent and its other children.
+
 > Optional low level detail note: When entities are emitted, the catalog keeps
 > track of the edges between the emitting entity and the ones emitted. This
 > happens behind the scenes, hidden from the outside, and is used to form a
@@ -275,18 +279,17 @@ either, it becomes _orphaned_. The end result is as follows:
 
 - The stitching process injects a `backstage.io/orphan: 'true'` annotation on
   the child entity.
-- The child entity is _not_ removed from the catalog, but stays around until
-  explicitly deleted via the catalog API, implicitly if `orphanStrategy: delete`
-  configuration is set (the default), or until it is "reclaimed" by the original
-  parent or another parent starting to reference it.
+- The child stays in the catalog until the original parent emits it again,
+  another source replaces it under the rules below, or it is deleted. Deletion
+  can be explicit via the catalog API or automatic with `orphanStrategy: delete`
+  (the default).
 - The catalog page in Backstage for the child entity detects the new annotation
   and informs users about the orphan status.
 
-Orphaning does not clear an entity's location key. A new parent can reclaim
-an orphan with a location key only by emitting it with the same key. For
-example, if a registered location moves and a nested location now emits the
-child with a different key, `orphanStrategy: keep` preserves the original
-entity as an orphan rather than accepting the conflicting definition.
+Orphaning does not change the strength of a location key. If a retained orphan
+has a location key, another source cannot replace it, even by supplying the
+same key. If the orphan has no key, a source with a non-empty location key can
+still replace it, but another source without a key cannot.
 
 Orphaning can occur in several different scenarios.
 

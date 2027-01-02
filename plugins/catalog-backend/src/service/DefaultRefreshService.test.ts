@@ -26,10 +26,7 @@ import { randomUUID as uuid } from 'node:crypto';
 import { DefaultCatalogDatabase } from '../database/DefaultCatalogDatabase';
 import { DefaultProcessingDatabase } from '../database/DefaultProcessingDatabase';
 import { applyDatabaseMigrations } from '../database/migrations';
-import {
-  DbRefreshStateReferencesRow,
-  DbRefreshStateRow,
-} from '../database/tables';
+import { DbRefreshStateRow } from '../database/tables';
 import { ProcessingDatabase } from '../database/types';
 import { DefaultCatalogProcessingEngine } from '../processing/DefaultCatalogProcessingEngine';
 import { EntityProcessingRequest } from '../processing/types';
@@ -80,36 +77,24 @@ describe.each(databases.eachSupportedId())(
         entities.map(entity => [stringifyEntityRef(entity), entity]),
       );
 
-      for (const entity of entities) {
+      const parents = new Map<string, { id: string; chain: string[] }>();
+      for (const [ref, entity] of entityMap) {
+        const id = uuid();
+        const parent = parents.get(ref);
+        const chain = parent?.chain ?? [];
         await knex<DbRefreshStateRow>('refresh_state').insert({
-          entity_id: uuid(),
-          entity_ref: stringifyEntityRef(entity),
+          entity_id: id,
+          entity_ref: ref,
+          source_type: parent ? 'entity' : 'provider',
+          source_key: parent?.id ?? 'ConfigLocationProvider',
+          ancestor_chain: JSON.stringify(chain),
           unprocessed_entity: JSON.stringify(entity),
           errors: '[]',
           next_update_at: '2031-01-01 23:00:00',
           last_discovery_at: '2021-04-01 13:37:00',
         });
-      }
-
-      const entitiesWithParent = new Set(Object.values(references).flat());
-      for (const entityRef of entityMap.keys()) {
-        if (!entitiesWithParent.has(entityRef)) {
-          await knex<DbRefreshStateReferencesRow>(
-            'refresh_state_references',
-          ).insert({
-            source_key: 'ConfigLocationProvider',
-            target_entity_ref: entityRef,
-          });
-        }
-      }
-      for (const [sourceRef, targetRefs] of Object.entries(references)) {
-        for (const targetRef of targetRefs) {
-          await knex<DbRefreshStateReferencesRow>(
-            'refresh_state_references',
-          ).insert({
-            source_entity_ref: sourceRef,
-            target_entity_ref: targetRef,
-          });
+        for (const child of references[ref] ?? []) {
+          parents.set(child, { id, chain: [ref, ...chain] });
         }
       }
 

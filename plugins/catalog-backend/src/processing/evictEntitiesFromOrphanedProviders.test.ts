@@ -42,6 +42,22 @@ describe.each(databases.eachSupportedId())('%p', databaseId => {
     db = new DefaultProviderDatabase({ database: knex, logger });
   });
 
+  function seedProviders(...names: string[]) {
+    return knex('refresh_state').insert(
+      names.map(name => ({
+        entity_id: `id-${name}`,
+        entity_ref: `component:default/${name}`,
+        source_type: 'provider',
+        source_key: name,
+        unprocessed_entity: '{}',
+        processed_entity: '{}',
+        errors: '[]',
+        next_update_at: knex.fn.now(),
+        last_discovery_at: knex.fn.now(),
+      })),
+    );
+  }
+
   describe('getOrphanedEntityProviderNames', () => {
     it('correctly locates and logs orphaned providers', async () => {
       const providers = [
@@ -49,21 +65,7 @@ describe.each(databases.eachSupportedId())('%p', databaseId => {
         { getProviderName: () => 'provider2', connect: jest.fn() },
       ];
 
-      await knex('refresh_state').insert([
-        {
-          entity_id: 'x',
-          entity_ref: 'x',
-          unprocessed_entity: '{}',
-          processed_entity: '{}',
-          errors: '[]',
-          next_update_at: knex.fn.now(),
-          last_discovery_at: knex.fn.now(),
-        },
-      ]);
-      await knex('refresh_state_references').insert([
-        { source_key: 'provider2', target_entity_ref: 'x' },
-        { source_key: 'provider3', target_entity_ref: 'x' },
-      ]);
+      await seedProviders('provider2', 'provider3');
 
       await expect(
         getOrphanedEntityProviderNames({
@@ -98,21 +100,7 @@ describe.each(databases.eachSupportedId())('%p', databaseId => {
         { getProviderName: () => 'provider2', connect: jest.fn() },
       ];
 
-      await knex('refresh_state').insert([
-        {
-          entity_id: 'x',
-          entity_ref: 'x',
-          unprocessed_entity: '{}',
-          processed_entity: '{}',
-          errors: '[]',
-          next_update_at: knex.fn.now(),
-          last_discovery_at: knex.fn.now(),
-        },
-      ]);
-      await knex('refresh_state_references').insert([
-        { source_key: 'foo', target_entity_ref: 'x' },
-        { source_key: 'bar', target_entity_ref: 'x' },
-      ]);
+      await seedProviders('foo', 'bar');
 
       await evictEntitiesFromOrphanedProviders({ db, providers, logger });
 
@@ -143,21 +131,7 @@ describe.each(databases.eachSupportedId())('%p', databaseId => {
         { getProviderName: () => 'provider2', connect: jest.fn() },
       ];
 
-      await knex('refresh_state').insert([
-        {
-          entity_id: 'x',
-          entity_ref: 'x',
-          unprocessed_entity: '{}',
-          processed_entity: '{}',
-          errors: '[]',
-          next_update_at: knex.fn.now(),
-          last_discovery_at: knex.fn.now(),
-        },
-      ]);
-      await knex('refresh_state_references').insert([
-        { source_key: 'foo', target_entity_ref: 'x' },
-        { source_key: 'provider1', target_entity_ref: 'x' },
-      ]);
+      await seedProviders('foo', 'provider1');
 
       await evictEntitiesFromOrphanedProviders({ db, providers, logger });
 

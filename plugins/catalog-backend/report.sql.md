@@ -5,7 +5,6 @@
 ## Sequences
 
 - `location_update_log_id_seq` (bigint)
-- `refresh_state_references_id_seq` (bigint)
 
 ## Functions
 
@@ -17,19 +16,28 @@ CREATE OR REPLACE FUNCTION public.catalog_enqueue_stitch_for_deleted_refresh_sta
  LANGUAGE plpgsql
  SET search_path TO 'public'
 AS $function$
-    BEGIN
-      INSERT INTO stitch_queue (entity_ref, stitch_ticket, failure_count, next_stitch_at)
-      SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
-      FROM deleted_rows
-      ORDER BY entity_ref
-      ON CONFLICT (entity_ref) DO UPDATE
-        SET stitch_ticket = EXCLUDED.stitch_ticket,
-            failure_count = 0,
-            next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
-              THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
-              ELSE stitch_queue.next_stitch_at END;
-      RETURN NULL;
-    END $function$
+      BEGIN
+        WITH withdrawn AS (
+          UPDATE refresh_state AS child
+          SET orphan = true, next_update_at = CURRENT_TIMESTAMP,
+              processing_revision = child.processing_revision + 1
+          FROM deleted_rows AS parent
+          WHERE child.source_type = 'entity' AND child.source_key = parent.entity_id
+            AND NOT child.orphan
+          RETURNING child.entity_ref
+        ), affected AS (
+          SELECT entity_ref FROM deleted_rows UNION SELECT entity_ref FROM withdrawn
+        )
+        INSERT INTO stitch_queue (entity_ref, stitch_ticket, failure_count, next_stitch_at)
+        SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
+        FROM affected ORDER BY entity_ref
+        ON CONFLICT (entity_ref) DO UPDATE SET
+          stitch_ticket = EXCLUDED.stitch_ticket, failure_count = 0,
+          next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
+            THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
+            ELSE stitch_queue.next_stitch_at END;
+        RETURN NULL;
+      END $function$
 ```
 
 ### `final_entities_assign_generation_at_commit()`
@@ -83,6 +91,7 @@ AS $function$
 - `final_entities_entity_ref_uniq` (`entity_ref`) unique
 - `final_entities_generation_idx` (`generation`, `entity_ref`)
 - `final_entities_pkey` (`entity_id`) unique primary
+- `final_entities_winner_candidate_id_uniq` (`winner_candidate_id`) unique
 
 ### Triggers
 
@@ -137,25 +146,34 @@ AS $function$
 
 ## Table `refresh_state`
 
-| Column                | Type                       | Nullable | Max Length | Default       |
-| --------------------- | -------------------------- | -------- | ---------- | ------------- |
-| `cache`               | `text`                     | true     | -          | -             |
-| `entity_id`           | `character varying`        | false    | 255        | -             |
-| `entity_ref`          | `character varying`        | false    | 255        | -             |
-| `errors`              | `text`                     | false    | -          | -             |
-| `last_discovery_at`   | `timestamp with time zone` | false    | -          | -             |
-| `location_key`        | `text`                     | true     | -          | -             |
-| `next_update_at`      | `timestamp with time zone` | false    | -          | -             |
-| `processed_entity`    | `text`                     | true     | -          | -             |
-| `processing_revision` | `bigint`                   | false    | -          | `'0'::bigint` |
-| `result_hash`         | `text`                     | true     | -          | -             |
-| `unprocessed_entity`  | `text`                     | false    | -          | -             |
-| `unprocessed_hash`    | `text`                     | true     | -          | -             |
+| Column                    | Type                       | Nullable | Max Length | Default                 |
+| ------------------------- | -------------------------- | -------- | ---------- | ----------------------- |
+| `ancestor_chain`          | `text`                     | false    | -          | `'[]'::text`            |
+| `bucket`                  | `character varying`        | false    | 240        | `''::character varying` |
+| `cache`                   | `text`                     | true     | -          | -                       |
+| `created_at`              | `timestamp with time zone` | true     | -          | -                       |
+| `entity_id`               | `character varying`        | false    | 255        | -                       |
+| `entity_ref`              | `character varying`        | false    | 255        | -                       |
+| `errors`                  | `text`                     | false    | -          | -                       |
+| `last_discovery_at`       | `timestamp with time zone` | false    | -          | -                       |
+| `location_key`            | `text`                     | true     | -          | -                       |
+| `next_update_at`          | `timestamp with time zone` | false    | -          | -                       |
+| `orphan`                  | `boolean`                  | false    | -          | `false`                 |
+| `processed_entity`        | `text`                     | true     | -          | -                       |
+| `processing_revision`     | `bigint`                   | false    | -          | `'0'::bigint`           |
+| `ready_at`                | `timestamp with time zone` | true     | -          | -                       |
+| `result_hash`             | `text`                     | true     | -          | -                       |
+| `source_key`              | `text`                     | false    | -          | -                       |
+| `source_type`             | `character varying`        | false    | 8          | -                       |
+| `unprocessed_entity`      | `text`                     | false    | -          | -                       |
+| `unprocessed_entity_hash` | `text`                     | true     | -          | -                       |
 
 ### Indices
 
+- `refresh_state_bucket_uniq` (`source_type`, `source_key`, `bucket`, `entity_ref`) unique
 - `refresh_state_entity_ref_uniq` (`entity_ref`) unique
 - `refresh_state_next_update_at_idx` (`next_update_at`)
+- `refresh_state_orphan_idx` (`entity_id`)
 - `refresh_state_pkey` (`entity_id`) unique primary
 
 ### Triggers
@@ -165,22 +183,6 @@ AS $function$
   ```sql
   CREATE TRIGGER refresh_state_stitch_enqueue AFTER DELETE ON public.refresh_state REFERENCING OLD TABLE AS deleted_rows FOR EACH STATEMENT EXECUTE FUNCTION catalog_enqueue_stitch_for_deleted_refresh_state()
   ```
-
-## Table `refresh_state_references`
-
-| Column              | Type     | Nullable | Max Length | Default                                                |
-| ------------------- | -------- | -------- | ---------- | ------------------------------------------------------ |
-| `id`                | `bigint` | false    | -          | `nextval('refresh_state_references_id_seq'::regclass)` |
-| `source_entity_ref` | `text`   | true     | -          | -                                                      |
-| `source_key`        | `text`   | true     | -          | -                                                      |
-| `target_entity_ref` | `text`   | false    | -          | -                                                      |
-
-### Indices
-
-- `refresh_state_references_pkey` (`id`) unique primary
-- `refresh_state_references_source_entity_ref_idx` (`source_entity_ref`)
-- `refresh_state_references_source_key_idx` (`source_key`)
-- `refresh_state_references_target_entity_ref_idx` (`target_entity_ref`)
 
 ## Table `relations`
 

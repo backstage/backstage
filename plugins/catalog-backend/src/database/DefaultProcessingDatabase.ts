@@ -15,23 +15,15 @@
  */
 
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
-import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
-import lodash from 'lodash';
 import { ProcessingIntervalFunction } from '../processing/refresh';
 import { rethrowError, timestampToDateTime } from './conversion';
 import { initDatabaseMetrics } from './metrics';
-import {
-  DbRefreshKeysRow,
-  DbRefreshStateReferencesRow,
-  DbRefreshStateRow,
-  DbRelationsRow,
-} from './tables';
+import { DbRefreshKeysRow, DbRefreshStateRow, DbRelationsRow } from './tables';
 import {
   GetProcessableEntitiesResult,
   ListParentsOptions,
   ListParentsResult,
-  PreparedDeferredEntity,
   ProcessingClaim,
   ProcessingDatabase,
   RefreshStateItem,
@@ -41,18 +33,8 @@ import {
   UpdateProcessedEntityErrorsOptions,
   UpdateProcessedEntityOptions,
 } from './types';
-import { checkLocationKeyConflict } from './operations/refreshState/checkLocationKeyConflict';
-import { insertUnprocessedEntity } from './operations/refreshState/insertUnprocessedEntity';
-import {
-  moveOwnedEntities,
-  updateUnprocessedEntity,
-} from './operations/refreshState/updateUnprocessedEntity';
-import {
-  generateTargetKey,
-  prepareDeferredEntity,
-  processingSchedule,
-  whereInArray,
-} from './util';
+import { writeBucket } from './operations/refreshState/writeBucket';
+import { generateTargetKey, prepareDeferredEntity, whereInArray } from './util';
 import {
   syncRelations,
   SyncRelationsResult,
@@ -105,17 +87,63 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       refreshKeys,
     } = options;
     await this.updateProcessingState(tx, options, {
+      // MySQL evaluates assignments left to right. Inspect the old value
+      // before replacing it, preserving null for already-processed legacy rows.
+      ready_at: tx.raw(
+        'CASE WHEN processed_entity IS NULL THEN CURRENT_TIMESTAMP ELSE ready_at END',
+      ),
       processed_entity: JSON.stringify(processedEntity),
       result_hash: resultHash,
       errors,
     });
     const sourceEntityRef = stringifyEntityRef(processedEntity);
 
-    // Reconcile child inputs and references.
-    await this.addUnprocessedEntities(tx, {
-      entities: deferredEntities,
-      sourceEntityRef,
-    });
+    const items = Array.from(deferredEntities, ([ref, item]) =>
+      prepareDeferredEntity(ref, item),
+    );
+    const conflicts = await writeBucket(
+      tx,
+      { type: 'entity', key: id, ref: sourceEntityRef },
+      { type: 'full', items },
+    );
+    for (const {
+      item: { entity, entityRef, locationKey },
+      existingKey,
+      reason,
+    } of conflicts) {
+      if (reason) {
+        this.options.logger.warn(
+          `Parent ${sourceEntityRef} cannot emit ${entityRef}: ${
+            reason === 'cycle'
+              ? 'cycle detected'
+              : 'maximum ancestry depth exceeded'
+          }`,
+        );
+        continue;
+      }
+      if (existingKey === undefined) {
+        this.options.logger.warn(
+          `Parent ${sourceEntityRef} cannot replace retained orphan ${entityRef} owned by another source`,
+        );
+        continue;
+      }
+      this.options.logger.warn(
+        `Detected conflicting entityRef ${entityRef} already referenced by ${existingKey} and now also ${locationKey}`,
+      );
+      if (locationKey) {
+        const eventParams: EventParams<CatalogConflictEventPayload> = {
+          topic: CATALOG_CONFLICTS_TOPIC,
+          eventPayload: {
+            unprocessedEntity: entity,
+            entityRef,
+            newLocationKey: locationKey,
+            existingLocationKey: existingKey,
+            lastConflictAt: DateTime.now().toISO()!,
+          },
+        };
+        await this.options.events.publish(eventParams);
+      }
+    }
 
     // Sync relations using a diff-based approach — only touches rows that
     // actually changed, eliminating steady-state write churn.
@@ -204,7 +232,7 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
   private async updateProcessingState(
     txOpaque: Transaction,
     claim: ProcessingClaim,
-    changes: Partial<DbRefreshStateRow>,
+    changes: Knex.DbRecord<DbRefreshStateRow>,
   ): Promise<void> {
     const updated = await this.currentClaim(
       txOpaque as Knex.Transaction,
@@ -305,9 +333,19 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
 
   async listParents(options: ListParentsOptions): Promise<ListParentsResult> {
     const rows = await this.options
-      .database<DbRefreshStateReferencesRow>('refresh_state_references')
-      .whereIn('target_entity_ref', options.entityRefs)
-      .select();
+      .database('refresh_state as child')
+      .leftJoin('refresh_state as parent', function joinParent() {
+        this.on('parent.entity_id', 'child.source_key').andOnVal(
+          'child.source_type',
+          'entity',
+        );
+      })
+      .whereIn('child.entity_ref', options.entityRefs)
+      .where('child.orphan', false)
+      .select(
+        'child.entity_ref as target_entity_ref',
+        'parent.entity_ref as source_entity_ref',
+      );
 
     const entityRefs: string[] = [];
     const unreferencedRefs = new Set(options.entityRefs);
@@ -350,172 +388,5 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       this.options.logger.debug(`Error during transaction, ${e}`);
       throw rethrowError(e);
     }
-  }
-
-  /**
-   * Add a set of deferred entities for processing.
-   * Only new or changed children need to be queued immediately.
-   */
-  private async addUnprocessedEntities(
-    txOpaque: Transaction,
-    options: {
-      sourceEntityRef: string;
-      entities: ReadonlyMap<string, DeferredEntity>;
-    },
-  ): Promise<void> {
-    const tx = txOpaque as Knex.Transaction;
-
-    const targetRefs: string[] = [];
-
-    const children = new Map<string, PreparedDeferredEntity>();
-    for (const [entityRef, deferred] of options.entities) {
-      children.set(entityRef, prepareDeferredEntity(entityRef, deferred));
-    }
-
-    // Lock inputs before checking ownership, just as for location key moves.
-    // A matching input alone could be a reattachment or a change of parent.
-    const retainedRefs: string[] = [];
-    const batchUpdates = tx.client.config.client === 'pg';
-    for (const refs of lodash.chunk([...children.keys()], 1_000)) {
-      const rows = await tx<DbRefreshStateRow>('refresh_state')
-        .select('entity_ref', 'location_key', 'unprocessed_hash')
-        .where(whereInArray('entity_ref', refs))
-        .orderBy('entity_id')
-        .forUpdate();
-      // PostgreSQL can also batch changed inputs if the ownership check
-      // below confirms that this parent is still the sole owner.
-      const matching = rows.filter(row => {
-        const item = children.get(row.entity_ref);
-        return (
-          item &&
-          (batchUpdates || item.hash === row.unprocessed_hash) &&
-          (item.locationKey ?? null) === row.location_key
-        );
-      });
-      if (!matching.length) {
-        continue;
-      }
-      const edges = await tx<DbRefreshStateReferencesRow>(
-        'refresh_state_references',
-      )
-        .select('target_entity_ref', 'source_entity_ref')
-        .where(
-          whereInArray(
-            'target_entity_ref',
-            matching.map(row => row.entity_ref),
-          ),
-        )
-        .forUpdate();
-      const owners = lodash.groupBy(edges, 'target_entity_ref');
-      const changed: PreparedDeferredEntity[] = [];
-      for (const { entity_ref: ref, unprocessed_hash: hash } of matching) {
-        const incoming = owners[ref];
-        if (
-          incoming?.length &&
-          incoming.every(
-            edge => edge.source_entity_ref === options.sourceEntityRef,
-          )
-        ) {
-          const item = children.get(ref)!;
-          if (item.hash !== hash) {
-            changed.push(item);
-          }
-          retainedRefs.push(ref);
-          children.delete(ref);
-        }
-      }
-      if (changed.length) {
-        // Inputs and ownership are locked, so only the payload and schedule
-        // need updating. Keep the existing parent references in place.
-        const updated = await tx('refresh_state')
-          .update({
-            unprocessed_entity: tx.ref('input.entity'),
-            unprocessed_hash: tx.ref('input.hash'),
-            last_discovery_at: tx.fn.now(),
-            ...processingSchedule(tx),
-          })
-          .updateFrom(
-            tx.raw(
-              'unnest(?::text[], ?::text[], ?::text[]) as input(ref, entity, hash)',
-              [
-                changed.map(item => item.entityRef),
-                changed.map(item => JSON.stringify(item.entity)),
-                changed.map(item => item.hash),
-              ],
-            ),
-          )
-          .where('refresh_state.entity_ref', tx.ref('input.ref'));
-        if (updated !== changed.length) {
-          throw new Error(
-            `Expected to update ${changed.length} locked children, updated ${updated}`,
-          );
-        }
-      }
-    }
-
-    for (const item of children.values()) {
-      if (await updateUnprocessedEntity(tx, item)) {
-        targetRefs.push(item.entityRef);
-        children.delete(item.entityRef);
-      }
-    }
-
-    const moved = await moveOwnedEntities(
-      tx,
-      { sourceEntityRef: options.sourceEntityRef },
-      children,
-    );
-    for (const item of children.values()) {
-      const { entity, entityRef, locationKey } = item;
-      if (
-        moved.has(entityRef) ||
-        (await insertUnprocessedEntity(tx, item, this.options.logger))
-      ) {
-        targetRefs.push(entityRef);
-        continue;
-      }
-
-      // If the row can't be inserted, we have a conflict, but it could be either
-      // because of a conflicting locationKey or a race with another instance, so check
-      // whether the conflicting entity has the same entityRef but a different locationKey
-      const conflictingKey = await checkLocationKeyConflict({
-        tx,
-        entityRef,
-        locationKey,
-      });
-      if (conflictingKey) {
-        this.options.logger.warn(
-          `Detected conflicting entityRef ${entityRef} already referenced by ${conflictingKey} and now also ${locationKey}`,
-        );
-        if (locationKey) {
-          const eventParams: EventParams<CatalogConflictEventPayload> = {
-            topic: CATALOG_CONFLICTS_TOPIC,
-            eventPayload: {
-              unprocessedEntity: entity,
-              entityRef,
-              newLocationKey: locationKey,
-              existingLocationKey: conflictingKey,
-              lastConflictAt: DateTime.now().toISO()!,
-            },
-          };
-          await this.options.events.publish(eventParams);
-        }
-      }
-    }
-
-    // Keep existing edges for retained children and remove those no longer emitted.
-    await tx<DbRefreshStateReferencesRow>('refresh_state_references')
-      .where({ source_entity_ref: options.sourceEntityRef })
-      .whereNot(whereInArray('target_entity_ref', retainedRefs))
-      .orWhere(whereInArray('target_entity_ref', targetRefs))
-      .delete();
-    await tx.batchInsert(
-      'refresh_state_references',
-      targetRefs.map(entityRef => ({
-        source_entity_ref: options.sourceEntityRef,
-        target_entity_ref: entityRef,
-      })),
-      BATCH_SIZE,
-    );
   }
 }

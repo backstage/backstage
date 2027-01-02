@@ -19,7 +19,6 @@ import { Entity } from '@backstage/catalog-model';
 import { applyDatabaseMigrations } from '../../migrations';
 import {
   DbFinalEntitiesRow,
-  DbRefreshStateReferencesRow,
   DbRefreshStateRow,
   DbRelationsRow,
   DbSearchRow,
@@ -75,6 +74,8 @@ it.each(databases.eachSupportedId())(
     await knex<DbRefreshStateRow>('refresh_state').insert({
       entity_id: 'my-id',
       entity_ref: 'k:ns/n',
+      source_type: 'provider',
+      source_key: 'test',
       unprocessed_entity: '{}',
       processed_entity: JSON.stringify({
         apiVersion: 'a',
@@ -142,6 +143,8 @@ it.each(databases.eachSupportedId())(
     await knex<DbRefreshStateRow>('refresh_state').insert({
       entity_id: 'my-id',
       entity_ref: 'k:ns/n',
+      source_type: 'provider',
+      source_key: 'test',
       unprocessed_entity: JSON.stringify({}),
       processed_entity: JSON.stringify({
         apiVersion: 'a',
@@ -205,6 +208,8 @@ it.each(databases.eachSupportedId())(
       {
         entity_id: 'my-id',
         entity_ref: 'k:ns/n',
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: JSON.stringify({}),
         processed_entity: JSON.stringify({
           apiVersion: 'a',
@@ -221,9 +226,6 @@ it.each(databases.eachSupportedId())(
         next_update_at: knex.fn.now(),
         last_discovery_at: knex.fn.now(),
       },
-    ]);
-    await knex<DbRefreshStateReferencesRow>('refresh_state_references').insert([
-      { source_key: 'a', target_entity_ref: 'k:ns/n' },
     ]);
     await knex<DbRelationsRow>('relations').insert([
       {
@@ -476,6 +478,8 @@ describe.each(databases.eachSupportedId())(
           await knex<DbRefreshStateRow>('refresh_state').insert({
             entity_id: 'my-id',
             entity_ref: 'k:ns/n',
+            source_type: 'provider',
+            source_key: 'test',
             unprocessed_entity: '{}',
             processed_entity: JSON.stringify({
               apiVersion: 'a',
@@ -595,6 +599,8 @@ describe.each(databases.eachSupportedId())(
           await knex<DbRefreshStateRow>('refresh_state').insert({
             entity_id: 'my-id',
             entity_ref: 'k:ns/n',
+            source_type: 'provider',
+            source_key: 'test',
             unprocessed_entity: '{}',
             processed_entity: JSON.stringify(entity),
             errors: '[]',
@@ -696,6 +702,8 @@ describe.each(databases.eachSupportedId())(
         await knex('refresh_state').insert({
           entity_id: 'my-id',
           entity_ref: 'k:ns/n',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: '{}',
           processed_entity: JSON.stringify(entity),
           errors: '[]',
@@ -782,6 +790,8 @@ describe.each(databases.eachSupportedId())(
           await knex<DbRefreshStateRow>('refresh_state').insert({
             entity_id: 'my-id',
             entity_ref: entityRef,
+            source_type: 'provider',
+            source_key: 'test',
             unprocessed_entity: '{}',
             processed_entity: JSON.stringify(entity),
             errors: '[]',
@@ -949,6 +959,8 @@ describe.each(databases.eachSupportedId())(
         knex<DbRefreshStateRow>('refresh_state').insert({
           entity_id: id,
           entity_ref: 'k:ns/n',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: '{}',
           processed_entity: processed ? JSON.stringify(entity) : undefined,
           errors: '[]',
@@ -1126,6 +1138,8 @@ describe.each(databases.eachSupportedId())(
       await knex<DbRefreshStateRow>('refresh_state').insert({
         entity_id: 'my-id',
         entity_ref: 'k:ns/n',
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: '{}',
         processed_entity: JSON.stringify({
           apiVersion: 'a',
@@ -1174,6 +1188,8 @@ describe.each(databases.eachSupportedId())(
       await knex<DbRefreshStateRow>('refresh_state').insert({
         entity_id: 'my-id',
         entity_ref: 'k:ns/n',
+        source_type: 'provider',
+        source_key: 'test',
         unprocessed_entity: '{}',
         processed_entity: '{invalid json',
         errors: '[]',
@@ -1235,6 +1251,8 @@ describe.each(databases.eachSupportedId())(
         {
           entity_id: 'my-id',
           entity_ref: 'k:ns/n',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: JSON.stringify({}),
           processed_entity: JSON.stringify({
             apiVersion: 'a',
@@ -1286,6 +1304,8 @@ describe.each(databases.eachSupportedId())(
         {
           entity_id: 'my-id',
           entity_ref: 'k:ns/n',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: JSON.stringify({}),
           processed_entity: JSON.stringify({
             apiVersion: 'a',
@@ -1370,6 +1390,8 @@ describe.each(databases.eachSupportedId())(
         {
           entity_id: 'my-id',
           entity_ref: 'k:ns/n',
+          source_type: 'provider',
+          source_key: 'test',
           unprocessed_entity: JSON.stringify({}),
           processed_entity: JSON.stringify({
             apiVersion: 'a',

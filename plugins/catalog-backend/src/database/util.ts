@@ -23,6 +23,9 @@ import { Knex } from 'knex';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+/** Maximum number of parent links, excluding the candidate itself. */
+export const MAX_ANCESTOR_DEPTH = 32;
+
 /** Rescheduling and superseding the previous claim must be one atomic write. */
 export function processingSchedule(knex: Knex) {
   return {

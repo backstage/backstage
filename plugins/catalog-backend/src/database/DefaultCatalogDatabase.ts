@@ -23,12 +23,10 @@ import {
   RefreshOptions,
   Transaction,
 } from './types';
-import { DbRefreshStateReferencesRow, DbRefreshStateRow } from './tables';
+import { DbRefreshStateRow } from './tables';
 import { rethrowError } from './conversion';
-import { processingSchedule } from './util';
+import { MAX_ANCESTOR_DEPTH, processingSchedule } from './util';
 import { LoggerService } from '@backstage/backend-plugin-api';
-
-const MAX_ANCESTOR_DEPTH = 32;
 
 export class DefaultCatalogDatabase implements CatalogDatabase {
   constructor(
@@ -69,34 +67,37 @@ export class DefaultCatalogDatabase implements CatalogDatabase {
     const { entityRef } = options;
     const entityRefs = new Array<string>();
 
-    let currentRef = entityRef.toLowerCase();
-    for (let depth = 1; depth <= MAX_ANCESTOR_DEPTH; depth += 1) {
-      const rows = await tx<DbRefreshStateReferencesRow>(
-        'refresh_state_references',
-      )
-        .where({ target_entity_ref: currentRef })
-        .select();
+    // A cached ancestor ref may now belong to a different candidate.
+    let candidateId: string | undefined;
+    for (let depth = 0; depth <= MAX_ANCESTOR_DEPTH; depth += 1) {
+      const candidate = await tx<DbRefreshStateRow>('refresh_state')
+        .where(
+          candidateId === undefined
+            ? { entity_ref: entityRef.toLowerCase() }
+            : { entity_id: candidateId },
+        )
+        .first('entity_ref', 'source_type', 'source_key', 'orphan');
 
-      if (rows.length === 0) {
-        if (depth === 1) {
-          throw new NotFoundError(`Entity ${currentRef} not found`);
+      if (!candidate) {
+        if (depth === 0) {
+          throw new NotFoundError(
+            `Entity ${entityRef.toLowerCase()} not found`,
+          );
         }
         throw new NotFoundError(
-          `Entity ${entityRef} has a broken parent reference chain at ${currentRef}`,
+          `Entity ${entityRef} has a broken parent reference chain at ${candidateId}`,
         );
       }
-
-      const parentRef = rows.find(r => r.source_entity_ref)?.source_entity_ref;
-      if (!parentRef) {
-        // We've reached the top of the tree which is the entityProvider.
-        // In this case we refresh the entity itself.
+      if (depth > 0) {
+        entityRefs.push(candidate.entity_ref);
+      }
+      if (candidate.orphan || candidate.source_type !== 'entity') {
         return { entityRefs };
       }
-      entityRefs.push(parentRef);
-      currentRef = parentRef;
+      candidateId = candidate.source_key;
     }
     throw new Error(
-      `Unable receive ancestors for ${entityRef}, reached maximum depth of ${MAX_ANCESTOR_DEPTH}`,
+      `Unable to retrieve ancestors for ${entityRef}, exceeded maximum depth of ${MAX_ANCESTOR_DEPTH}`,
     );
   }
 

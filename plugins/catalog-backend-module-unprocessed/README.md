@@ -6,7 +6,9 @@ A distinction is made between `failed` and `pending` entities.
 
 A `failed` entity has a validation error that breaks processing.
 
-A `pending` entity has not been processed yet.
+A `pending` entity is still awaiting publication. Other candidates for a reference with a live winner are not pending.
+
+On catalogs with the new candidate schema, direct deletion through this module returns HTTP 403. Remove the entity at its source so the catalog can clean up related entities.
 
 ## Installation
 

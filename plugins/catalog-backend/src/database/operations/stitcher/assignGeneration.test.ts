@@ -36,6 +36,8 @@ async function addFinalRows(knex: Knex) {
     ['one', 'two'].map(id => ({
       entity_id: id,
       entity_ref: `k:ns/${id}`,
+      source_type: 'provider',
+      source_key: 'test',
       unprocessed_entity: '{}',
       errors: '[]',
       next_update_at: knex.fn.now(),
