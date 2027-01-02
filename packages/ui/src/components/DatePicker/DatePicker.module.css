@@ -316,6 +316,11 @@
     &[data-selected] {
       background-color: var(--bui-bg-solid);
       color: var(--bui-fg-solid);
+
+      /* The background has the same color as the ring */
+      &[data-focus-visible] {
+        outline-color: var(--bui-fg-solid);
+      }
     }
   }
 }

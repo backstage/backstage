@@ -65,6 +65,12 @@
     box-shadow: inset 0 0 0 2px var(--bui-ring);
   }
 
+  /* The background of selected and pressed buttons has the same color as the ring */
+  .bui-ToggleButton[data-selected][data-focus-visible],
+  .bui-ToggleButton[data-pressed][data-focus-visible] {
+    box-shadow: inset 0 0 0 2px var(--bui-fg-solid);
+  }
+
   .bui-ToggleButton[data-disabled] {
     cursor: not-allowed;
   }

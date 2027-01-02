@@ -210,7 +210,7 @@
   /* Dark theme tokens */
   [data-theme-mode='dark'] {
     /* Base colors */
-    --bui-ring: #1f5493;
+    --bui-ring: #9cc9ff;
     --bui-scrollbar: #3636363a;
     --bui-scrollbar-thumb: #575757;
 
