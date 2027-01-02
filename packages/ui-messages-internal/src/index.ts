@@ -23,14 +23,26 @@ export {
 
 type Plural = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
 
-type MessageKeys<Group> = Group extends {
+// Only English forms have literal defaults for the translation exporter.
+// Other locales can still supply all of their plural forms.
+type MessageEntry<Key extends string, Value> = Value extends string
+  ? [Key, Value]
+  : {
+      [Form in Plural]: [
+        `${Key}_${Form}`,
+        Form extends keyof Value ? Value[Form] : string,
+      ];
+    }[Plural];
+
+type MessageEntries<Group> = Group extends {
   id: infer Id extends string;
   messages: infer Messages;
 }
   ? {
-      [Key in keyof Messages & string]: Messages[Key] extends string
-        ? `${Id}.${Key}`
-        : `${Id}.${Key}_${Plural}`;
+      [Key in keyof Messages & string]: MessageEntry<
+        `${Id}.${Key}`,
+        Messages[Key]
+      >;
     }[keyof Messages & string]
   : never;
 
@@ -40,4 +52,6 @@ type Catalog = typeof import('./messages');
  * Built-in Backstage UI messages keyed by component and message name.
  * @public
  */
-export type BUIMessages = Record<MessageKeys<Catalog[keyof Catalog]>, string>;
+export type BUIMessages = {
+  [Entry in MessageEntries<Catalog[keyof Catalog]> as Entry[0]]: Entry[1];
+};
