@@ -14,11 +14,8 @@
  * limitations under the License.
  */
 
-import {
-  AuthorizeResult,
-  PermissionCondition,
-  PermissionCriteria,
-} from '@backstage/plugin-permission-common';
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { kubernetesProxyPermission } from '@backstage/plugin-kubernetes-common';
 import { NotAllowedError, serializeError } from '@backstage/errors';
 import { ANNOTATION_KUBERNETES_AUTH_PROVIDER } from '@backstage/plugin-kubernetes-common';
 import express, { NextFunction, Request, Response } from 'express';
@@ -41,7 +38,18 @@ import {
   AuthenticationStrategy,
 } from '@backstage/plugin-kubernetes-node';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
-import { isCluster, kubernetesProxyPermissionRules } from './rules';
+import {
+  isAction,
+  isCluster,
+  isNamespace,
+  isResourceType,
+  isVerb,
+  kubernetesProxyPermissionRules,
+} from './rules';
+import {
+  createKubernetesProxyConditionalDecision,
+  kubernetesConditions,
+} from './conditionExports';
 
 function createLoggerMock() {
   const logger = {
@@ -136,6 +144,15 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
       http.get('https://k8s.example.com/*', () =>
         HttpResponse.json({ kind: 'Pod', metadata: {} }),
       ),
+      http.delete('https://k8s.example.com/*', () =>
+        HttpResponse.json({ status: 'deleted' }),
+      ),
+      http.post('https://k8s.example.com/*', () =>
+        HttpResponse.json({ kind: 'Pod', metadata: {} }, { status: 201 }),
+      ),
+      http.put('https://k8s.example.com/*', () =>
+        HttpResponse.json({ kind: 'Status', metadata: {} }),
+      ),
     );
   });
 
@@ -166,8 +183,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
     app: express.Application,
     path: string,
     headers?: Record<string, string>,
+    method: 'get' | 'delete' | 'post' | 'put' = 'get',
   ) {
-    const requestPromise = request(app).get(path);
+    const requestPromise = request(app)[method](path);
     if (headers) {
       for (const [headerName, headerValue] of Object.entries(headers)) {
         requestPromise.set(headerName, headerValue);
@@ -180,23 +198,19 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
   }
 
   function makeConditionalDecision(
-    conditions: PermissionCriteria<PermissionCondition>,
+    conditions: Parameters<typeof createKubernetesProxyConditionalDecision>[1],
   ) {
-    return {
-      result: AuthorizeResult.CONDITIONAL,
-      pluginId: 'kubernetes',
-      resourceType: 'kubernetes-proxy-request',
+    return createKubernetesProxyConditionalDecision(
+      kubernetesProxyPermission,
       conditions,
-    } as any;
+    );
   }
 
   it('allows single-cluster requests without cluster header when policy matches resolved cluster', async () => {
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['production'] }),
+      ),
     ]);
 
     const app = buildApp();
@@ -211,11 +225,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
 
   it('denies a single-cluster request without a cluster header when the resolved cluster does not match', async () => {
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['staging'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['staging'] }),
+      ),
     ]);
 
     const app = buildApp();
@@ -230,11 +242,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
 
   it('returns 403 for a denied cluster before resolving an invalid cluster', async () => {
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['production'] }),
+      ),
     ]);
 
     const app = buildApp();
@@ -250,11 +260,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
 
   it('allows access to a cluster when the policy names that cluster', async () => {
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['production'] }),
+      ),
     ]);
 
     const app = buildApp();
@@ -270,11 +278,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
 
   it('denies access to a cluster that the policy does not name', async () => {
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['staging'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['staging'] }),
+      ),
     ]);
 
     const app = buildApp();
@@ -323,11 +329,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
   it('evaluates cluster conditions with parsed path attributes', async () => {
     const apply = jest.spyOn(isCluster, 'apply');
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['production'] }),
+      ),
     ]);
 
     try {
@@ -358,11 +362,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
   it('decodes percent-encoded path segments before evaluating conditions', async () => {
     const apply = jest.spyOn(isCluster, 'apply');
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['production'] }),
+      ),
     ]);
 
     try {
@@ -393,11 +395,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
   it('passes watch query parameters through to parsed path attributes', async () => {
     const apply = jest.spyOn(isCluster, 'apply');
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['production'] }),
+      ),
     ]);
 
     try {
@@ -433,11 +433,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
   it('classifies a pod proxy subresource as exec when evaluating conditions', async () => {
     const apply = jest.spyOn(isCluster, 'apply');
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isCluster({ clusters: ['production'] }),
+      ),
     ]);
 
     try {
@@ -480,11 +478,9 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
     async requestPath => {
       const apply = jest.spyOn(isCluster, 'apply');
       permissionApi.authorizeConditional.mockResolvedValue([
-        makeConditionalDecision({
-          rule: 'IS_CLUSTER',
-          resourceType: 'kubernetes-proxy-request',
-          params: { clusters: ['production'] },
-        }),
+        makeConditionalDecision(
+          kubernetesConditions.isCluster({ clusters: ['production'] }),
+        ),
       ]);
 
       try {
@@ -519,14 +515,346 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
     expect(response.status).not.toBe(403);
   });
 
-  it('treats watch=false?x as watch, matching Kubernetes query semantics', async () => {
-    const apply = jest.spyOn(isCluster, 'apply');
+  it('evaluates namespace conditions against the parsed namespace', async () => {
+    const apply = jest.spyOn(isNamespace, 'apply');
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isNamespace({ namespaces: ['default'] }),
+      ),
+    ]);
+
+    try {
+      const app = buildApp();
+      const response = await sendProxyRequest(
+        app,
+        '/proxy/api/v1/namespaces/default/pods',
+        { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+      );
+
+      expect(response.status).not.toBe(403);
+      expect(apply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cluster: 'production',
+          namespace: 'default',
+          resourceType: 'pods',
+          verb: 'list',
+          action: 'read',
+        }),
+        { namespaces: ['default'] },
+      );
+    } finally {
+      apply.mockRestore();
+    }
+  });
+
+  it('denies namespace-restricted access to the wrong namespace', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isNamespace({ namespaces: ['allowed-ns'] }),
+      ),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/pods',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it('denies a namespace condition for a cluster-scoped request', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isNamespace({ namespaces: ['default'] }),
+      ),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(app, '/proxy/api/v1/nodes', {
+      [HEADER_KUBERNETES_CLUSTER]: 'production',
+    });
+
+    expect(response.status).toBe(403);
+  });
+
+  it('evaluates resource type conditions against the parsed resource type', async () => {
+    const apply = jest.spyOn(isResourceType, 'apply');
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isResourceType({
+          resourceTypes: ['pods', 'deployments'],
+        }),
+      ),
+    ]);
+
+    try {
+      const app = buildApp();
+      const response = await sendProxyRequest(
+        app,
+        '/proxy/api/v1/namespaces/default/pods/my-pod',
+        { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+      );
+
+      expect(response.status).not.toBe(403);
+      expect(apply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resourceType: 'pods',
+          namespace: 'default',
+          verb: 'get',
+          action: 'read',
+        }),
+        { resourceTypes: ['pods', 'deployments'] },
+      );
+    } finally {
+      apply.mockRestore();
+    }
+  });
+
+  it('denies a resource type the policy does not name', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isResourceType({
+          resourceTypes: ['pods', 'deployments'],
+        }),
+      ),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/secrets/my-secret',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it('denies encoded secrets for a policy negating the secrets resource type', async () => {
     permissionApi.authorizeConditional.mockResolvedValue([
       makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
+        not: kubernetesConditions.isResourceType({
+          resourceTypes: ['secrets'],
+        }),
       }),
+    ]);
+
+    const app = buildApp();
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/prod/secret%73',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it('allows read requests when policy grants read-only access', async () => {
+    const apply = jest.spyOn(isAction, 'apply');
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isAction({ actions: ['read'] }),
+      ),
+    ]);
+
+    try {
+      const app = buildApp();
+
+      const response = await sendProxyRequest(
+        app,
+        '/proxy/api/v1/namespaces/default/pods/my-pod',
+        { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+      );
+
+      expect(response.status).not.toBe(403);
+      expect(apply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'read',
+          verb: 'get',
+          resourceType: 'pods',
+          namespace: 'default',
+        }),
+        { actions: ['read'] },
+      );
+    } finally {
+      apply.mockRestore();
+    }
+  });
+
+  it('returns 403 for a denied action before resolving an invalid cluster', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isAction({ actions: ['write'] }),
+      ),
+    ]);
+
+    const app = buildApp();
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/pods',
+      { [HEADER_KUBERNETES_CLUSTER]: 'not-configured' },
+    );
+
+    expect(response.status).toBe(403);
+    expect(clusterSupplier.getClusters).not.toHaveBeenCalled();
+  });
+
+  it('denies mutating requests when policy only grants read access', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isAction({ actions: ['read'] }),
+      ),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/pods/my-pod',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+      'delete',
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.name).toBe('NotAllowedError');
+  });
+
+  it('denies exec requests when policy only grants read/write', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isAction({ actions: ['read', 'write'] }),
+      ),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/pods/my-pod/exec',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+      'post',
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it('denies secrets access when policy restricts resource type', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision({
+        allOf: [
+          kubernetesConditions.isAction({ actions: ['read'] }),
+          kubernetesConditions.isResourceType({
+            resourceTypes: ['pods', 'deployments'],
+          }),
+        ],
+      }),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/secrets/my-secret',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it('allows pod access when policy restricts resource type to pods', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision({
+        allOf: [
+          kubernetesConditions.isAction({ actions: ['read'] }),
+          kubernetesConditions.isResourceType({
+            resourceTypes: ['pods', 'deployments'],
+          }),
+        ],
+      }),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/pods/my-pod',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+    );
+
+    expect(response.status).not.toBe(403);
+  });
+
+  it('evaluates verb conditions against the parsed verb', async () => {
+    const apply = jest.spyOn(isVerb, 'apply');
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(kubernetesConditions.isVerb({ verbs: ['get'] })),
+    ]);
+
+    try {
+      const app = buildApp();
+      const response = await sendProxyRequest(
+        app,
+        '/proxy/api/v1/namespaces/default/pods/my-pod',
+        { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+      );
+
+      expect(response.status).not.toBe(403);
+      expect(apply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          verb: 'get',
+          action: 'read',
+          resourceType: 'pods',
+          namespace: 'default',
+        }),
+        { verbs: ['get'] },
+      );
+    } finally {
+      apply.mockRestore();
+    }
+  });
+
+  it('denies a verb the policy does not name', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(
+        kubernetesConditions.isVerb({ verbs: ['list', 'watch'] }),
+      ),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/pods/my-pod',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it('does not authorize a watch request with isVerb(list)', async () => {
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(kubernetesConditions.isVerb({ verbs: ['list'] })),
+    ]);
+
+    const app = buildApp();
+
+    const response = await sendProxyRequest(
+      app,
+      '/proxy/api/v1/namespaces/default/pods?watch=true',
+      { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it('treats watch=false?x as watch, matching Kubernetes query semantics', async () => {
+    const apply = jest.spyOn(isVerb, 'apply');
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision(kubernetesConditions.isVerb({ verbs: ['list'] })),
     ]);
 
     try {
@@ -537,10 +865,10 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
         { [HEADER_KUBERNETES_CLUSTER]: 'production' },
       );
 
-      expect(response.status).not.toBe(403);
+      expect(response.status).toBe(403);
       expect(apply).toHaveBeenCalledWith(
         expect.objectContaining({ verb: 'watch', action: 'read' }),
-        { clusters: ['production'] },
+        { verbs: ['list'] },
       );
     } finally {
       apply.mockRestore();
@@ -548,13 +876,11 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
   });
 
   it('classifies legacy /proxy/... path-prefix routes as exec', async () => {
-    const apply = jest.spyOn(isCluster, 'apply');
+    const apply = jest.spyOn(isAction, 'apply');
     permissionApi.authorizeConditional.mockResolvedValue([
-      makeConditionalDecision({
-        rule: 'IS_CLUSTER',
-        resourceType: 'kubernetes-proxy-request',
-        params: { clusters: ['production'] },
-      }),
+      makeConditionalDecision(
+        kubernetesConditions.isAction({ actions: ['read'] }),
+      ),
     ]);
 
     try {
@@ -565,7 +891,7 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
         { [HEADER_KUBERNETES_CLUSTER]: 'production' },
       );
 
-      expect(response.status).not.toBe(403);
+      expect(response.status).toBe(403);
       expect(apply).toHaveBeenCalledWith(
         expect.objectContaining({
           verb: 'proxy',
@@ -573,10 +899,69 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
           resourceType: 'services',
           namespace: 'default',
         }),
-        { clusters: ['production'] },
+        { actions: ['read'] },
       );
     } finally {
       apply.mockRestore();
+    }
+  });
+
+  it('authorizes Namespace status updates as write on namespaces', async () => {
+    const actionApply = jest.spyOn(isAction, 'apply');
+    const resourceApply = jest.spyOn(isResourceType, 'apply');
+    permissionApi.authorizeConditional.mockResolvedValue([
+      makeConditionalDecision({
+        allOf: [
+          kubernetesConditions.isAction({ actions: ['write'] }),
+          kubernetesConditions.isResourceType({
+            resourceTypes: ['namespaces'],
+          }),
+        ],
+      }),
+    ]);
+
+    try {
+      const app = buildApp();
+      const response = await sendProxyRequest(
+        app,
+        '/proxy/api/v1/namespaces/default/status',
+        { [HEADER_KUBERNETES_CLUSTER]: 'production' },
+        'put',
+      );
+
+      expect(response.status).not.toBe(403);
+      expect(actionApply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'write',
+          verb: 'update',
+          resourceType: 'namespaces',
+          namespace: undefined,
+        }),
+        { actions: ['write'] },
+      );
+      expect(resourceApply).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resourceType: 'namespaces',
+          namespace: undefined,
+        }),
+        { resourceTypes: ['namespaces'] },
+      );
+      expect(
+        isNamespace.apply(
+          {
+            kind: 'request',
+            cluster: 'production',
+            verb: 'update',
+            action: 'write',
+            resourceType: 'namespaces',
+            namespace: undefined,
+          },
+          { namespaces: ['default'] },
+        ),
+      ).toBe(false);
+    } finally {
+      actionApply.mockRestore();
+      resourceApply.mockRestore();
     }
   });
 
