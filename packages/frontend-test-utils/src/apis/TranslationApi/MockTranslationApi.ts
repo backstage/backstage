@@ -64,7 +64,7 @@ export class MockTranslationApi implements TranslationApi {
 
   readonly #i18n: I18n;
   readonly #interpolator: JsxInterpolator;
-  readonly #registeredRefs = new Set<string>();
+  readonly #registeredRefs = new WeakSet<object>();
 
   private constructor(i18n: I18n, interpolator: JsxInterpolator) {
     this.#i18n = i18n;
@@ -76,14 +76,16 @@ export class MockTranslationApi implements TranslationApi {
   ): TranslationSnapshot<TMessages> {
     const internalRef = toInternalTranslationRef(translationRef);
 
-    if (!this.#registeredRefs.has(internalRef.id)) {
-      this.#registeredRefs.add(internalRef.id);
+    // Track ref instances rather than IDs, so that the default messages of
+    // multiple refs that share an ID are merged, like in the real implementation
+    if (!this.#registeredRefs.has(internalRef)) {
+      this.#registeredRefs.add(internalRef);
       this.#i18n.addResourceBundle(
         DEFAULT_LANGUAGE,
         internalRef.id,
         internalRef.getDefaultMessages(),
-        false, // do not merge
-        true, // overwrite existing
+        true, // merge with existing translations
+        false, // do not overwrite translations
       );
     }
 

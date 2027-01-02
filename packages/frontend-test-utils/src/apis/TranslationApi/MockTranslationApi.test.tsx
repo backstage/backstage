@@ -209,4 +209,26 @@ describe('MockTranslationApi', () => {
     expect(snapshot.t('derpWithCount', { count: 2 })).toBe('2 derps');
     expect(snapshot.t('derpWithCount', { count: 0 })).toBe('0 derps');
   });
+
+  it('should merge default messages of refs that share an ID', () => {
+    const translationApi = MockTranslationApi.create();
+    const ref1 = createTranslationRef({
+      id: 'shared',
+      messages: { foo: 'Foo', both: 'First' },
+    });
+    const ref2 = createTranslationRef({
+      id: 'shared',
+      messages: { bar: 'Bar', both: 'Second' },
+    });
+
+    const snapshot1 = translationApi.getTranslation(ref1);
+    const snapshot2 = translationApi.getTranslation(ref2);
+    if (!snapshot1.ready || !snapshot2.ready) {
+      throw new Error('Translation snapshot is not ready');
+    }
+
+    expect(snapshot1.t('foo')).toBe('Foo');
+    expect(snapshot2.t('bar')).toBe('Bar');
+    expect(snapshot2.t('both')).toBe('First');
+  });
 });
