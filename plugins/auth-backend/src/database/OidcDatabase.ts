@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import { Knex } from 'knex';
+import { DateTime } from 'luxon';
 import { AuthDatabase } from './AuthDatabase';
 
 function toDate(value?: Date | string | number): Date | undefined {
@@ -190,6 +191,23 @@ export class OidcDatabase {
       .update({ used: true });
 
     return updatedRows === 1;
+  }
+
+  /**
+   * Cleanup expired authorization sessions, along with their authorization
+   * codes, which are deleted by the foreign key.
+   *
+   * A code can outlive its session by a few minutes, and needs the session in
+   * order to be exchanged, so sessions are kept for an hour after they expire.
+   */
+  async cleanupExpiredAuthorizationSessions(): Promise<number> {
+    const threshold = DateTime.utc().minus({ hours: 1 }).toJSDate();
+
+    return await this.db<OAuthAuthorizationSessionRow>(
+      'oauth_authorization_sessions',
+    )
+      .where('expires_at', '<', threshold)
+      .delete();
   }
 
   private rowToAuthorizationSession(

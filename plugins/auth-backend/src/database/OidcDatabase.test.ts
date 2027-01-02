@@ -124,6 +124,52 @@ describe('Oidc Database', () => {
       });
     });
 
+    describe('cleanupExpiredAuthorizationSessions', () => {
+      it('should delete expired sessions and their codes, but keep sessions that can still have a valid code', async () => {
+        const { oidc } = await createOidcDatabase(databaseId);
+
+        const minute = 60 * 1000;
+        const sessions = [
+          { id: 'expired', expiresAt: new Date(Date.now() - 61 * minute) },
+          { id: 'just-expired', expiresAt: new Date(Date.now() - 10 * minute) },
+          { id: 'valid', expiresAt: new Date(Date.now() + 60 * minute) },
+        ];
+        for (const { id, expiresAt } of sessions) {
+          await oidc.createAuthorizationSession({
+            id,
+            clientId: 'https://example.com/client.json',
+            redirectUri: 'https://example.com/callback',
+            responseType: 'code',
+            expiresAt,
+          });
+          await oidc.createAuthorizationCode({
+            code: `${id}-code`,
+            sessionId: id,
+            expiresAt,
+          });
+        }
+
+        await expect(oidc.cleanupExpiredAuthorizationSessions()).resolves.toBe(
+          1,
+        );
+
+        await expect(
+          oidc.getAuthorizationSession({ id: 'expired' }),
+        ).resolves.toBeNull();
+        await expect(
+          oidc.getAuthorizationCode({ code: 'expired-code' }),
+        ).resolves.toBeNull();
+        for (const id of ['just-expired', 'valid']) {
+          await expect(
+            oidc.getAuthorizationSession({ id }),
+          ).resolves.toMatchObject({ id });
+          await expect(
+            oidc.getAuthorizationCode({ code: `${id}-code` }),
+          ).resolves.toMatchObject({ sessionId: id });
+        }
+      });
+    });
+
     describe('Authorization Codes', () => {
       it('should create and return an authorization code', async () => {
         const { oidc } = await createOidcDatabase(databaseId);
