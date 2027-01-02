@@ -56,23 +56,17 @@ import {
 import { catalogTranslationRef } from '../../alpha/translation';
 import { FavoriteToggleIcon } from '@backstage/core-components';
 
-const BUILTIN_KIND_TRANSLATION_KEYS = {
-  api: 'catalogTable.kinds.api',
-  component: 'catalogTable.kinds.component',
-  domain: 'catalogTable.kinds.domain',
-  group: 'catalogTable.kinds.group',
-  location: 'catalogTable.kinds.location',
-  resource: 'catalogTable.kinds.resource',
-  system: 'catalogTable.kinds.system',
-  template: 'catalogTable.kinds.template',
-  user: 'catalogTable.kinds.user',
-} as const;
-
-const TITLE_TRANSLATION_KEYS = {
-  all: 'catalogTable.title.all',
-  owned: 'catalogTable.title.owned',
-  starred: 'catalogTable.title.starred',
-} as const;
+const BUILTIN_KINDS = [
+  'api',
+  'component',
+  'domain',
+  'group',
+  'location',
+  'resource',
+  'system',
+  'template',
+  'user',
+] as const;
 
 /**
  * Props for {@link CatalogTable}.
@@ -87,6 +81,8 @@ export interface CatalogTableProps {
   /**
    * A static title to use for the table. If not provided, a title will be
    * generated based on the current Kind and Type filters and total number of items.
+   * Until the count is available, the heading uses the count-free
+   * `catalogTable.loadingTitle` and `catalogTable.loadingKinds` translations.
    */
   title?: string;
   subtitle?: string;
@@ -253,40 +249,31 @@ export const CatalogTable = Object.assign(
     const somethingIsLoading = loading || totalItemsLoading;
     // TODO(timbonicus): remove the title from the CatalogTable once using EntitySearchBar
     const normalizedKind = displayedKind?.toLowerCase();
-    const baseKindLabel =
-      normalizedKind && normalizedKind in BUILTIN_KIND_TRANSLATION_KEYS
-        ? t(
-            BUILTIN_KIND_TRANSLATION_KEYS[
-              normalizedKind as keyof typeof BUILTIN_KIND_TRANSLATION_KEYS
-            ],
-          )
-        : displayedKindLabel;
-    // pluralize is English-only; non-English locales rely on i18n plural forms.
-    const isEnglish = language === 'en' || language.startsWith('en-');
-    const resolvedKindLabel =
-      isEnglish && baseKindLabel ? pluralize(baseKindLabel) : baseKindLabel;
-    const kindsLabel = [currentType, resolvedKindLabel]
-      .filter(Boolean)
-      .join(' ');
+    const builtinKind = BUILTIN_KINDS.find(kind => kind === normalizedKind);
+    let kindLabel = displayedKindLabel;
+    if (builtinKind) {
+      kindLabel = hasCount
+        ? t(`catalogTable.kinds.${builtinKind}`, { count: totalItems })
+        : t(`catalogTable.loadingKinds.${builtinKind}`);
+    } else if (kindLabel && (language === 'en' || language.startsWith('en-'))) {
+      kindLabel = pluralize(kindLabel);
+    }
+    const kindsLabel = [currentType, kindLabel].filter(Boolean).join(' ');
     const userFilter = filters.user?.value;
-    const filterKey = !userFilter ? 'all' : userFilter;
+    const filterKey = userFilter || 'all';
     let defaultTitle: string;
-    if (filterKey in TITLE_TRANSLATION_KEYS) {
-      const titleKey =
-        TITLE_TRANSLATION_KEYS[
-          filterKey as keyof typeof TITLE_TRANSLATION_KEYS
-        ];
-      const translatedTitle = t(titleKey, {
-        kind: kindsLabel,
-        count: hasCount ? totalItems : 0,
-      });
-      defaultTitle = (
-        hasCount
-          ? translatedTitle
-          : translatedTitle.replace(/\s*\(\s*0\s*\)/, '')
-      )
-        .replace(/\s+/g, ' ')
-        .trim();
+    if (
+      filterKey === 'all' ||
+      filterKey === 'owned' ||
+      filterKey === 'starred'
+    ) {
+      const translatedTitle = hasCount
+        ? t(`catalogTable.title.${filterKey}`, {
+            kind: kindsLabel,
+            count: totalItems,
+          })
+        : t(`catalogTable.loadingTitle.${filterKey}`, { kind: kindsLabel });
+      defaultTitle = translatedTitle.replace(/\s+/g, ' ').trim();
     } else {
       const customFilterTitle = [capitalize(userFilter), kindsLabel]
         .filter(Boolean)

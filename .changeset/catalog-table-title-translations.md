@@ -2,4 +2,4 @@
 '@backstage/plugin-catalog': patch
 ---
 
-Allow translating the `CatalogTable` heading and built-in entity kind labels through `catalogTable.title.{all,owned,starred}` (with count plurals) and `catalogTable.kinds.*` messages in `catalogTranslationRef`.
+Catalog table headings and built-in kind labels now support separate translations for singular and plural counts. While the count is loading, the heading uses the count-free `catalogTable.loadingTitle` and `catalogTable.loadingKinds` messages in `catalogTranslationRef`.

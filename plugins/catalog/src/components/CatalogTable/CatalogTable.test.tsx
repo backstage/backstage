@@ -497,63 +497,102 @@ describe('CatalogTable component', () => {
     expect(rowAfter).toBe(rowBefore);
   });
 
-  it('supports translating the full CatalogTable title via catalogTranslationRef', async () => {
-    const baseTranslationApi = testUtilsMockApis.translation();
-    const customTranslationApi = testUtilsMockApis.translation.mock({
-      translation$: ref => baseTranslationApi.translation$(ref),
-      getTranslation: ref => {
-        const snapshot = baseTranslationApi.getTranslation(ref);
-        if (!snapshot.ready) {
-          return snapshot;
-        }
-        return {
-          ready: true as const,
-          t: (key: string, options?: { kind?: string; count?: number }) => {
-            if (key === 'catalogTable.title.owned') {
-              return `${options?.kind ?? ''} (${
-                options?.count ?? 0
-              }) Owned Custom`.trim();
-            }
-            return (snapshot.t as any)(key, options);
-          },
-        } as any;
-      },
-    });
-
-    await renderInTestApp(
-      <TestApiProvider
-        apis={[
-          [starredEntitiesApiRef, new MockStarredEntitiesApi()],
-          [translationApiRef, customTranslationApi],
-        ]}
-      >
-        <MockEntityListContextProvider
-          value={{
-            entities,
-            filters: {
-              user: new UserListFilter(
-                'owned',
-                () => false,
-                () => false,
-              ),
-              kind: new EntityKindFilter('component', 'Component'),
-            },
-          }}
-        >
-          <CatalogTable />
-        </MockEntityListContextProvider>
-      </TestApiProvider>,
-      {
-        mountedRoutes: {
-          '/catalog/:namespace/:kind/:name': entityRouteRef,
+  it.each([
+    { count: 0, title: 'Owned Components (0)' },
+    { count: 1, title: 'Owned Components (1)' },
+  ])(
+    'uses the default title for a count of $count',
+    async ({ count, title }) => {
+      await renderInTestApp(
+        <ApiProvider apis={mockApis}>
+          <MockEntityListContextProvider
+            value={{
+              entities: entities.slice(0, count),
+              filters: {
+                user: new UserListFilter(
+                  'owned',
+                  () => false,
+                  () => false,
+                ),
+                kind: new EntityKindFilter('component', 'Component'),
+              },
+            }}
+          >
+            <CatalogTable />
+          </MockEntityListContextProvider>
+        </ApiProvider>,
+        {
+          mountedRoutes: { '/catalog/:namespace/:kind/:name': entityRouteRef },
         },
-      },
-    );
+      );
 
-    expect(
-      await screen.findByText(/Components \(3\) Owned Custom/),
-    ).toBeInTheDocument();
-  });
+      expect(await screen.findByText(title)).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    { totalItemsLoading: false, title: 'Components (3개) Owned Custom' },
+    { totalItemsLoading: true, title: 'Components Owned Custom' },
+  ])(
+    'translates the full title as "$title"',
+    async ({ totalItemsLoading, title }) => {
+      const baseTranslationApi = testUtilsMockApis.translation();
+      const customTranslationApi = testUtilsMockApis.translation.mock({
+        translation$: ref => baseTranslationApi.translation$(ref),
+        getTranslation: ref => {
+          const snapshot = baseTranslationApi.getTranslation(ref);
+          if (!snapshot.ready) {
+            return snapshot;
+          }
+          return {
+            ready: true as const,
+            t: (key: string, options?: { kind?: string; count?: number }) => {
+              if (key === 'catalogTable.loadingTitle.owned') {
+                return `${options?.kind} Owned Custom`;
+              }
+              if (key === 'catalogTable.title.owned') {
+                return `${options?.kind} (${options?.count}개) Owned Custom`;
+              }
+              return (snapshot.t as any)(key, options);
+            },
+          } as any;
+        },
+      });
+
+      await renderInTestApp(
+        <TestApiProvider
+          apis={[
+            [starredEntitiesApiRef, new MockStarredEntitiesApi()],
+            [translationApiRef, customTranslationApi],
+          ]}
+        >
+          <MockEntityListContextProvider
+            value={{
+              entities,
+              totalItemsLoading,
+              filters: {
+                user: new UserListFilter(
+                  'owned',
+                  () => false,
+                  () => false,
+                ),
+                kind: new EntityKindFilter('component', 'Component'),
+              },
+            }}
+          >
+            <CatalogTable />
+          </MockEntityListContextProvider>
+        </TestApiProvider>,
+        {
+          mountedRoutes: {
+            '/catalog/:namespace/:kind/:name': entityRouteRef,
+          },
+        },
+      );
+
+      expect(await screen.findByText(title)).toBeInTheDocument();
+    },
+  );
 
   it('translates built-in kinds, skips English pluralization for non-English locales, and falls back to raw custom kinds', async () => {
     const baseTranslationApi = testUtilsMockApis.translation();
@@ -575,7 +614,10 @@ describe('CatalogTable component', () => {
         return {
           ready: true as const,
           t: (key: string, options?: { kind?: string; count?: number }) => {
-            if (key === 'catalogTable.kinds.component') {
+            if (
+              key === 'catalogTable.kinds.component' &&
+              options?.count === 1
+            ) {
               return '컴포넌트';
             }
             if (key === 'catalogTable.title.starred') {
