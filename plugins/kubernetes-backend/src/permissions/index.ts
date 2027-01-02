@@ -21,6 +21,8 @@ export {
   isCluster,
   isNamespace,
   isResourceType,
+  isAction,
+  isVerb,
 } from './rules';
 export {
   kubernetesConditions,

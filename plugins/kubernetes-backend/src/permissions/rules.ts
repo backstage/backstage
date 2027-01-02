@@ -117,10 +117,68 @@ export const isResourceType = createPermissionRule({
 });
 
 /**
- * Permission rules for the Kubernetes proxy.
+ * Permission rule that checks the high-level action category (read, write, delete, exec).
+ *
+ * @example
+ * ```
+ * conditions: kubernetesConditions.isAction({ actions: ['read', 'write'] })
+ * ```
+ */
+export const isAction = createPermissionRule({
+  name: 'IS_ACTION',
+  description:
+    'Allow requests with one of the specified action categories (read, write, delete, exec)',
+  resourceRef: kubernetesProxyPermissionResourceRef,
+  paramsSchema: z.object({
+    actions: z
+      .array(z.enum(['read', 'write', 'delete', 'exec']))
+      .describe('List of action categories to match at least one of'),
+  }),
+  apply(resource, { actions }) {
+    return actions.includes(resource.action);
+  },
+  toQuery({ actions }) {
+    return { key: 'action', values: actions };
+  },
+});
+
+/**
+ * Permission rule that checks the Kubernetes API verb.
+ *
+ * @example
+ * ```
+ * conditions: kubernetesConditions.isVerb({ verbs: ['get', 'list', 'watch'] })
+ * ```
+ */
+export const isVerb = createPermissionRule({
+  name: 'IS_VERB',
+  description:
+    'Allow requests with one of the specified Kubernetes API verbs (get, list, create, update, patch, delete, watch, deletecollection)',
+  resourceRef: kubernetesProxyPermissionResourceRef,
+  paramsSchema: z.object({
+    verbs: z
+      .array(z.string())
+      .describe('List of Kubernetes API verbs to match at least one of'),
+  }),
+  apply(resource, { verbs }) {
+    return verbs.some(
+      v =>
+        v.toLocaleLowerCase('en-US') ===
+        resource.verb.toLocaleLowerCase('en-US'),
+    );
+  },
+  toQuery({ verbs }) {
+    return { key: 'verb', values: verbs };
+  },
+});
+
+/**
+ * All permission rules for the Kubernetes proxy.
  */
 export const kubernetesProxyPermissionRules = [
   isCluster,
   isNamespace,
   isResourceType,
+  isAction,
+  isVerb,
 ];

@@ -15,7 +15,13 @@
  */
 
 import { KubernetesProxyRequest } from '@backstage/plugin-kubernetes-node';
-import { isCluster, isNamespace, isResourceType } from './rules';
+import {
+  isAction,
+  isCluster,
+  isNamespace,
+  isResourceType,
+  isVerb,
+} from './rules';
 
 const baseRequest: KubernetesProxyRequest = {
   cluster: 'production',
@@ -115,6 +121,57 @@ describe('permission rules', () => {
           resourceTypes: ['secrets', 'pods', 'deployments'],
         }),
       ).toBe(true);
+    });
+  });
+
+  describe('isAction', () => {
+    it('allows matching action', () => {
+      expect(isAction.apply(baseRequest, { actions: ['read'] })).toBe(true);
+    });
+
+    it('denies non-matching action', () => {
+      expect(isAction.apply(baseRequest, { actions: ['write'] })).toBe(false);
+    });
+
+    it('allows when any action matches', () => {
+      expect(isAction.apply(baseRequest, { actions: ['write', 'read'] })).toBe(
+        true,
+      );
+    });
+
+    it('matches exec action for pod exec', () => {
+      const execRequest = { ...baseRequest, action: 'exec' as const };
+      expect(isAction.apply(execRequest, { actions: ['exec'] })).toBe(true);
+    });
+
+    it('matches delete action', () => {
+      const deleteRequest = { ...baseRequest, action: 'delete' as const };
+      expect(isAction.apply(deleteRequest, { actions: ['delete'] })).toBe(true);
+    });
+  });
+
+  describe('isVerb', () => {
+    it('allows matching verb', () => {
+      expect(isVerb.apply(baseRequest, { verbs: ['get'] })).toBe(true);
+    });
+
+    it('allows case-insensitive match', () => {
+      expect(isVerb.apply(baseRequest, { verbs: ['GET'] })).toBe(true);
+    });
+
+    it('denies non-matching verb', () => {
+      expect(isVerb.apply(baseRequest, { verbs: ['create'] })).toBe(false);
+    });
+
+    it('allows when any verb matches', () => {
+      expect(
+        isVerb.apply(baseRequest, { verbs: ['list', 'get', 'watch'] }),
+      ).toBe(true);
+    });
+
+    it('matches deletecollection verb', () => {
+      const req = { ...baseRequest, verb: 'deletecollection' };
+      expect(isVerb.apply(req, { verbs: ['deletecollection'] })).toBe(true);
     });
   });
 });

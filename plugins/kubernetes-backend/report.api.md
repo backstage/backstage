@@ -161,6 +161,22 @@ export const kubernetesConditions: import('@backstage/plugin-permission-node').C
       resourceTypes: string[];
     }
   >;
+  isAction: import('@backstage/plugin-permission-node').PermissionRule<
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyRequest,
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyFilter,
+    'kubernetes-proxy-request',
+    {
+      actions: ('delete' | 'exec' | 'read' | 'write')[];
+    }
+  >;
+  isVerb: import('@backstage/plugin-permission-node').PermissionRule<
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyRequest,
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyFilter,
+    'kubernetes-proxy-request',
+    {
+      verbs: string[];
+    }
+  >;
 }>;
 
 // @public

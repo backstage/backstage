@@ -15,12 +15,18 @@
  */
 
 import { createConditionExports } from '@backstage/plugin-permission-node';
-import { isCluster, isNamespace, isResourceType } from './rules';
+import {
+  isAction,
+  isCluster,
+  isNamespace,
+  isResourceType,
+  isVerb,
+} from './rules';
 import { kubernetesProxyPermissionResourceRef } from '@backstage/plugin-kubernetes-node';
 
 const { conditions, createConditionalDecision } = createConditionExports({
   resourceRef: kubernetesProxyPermissionResourceRef,
-  rules: { isCluster, isNamespace, isResourceType },
+  rules: { isCluster, isNamespace, isResourceType, isAction, isVerb },
 });
 
 /**
@@ -34,7 +40,10 @@ const { conditions, createConditionalDecision } = createConditionExports({
  * if (isResourcePermission(request.permission, RESOURCE_TYPE_KUBERNETES_PROXY)) {
  *   return createKubernetesProxyConditionalDecision(
  *     request.permission,
- *     kubernetesConditions.isCluster({ clusters: ['production'] }),
+ *     { allOf: [
+ *       kubernetesConditions.isAction({ actions: ['read'] }),
+ *       kubernetesConditions.isCluster({ clusters: ['production'] }),
+ *     ]},
  *   );
  * }
  * ```
@@ -46,7 +55,7 @@ export const kubernetesConditions = conditions;
 /**
  * Creates a conditional decision for Kubernetes proxy requests.
  *
- * Use this in your PermissionPolicy implementation to create conditional
+ * Use this in your PermissionPolicy implementation to create attribute-based
  * access control decisions for the Kubernetes proxy endpoint.
  *
  * @public

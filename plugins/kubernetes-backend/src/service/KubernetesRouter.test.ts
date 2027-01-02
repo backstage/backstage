@@ -1053,6 +1053,14 @@ metadata:
         name: 'IS_RESOURCE_TYPE',
         resourceType: 'kubernetes-proxy-request',
       }),
+      expect.objectContaining({
+        name: 'IS_ACTION',
+        resourceType: 'kubernetes-proxy-request',
+      }),
+      expect.objectContaining({
+        name: 'IS_VERB',
+        resourceType: 'kubernetes-proxy-request',
+      }),
     ]);
   });
 
