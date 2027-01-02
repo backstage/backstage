@@ -3182,6 +3182,33 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/filter-predicates-react@workspace:^, @backstage/filter-predicates-react@workspace:packages/filter-predicates-react":
+  version: 0.0.0-use.local
+  resolution: "@backstage/filter-predicates-react@workspace:packages/filter-predicates-react"
+  dependencies:
+    "@backstage/cli": "workspace:^"
+    "@backstage/filter-predicates": "workspace:^"
+    "@backstage/types": "workspace:^"
+    "@backstage/ui": "workspace:^"
+    "@remixicon/react": "npm:>=4.6.0 <4.9.0"
+    "@testing-library/jest-dom": "npm:^6.0.0"
+    "@testing-library/react": "npm:^16.0.0"
+    "@testing-library/user-event": "npm:^14.0.0"
+    "@types/react": "npm:^18.0.0"
+    axe-core: "npm:^4.10.0"
+    react: "npm:^18.0.2"
+    react-aria-components: "npm:~1.22.0"
+    react-dom: "npm:^18.0.2"
+  peerDependencies:
+    "@types/react": ^18.0.0
+    react: ^18.0.0
+    react-dom: ^18.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  languageName: unknown
+  linkType: soft
+
 "@backstage/filter-predicates@workspace:^, @backstage/filter-predicates@workspace:packages/filter-predicates":
   version: 0.0.0-use.local
   resolution: "@backstage/filter-predicates@workspace:packages/filter-predicates"
@@ -28120,6 +28147,8 @@ __metadata:
     "@backstage/core-compat-api": "workspace:^"
     "@backstage/core-components": "workspace:^"
     "@backstage/core-plugin-api": "workspace:^"
+    "@backstage/filter-predicates": "workspace:^"
+    "@backstage/filter-predicates-react": "workspace:^"
     "@backstage/frontend-app-api": "workspace:^"
     "@backstage/frontend-defaults": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"

@@ -45,7 +45,7 @@ The ordering of extensions is sometimes very important, as it may for example af
 
 Extensions can also be conditionally enabled by providing an `if` predicate. This is available both on `createExtension(...)` directly and when creating extensions from blueprints.
 
-The predicate uses the same `FilterPredicate` syntax as elsewhere in Backstage, but in the frontend system it is evaluated against app-level data such as `featureFlags` and `permissions`. For example, the following page is only installed when the `experimental-features` flag is active:
+The predicate uses the same [`FilterPredicate` syntax](../../filter-predicates/syntax.md) as elsewhere in Backstage, but in the frontend system it is evaluated against app-level data such as `featureFlags` and `permissions`. For example, the following page is only installed when the `experimental-features` flag is active:
 
 ```tsx
 const examplePage = PageBlueprint.make({

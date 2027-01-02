@@ -283,7 +283,8 @@ Predicate values are matched case-insensitively. The matchers `$exists`,
 `$in`, `$contains`, `$hasPrefix` and the logical operators `$all`, `$any`, `$not`
 are also supported — see the
 [entity predicate queries reference](https://backstage.io/docs/features/software-catalog/catalog-customization#entity-predicate-queries)
-for the full grammar.
+for the full grammar, or the
+[filter predicate syntax reference](../../filter-predicates/syntax.md).
 
 ### Filtering templates in `app-config.yaml`
 

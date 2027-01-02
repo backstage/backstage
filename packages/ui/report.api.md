@@ -4417,6 +4417,106 @@ export const Tag: import('react').ForwardRefExoticComponent<
 >;
 
 // @public
+export const TagField: import('react').ForwardRefExoticComponent<
+  TagFieldProps & import('react').RefAttributes<HTMLDivElement>
+>;
+
+// @public
+export const TagFieldDefinition: {
+  readonly styles: {
+    readonly [key: string]: string;
+  };
+  readonly classNames: {
+    readonly root: 'bui-TagField';
+    readonly control: 'bui-TagFieldControl';
+    readonly value: 'bui-TagFieldValue';
+    readonly tagGroup: 'bui-TagFieldTagGroup';
+    readonly tagList: 'bui-TagFieldTagList';
+    readonly tag: 'bui-TagFieldTag';
+    readonly removeButton: 'bui-TagFieldRemoveButton';
+    readonly input: 'bui-TagFieldInput';
+    readonly chevron: 'bui-TagFieldChevron';
+    readonly popover: 'bui-TagFieldPopover';
+    readonly listBox: 'bui-TagFieldListBox';
+    readonly item: 'bui-TagFieldItem';
+    readonly itemIndicator: 'bui-TagFieldItemIndicator';
+    readonly empty: 'bui-TagFieldEmpty';
+  };
+  readonly bg: 'consumer';
+  readonly propDefs: {
+    readonly label: {};
+    readonly secondaryLabel: {};
+    readonly description: {};
+    readonly placeholder: {};
+    readonly size: {
+      readonly dataAttribute: true;
+      readonly default: 'small';
+    };
+    readonly value: {};
+    readonly defaultValue: {};
+    readonly onChange: {};
+    readonly options: {};
+    readonly allowsCustomValue: {};
+    readonly maxTags: {};
+    readonly validate: {};
+    readonly errorMessage: {};
+    readonly isRequired: {};
+    readonly isDisabled: {};
+    readonly className: {};
+  };
+};
+
+// @public
+export type TagFieldOption = {
+  value: string;
+  label?: string;
+};
+
+// @public
+export type TagFieldOwnProps = {
+  label?: string;
+  secondaryLabel?: string;
+  description?: string;
+  placeholder?: string;
+  size?: 'small' | 'medium' | Partial<Record<Breakpoint, 'small' | 'medium'>>;
+  value?: string[];
+  defaultValue?: string[];
+  onChange?: (value: string[]) => void;
+  options?: Array<string | TagFieldOption> | AsyncListSource<TagFieldOption>;
+  allowsCustomValue?: boolean;
+  maxTags?: number;
+  validate?: (value: string) => string | undefined;
+  errorMessage?: string;
+  isRequired?: boolean;
+  isDisabled?: boolean;
+  className?: string;
+};
+
+// @public
+export interface TagFieldProps
+  extends TagFieldOwnProps,
+    Omit<
+      import('react-aria-components').ComboBoxProps<
+        TagFieldOption & {
+          id: string;
+        },
+        'multiple'
+      >,
+      | keyof TagFieldOwnProps
+      | 'children'
+      | 'items'
+      | 'defaultItems'
+      | 'selectionMode'
+      | 'inputValue'
+      | 'defaultInputValue'
+      | 'onInputChange'
+      | 'selectedKey'
+      | 'defaultSelectedKey'
+      | 'onSelectionChange'
+      | 'validate'
+    > {}
+
+// @public
 export const TagGroup: <T extends object>(
   props: TagGroupProps<T>,
 ) => import('react/jsx-runtime').JSX.Element;

@@ -824,6 +824,21 @@ export default {
         ),
         sidebarElementWithIndex(
           {
+            label: 'Filter Predicates',
+            description: 'Express, evaluate and edit structured filters.',
+          },
+          [
+            'filter-predicates/index',
+            'filter-predicates/syntax',
+            'filter-predicates/evaluating',
+            'filter-predicates/validating',
+            'filter-predicates/react-editor',
+            'filter-predicates/react-customizing',
+            'filter-predicates/react-accessibility',
+          ],
+        ),
+        sidebarElementWithIndex(
+          {
             label: 'Backstage CLI',
             description: 'Command-line interface for Backstage.',
           },

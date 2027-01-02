@@ -287,6 +287,7 @@ claim that matches one of the audiences specified, or have no audience specified
 
 `claims` optionally restricts which callers are accepted based on the claims in their JWT. It's a
 [filter predicate expression](../features/software-catalog/catalog-customization.md#entity-predicate-queries)
+(see the [full syntax](../filter-predicates/syntax.md))
 that's evaluated against the verified JWT payload, and tokens that don't match it are rejected. Keys
 are claim names, and dot-separated paths can be used to match nested claims. Use `$in` to allow
 any one of several values, and `$contains` to match an entry of a claim whose value is an array. The

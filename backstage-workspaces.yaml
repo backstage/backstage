@@ -164,6 +164,7 @@ groups:
       - packages/embedded-postgres-internal
       - packages/errors
       - packages/filter-predicates
+      - packages/filter-predicates-react
       - packages/frontend-adapter-react-router-v6
       - packages/frontend-adapter-react-router-v7
       - packages/frontend-adapter-tanstack-router
