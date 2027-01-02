@@ -68,7 +68,8 @@ type ReducerLogEntry = {
 
 type ReducerAction =
   | { type: 'INIT'; data: ScaffolderTask }
-  | { type: 'CANCELLED' }
+  | { type: 'TASK_STATUS'; data: ScaffolderTaskStatus; error?: Error }
+  | { type: 'CANCELLED'; data: ReducerLogEntry }
   | { type: 'RECOVERED'; data: ReducerLogEntry }
   | { type: 'LOGS'; data: ReducerLogEntry[] }
   | { type: 'COMPLETED'; data: ReducerLogEntry }
@@ -78,6 +79,7 @@ type ReducerAction =
 function reducer(draft: TaskStream, action: ReducerAction) {
   switch (action.type) {
     case 'INIT': {
+      draft.cancelled = false;
       draft.steps = action.data.spec.steps.reduce((current, next) => {
         current[next.id] = { status: 'open', id: next.id };
         return current;
@@ -113,7 +115,10 @@ function reducer(draft: TaskStream, action: ReducerAction) {
         const currentStepLog = draft.stepLogs?.[entry.body.stepId];
         const currentStep = draft.steps?.[entry.body.stepId];
 
-        if (currentStep) {
+        if (
+          currentStep &&
+          (!draft.cancelled || currentStep.status === 'processing')
+        ) {
           if (entry.body.status && entry.body.status !== currentStep.status) {
             currentStep.status = entry.body.status;
 
@@ -136,6 +141,15 @@ function reducer(draft: TaskStream, action: ReducerAction) {
     }
 
     case 'COMPLETED': {
+      // Some actions stop without emitting a final step log.
+      if (draft.cancelled) {
+        for (const step of Object.values(draft.steps)) {
+          if (step.status === 'processing') {
+            step.status = 'cancelled';
+            step.endedAt = action.data.createdAt;
+          }
+        }
+      }
       draft.completed = true;
       draft.output = action.data.body.output;
       draft.error = action.data.body.error;
@@ -143,12 +157,32 @@ function reducer(draft: TaskStream, action: ReducerAction) {
       return;
     }
 
+    case 'TASK_STATUS': {
+      draft.error = action.error;
+      if (draft.task && !draft.cancelled) {
+        draft.task.status = action.data;
+        draft.cancelled = action.data === 'cancelled';
+      }
+      return;
+    }
+
     case 'CANCELLED': {
       draft.cancelled = true;
+      if (draft.task) {
+        draft.task.status = 'cancelled';
+      }
+      for (const step of Object.values(draft.steps)) {
+        if (step.status === 'open') {
+          step.status = 'skipped';
+        }
+      }
       return;
     }
 
     case 'RECOVERED': {
+      if (draft.task) {
+        draft.task.status = 'processing';
+      }
       draft.cancelled = false;
       draft.completed = false;
       draft.output = undefined;
@@ -183,7 +217,11 @@ function reducer(draft: TaskStream, action: ReducerAction) {
 }
 
 /**
- * A hook to stream the logs of a task being processed
+ * A hook to stream the logs of a task being processed. Cancellation skips unstarted
+ * steps. Active steps keep their timer until the final log or, if missing,
+ * the completion event. Finished steps retain their recorded results.
+ * Recovery resets the task status; completion refreshes it from the backend,
+ * including during replay. Cancellation remains in effect until recovery.
  *
  * @public
  */
@@ -202,15 +240,27 @@ export const useTaskEventStream = (taskId: string): TaskStream => {
     let subscription: Subscription | undefined;
     let logPusher: NodeJS.Timeout | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let taskStatusRetryTimer: ReturnType<typeof setTimeout> | undefined;
     let retryCount = 1;
     let isTaskRecoverable = false;
     let lastSeenEventId: number | undefined;
     let isStreamComplete = false;
     let hasInitialized = false;
     let startGeneration = 0;
+    let taskStatusVersion = 0;
+    let latestCompletionEventId: number | undefined;
+    let lastRecoveredEventId: number | undefined;
     let currentEmitLogs: (() => void) | undefined;
 
+    const clearTaskStatusRetry = () => {
+      if (taskStatusRetryTimer) {
+        clearTimeout(taskStatusRetryTimer);
+        taskStatusRetryTimer = undefined;
+      }
+    };
+
     const cleanUpStream = () => {
+      clearTaskStatusRetry();
       currentEmitLogs?.();
       currentEmitLogs = undefined;
       if (subscription) {
@@ -242,6 +292,8 @@ export const useTaskEventStream = (taskId: string): TaskStream => {
       });
 
       const collectedLogEvents = new Array<LogEvent>();
+      let hasCompletionEvent = false;
+      let completionEventId: number | undefined;
 
       function emitLogs() {
         if (collectedLogEvents.length) {
@@ -257,32 +309,81 @@ export const useTaskEventStream = (taskId: string): TaskStream => {
         next: event => {
           retryCount = 1;
           if (event.id !== undefined) {
-            lastSeenEventId = event.id;
+            lastSeenEventId = Math.max(lastSeenEventId ?? event.id, event.id);
           }
           switch (event.type) {
             case 'log':
               return collectedLogEvents.push(event);
             case 'cancelled':
+              clearTaskStatusRetry();
+              taskStatusVersion++;
+              emitLogs();
+              dispatch({ type: 'CANCELLED', data: event });
+              return undefined;
+            case 'completion': {
+              // Recoverable streams replay completion events on every poll.
+              // A new subscription may retry a refresh interrupted by cleanup.
+              if (
+                (event.id !== undefined &&
+                  ((lastRecoveredEventId !== undefined &&
+                    event.id <= lastRecoveredEventId) ||
+                    (latestCompletionEventId !== undefined &&
+                      event.id < latestCompletionEventId))) ||
+                (hasCompletionEvent && event.id === completionEventId)
+              ) {
+                return undefined;
+              }
+              hasCompletionEvent = true;
+              completionEventId = event.id;
+              latestCompletionEventId = event.id;
+              clearTaskStatusRetry();
+              const statusVersion = ++taskStatusVersion;
+              const isCurrent = () =>
+                !didCancel &&
+                generation === startGeneration &&
+                statusVersion === taskStatusVersion;
               if (!isTaskRecoverable) {
                 isStreamComplete = true;
               }
               emitLogs();
-              dispatch({ type: 'CANCELLED' });
+              const completion: ReducerLogEntry = event;
+              dispatch({ type: 'COMPLETED', data: completion });
+              // Completion bodies can omit errors even for failed tasks.
+              const refreshTaskStatus = (attempt = 0) => {
+                void scaffolderApi.getTask(taskId).then(
+                  task => {
+                    if (isCurrent()) {
+                      dispatch({
+                        type: 'TASK_STATUS',
+                        data: task.status,
+                        error: completion.body.error,
+                      });
+                    }
+                  },
+                  error => {
+                    if (isCurrent()) {
+                      dispatch({ type: 'ERROR', data: error });
+                      if (attempt < 3) {
+                        taskStatusRetryTimer = setTimeout(() => {
+                          taskStatusRetryTimer = undefined;
+                          if (isCurrent()) refreshTaskStatus(attempt + 1);
+                        }, 1000);
+                      }
+                    }
+                  },
+                );
+              };
+              refreshTaskStatus();
               if (isStreamComplete) {
                 cleanUpStream();
               }
               return undefined;
-            case 'completion':
-              if (!isTaskRecoverable) {
-                isStreamComplete = true;
-              }
-              emitLogs();
-              dispatch({ type: 'COMPLETED', data: event });
-              if (isStreamComplete) {
-                cleanUpStream();
-              }
-              return undefined;
+            }
             case 'recovered':
+              emitLogs();
+              clearTaskStatusRetry();
+              lastRecoveredEventId = event.id;
+              taskStatusVersion++;
               isStreamComplete = false;
               dispatch({ type: 'RECOVERED', data: event });
               return undefined;
@@ -297,6 +398,7 @@ export const useTaskEventStream = (taskId: string): TaskStream => {
             return;
           }
 
+          taskStatusVersion++;
           const maxRetries = 3;
 
           if (!error.message) {
