@@ -48,14 +48,9 @@ const envOptions = {
   oldTests: Boolean(process.env.BACKSTAGE_OLD_TESTS),
 };
 
-try {
-  require.resolve('react-dom/client', {
-    paths: [targetPaths.installationRootDir],
-  });
-  process.env.HAS_REACT_DOM_CLIENT = true;
-} catch {
-  /* ignored */
-}
+// Older versions of Backstage packages use this to choose between the rendering
+// APIs of React 17 and 18.
+process.env.HAS_REACT_DOM_CLIENT = 'true';
 
 /**
  * A list of config keys that are valid for project-level config.
