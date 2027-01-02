@@ -19,6 +19,12 @@ import { isCluster } from './rules';
 
 const clusterResource: KubernetesProxyPermissionResource = {
   cluster: 'production',
+  verb: 'get',
+  action: 'read',
+  resourceType: 'pods',
+  namespace: 'default',
+  subresource: undefined,
+  apiGroup: '',
 };
 
 describe('permission rules', () => {
