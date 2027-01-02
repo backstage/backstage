@@ -56,12 +56,19 @@ describe('repo fix', () => {
     await fs.writeFile(config, legacy);
 
     const check = run('--check');
-    expect(check.stderr).toContain('deprecated');
+    expect(check.stderr).toContain('repo fix is deprecated');
+    expect(check.stderr).toContain('"mrl check"');
+    expect(check.stderr).not.toContain('--fix');
+    expect(check.stderr).toContain(
+      'https://backstage.io/docs/tooling/package-metadata/#migrating-from-repo-fix',
+    );
     expect(check.status).toBe(1);
     expect(await fs.readJson(file)).toEqual(pkg);
     expect(await fs.readFile(config, 'utf8')).toBe(legacy);
 
-    expect(run().status).toBe(0);
+    const fix = run();
+    expect(fix.stderr).toContain('"mrl check --fix"');
+    expect(fix.status).toBe(0);
     expect(await fs.readFile(config, 'utf8')).toBe(
       legacy.replace(
         '@backstage/cli/config/eslint-factory',

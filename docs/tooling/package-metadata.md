@@ -253,8 +253,16 @@ The Backstage CLI checks required metadata when preparing packages for publicati
 Use [Monorepolint](https://github.com/monorepolint/monorepolint) to check and update
 metadata across a Yarn or pnpm workspace. In a standalone package, maintain the fields manually.
 
-Install `@monorepolint/cli` and `@backstage/monorepolint-rules` as development
-dependencies at the workspace root. Create `.monorepolint.config.mjs` next to the root `package.json`.
+### Migrating from repo fix
+
+`backstage-cli repo fix` is deprecated and will be removed soon. Install the
+Monorepolint CLI and the Backstage rules at the workspace root.
+
+```sh
+yarn add -D @monorepolint/cli@0.6.0-alpha.7 @backstage/monorepolint-rules
+```
+
+Create `.monorepolint.config.mjs` next to the root `package.json`.
 
 ```js
 import { recommended } from '@backstage/monorepolint-rules';
@@ -281,5 +289,7 @@ Add these scripts to the root `package.json`, replacing any `backstage-cli repo 
 }
 ```
 
-Run `yarn fix` to apply fixes. In CI, replace `yarn fix --check` with
-`yarn lint:repo` to report violations without writing files.
+Run `yarn lint:repo` to review violations and `yarn fix` to apply fixes.
+Replace `backstage-cli repo fix --check` and `yarn fix --check` in CI with
+`yarn lint:repo` or `node --run lint:repo`. The new `fix` script always enables
+writes, even if you pass `--check`.

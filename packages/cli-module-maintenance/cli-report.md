@@ -26,20 +26,8 @@ Options:
   -h, --help
 
 Commands:
-  fix
   help
   list-deprecations
-```
-
-### `backstage-cli-module-maintenance repo fix`
-
-```
-Usage: @backstage/cli-module-maintenance repo fix [flags...]
-
-Options:
-  --check
-  --publish
-  -h, --help
 ```
 
 ### `backstage-cli-module-maintenance repo list-deprecations`

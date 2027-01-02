@@ -46,7 +46,14 @@ export default async ({
   );
 
   console.warn(
-    'The repo fix command is deprecated. Use recommended() from @backstage/monorepolint-rules. See https://backstage.io/docs/tooling/package-metadata/#metadata-for-published-packages',
+    [
+      'WARNING: backstage-cli repo fix is deprecated and will be removed soon.',
+      'Configure @backstage/monorepolint-rules in your workspace.',
+      check
+        ? 'Use "mrl check" to check without writing files.'
+        : 'Use "mrl check --fix" to apply fixes.',
+      'Migration guide: https://backstage.io/docs/tooling/package-metadata/#migrating-from-repo-fix',
+    ].join('\n'),
   );
 
   const [backstage, { WorkspaceContextImpl }, { SimpleHost }, packages] =

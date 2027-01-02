@@ -1,7 +1,7 @@
 # @backstage/monorepolint-rules
 
 Check and fix Backstage package metadata in a Yarn or pnpm workspace. Install
-`@monorepolint/cli` and `@backstage/monorepolint-rules` as development dependencies
+`@monorepolint/cli@0.6.0-alpha.7` and `@backstage/monorepolint-rules` as development dependencies
 in the workspace root, then add `.monorepolint.config.mjs` there.
 
 ```js
