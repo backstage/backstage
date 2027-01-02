@@ -22,20 +22,8 @@ import {
   VisuallyHidden,
 } from '@backstage/ui';
 import { RiFileCopyLine } from '@remixicon/react';
-import copyToClipboard from 'copy-to-clipboard';
+import { copyText } from '../../copyText';
 import type { CopyTextButtonProps } from './types';
-
-async function copyText(text: string) {
-  try {
-    if (typeof window.navigator.clipboard?.writeText === 'function') {
-      await window.navigator.clipboard.writeText(text);
-      return true;
-    }
-    return copyToClipboard(text);
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Copies text to the clipboard and announces the result.

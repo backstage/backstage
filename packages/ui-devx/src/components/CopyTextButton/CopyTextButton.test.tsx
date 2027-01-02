@@ -16,17 +16,16 @@
 
 import { createRef } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import copyToClipboard from 'copy-to-clipboard';
 import { CopyTextButton } from './CopyTextButton';
 
-jest.mock('copy-to-clipboard', () => jest.fn());
-
 describe('CopyTextButton', () => {
+  const execCommand = jest.fn();
+  const originalExecCommand = document.execCommand;
   const writeText = jest.fn();
   const clipboard = window.navigator.clipboard;
 
   beforeEach(() => {
-    jest.mocked(copyToClipboard).mockReset();
+    document.execCommand = execCommand.mockReset();
     writeText.mockReset();
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
@@ -35,6 +34,7 @@ describe('CopyTextButton', () => {
   });
 
   afterEach(() => {
+    document.execCommand = originalExecCommand;
     jest.useRealTimers();
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
@@ -44,8 +44,6 @@ describe('CopyTextButton', () => {
 
   it('announces the result and restarts the tooltip timer on each copy', async () => {
     jest.useFakeTimers();
-    Object.defineProperty(window.navigator, 'clipboard', { value: undefined });
-    jest.mocked(copyToClipboard).mockReturnValue(true);
     const ref = createRef<HTMLButtonElement>();
     render(<CopyTextButton ref={ref} text={'a\nb'} tooltipDelay={500} />);
     const button = screen.getByRole('button', { name: 'Copy text' });
@@ -58,7 +56,7 @@ describe('CopyTextButton', () => {
       });
     };
     await copy();
-    expect(copyToClipboard).toHaveBeenCalledWith('a\nb');
+    expect(writeText).toHaveBeenCalledWith('a\nb');
     expect(status).toHaveTextContent('Text copied to clipboard');
     act(() => {
       jest.advanceTimersByTime(300);
@@ -104,7 +102,7 @@ describe('CopyTextButton', () => {
       finish();
     });
     expect(screen.getByRole('status')).toHaveTextContent('Could not copy ID');
-    expect(copyToClipboard).not.toHaveBeenCalled();
+    expect(execCommand).not.toHaveBeenCalled();
     fireEvent.click(button);
     expect(
       await screen.findByRole('tooltip', { name: 'ID copied' }),
@@ -130,21 +128,41 @@ describe('CopyTextButton', () => {
 
   it('reports the fallback result when the Clipboard API is unavailable', async () => {
     Object.defineProperty(window.navigator, 'clipboard', { value: undefined });
-    jest
-      .mocked(copyToClipboard)
-      .mockReturnValueOnce(true)
-      .mockReturnValueOnce(false);
-    render(<CopyTextButton text="Offline" />);
+    let selected: string | undefined;
+    execCommand
+      .mockImplementationOnce(() => {
+        const field = document.activeElement as HTMLTextAreaElement;
+        selected = field.value.slice(field.selectionStart, field.selectionEnd);
+        return true;
+      })
+      .mockImplementationOnce(() => {
+        throw new Error('Denied');
+      });
+    render(
+      <>
+        <span>Original selection</span>
+        <CopyTextButton text="Offline" />
+      </>,
+    );
     const button = screen.getByRole('button');
+    button.focus();
+    const selection = document.getSelection()!;
+    selection.selectAllChildren(screen.getByText('Original selection'));
     fireEvent.click(button);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Text copied to clipboard',
     );
-    expect(copyToClipboard).toHaveBeenCalledWith('Offline');
+    expect(execCommand).toHaveBeenCalledWith('copy');
+    expect(selected).toBe('Offline');
+    expect(button).toHaveFocus();
+    expect(selection.toString()).toBe('Original selection');
     fireEvent.click(button);
     expect(
       await screen.findByRole('tooltip', { name: 'Copy failed' }),
     ).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Copy failed');
+    expect(button).toHaveFocus();
+    expect(selection.toString()).toBe('Original selection');
+    expect(document.querySelector('textarea')).toBeNull();
   });
 });
