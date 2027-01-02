@@ -26,7 +26,7 @@ import {
   VisuallyHidden,
 } from '@backstage/ui';
 import { RiErrorWarningLine, RiFileCopyLine } from '@remixicon/react';
-import copyToClipboard from 'copy-to-clipboard';
+import { copyText } from '../../copyText';
 import { createClassName } from '../../createClassName';
 import { ErrorPanelDefinition } from './definition';
 import type { ErrorPanelProps } from './types';
@@ -63,17 +63,7 @@ function Detail({ label, value }: { label: string; value: string }) {
   }, [feedback]);
 
   async function copy() {
-    try {
-      if (typeof window.navigator.clipboard?.writeText === 'function') {
-        await window.navigator.clipboard.writeText(value);
-      } else if (!copyToClipboard(value)) {
-        setFeedback('Copy failed');
-        return;
-      }
-      setFeedback('Copied');
-    } catch {
-      setFeedback('Copy failed');
-    }
+    setFeedback((await copyText(value)) ? 'Copied' : 'Copy failed');
   }
 
   return (
