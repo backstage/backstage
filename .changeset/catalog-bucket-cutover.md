@@ -18,7 +18,11 @@ On PostgreSQL, the catalog serializes full and delta mutations from the same pro
 
 **Before upgrading**
 
-The migration preserves existing `metadata.uid` values. It rejects legacy entities with multiple distinct sources because it cannot split a shared definition into independent candidates. Resolve these cases before upgrading. It also rejects invalid source references, cycles in the source hierarchy, and entities with more than 32 ancestors. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`.
+The migration preserves existing `metadata.uid` values. If several sources are recorded for one entity, the migration keeps the existing definition and its descendants under one source. It prefers a direct provider, then the source with the highest reference row ID. This is a best-effort choice because the old catalog did not store a separate definition for each source.
+
+The migration logs a warning and schedules other parent entities for reprocessing so they can emit their own candidates. If the warning reports additional provider assertions, replay those providers' data after upgrading. Providers that send only deltas may otherwise never reassert unchanged entities.
+
+The migration rejects invalid source references, cycles in the selected source hierarchy, and entities with more than 32 ancestors. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`.
 
 SQLite requires version 3.53 or later. Check `SELECT sqlite_version()` using the same driver as your backend. If necessary, update the driver to a release that bundles a compatible version, such as `better-sqlite3` 12.10.0 or 13.2.0.
 

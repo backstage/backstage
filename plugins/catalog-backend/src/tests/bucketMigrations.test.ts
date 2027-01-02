@@ -16,6 +16,8 @@
 
 import { readdirSync } from 'node:fs';
 import { TestDatabases } from '@backstage/backend-test-utils';
+import { writeBucket } from '../database/operations/refreshState/writeBucket';
+import { prepareDeferredEntity } from '../database/util';
 
 const directory = `${__dirname}/../../migrations`;
 const fence = '20261228000000_bucket_fence.js';
@@ -264,7 +266,90 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
     await db.migrate.up({ directory });
   });
 
-  it('rejects unsupported edges, multiple owners and cycles before maintenance', async () => {
+  it('keeps one legacy owner and schedules only displaced parents to re-emit', async () => {
+    const db = await legacyDatabase();
+    await db('refresh_state').update({
+      result_hash: 'accepted',
+      next_update_at: '2099-01-01 00:00:00',
+    });
+    await db('refresh_state_references').insert([
+      { source_key: 'other', target_entity_ref: 'k:ns/b' },
+      { source_key: 'P', target_entity_ref: 'k:ns/a' },
+      { source_key: 'p', target_entity_ref: 'k:ns/a' },
+      { source_entity_ref: 'k:ns/b', target_entity_ref: 'k:ns/a' },
+      { source_entity_ref: 'k:ns/b', target_entity_ref: 'k:ns/c' },
+      { source_entity_ref: 'k:ns/a', target_entity_ref: 'k:ns/c' },
+      { source_entity_ref: 'k:ns/a', target_entity_ref: 'k:ns/c' },
+      { source_entity_ref: 'k:ns/c', target_entity_ref: 'k:ns/d' },
+    ]);
+    await db.migrate.latest({ directory });
+    const rows = await db('refresh_state').orderBy('entity_id');
+    expect(rows.map(r => [r.entity_id, r.source_type, r.source_key])).toEqual([
+      ['id-a', 'provider', 'p'],
+      ['id-b', 'provider', 'other'],
+      ['id-c', 'entity', 'id-a'],
+      ['id-d', 'entity', 'id-c'],
+    ]);
+    expect(JSON.parse(rows[3].ancestor_chain)).toEqual(['k:ns/c', 'k:ns/a']);
+    expect(rows.map(r => Number(r.processing_revision))).toEqual([0, 1, 0, 0]);
+    expect(rows.map(r => r.result_hash)).toEqual([
+      'accepted',
+      'child-was-displaced',
+      'accepted',
+      'accepted',
+    ]);
+    expect(
+      await db('refresh_state')
+        .where('next_update_at', '<=', db.fn.now())
+        .pluck('entity_id'),
+    ).toEqual(['id-b']);
+
+    await db.transaction(tx =>
+      writeBucket(
+        tx,
+        { type: 'entity', key: 'id-b', ref: 'k:ns/b', stitchRefs: new Set() },
+        {
+          type: 'full',
+          items: ['a', 'c'].map(name =>
+            prepareDeferredEntity(`k:ns/${name}`, {
+              entity: {
+                apiVersion: 'v1',
+                kind: 'K',
+                metadata: { namespace: 'ns', name },
+              },
+            }),
+          ),
+        },
+      ),
+    );
+    expect(
+      await db('refresh_state')
+        .where({ source_key: 'id-b' })
+        .orderBy('entity_ref')
+        .pluck('entity_ref'),
+    ).toEqual(['k:ns/a', 'k:ns/c']);
+    expect(
+      await db('refresh_state')
+        .where({ entity_ref: 'k:ns/c' })
+        .orderBy('source_key')
+        .pluck('source_key'),
+    ).toEqual(['id-a', 'id-b']);
+  });
+
+  it('rejects a cycle even when a discarded edge leads into it from a root', async () => {
+    const db = await legacyDatabase();
+    await db('refresh_state_references').insert([
+      { source_entity_ref: 'k:ns/c', target_entity_ref: 'k:ns/a' },
+      { source_entity_ref: 'k:ns/b', target_entity_ref: 'k:ns/a' },
+      { source_entity_ref: 'k:ns/a', target_entity_ref: 'k:ns/b' },
+    ]);
+    await expect(db.migrate.up({ directory })).rejects.toThrow(
+      /ownership cycle/,
+    );
+    expect(await db.schema.hasTable('catalog_bucket_conversion')).toBe(false);
+  });
+
+  it('rejects unsupported edges and cycles before maintenance', async () => {
     const db = await legacyDatabase();
     const edges = 'refresh_state_references';
     await db(edges).insert({
@@ -277,10 +362,6 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
         /conflicting sources.*k:ns\/b.*k:ns\/a/i,
       ],
       [{ source_key: '' }, /empty source key.*k:ns\/a/i],
-      [
-        { source_key: 'p', target_entity_ref: 'k:ns/b' },
-        /multiple owners.*k:ns\/b/i,
-      ],
       [{ source_entity_ref: 'k:ns/b' }, /ownership cycle:.*k:ns\/[ab]/i],
     ] as const) {
       await db(edges).insert({ target_entity_ref: 'k:ns/a', ...source });

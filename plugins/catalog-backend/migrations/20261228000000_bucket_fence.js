@@ -67,20 +67,26 @@ exports.up = async knex => {
 
   // A provider key is opaque, even on case-insensitive MySQL installations.
   const key = mysql ? 'CAST(e.source_key AS BINARY)' : 'e.source_key';
-  const edges = `SELECT DISTINCT e.target_entity_ref, e.source_entity_ref, ${key} AS provider_key
+  let edges = `SELECT DISTINCT e.target_entity_ref, e.source_entity_ref, ${key} AS provider_key
     FROM refresh_state_references e`;
   const ambiguous = await knex
     .from(knex.raw(`(${edges}) AS edges`))
     .groupBy('target_entity_ref')
     .havingRaw('COUNT(*) > 1')
     .first('target_entity_ref');
+  // Providers may never replay a delta. Prefer them, then the highest edge
+  // ID as a deterministic proxy for the last assertion, not proof of ownership.
+  // Group duplicate assertions before ranking so they don't displace themselves.
+  const ranked = `SELECT e.target_entity_ref, e.source_entity_ref, ${key} AS provider_key,
+      ROW_NUMBER() OVER (PARTITION BY e.target_entity_ref
+        ORDER BY (e.source_entity_ref IS NULL) DESC, MAX(e.id) DESC) AS priority
+    FROM refresh_state_references e
+    GROUP BY e.target_entity_ref, e.source_entity_ref, ${key}`;
   if (ambiguous) {
-    throw new Error(
-      `Cannot migrate catalog candidates with multiple owners: ${ambiguous.target_entity_ref}`,
-    );
+    edges = `SELECT * FROM (${ranked}) AS ranked WHERE priority = 1`;
   }
 
-  // After rejecting fan-in, a cycle cannot be reached from a root. Walk
+  // With one owner per target, a cycle cannot be reached from a root. Walk
   // downwards once and check coverage rather than walking up from every row.
   // Persist the result because the next migration can use a new connection.
   let root = `'[]'`;
@@ -127,11 +133,7 @@ exports.up = async knex => {
     );
     const deep = await missing
       .clone()
-      .join(
-        'refresh_state_references as e',
-        'e.target_entity_ref',
-        'r.entity_ref',
-      )
+      .join(knex.raw(`(${edges}) AS e`), 'e.target_entity_ref', 'r.entity_ref')
       .join('refresh_state as p', 'p.entity_ref', 'e.source_entity_ref')
       .join('catalog_bucket_conversion as b', 'b.entity_id', 'p.entity_id')
       .first('r.entity_ref');
@@ -204,6 +206,30 @@ exports.up = async knex => {
     throw new Error(
       `Cannot migrate final_entities: duplicate winner_candidate_id ${duplicate.winner_candidate_id} ` +
         `for ${duplicate.first_ref} and ${duplicate.last_ref}`,
+    );
+  }
+  if (ambiguous) {
+    const displaced = knex
+      .from(knex.raw(`(${ranked}) AS ranked`))
+      .where('priority', '>', 1);
+    const [summary] = await displaced
+      .clone()
+      .select(
+        knex.raw(
+          'COUNT(DISTINCT target_entity_ref) AS targets, COUNT(provider_key) AS providers',
+        ),
+      );
+    // A deadline alone would let an unchanged result skip child reconciliation.
+    const parents = await knex('refresh_state')
+      .whereIn('entity_ref', displaced.select('source_entity_ref'))
+      .update({
+        result_hash: 'child-was-displaced',
+        next_update_at: knex.fn.now(),
+        processing_revision: knex.raw('processing_revision + 1'),
+      });
+    knex.client.logger.warn(
+      `Catalog migration selected one owner for ${summary.targets} shared entities. ` +
+        `Scheduled ${parents} parents for reprocessing; ${summary.providers} additional provider assertions require replay.`,
     );
   }
   await knex.schema.renameTable(
