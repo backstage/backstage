@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, pluginHeaderMessages } from '@internal/ui-messages';
 import type { PluginHeaderBreadcrumbEntry } from './types';
 import { Link } from '../Link';
 import { Text } from '../Text';
@@ -100,8 +101,9 @@ function CollapsedSegment(props: {
   items: PluginHeaderBreadcrumbEntry[];
   ellipsisClassName?: string;
 }) {
+  const msg = useBUIMessages(pluginHeaderMessages);
   const { items, ellipsisClassName } = props;
-  const ariaLabel = 'Show more breadcrumbs';
+  const ariaLabel = msg('showMoreBreadcrumbs');
   return (
     <RACBreadcrumb key="collapsed">
       <MenuTrigger>
@@ -173,6 +175,7 @@ export function PluginHeaderBreadcrumbs(props: {
   className?: string;
   ellipsisClassName?: string;
 }) {
+  const msg = useBUIMessages(pluginHeaderMessages);
   const { entries, className, ellipsisClassName } = props;
 
   if (entries.length === 0) return null;
@@ -209,7 +212,7 @@ export function PluginHeaderBreadcrumbs(props: {
   }
 
   return (
-    <nav id="Breadcrumbs" aria-label="Breadcrumbs" className={className}>
+    <nav id="Breadcrumbs" aria-label={msg('breadcrumbs')} className={className}>
       <RACBreadcrumbs>
         {ancestorItems}
         <CurrentSegment entry={current} isSingleEntry={isSingleEntry} />

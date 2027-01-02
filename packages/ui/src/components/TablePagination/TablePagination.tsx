@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+import {
+  type MessageFunction,
+  useBUIMessages,
+  tablePaginationMessages,
+} from '@internal/ui-messages';
 import { useId } from 'react-aria';
 import { Text } from '../Text';
 import { ButtonIcon } from '../ButtonIcon';
@@ -40,11 +45,12 @@ function isNumberArray(
 }
 
 function normalizePageSizeOptions(
+  msg: MessageFunction<typeof tablePaginationMessages.messages>,
   options: number[] | PageSizeOption[],
 ): PageSizeOption[] {
   if (isNumberArray(options)) {
     return options.map(value => ({
-      label: `Show ${value} results`,
+      label: msg('pageSize', { count: value }),
       value,
     }));
   }
@@ -57,6 +63,7 @@ function normalizePageSizeOptions(
  * @public
  */
 export function TablePagination(props: TablePaginationProps) {
+  const msg = useBUIMessages(tablePaginationMessages);
   const { ownProps } = useDefinition(TablePaginationDefinition, props);
   const {
     classes,
@@ -79,8 +86,8 @@ export function TablePagination(props: TablePaginationProps) {
 
   const labelId = useId();
   const normalizedOptions = useMemo(
-    () => normalizePageSizeOptions(pageSizeOptions),
-    [pageSizeOptions],
+    () => normalizePageSizeOptions(msg, pageSizeOptions),
+    [msg, pageSizeOptions],
   );
 
   const effectivePageSize = useMemo(() => {
@@ -104,13 +111,18 @@ export function TablePagination(props: TablePaginationProps) {
 
   const showLabel = hasItems && showPaginationLabel !== false;
 
-  let label = `${totalCount} items`;
+  let label;
   if (getLabel) {
     label = getLabel({ pageSize: effectivePageSize, offset, totalCount });
-  } else if (offset !== undefined) {
-    const fromCount = offset + 1;
-    const toCount = Math.min(offset + effectivePageSize, totalCount ?? 0);
-    label = `${fromCount} - ${toCount} of ${totalCount}`;
+  } else if (showLabel) {
+    label =
+      offset === undefined
+        ? msg('items', { count: totalCount })
+        : msg('range', {
+            from: offset + 1,
+            to: Math.min(offset + effectivePageSize, totalCount),
+            total: totalCount,
+          });
   }
 
   return (
@@ -125,7 +137,7 @@ export function TablePagination(props: TablePaginationProps) {
           <Select
             name="pageSize"
             size="small"
-            aria-label="Select table page size"
+            aria-label={msg('selectTablePageSize')}
             options={normalizedOptions.map(opt => ({
               label: opt.label,
               value: String(opt.value),
@@ -152,7 +164,7 @@ export function TablePagination(props: TablePaginationProps) {
             onClick={onFirstPage}
             isDisabled={!hasPreviousPage}
             icon={<RiSkipBackLine />}
-            aria-label="First table page"
+            aria-label={msg('firstTablePage')}
             aria-describedby={showLabel ? labelId : undefined}
           />
         )}
@@ -162,7 +174,7 @@ export function TablePagination(props: TablePaginationProps) {
           onClick={onPreviousPage}
           isDisabled={!hasPreviousPage}
           icon={<RiArrowLeftSLine />}
-          aria-label="Previous table page"
+          aria-label={msg('previousTablePage')}
           aria-describedby={showLabel ? labelId : undefined}
         />
         <ButtonIcon
@@ -171,7 +183,7 @@ export function TablePagination(props: TablePaginationProps) {
           onClick={onNextPage}
           isDisabled={!hasNextPage}
           icon={<RiArrowRightSLine />}
-          aria-label="Next table page"
+          aria-label={msg('nextTablePage')}
           aria-describedby={showLabel ? labelId : undefined}
         />
         {showFirstLastButtons && onLastPage && (
@@ -181,7 +193,7 @@ export function TablePagination(props: TablePaginationProps) {
             onClick={onLastPage}
             isDisabled={!hasNextPage}
             icon={<RiSkipForwardLine />}
-            aria-label="Last table page"
+            aria-label={msg('lastTablePage')}
             aria-describedby={showLabel ? labelId : undefined}
           />
         )}

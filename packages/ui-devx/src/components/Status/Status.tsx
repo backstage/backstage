@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, statusMessages } from '@internal/ui-messages';
 import type { StatusProps } from './types';
 import { Fragment, forwardRef, isValidElement, type ReactNode } from 'react';
 import {
@@ -65,6 +66,7 @@ function isEmptyLabel(children: ReactNode): boolean {
  * @public
  */
 export const Status = forwardRef<HTMLSpanElement, StatusProps>((props, ref) => {
+  const msg = useBUIMessages(statusMessages);
   const { children, status, className, ...restProps } = props;
   const { bg } = useBgConsumer();
   const Icon = icons[status];
@@ -75,7 +77,7 @@ export const Status = forwardRef<HTMLSpanElement, StatusProps>((props, ref) => {
       ref={ref}
       className={getClassName('root', className)}
       role={iconOnly ? 'img' : undefined}
-      aria-label={iconOnly ? status : undefined}
+      aria-label={iconOnly ? msg(status) : undefined}
       data-status={status}
       data-on-bg={bg}
       {...restProps}

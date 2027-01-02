@@ -24,7 +24,11 @@ export interface PageSizeOption {
 export type TablePaginationOwnProps = {
   /** The controlled number of rows displayed per page. */
   pageSize: number;
-  /** Available page sizes. An empty array hides the page-size selector. */
+  /**
+   * Numeric sizes use translated labels. Supply labeled options to customize
+   * the text or an empty array to hide the selector.
+   * @defaultValue `[5, 10, 20, 30, 40, 50]`
+   */
   pageSizeOptions?: number[] | PageSizeOption[];
   offset?: number;
   totalCount?: number;

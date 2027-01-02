@@ -414,6 +414,62 @@ describe('package output', () => {
 describe('type declaration output', () => {
   const mockDir = createMockDirectory();
 
+  it('uses emitted declarations for types derived from inlined values', async () => {
+    mockDir.setContent({
+      'packages/public/package.json': '{}',
+      'node_modules/@internal/labels/package.json': JSON.stringify({
+        types: 'src/index.ts',
+      }),
+      'node_modules/@internal/labels/src/index.ts': `
+        export const labels = { submit: 'Submit' } as const;
+        export type Label = keyof typeof labels;
+      `,
+      'dist-types/packages/public/src/index.d.ts': `
+        export type { Label } from '@internal/labels';
+      `,
+      'dist-types/packages/labels/src/index.d.ts': `
+        export declare const labels: { readonly submit: 'Submit' };
+        export type Label = keyof typeof labels;
+      `,
+    });
+    const targetDir = mockDir.resolve('packages/public');
+    const override = overrideTargetPaths({
+      dir: targetDir,
+      workspaceRootDir: mockDir.path,
+    });
+    try {
+      await buildPackage({
+        targetDir,
+        outputs: new Set([Output.types]),
+        packageJson: {
+          name: 'public-package',
+          version: '1.0.0',
+          main: 'src/index.ts',
+        },
+        workspacePackages: [
+          {
+            dir: mockDir.resolve('packages/labels'),
+            packageJson: {
+              name: '@internal/labels',
+              version: '0.0.0',
+              private: true,
+              main: 'src/index.ts',
+              backstage: { role: 'web-library', inline: true },
+            },
+          },
+        ],
+      });
+    } finally {
+      override.restore();
+    }
+    const { 'index.d.ts': types } = mockDir.content({
+      path: 'packages/public/dist',
+    }) as Record<string, string>;
+    expect(types).toContain('declare const labels:');
+    expect(types).toContain('keyof typeof labels');
+    expect(types).not.toContain('@internal/labels');
+  });
+
   it('bundles files with names that look like asset types', async () => {
     mockDir.setContent({
       'packages/geotools/package.json': '{}',

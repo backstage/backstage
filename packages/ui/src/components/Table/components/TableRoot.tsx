@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, tableMessages } from '@internal/ui-messages';
 import { useDefinition } from '../../../hooks/useDefinition';
 import { TableDefinition } from '../definition';
 import { Table as ReactAriaTable } from 'react-aria-components';
@@ -27,6 +28,7 @@ import { BUIRoutingProvider } from '../../../navigation/BUIRoutingProvider';
  * @public
  */
 export const TableRoot = (props: TableRootProps) => {
+  const msg = useBUIMessages(tableMessages);
   const { ownProps, restProps, dataAttributes } = useDefinition(
     TableDefinition,
     // Merge deprecated `loading` into `isPending` so data attributes and
@@ -44,7 +46,7 @@ export const TableRoot = (props: TableRootProps) => {
     <BUIRoutingProvider>
       <ReactAriaTable
         className={ownProps.classes.root}
-        aria-label="Data table"
+        aria-label={msg('dataTable')}
         aria-busy={ownProps.stale || ownProps.isPending}
         {...dataAttributes}
         {...restProps}

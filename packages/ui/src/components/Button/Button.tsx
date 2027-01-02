@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, buttonMessages } from '@internal/ui-messages';
 import { forwardRef, Ref } from 'react';
 import { Button as RAButton, ProgressBar } from 'react-aria-components';
 import { RiLoader4Line } from '@remixicon/react';
@@ -53,6 +54,7 @@ import { ButtonDefinition } from './definition';
  */
 export const Button = forwardRef(
   (props: ButtonProps, ref: Ref<HTMLButtonElement>) => {
+    const msg = useBUIMessages(buttonMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       ButtonDefinition,
       // Merge deprecated `loading` into `isPending` so data attributes and
@@ -85,7 +87,7 @@ export const Button = forwardRef(
 
             {isPending && (
               <ProgressBar
-                aria-label="Loading"
+                aria-label={msg('loading')}
                 isIndeterminate
                 className={classes.spinner}
               >

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, comboboxMessages } from '@internal/ui-messages';
 import { cloneElement } from 'react';
 import {
   Collection,
@@ -68,10 +69,11 @@ function LoadingRows({
 }
 
 const NoResults = () => {
+  const msg = useBUIMessages(comboboxMessages);
   const { ownProps } = useDefinition(ComboboxListBoxDefinition, {});
   const { classes } = ownProps;
 
-  return <div className={classes.noResults}>No results found.</div>;
+  return <div className={classes.noResults}>{msg('noResults')}</div>;
 };
 
 function ComboboxOptionItem({ option }: { option: NormalizedOption }) {

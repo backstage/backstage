@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, tableMessages } from '@internal/ui-messages';
 import {
   Row as ReactAriaRow,
   useTableOptions,
@@ -34,6 +35,7 @@ import { Flex } from '../../Flex';
  * @public
  */
 export function Row<T extends object>(props: RowProps<T>) {
+  const msg = useBUIMessages(tableMessages);
   const { ownProps, restProps, dataAttributes, analytics } = useDefinition(
     RowDefinition,
     props,
@@ -78,7 +80,7 @@ export function Row<T extends object>(props: RowProps<T>) {
       {selectionBehavior === 'toggle' && selectionMode === 'multiple' && (
         <ReactAriaCell className={clsx(classes.cell, classes.cellSelection)}>
           <Flex justify="center" align="center">
-            <Checkbox slot="selection" aria-label="Select row" />
+            <Checkbox slot="selection" aria-label={msg('selectRow')} />
           </Flex>
         </ReactAriaCell>
       )}

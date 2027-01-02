@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, selectMessages } from '@internal/ui-messages';
 import { BUIRoutingProvider } from '../../navigation/BUIRoutingProvider';
 import { forwardRef, useEffect } from 'react';
 import { Select as AriaSelect } from 'react-aria-components';
@@ -97,10 +98,11 @@ function SelectImpl<
   M extends 'single' | 'multiple' = 'single' | 'multiple',
   T extends CollectionItem = NormalizedOption,
 >(props: SelectProps<M, T>, ref: React.ForwardedRef<HTMLDivElement>) {
+  const msg = useBUIMessages(selectMessages);
   const { ownProps, restProps, dataAttributes } = useDefinition(
     SelectDefinition,
     {
-      placeholder: 'Select an option',
+      placeholder: msg('placeholder'),
       ...props,
     },
   );
@@ -133,7 +135,8 @@ function SelectImpl<
     }
   }, [label, ariaLabel, ariaLabelledBy]);
 
-  const secondaryLabelText = secondaryLabel || (isRequired ? 'Required' : null);
+  const secondaryLabelText =
+    secondaryLabel || (isRequired ? msg('required') : null);
   const resolvedSearch = resolveSelectSearch<T>({
     search: search as SelectContentOwnProps<T>['search'],
     searchable,

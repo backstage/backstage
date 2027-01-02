@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, radioGroupMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect } from 'react';
 import {
   RadioGroup as AriaRadioGroup,
@@ -33,6 +34,7 @@ import type { RadioGroupProps, RadioProps } from './types';
  */
 export const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
   (props, ref) => {
+    const msg = useBUIMessages(radioGroupMessages);
     const { ownProps, restProps } = useDefinition(RadioGroupDefinition, props);
     const {
       classes,
@@ -56,7 +58,7 @@ export const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
 
     // If a secondary label is provided, use it. Otherwise, use 'Required' if the field is required.
     const secondaryLabelText =
-      secondaryLabel || (isRequired ? 'Required' : null);
+      secondaryLabel || (isRequired ? msg('required') : null);
 
     return (
       <AriaRadioGroup className={classes.root} {...restProps} ref={ref}>

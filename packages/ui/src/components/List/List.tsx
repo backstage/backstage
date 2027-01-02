@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, listMessages } from '@internal/ui-messages';
 import {
   GridList as RAGridList,
   GridListItem as RAGridListItem,
@@ -62,6 +63,7 @@ export const List = <T extends object>(props: ListProps<T>) => {
  * @public
  */
 export const ListRow = (props: ListRowProps) => {
+  const msg = useBUIMessages(listMessages);
   const { ownProps, restProps, dataAttributes } = useDefinition(
     ListRowDefinition,
     props,
@@ -107,7 +109,7 @@ export const ListRow = (props: ListRowProps) => {
                 <ButtonIcon
                   icon={<RiMoreLine />}
                   size="small"
-                  aria-label="More actions"
+                  aria-label={msg('moreActions')}
                   variant="tertiary"
                 />
                 <Menu placement="bottom end">{menuItems}</Menu>

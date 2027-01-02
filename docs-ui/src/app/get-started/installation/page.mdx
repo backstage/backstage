@@ -69,7 +69,7 @@ your plugin and import the components you need.
 
 ## BUIProvider
 
-`BUIProvider` provides routing and analytics integration for all BUI components. It must be rendered inside a React Router context for client-side navigation to work in components like Link, ButtonLink, Tabs, Menu, TagGroup, and Table.
+`BUIProvider` provides routing, analytics, and translation integration for all BUI components. It must be rendered inside a React Router context for client-side navigation to work in components like Link, ButtonLink, Tabs, Menu, TagGroup, and Table.
 
 ### Setup
 
@@ -80,6 +80,12 @@ For the **old frontend system**, the `BUIProvider` is included in the app shell 
 If you need to set up the provider manually (e.g. in a custom app shell), wrap your app content with the `BUIProvider` inside your Router and pass in Backstage's `useAnalytics` hook:
 
 <CodeBlock lang="tsx" code={analyticsSetupSnippet} />
+
+### Built-in messages
+
+In the new frontend system, use `buiTranslationRef` from `@backstage/plugin-app` to translate built-in labels and accessible names. The old frontend system uses English defaults.
+
+In a custom shell, pass a `useTranslation` hook to `BUIProvider`. The hook returns a function that receives a message key, a formatted English default, and optional values. Substitute named placeholders such as `{{total}}` in your translation. When given a numeric `count`, select the cardinal plural form for the active language. Return the default for any key you don't recognize.
 
 <Banner
   text="BUIProvider must be rendered inside a React Router context. If placed outside, components will fall back to full-page navigation instead of client-side routing."

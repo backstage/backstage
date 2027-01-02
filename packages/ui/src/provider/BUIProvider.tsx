@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { BUIMessagesProvider } from '@internal/ui-messages';
 import { useContext, useMemo, type ReactNode } from 'react';
 import { createVersionedValueMap } from '@backstage/version-bridge';
 import { BUIContext, type BUIContextVersions } from './BUIContext';
@@ -22,6 +23,17 @@ import type { BUINavigation } from './BUINavigation';
 
 /** @public */
 export type BUIProviderProps = {
+  /**
+   * Translates built-in labels. Substitute named `{{values}}` in plain text
+   * and use a numeric `count` to select the language's cardinal plural form.
+   * Return the already formatted English default for unknown keys.
+   * Omit the hook to inherit the parent provider.
+   */
+  useTranslation?: () => (
+    key: string,
+    defaultValue: string,
+    values?: Record<string, string | number>,
+  ) => string;
   /** Analytics hook. Inherits the enclosing provider when omitted. */
   useAnalytics?: UseAnalyticsFn;
   /**
@@ -85,5 +97,15 @@ export function BUIProvider(props: BUIProviderProps) {
     [legacy, useAnalytics, useNavigation],
   );
 
-  return <BUIContext.Provider value={value}>{children}</BUIContext.Provider>;
+  return (
+    <BUIContext.Provider value={value}>
+      {props.useTranslation ? (
+        <BUIMessagesProvider useTranslation={props.useTranslation}>
+          {children}
+        </BUIMessagesProvider>
+      ) : (
+        children
+      )}
+    </BUIContext.Provider>
+  );
 }

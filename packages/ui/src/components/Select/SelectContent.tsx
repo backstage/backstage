@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, selectMessages } from '@internal/ui-messages';
 import {
   Input,
   SearchField,
@@ -63,6 +64,7 @@ function getSearchFilter<T extends CollectionItem>({
 export function SelectContent<T extends CollectionItem = NormalizedOption>(
   props: SelectContentOwnProps<T>,
 ) {
+  const msg = useBUIMessages(selectMessages);
   const { contains } = useFilter({ sensitivity: 'base' });
   const { ownProps } = useDefinition(SelectContentDefinition, props);
   const {
@@ -98,7 +100,7 @@ export function SelectContent<T extends CollectionItem = NormalizedOption>(
   }
 
   const searchProps = typeof search === 'object' ? search : undefined;
-  const placeholder = searchProps?.placeholder ?? 'Search...';
+  const placeholder = searchProps?.placeholder ?? msg('searchPlaceholder');
   const filter = getSearchFilter({
     visibleIds,
     filter: searchProps?.filter,

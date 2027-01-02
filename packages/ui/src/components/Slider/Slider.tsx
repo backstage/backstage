@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, sliderMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect, useId, JSX } from 'react';
 import {
   Slider as AriaSlider,
@@ -32,6 +33,7 @@ function SliderImpl<T extends number | number[]>(
   props: SliderProps<T>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
+  const msg = useBUIMessages(sliderMessages);
   const { ownProps, restProps } = useDefinition(SliderDefinition, props);
   const { classes, className, label, secondaryLabel, description, isRequired } =
     ownProps;
@@ -47,7 +49,8 @@ function SliderImpl<T extends number | number[]>(
     }
   }, [label, restProps]);
 
-  const secondaryLabelText = secondaryLabel || (isRequired ? 'Required' : null);
+  const secondaryLabelText =
+    secondaryLabel || (isRequired ? msg('required') : null);
 
   return (
     <AriaSlider

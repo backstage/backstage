@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, datePickerMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect } from 'react';
 import { DatePicker as AriaDatePicker } from 'react-aria-components';
 import { FieldLabel } from '../FieldLabel';
@@ -34,6 +35,7 @@ import type { DatePickerProps } from './types';
  */
 export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
   (props, ref) => {
+    const msg = useBUIMessages(datePickerMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       DatePickerDefinition,
       props,
@@ -53,7 +55,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
     }, [label, ariaLabel, ariaLabelledBy]);
 
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? 'Required' : null);
+      secondaryLabel || (restProps.isRequired ? msg('required') : null);
 
     return (
       <AriaDatePicker

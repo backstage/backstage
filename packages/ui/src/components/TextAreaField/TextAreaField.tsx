@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, textAreaFieldMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect } from 'react';
 import { TextArea, TextField as AriaTextField } from 'react-aria-components';
 import { FieldLabel } from '../FieldLabel';
@@ -29,6 +30,7 @@ import { TextAreaFieldDefinition } from './definition';
  */
 export const TextAreaField = forwardRef<HTMLDivElement, TextAreaFieldProps>(
   (props, ref) => {
+    const msg = useBUIMessages(textAreaFieldMessages);
     const { ownProps, restProps, dataAttributes } = useDefinition(
       TextAreaFieldDefinition,
       props,
@@ -46,7 +48,7 @@ export const TextAreaField = forwardRef<HTMLDivElement, TextAreaFieldProps>(
 
     // If a secondary label is provided, use it. Otherwise, use 'Required' if the field is required.
     const secondaryLabelText =
-      secondaryLabel || (restProps.isRequired ? 'Required' : null);
+      secondaryLabel || (restProps.isRequired ? msg('required') : null);
 
     return (
       <AriaTextField

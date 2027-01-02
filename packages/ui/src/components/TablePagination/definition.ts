@@ -15,17 +15,10 @@
  */
 
 import { defineComponent } from '../../hooks/useDefinition';
-import type { TablePaginationOwnProps, PageSizeOption } from './types';
+import type { TablePaginationOwnProps } from './types';
 import styles from './TablePagination.module.css';
 
-const DEFAULT_PAGE_SIZE_OPTIONS: PageSizeOption[] = [
-  { label: 'Show 5 results', value: 5 },
-  { label: 'Show 10 results', value: 10 },
-  { label: 'Show 20 results', value: 20 },
-  { label: 'Show 30 results', value: 30 },
-  { label: 'Show 40 results', value: 40 },
-  { label: 'Show 50 results', value: 50 },
-];
+const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 20, 30, 40, 50];
 
 /**
  * Component definition for TablePagination

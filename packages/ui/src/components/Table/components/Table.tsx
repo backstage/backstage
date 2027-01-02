@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+import {
+  type MessageFunction,
+  useBUIMessages,
+  tableMessages,
+} from '@internal/ui-messages';
 import { useId } from 'react-aria';
 import {
   type Key,
@@ -67,14 +72,15 @@ function useDisabledRows<T extends TableItem>({
   }, [data, rowConfig]);
 }
 
-function useLiveRegionLabel(
+function getLiveRegionLabel(
+  msg: MessageFunction<typeof tableMessages.messages>,
   pagination: TablePaginationType,
   isStale: boolean,
   isLoading: boolean,
   hasData: boolean,
 ): string {
   if (isLoading) {
-    return 'Loading table data.';
+    return msg('loading');
   }
 
   if (!hasData || pagination.type === 'none') {
@@ -84,19 +90,22 @@ function useLiveRegionLabel(
   const { pageSize, offset, totalCount, getLabel } = pagination;
 
   if (isStale) {
-    return 'Loading table data.';
+    return msg('loading');
   }
 
-  let liveRegionLabel = 'Table page loaded. ';
-
+  const loaded = msg('pageLoaded');
   if (getLabel) {
-    liveRegionLabel += getLabel({ pageSize, offset, totalCount });
-  } else if (offset !== undefined) {
-    const fromCount = offset + 1;
-    const toCount = Math.min(offset + pageSize, totalCount ?? 0);
-    liveRegionLabel += `Showing ${fromCount} to ${toCount} of ${totalCount}`;
+    return `${loaded} ${getLabel({ pageSize, offset, totalCount })}`;
   }
-  return liveRegionLabel;
+  if (offset === undefined || totalCount === undefined) {
+    return loaded;
+  }
+  const range = msg('range', {
+    from: offset + 1,
+    to: Math.min(offset + pageSize, totalCount),
+    total: totalCount,
+  });
+  return `${loaded} ${range}`;
 }
 
 /**
@@ -121,6 +130,7 @@ export function Table<T extends TableItem>({
   style,
   virtualized,
 }: TableProps<T>) {
+  const msg = useBUIMessages(tableMessages);
   const pending = isPending || loading;
   const {
     ownProps: { classes },
@@ -145,12 +155,15 @@ export function Table<T extends TableItem>({
   if (error) {
     return (
       <div className={classes.root} style={style}>
-        <Text variant="body-medium">Error: {error.message}</Text>
+        <Text variant="body-medium">
+          {msg('error')} {error.message}
+        </Text>
       </div>
     );
   }
 
-  const liveRegionLabel = useLiveRegionLabel(
+  const liveRegionLabel = getLiveRegionLabel(
+    msg,
     pagination,
     isStale,
     isInitialLoading,

@@ -4,6 +4,12 @@
 
 ```ts
 // @public
+export const buiTranslationRef: import('@backstage/frontend-plugin-api').TranslationRef<
+  'bui',
+  import('@backstage/ui').BUIMessages
+>;
+
+// @public
 const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlugin<
   {},
   {},

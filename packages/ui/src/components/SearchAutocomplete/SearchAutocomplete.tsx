@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+import {
+  useBUIMessages,
+  searchAutocompleteMessages,
+} from '@internal/ui-messages';
 import { Children, useRef } from 'react';
 import { useInteractOutside } from 'react-aria';
 import {
@@ -44,8 +48,9 @@ import type {
 } from './types';
 
 const SearchAutocompleteEmptyState = () => {
+  const msg = useBUIMessages(searchAutocompleteMessages);
   const { ownProps } = useDefinition(SearchAutocompleteDefinition, {});
-  return <div className={ownProps.classes.emptyState}>No results found.</div>;
+  return <div className={ownProps.classes.emptyState}>{msg('noResults')}</div>;
 };
 
 /**
@@ -54,9 +59,10 @@ const SearchAutocompleteEmptyState = () => {
  * @public
  */
 export function SearchAutocomplete(props: SearchAutocompleteProps) {
+  const msg = useBUIMessages(searchAutocompleteMessages);
   const { ownProps, dataAttributes } = useDefinition(
     SearchAutocompleteDefinition,
-    props,
+    { ...props, placeholder: props.placeholder ?? msg('placeholder') },
   );
   const {
     classes,
@@ -80,9 +86,9 @@ export function SearchAutocomplete(props: SearchAutocompleteProps) {
 
   let liveMessage = '';
   if (isLoading) {
-    liveMessage = 'Searching';
+    liveMessage = msg('searching');
   } else if (hasValue && !hasChildren) {
-    liveMessage = 'No results found';
+    liveMessage = msg('noResultsAnnouncement');
   }
   const overlayState = useOverlayTriggerState({ defaultOpen });
 
@@ -168,7 +174,9 @@ export function SearchAutocomplete(props: SearchAutocompleteProps) {
                   data-stale={isLoading || undefined}
                   renderEmptyState={() =>
                     isLoading ? (
-                      <div className={classes.loadingState}>Searching...</div>
+                      <div className={classes.loadingState}>
+                        {msg('searchingPlaceholder')}
+                      </div>
                     ) : (
                       <SearchAutocompleteEmptyState />
                     )

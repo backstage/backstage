@@ -296,6 +296,7 @@ groups:
       - packages/ui
       - packages/ui-devx
       - packages/ui-log-viewer
+      - packages/ui-messages-internal
       - plugins/mui-to-bui
   user-settings:
     packages:

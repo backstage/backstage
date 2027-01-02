@@ -21,6 +21,27 @@ import {
 } from './extractTranslations';
 
 describe('extractTranslations', () => {
+  it('extracts English BUI templates even though the runtime catalog is empty', () => {
+    const project = createTranslationProject(
+      resolvePath(__dirname, '../../../../tsconfig.json'),
+    );
+    const sourceFile = project.addSourceFileAtPath(
+      resolvePath(__dirname, '../../../..', 'plugins/app/src/index.ts'),
+    );
+    const refs = extractTranslationRefsFromSourceFile(
+      sourceFile,
+      '@backstage/plugin-app',
+      '.',
+    );
+    const bui = refs.find(ref => ref.id === 'bui');
+    expect(bui?.messages).toMatchObject({
+      'alert.loading': 'Loading',
+      'tablePagination.items_one': '{{count}} item',
+      'tablePagination.items_other': '{{count}} items',
+    });
+    expect(bui?.messages).not.toHaveProperty(['tablePagination.items_few']);
+  });
+
   it('extracts translation refs from the org plugin', () => {
     const project = createTranslationProject(
       resolvePath(__dirname, '../../../../tsconfig.json'),

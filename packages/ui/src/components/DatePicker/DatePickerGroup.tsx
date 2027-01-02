@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, datePickerMessages } from '@internal/ui-messages';
 import { Group, DateInput, DateSegment, Button } from 'react-aria-components';
 import { RiCalendarLine } from '@remixicon/react';
 import { useDefinition } from '../../hooks/useDefinition';
@@ -26,6 +27,7 @@ import { DatePickerGroupDefinition } from './definition';
  * @internal
  */
 export const DatePickerGroup = ({ dataSize }: { dataSize?: string }) => {
+  const msg = useBUIMessages(datePickerMessages);
   const { ownProps, dataAttributes } = useDefinition(
     DatePickerGroupDefinition,
     {},
@@ -43,7 +45,7 @@ export const DatePickerGroup = ({ dataSize }: { dataSize?: string }) => {
           <DateSegment segment={segment} className={classes.segment} />
         )}
       </DateInput>
-      <Button className={classes.button} aria-label="Open calendar">
+      <Button className={classes.button} aria-label={msg('openCalendar')}>
         <RiCalendarLine size={16} aria-hidden="true" />
       </Button>
     </Group>

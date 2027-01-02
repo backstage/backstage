@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useBUIMessages, comboboxMessages } from '@internal/ui-messages';
 import { forwardRef, useEffect, useState } from 'react';
 import { BUIRoutingProvider } from '../../navigation/BUIRoutingProvider';
 import { ComboBox as AriaComboBox } from 'react-aria-components';
@@ -137,6 +138,7 @@ function ComboboxImpl<T extends CollectionItem = NormalizedOption>(
   props: ComboboxProps<T>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
+  const msg = useBUIMessages(comboboxMessages);
   const { contains } = useFilter({ sensitivity: 'base' });
   const { ownProps, restProps, dataAttributes } = useDefinition(
     ComboboxDefinition,
@@ -169,7 +171,8 @@ function ComboboxImpl<T extends CollectionItem = NormalizedOption>(
     }
   }, [label, ariaLabel, ariaLabelledBy]);
 
-  const secondaryLabelText = secondaryLabel || (isRequired ? 'Required' : null);
+  const secondaryLabelText =
+    secondaryLabel || (isRequired ? msg('required') : null);
   const collectionSource = resolveCollectionSource<T>({
     options,
     items: items as Iterable<T> | AsyncListSource<T> | undefined,
