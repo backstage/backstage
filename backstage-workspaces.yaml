@@ -91,6 +91,7 @@ groups:
       - packages/cli-module-package-manager-yarn
       - packages/cli-module-plugin-analyzer
       - packages/cli-module-report-api
+      - packages/cli-module-report-knip
       - packages/cli-module-scaffolder
       - packages/cli-module-search
       - packages/cli-module-test-jest

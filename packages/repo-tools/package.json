@@ -71,7 +71,6 @@
     "glob": "^15.0.5",
     "globby": "^11.0.0",
     "js-yaml": "^5.0.0",
-    "knip": "^5.42.0",
     "lodash": "^4.17.21",
     "minimatch": "^11.0.1",
     "openapi-types": "^12.0.0",

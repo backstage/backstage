@@ -68,7 +68,7 @@ Options:
 ### `backstage-repo-tools knip-reports`
 
 ```
-Usage: backstage-repo-tools knip-reports [options] [paths...]
+Usage: backstage-repo-tools knip-reports [flags...] [paths...]
 
 Options:
   --ci
