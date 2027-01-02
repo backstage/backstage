@@ -8,11 +8,11 @@ description: Introduction to authentication in Backstage
 This documentation is written for [the new frontend system](../frontend-system/index.md). If you are on the old frontend system you may want to read [its own article](./index--old.md) instead.
 :::
 
-The authentication system in Backstage serves two distinct purposes: sign-in and identification of users, as well as delegating access to third-party resources. It is possible to configure Backstage to have any number of authentication providers, but only one of these will typically be used for sign-in, with the rest being used to provide access to external resources.
+The [authentication](../references/glossary.md#authentication) system in Backstage serves two distinct purposes: sign-in and identification of users, as well as delegating access to third-party resources. It is possible to configure Backstage to have any number of authentication providers, but only one of these will typically be used for sign-in, with the rest being used to provide access to external resources.
 
 :::note
 
-Identity management and the Sign-In page in Backstage will only block external access when using the new backend system, without setting `backend.auth.dangerouslyDisableDefaultAuthPolicy` in configuration. Even so, the frontend bundle is not protected from external access, protecting it requires the use of the [experimental public entry point](../tutorials/enable-public-entry.md). You can learn more about this in the [Threat Model](../overview/threat-model.md#operator-responsibilities).
+Identity management and the Sign-In page in Backstage will only block external access when using the new backend system, without setting `backend.auth.dangerouslyDisableDefaultAuthPolicy` in configuration. Even so, the frontend [bundle](../references/glossary.md#bundle) is not protected from external access, protecting it requires the use of the [experimental public entry point](../tutorials/enable-public-entry.md). You can learn more about this in the [Threat Model](../overview/threat-model.md#operator-responsibilities).
 
 :::
 
@@ -38,7 +38,7 @@ Backstage comes with many common authentication providers in the core library:
 - [OpenShift](openshift/provider.md)
 - [VMware Cloud](vmware-cloud/provider.md)
 
-These built-in providers handle the authentication flow for a particular service, including required scopes, callbacks, etc. These providers are each added to a Backstage app in a similar way.
+These built-in providers handle the authentication flow for a particular service, including required [scopes](../references/glossary.md#scope), callbacks, etc. These providers are each added to a Backstage [app](../references/glossary.md#app) in a similar way.
 
 ## Configuring Authentication Providers
 
@@ -60,7 +60,7 @@ The `providers` key may have several authentication providers if multiple authen
 
 ## Sign-In Configuration
 
-Using an authentication provider for sign-in is something you need to configure both in the frontend app as well as the `auth` backend plugin. For information on how to configure the backend app, see [Sign-in Identities and Resolvers](./identity-resolver.md). The rest of this section will focus on how to configure sign-in for the frontend app.
+Using an authentication provider for sign-in is something you need to configure both in the frontend app as well as the `auth` backend [plugin](../references/glossary.md#plugin). For information on how to configure the backend app, see [Sign-in Identities and Resolvers](./identity-resolver.md). The rest of this section will focus on how to configure sign-in for the frontend app.
 
 Sign-in is configured by providing a custom `SignInPage` app component. It will be rendered before any other routes in the app and is responsible for providing the identity of the current user. The `SignInPage` can render any number of pages and components, or just blank space with logic running in the background. In the end, however, it must provide a valid Backstage user identity through the `onSignInSuccess` callback prop, at which point the rest of the app is rendered.
 
@@ -123,7 +123,7 @@ export default createApp({
 
 :::note
 
-You can configure sign-in to use a redirect flow with no pop-up by adding `enableExperimentalRedirectFlow: true` to the root of your `app-config.yaml`
+You can configure sign-in to use a redirect flow with no [pop-up](../references/glossary.md#popup) by adding `enableExperimentalRedirectFlow: true` to the root of your `app-config.yaml`
 
 :::
 
@@ -247,7 +247,7 @@ Some auth providers are so-called "proxy" providers, meaning they're meant to be
 
 After the proxy signs in the user, `ProxiedSignInPage` calls the provider's `/refresh` endpoint to retrieve the existing session without prompting the user again.
 
-Add `@backstage/plugin-auth-react` to your app package.
+Add `@backstage/plugin-auth-react` to your app [package](../references/glossary.md#package).
 
 ```sh
 yarn --cwd packages/app add @backstage/plugin-auth-react
@@ -307,7 +307,7 @@ Headers can also be returned in an async manner:
 />
 ```
 
-A downside of this method is that it can be cumbersome to set up for local development. As a workaround for this, it's possible to dynamically select the sign-in page based on what environment the app is running in and then use a different sign-in method for local development, if one is needed at all. Depending on the exact setup, one might choose to select the sign-in method based on the `process.env.NODE_ENV` environment variable, by checking the `hostname` of the current location, or by accessing the configuration API to read a configuration value. For example:
+A downside of this method is that it can be cumbersome to set up for local development. As a workaround for this, it's possible to dynamically select the sign-in page based on what environment the app is running in and then use a different sign-in method for local development, if one is needed at all. Depending on the exact setup, one might choose to select the sign-in method based on the `process.env.NODE_ENV` environment variable, by checking the `hostname` of the current location, or by accessing the configuration [API](../references/glossary.md#api) to read a configuration value. For example:
 
 ```tsx title="packages/app/src/App.tsx"
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
@@ -364,13 +364,13 @@ The Backstage frontend core APIs provide a set of Utility APIs for plugin develo
 
 For plugin developers, there is one main touchpoint for accessing the user identity: the `IdentityApi` exported by `@backstage/core-plugin-api` via the `identityApiRef`.
 
-The `IdentityApi` gives access to the signed-in user's identity in the frontend. It provides access to the user's entity reference, lightweight profile information, and a Backstage token that identifies the user when making authenticated calls within Backstage.
+The `IdentityApi` gives access to the signed-in user's identity in the frontend. It provides access to the user's [entity reference](../references/glossary.md#kind-namespace-name-triplet), lightweight profile information, and a Backstage [token](../references/glossary.md#token) that identifies the user when making authenticated calls within Backstage.
 
 When making calls to backend plugins, we recommend that the `FetchApi` is used, which is exported via the `fetchApiRef` from `@backstage/core-plugin-api`. The `FetchApi` will automatically include a Backstage token in the request, meaning there is no need to interact directly with the `IdentityApi`.
 
 ### Accessing Third Party Resources
 
-A common pattern for talking to third-party services in Backstage is user-to-server requests, where short-lived OAuth Access Tokens are requested by plugins to authenticate calls to external services. These calls can be made either directly to the services or through a backend plugin or service.
+A common pattern for talking to third-party services in Backstage is user-to-server requests, where short-lived [OAuth](../references/glossary.md#oauth) [Access Tokens](../references/glossary.md#access-token) are requested by plugins to authenticate calls to external services. These calls can be made either directly to the services or through a backend plugin or service.
 
 By relying on user-to-server calls, we keep the coupling between the frontend and backend low and provide a much lower barrier for plugins to make use of third party services. This is in comparison to, for example, a session-based system where access tokens are stored server-side. Such a solution would require a much deeper coupling between the auth backend plugin, its session storage, and other backend plugins or separate services. A goal of Backstage is to make it as easy as possible to create new plugins, and an auth solution based on user-to-server OAuth helps in that regard.
 
@@ -386,7 +386,7 @@ Backstage uses [Passport](http://www.passportjs.org/) under the hood, which has 
 
 The default `ScmAuthApi` provides integrations for `github`, `gitlab`, `azure` (Azure DevOps), `bitbucketServer` and `bitbucketCloud` and is created and registered automatically for you by the New Frontend System.
 
-If you require only a subset of these integrations, then you will need a custom implementation of the [`ScmAuthApi`](https://backstage.io/api/stable/interfaces/_backstage_integration-react.ScmAuthApi.html). It is an API used to authenticate different SCM systems generically, based on what resource is being accessed, and is used for example, by the Scaffolder (Software Templates) and Catalog Import plugins.
+If you require only a subset of these integrations, then you will need a custom implementation of the [`ScmAuthApi`](https://backstage.io/api/stable/interfaces/_backstage_integration-react.ScmAuthApi.html). It is an API used to authenticate different SCM systems generically, based on what resource is being accessed, and is used for example, by the Scaffolder ([Software Templates](../references/glossary.md#software-templates)) and Catalog Import plugins.
 
 The first step is to remove the code that creates the default providers.
 

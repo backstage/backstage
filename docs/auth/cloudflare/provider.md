@@ -5,14 +5,14 @@ sidebar_label: Cloudflare Access
 description: Adding Cloudflare Access as an authentication provider in Backstage
 ---
 
-Similar to GCP IAP Proxy Provider or AWS ALB provider, developers can offload authentication
+Similar to GCP IAP Proxy Provider or AWS ALB provider, developers can offload [authentication](../../references/glossary.md#authentication)
 support to Cloudflare Access.
 
 This tutorial shows how to use authentication on Cloudflare Access sitting in
 front of Backstage.
 
 It is assumed a Cloudflare tunnel is already serving traffic in front of a
-Backstage instance configured to serve the frontend app from the backend and is
+Backstage instance configured to serve the frontend [app](../../references/glossary.md#app) from the backend and is
 already gated using Cloudflare Access.
 
 ## Configuration
@@ -63,7 +63,7 @@ Backstage application, and copying the value from **Additional settings**.
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found, it will throw a `NotFoundError`.
 
 :::note
@@ -76,7 +76,7 @@ If these resolvers do not fit your needs, you can build a custom resolver; this 
 
 ## Backend Installation
 
-To add the provider to the backend, we will first need to install the package by running this command:
+To add the provider to the backend, we will first need to install the [package](../../references/glossary.md#package) by running this command:
 
 ```bash title="from your Backstage root directory"
 yarn --cwd packages/backend add @backstage/plugin-auth-backend-module-cloudflare-access-provider

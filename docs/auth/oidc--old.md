@@ -5,16 +5,16 @@ description: This section shows how to enable and use the Backstage OIDC provide
 ---
 
 ::::info
-This documentation is for Backstage apps that still use the old frontend
+This documentation is for Backstage [apps](../references/glossary.md#app) that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./oidc.md) instead.
 ::::
 
-This section shows how to enable and use the Backstage OIDC provider.
+This section shows how to enable and use the Backstage [OIDC](../references/glossary.md#openid-connect-aka-oidc) provider.
 
 ## Summary
 
-OIDC is a protocol which has numerous implementations. It's likely that many of your users won't know what the OIDC **protocol** is, but they will recognise your OIDC **implementation**. Backstage supplies a generic `oidc` authorization strategy. You should re-badge this with the name and branding of your OIDC implementation, so that your users will recognise it on the Backstage sign-in page.
+OIDC is a protocol which has numerous implementations. It's likely that many of your users won't know what the OIDC **protocol** is, but they will recognise your OIDC **implementation**. Backstage supplies a generic `oidc` [authorization](../references/glossary.md#authorization) strategy. You should re-badge this with the name and branding of your OIDC implementation, so that your users will recognise it on the Backstage sign-in page.
 
 For example, if your organization uses [Keycloak](https://www.keycloak.org), you would re-badge the OIDC provider as `Keycloak` and tell users to `Sign In using Keycloak`.
 
@@ -24,8 +24,8 @@ The Backstage OIDC provider is not enabled by default. You need to manually enab
 
 To enable the Backstage OIDC provider:
 
-- Create an API reference to identify the provider.
-- Create the API factory that will handle the authentication.
+- Create an [API](../references/glossary.md#api) reference to identify the provider.
+- Create the API factory that will handle the [authentication](../references/glossary.md#authentication).
 - Add or reuse an auth provider so you can authenticate.
 - Add or reuse a resolver to handle the result from the authentication.
 - Configure the provider to access your 3rd party auth solution.
@@ -39,7 +39,7 @@ We'll explain each step more in detail next.
 
 An API reference exists to enable **Dependency Injection**. (See [Utility APIs][4] for an extended explanation.)
 
-In this example, we'll create the API ref directly in the `packages/app/src/apis.ts` file. It is not a requirement to put the ref in this file. Any location will do as long as it's available to be imported to where the API factory is, as well as easily accessible to the rest of the application so any package and plugin can inject the API instance when necessary.
+In this example, we'll create the API ref directly in the `packages/app/src/apis.ts` file. It is not a requirement to put the ref in this file. Any location will do as long as it's available to be imported to where the API factory is, as well as easily accessible to the rest of the application so any [package](../references/glossary.md#package) and [plugin](../references/glossary.md#plugin) can inject the API instance when necessary.
 
 ```ts
 export const keycloakAuthApiRef: ApiRef<

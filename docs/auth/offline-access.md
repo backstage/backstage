@@ -4,14 +4,14 @@ title: Offline Access
 description: How to enable long-lived sessions with refresh tokens for the Backstage CLI and MCP clients, and how to revoke them
 ---
 
-By default, a Backstage user token is short-lived. Clients that sign in through
-the auth backend's OAuth flow, such as the [Backstage CLI](../tooling/cli/module-auth.md)
+By default, a Backstage user [token](../references/glossary.md#token) is short-lived. Clients that sign in through
+the auth backend's [OAuth](../references/glossary.md#oauth) flow, such as the [Backstage CLI](../tooling/cli/module-auth.md)
 and [MCP clients](../ai/mcp-actions.md#oauth-authentication), can also ask for
-offline access with the `offline_access` scope. They then receive a refresh
-token, which lets them get new user tokens without the user signing in again.
+[offline access](../references/glossary.md#offline-access) with the `offline_access` [scope](../references/glossary.md#scope). They then receive a
+[refresh token](../references/glossary.md#refresh-token), which lets them get new user tokens without the user signing in again.
 
 Each refresh token belongs to an offline session that is stored in the auth
-backend database. The `client_id` claim in both the initial access token and
+backend database. The `client_id` claim in both the initial [access token](../references/glossary.md#access-token) and
 refreshed access tokens identifies the OAuth client that started the session.
 
 ## Enabling offline access
@@ -31,12 +31,12 @@ in, but they do not receive a refresh token.
 
 The following options are available under `auth.experimentalRefreshToken`:
 
-| Option                                   | Default   | Description                                                                                                                            |
-| ---------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `tokenLifetime`                          | `30 days` | How long a refresh token stays valid without being used. Each use replaces the refresh token with a new one.                           |
-| `maxRotationLifetime`                    | `1 year`  | The maximum lifetime of a session, no matter how often it is used. After this, the user must sign in again.                            |
-| `maxTokensPerUser`                       | `20`      | The maximum number of sessions per user. When the limit is reached, the least recently used session is removed.                        |
-| `dangerouslyDisableCatalogPresenceCheck` | `false`   | Turns off the check that the user still exists in the catalog when a token is refreshed. See [below](#users-removed-from-the-catalog). |
+| Option                                   | Default   | Description                                                                                                                                                                          |
+| ---------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tokenLifetime`                          | `30 days` | How long a refresh token stays valid without being used. Each use replaces the refresh token with a new one.                                                                         |
+| `maxRotationLifetime`                    | `1 year`  | The maximum lifetime of a session, no matter how often it is used. After this, the user must sign in again.                                                                          |
+| `maxTokensPerUser`                       | `20`      | The maximum number of sessions per user. When the limit is reached, the least recently used session is removed.                                                                      |
+| `dangerouslyDisableCatalogPresenceCheck` | `false`   | Turns off the check that the user still exists in the [catalog](../references/glossary.md#software-catalog) when a token is refreshed. See [below](#users-removed-from-the-catalog). |
 
 A client gets at most one session per user. Signing in again with the same
 client replaces its previous session.
@@ -52,9 +52,9 @@ endpoint, `/api/auth/v1/revoke`. The request must identify the client with its
 ### Revoking all sessions of a user
 
 Other backend services can revoke all offline sessions of a user at once, for
-example when an administrator needs to sign a user out of every client. Send a
-`POST` request to `/api/auth/v1/offline-sessions/revoke` with the user entity
-reference in the body:
+example when an [administrator](../references/glossary.md#administrator) needs to sign a user out of every client. Send a
+`POST` request to `/api/auth/v1/offline-sessions/revoke` with the user
+[entity reference](../references/glossary.md#kind-namespace-name-triplet) in the body:
 
 ```json
 { "userEntityRef": "user:default/jane.doe" }
@@ -70,7 +70,7 @@ administrators.
 
 ### Users removed from the catalog
 
-When a token is refreshed, the auth backend checks that the user entity still
+When a token is refreshed, the auth backend checks that the user [entity](../references/glossary.md#entity) still
 exists in the catalog. If it does not, the session is revoked and the refresh
 fails. If your Backstage instance allows
 [sign-in without users in the catalog](./identity-resolver.md#sign-in-without-users-in-the-catalog),

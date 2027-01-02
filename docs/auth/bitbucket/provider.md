@@ -5,13 +5,13 @@ sidebar_label: Bitbucket
 description: Adding Bitbucket OAuth as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a Bitbucket authentication
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a Bitbucket [authentication](../../references/glossary.md#authentication)
 provider that can authenticate users using Bitbucket Cloud. This does **NOT**
 work with Bitbucket Server.
 
 ## Create an OAuth Consumer in Bitbucket
 
-To add Bitbucket Cloud authentication, you must create an OAuth Consumer.
+To add Bitbucket Cloud authentication, you must create an [OAuth](../../references/glossary.md#oauth) Consumer.
 
 Go to `https://bitbucket.org/<your-project-name>/workspace/settings/api` .
 
@@ -59,7 +59,7 @@ The Bitbucket provider is a structure with two configuration keys:
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found, it will throw a `NotFoundError`.
 - `userIdMatchingUserEntityAnnotation`: Matches the `userId` from the auth provider with the User entity that has a matching `bitbucket.org/user-id` annotation. If no match is found, it will throw a `NotFoundError`.
 - `usernameMatchingUserEntityAnnotation`: Matches the `username` from the auth provider with the User entity that has a matching `bitbucket.org/username` annotation. If no match is found, it will throw a `NotFoundError`.

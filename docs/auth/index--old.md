@@ -8,7 +8,7 @@ description: Introduction to authentication in Backstage
 This documentation is written for the old frontend system. If you are on the [new frontend system](../frontend-system/index.md) you may want to read [its own article](./index.md) instead.
 :::
 
-The authentication system in Backstage serves two distinct purposes: sign-in and
+The [authentication](../references/glossary.md#authentication) system in Backstage serves two distinct purposes: sign-in and
 identification of users, as well as delegating access to third-party resources. It is possible to
 configure Backstage to have any number of authentication providers, but only
 one of these will typically be used for sign-in, with the rest being used to provide
@@ -16,7 +16,7 @@ access to external resources.
 
 :::note
 
-Identity management and the Sign-In page in Backstage will block external access by default, without setting `backend.auth.dangerouslyDisableDefaultAuthPolicy` in configuration. Even so, the frontend bundle is not protected from external access, protecting it requires the use of the [experimental public entry point](../tutorials/enable-public-entry.md). You can learn more about this in the [Threat Model](../overview/threat-model.md#operator-responsibilities).
+Identity management and the Sign-In page in Backstage will block external access by default, without setting `backend.auth.dangerouslyDisableDefaultAuthPolicy` in configuration. Even so, the frontend [bundle](../references/glossary.md#bundle) is not protected from external access, protecting it requires the use of the [experimental public entry point](../tutorials/enable-public-entry.md). You can learn more about this in the [Threat Model](../overview/threat-model.md#operator-responsibilities).
 
 :::
 
@@ -41,8 +41,8 @@ Backstage comes with many common authentication providers in the core library:
 - [OpenShift](openshift/provider.md)
 - [VMware Cloud](vmware-cloud/provider.md)
 
-These built-in providers handle the authentication flow for a particular service, including required scopes, callbacks, etc. These providers are each added to a
-Backstage app in a similar way.
+These built-in providers handle the authentication flow for a particular service, including required [scopes](../references/glossary.md#scope), callbacks, etc. These providers are each added to a
+Backstage [app](../references/glossary.md#app) in a similar way.
 
 ## Configuring Authentication Providers
 
@@ -72,7 +72,7 @@ the local `auth.environment` setting will be selected.
 ## Sign-In Configuration
 
 Using an authentication provider for sign-in is something you need to configure
-both in the frontend app as well as the `auth` backend plugin. For information
+both in the frontend app as well as the `auth` backend [plugin](../references/glossary.md#plugin). For information
 on how to configure the backend app, see [Sign-in Identities and Resolvers](./identity-resolver.md).
 The rest of this section will focus on how to configure sign-in for the frontend app.
 
@@ -117,7 +117,7 @@ const app = createApp({
 
 :::note
 
-You can configure sign-in to use a redirect flow with no pop-up by adding
+You can configure sign-in to use a redirect flow with no [pop-up](../references/glossary.md#popup) by adding
 `enableExperimentalRedirectFlow: true` to the root of your `app-config.yaml`
 
 :::
@@ -258,7 +258,7 @@ As a workaround for this, it's possible to dynamically select the sign-in page b
 what environment the app is running in and then use a different sign-in method for local
 development, if one is needed at all. Depending on the exact setup, one might choose to
 select the sign-in method based on the `process.env.NODE_ENV` environment variable,
-by checking the `hostname` of the current location, or by accessing the configuration API
+by checking the `hostname` of the current location, or by accessing the configuration [API](../references/glossary.md#api)
 to read a configuration value. For example:
 
 ```tsx title="packages/app/src/App.tsx"
@@ -291,7 +291,7 @@ sign-in resolvers so that they resolve to the same identity regardless of the me
 
 ## Scaffolder Configuration (Software Templates)
 
-If you want to use the authentication capabilities of the [Repository Picker](../features/software-templates/writing-templates.md#the-repository-picker) inside your software templates, you will need to configure the [`ScmAuthApi`](https://backstage.io/api/stable/interfaces/_backstage_integration-react.ScmAuthApi.html) alongside your authentication provider. It is an API used to authenticate towards different SCM systems in a generic way, based on what resource is being accessed.
+If you want to use the authentication capabilities of the [Repository Picker](../features/software-templates/writing-templates.md#the-repository-picker) inside your [software templates](../references/glossary.md#software-templates), you will need to configure the [`ScmAuthApi`](https://backstage.io/api/stable/interfaces/_backstage_integration-react.ScmAuthApi.html) alongside your authentication provider. It is an API used to authenticate towards different SCM systems in a generic way, based on what resource is being accessed.
 
 To set it up, you'll need to add an API factory entry to `packages/app/src/apis.ts`. The example below sets up the `ScmAuthApi` for an already configured GitLab authentication provider:
 
@@ -318,8 +318,8 @@ For plugin developers, there is one main touchpoint for accessing the user ident
 `IdentityApi` exported by `@backstage/core-plugin-api` via the `identityApiRef`.
 
 The `IdentityApi` gives access to the signed-in user's identity in the frontend.
-It provides access to the user's entity reference, lightweight profile information, and
-a Backstage token that identifies the user when making authenticated calls within Backstage.
+It provides access to the user's [entity reference](../references/glossary.md#kind-namespace-name-triplet), lightweight profile information, and
+a Backstage [token](../references/glossary.md#token) that identifies the user when making authenticated calls within Backstage.
 
 When making calls to backend plugins, we recommend that the `FetchApi` is used, which
 is exported via the `fetchApiRef` from `@backstage/core-plugin-api`. The `FetchApi` will
@@ -329,7 +329,7 @@ to interact directly with the `IdentityApi`.
 ### Accessing Third Party Resources
 
 A common pattern for talking to third-party services in Backstage is
-user-to-server requests, where short-lived OAuth Access Tokens are requested by
+user-to-server requests, where short-lived [OAuth](../references/glossary.md#oauth) [Access Tokens](../references/glossary.md#access-token) are requested by
 plugins to authenticate calls to external services. These calls can be made
 either directly to the services or through a backend plugin or service.
 
@@ -404,7 +404,7 @@ export const apis: AnyApiFactory[] = [
 
 If you use any custom authentication integrations, a new provider can be added to the `ApiFactory`.
 
-The first step is to create a new authentication ref, which follows the naming convention of `xxxAuthApiRef`. The example below is for a new GitHub enterprise integration which can be defined either inside the app itself if it's only used for this purpose or inside a common internal package for APIs, such as `@internal/apis`:
+The first step is to create a new authentication ref, which follows the naming convention of `xxxAuthApiRef`. The example below is for a new GitHub enterprise integration which can be defined either inside the app itself if it's only used for this purpose or inside a common internal [package](../references/glossary.md#package) for APIs, such as `@internal/apis`:
 
 ```ts
 const gheAuthApiRef: ApiRef<OAuthApi & ProfileInfoApi & SessionApi> =

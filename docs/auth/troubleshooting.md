@@ -5,7 +5,7 @@ description: Guidance for various issues that one might run into when setting up
 ---
 
 Auth is tricky and doesn't always work as expected. Below you'll find some of the common
-problems one might run into when setting up authentication, as well as some general
+problems one might run into when setting up [authentication](../references/glossary.md#authentication), as well as some general
 troubleshooting tips.
 
 ## Sign-in fails with "... provider is not configured to support sign-in"
@@ -45,7 +45,7 @@ glob patterns where sign-in should be allowed from.
 
 ## Sign-in fails with the error "User not found"
 
-Many built-in sign-in resolvers require user entities to be present in the catalog. This
+Many built-in sign-in resolvers require user [entities](../references/glossary.md#entity) to be present in the [catalog](../references/glossary.md#software-catalog). This
 error is encountered if authentication is successful, but a matching user entity is not
 present in the catalog. If you wish to enable sign-in without having users be represented
 in the catalog data, see the method that's documented in the
@@ -60,7 +60,7 @@ This section contains some general troubleshooting tips.
 
 ### Stepping through authentication manually
 
-Authentication happens in a popup window that redirects to the identity providers authorization
+Authentication happens in a [popup](../references/glossary.md#popup) window that redirects to the identity providers [authorization](../references/glossary.md#authorization)
 endpoint. Once auth is complete the identity provider will redirect back to the auth backend,
 which immediately serves a simple HTML page that posts the result back to the main window, which
 then closes the popup.
@@ -92,7 +92,7 @@ and don't worry about other failing refresh calls.
 
 ### Inspecting the contents of a Backstage token
 
-The Backstage token that's issues during sign-in is a plain JWT. You can inspect the contents using
+The Backstage [token](../references/glossary.md#token) that's issues during sign-in is a plain [JWT](../references/glossary.md#json-web-token-aka-jwt). You can inspect the contents using
 any tool that supports JWTs, or you can parse the payload yourself in for example the browser console
 or a Node.js REPL:
 

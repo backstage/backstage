@@ -5,7 +5,7 @@ sidebar_label: Bitbucket Server
 description: Adding Bitbucket Server OAuth as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a Bitbucket Server authentication provider that can authenticate
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a Bitbucket Server [authentication](../../references/glossary.md#authentication) provider that can authenticate
 users using Bitbucket Server. This does **NOT** work with Bitbucket Cloud.
 
 ## Create an Application Link in Bitbucket Server
@@ -44,7 +44,7 @@ The Bitbucket Server provider is a structure with two configuration keys:
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found, it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found, it will throw a `NotFoundError`.
 
 :::note
@@ -86,4 +86,4 @@ To add the provider to the frontend, add the `bitbucketServerAuthApiRef` referen
 
 ### ScmAuth
 
-For Backstage to be able to use the OAuth token of the logged-in user to access the Bitbucket Server API, you need to add it to the list of ScmAuth providers as shown in [Custom ScmAuthApi Implementation](../index.md#custom-scmauthapi-implementation) using the `ScmAuth.forBitbucketServer` method.
+For Backstage to be able to use the [OAuth](../../references/glossary.md#oauth) [token](../../references/glossary.md#token) of the logged-in user to access the Bitbucket Server [API](../../references/glossary.md#api), you need to add it to the list of ScmAuth providers as shown in [Custom ScmAuthApi Implementation](../index.md#custom-scmauthapi-implementation) using the `ScmAuth.forBitbucketServer` method.

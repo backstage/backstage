@@ -5,19 +5,19 @@ sidebar_label: OpenShift
 description: Adding OpenShift OAuth as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a OpenShift authentication
-provider that can authenticate users using OpenShift OAuth.
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a OpenShift [authentication](../../references/glossary.md#authentication)
+provider that can authenticate users using OpenShift [OAuth](../../references/glossary.md#oauth).
 
 ## Use Case
 
-This setup enables the [Kubernetes plugin](../../features/kubernetes/index.md) to access OpenShift clusters using the user's permissions,
+This setup enables the [Kubernetes plugin](../../features/kubernetes/index.md) to access OpenShift clusters using the user's [permissions](../../references/glossary.md#permission),
 leveraging OAuth 2.0 _On-Behalf-Of_ flow via the [Kubernetes Client Side Provider](../../features/kubernetes/authentication.md).
 
-To make this work, the corresponding `User` entities must exist in the Backstage catalog,
+To make this work, the corresponding `User` [entities](../../references/glossary.md#entity) must exist in the [Backstage catalog](../../references/glossary.md#software-catalog),
 and their names must match the OpenShift users.
 
-Although the OpenShift authentication provider does not support OIDC natively,
-you can still configure it for use with the Kubernetes integration by treating it as an OIDC provider
+Although the OpenShift authentication provider does not support [OIDC](../../references/glossary.md#openid-connect-aka-oidc) natively,
+you can still configure it for use with the [Kubernetes](../../references/glossary.md#kubernetes-backstage-plugin) integration by treating it as an OIDC provider
 in the `KubernetesAuthProviders` configuration.
 
 ```ts title="packages/app/src/apis.ts"
@@ -60,8 +60,8 @@ export const apis: AnyApiFactory[] = [
 
 :::note
 
-The OpenShift auth API does **not** implement the `OpenIdConnectApi` interface. In other words, it does **not** return an ID token.
-Instead, it returns an **access token**, which is used by the Kubernetes integration in place of an ID token.
+The OpenShift auth [API](../../references/glossary.md#api) does **not** implement the `OpenIdConnectApi` interface. In other words, it does **not** return an [ID token](../../references/glossary.md#id-token).
+Instead, it returns an **[access token](../../references/glossary.md#access-token)**, which is used by the Kubernetes integration in place of an ID token.
 This is the only functional difference from the standard OIDC-based authentication flow.
 
 :::
@@ -103,14 +103,14 @@ The OpenShift provider is a structure with these configuration keys:
 - `clientId`: The client ID of your OpenShift OAuth client, e.g., `my-backstage`
 - `clientSecret`: The client secret tied to the OpenShift OAuth client.
 - `authorizationUrl`: The OpenShift OAuth client auth endpoint, format: `https://<oauth-client-route>/oauth/authorize`.
-- `tokenUrl`: The OpenShift OAuth client token endpoint, format: `https://<oauth-client-route>/oauth/token`.
+- `tokenUrl`: The OpenShift OAuth client [token](../../references/glossary.md#token) endpoint, format: `https://<oauth-client-route>/oauth/token`.
 - `openshiftApiServerUrl`: The OpenShift API server endpoint, format: `https://<openshift-api>`.
 - `sessionDuration`: (optional): Lifespan of the user session.
 - `signIn`: The configuration for the sign-in process, including the **resolvers**
   that should be used to match the user from the auth provider with the user
   entity in the Backstage catalog (typically a single resolver is sufficient).
 
-The provider needs to use the scope **user:full**.
+The provider needs to use the [scope](../../references/glossary.md#scope) **user:full**.
 
 ## Backend Installation
 

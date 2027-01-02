@@ -5,8 +5,8 @@ sidebar_label: Okta
 description: Adding Okta OAuth as an authentication provider in Backstage
 ---
 
-The Backstage `core-plugin-api` package comes with a Okta authentication
-provider that can authenticate users using Okta OpenID Connect.
+The Backstage `core-plugin-api` [package](../../references/glossary.md#package) comes with a Okta [authentication](../../references/glossary.md#authentication)
+provider that can authenticate users using Okta [OpenID Connect](../../references/glossary.md#openid-connect-aka-oidc).
 
 ## Create an Application on Okta
 
@@ -62,17 +62,17 @@ The values referenced are found on the Application page on your Okta site.
 - `clientSecret`: The client secret shown for the Application.
 - `audience`: The Okta domain shown for the Application, e.g.
   `https://company.okta.com`
-- `authServerId`: The authorization server ID for the Application
+- `authServerId`: The [authorization](../../references/glossary.md#authorization) server ID for the Application
 - `idp`: The identity provider for the application, e.g. `0oaulob4BFVa4zQvt0g3`
 - `sessionDuration`: Lifespan of the user session.
 
-`additionalScopes` is an optional value, a string of space separated scopes, that will be combined with the default `scope` value of `openid profile email offline_access` to adjust the `scope` sent to Okta during OAuth. This will have an impact on [the dependent claims returned](https://developer.okta.com/docs/reference/api/oidc/#scope-dependent-claims-not-always-returned). For example, setting the `additionalScopes` value to `groups` will result in the claim returning a list of the groups that the user is a member of that also match the ID token group filter of the client app.
+`additionalScopes` is an optional value, a string of space separated [scopes](../../references/glossary.md#scope), that will be combined with the default `scope` value of `openid profile email offline_access` to adjust the `scope` sent to Okta during [OAuth](../../references/glossary.md#oauth). This will have an impact on [the dependent claims returned](https://developer.okta.com/docs/reference/api/oidc/#scope-dependent-claims-not-always-returned). For example, setting the `additionalScopes` value to `groups` will result in the claim returning a list of the groups that the user is a member of that also match the [ID token](../../references/glossary.md#id-token) group filter of the client app.
 
 ### Resolvers
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.
 - `emailMatchingUserEntityAnnotation`: Matches the email address from the auth provider with the User entity where the value of the `okta.com/email` annotation matches. If no match is found it will throw a `NotFoundError`.
 

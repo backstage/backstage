@@ -7,7 +7,7 @@ description: Adding VMware Cloud as an authentication provider in Backstage
 
 Backstage comes with an auth provider module to allow users to sign-in with
 their VMware Cloud account. This page describes some actions within the VMware
-Cloud Console and within a Backstage app required to enable this capability.
+Cloud Console and within a Backstage [app](../../references/glossary.md#app) required to enable this capability.
 
 ## Create an OAuth App in the VMware Cloud Console
 
@@ -26,7 +26,7 @@ Cloud Console and within a Backstage app required to enable this capability.
      note that VMware Cloud does not support the combination of an `http://`
      scheme and a `localhost` hostname, so when testing locally it may help to
      set your backend base URL to `http://127.0.0.1:7007`.
-   - `Refresh Token`: check `Issue refresh token`; refresh tokens are required
+   - `Refresh Token`: check `Issue refresh token`; [refresh tokens](../../references/glossary.md#refresh-token) are required
      to prevent forcing users to re-login when they refresh their browser.
    - `Define Scopes`: check `OpenID` at the bottom.
 1. Click **Create**.
@@ -55,14 +55,14 @@ auth:
             - resolver: emailMatchingUserEntityProfileEmail
 ```
 
-Where `APP_ID` refers to the ID retrieved when creating the OAuth App, and
+Where `APP_ID` refers to the ID retrieved when creating the [OAuth](../../references/glossary.md#oauth) App, and
 `ORG_ID` is the [long ID of the Organization](https://docs.vmware.com/en/VMware-Cloud-services/services/Using-VMware-Cloud-Services/GUID-CF9E9318-B811-48CF-8499-9419997DC1F8.html#view-the-organization-id-1)
 in VMware Cloud for which you wish to enable sign-in.
 
 :::note
 
 VMware Cloud requires OAuth Apps to use
-[PKCE](https://oauth.net/2/pkce/) when performing authorization code flows; the
+[PKCE](https://oauth.net/2/pkce/) when performing [authorization code flows](../../references/glossary.md#code-grant); the
 library used by this provider requires the use of Express session middleware to
 do this. Therefore the value `your session secret` under `auth.session.secret`
 should be replaced with a long, complex and unique string which will act as a
@@ -78,7 +78,7 @@ key for signing session cookies set by Backstage.
 
 This provider includes several resolvers out of the box that you can use:
 
-- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User entity that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
+- `emailMatchingUserEntityProfileEmail`: Matches the email address from the auth provider with the User [entity](../../references/glossary.md#entity) that has a matching `spec.profile.email`. If no match is found it will throw a `NotFoundError`.
 - `emailLocalPartMatchingUserEntityName`: Matches the [local part](https://en.wikipedia.org/wiki/Email_address#Local-part) of the email address from the auth provider with the User entity that has a matching `name`. If no match is found it will throw a `NotFoundError`.
 
 :::note
@@ -91,7 +91,7 @@ If these resolvers do not fit your needs you can build a custom resolver, this i
 
 ## Backend Installation
 
-To add the provider to the backend we will first need to install the package by running this command:
+To add the provider to the backend we will first need to install the [package](../../references/glossary.md#package) by running this command:
 
 ```bash title="from your Backstage root directory"
 yarn --cwd packages/backend add @backstage/plugin-auth-backend-module-vmware-cloud-provider
