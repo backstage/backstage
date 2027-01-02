@@ -24,12 +24,15 @@ export type FilterRule = {
   >;
 };
 
-export type McpServerConfig = {
+export type ActionFilter = {
+  includeRules: FilterRule[];
+  excludeRules: FilterRule[];
+};
+
+export type McpServerConfig = ActionFilter & {
   name: string;
   description?: string;
   instructions?: string;
-  includeRules: FilterRule[];
-  excludeRules: FilterRule[];
 };
 
 const SERVER_KEY_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -59,6 +62,17 @@ export function parseFilterRules(configArray: Config[]): FilterRule[] {
   });
 }
 
+export function parseActionFilter(config?: Config): ActionFilter {
+  return {
+    includeRules: parseFilterRules(
+      config?.getOptionalConfigArray('include') ?? [],
+    ),
+    excludeRules: parseFilterRules(
+      config?.getOptionalConfigArray('exclude') ?? [],
+    ),
+  };
+}
+
 export function parseServerConfigs(
   config: Config,
 ): Map<string, McpServerConfig> | undefined {
@@ -78,20 +92,11 @@ export function parseServerConfigs(
 
     const serverConfig = serversConfig.getConfig(key);
 
-    const filterConfig = serverConfig.getOptionalConfig('filter');
-    const includeRules = parseFilterRules(
-      filterConfig?.getOptionalConfigArray('include') ?? [],
-    );
-    const excludeRules = parseFilterRules(
-      filterConfig?.getOptionalConfigArray('exclude') ?? [],
-    );
-
     servers.set(key, {
       name: serverConfig.getString('name'),
       description: serverConfig.getOptionalString('description'),
       instructions: serverConfig.getOptionalString('instructions'),
-      includeRules,
-      excludeRules,
+      ...parseActionFilter(serverConfig.getOptionalConfig('filter')),
     });
   }
 

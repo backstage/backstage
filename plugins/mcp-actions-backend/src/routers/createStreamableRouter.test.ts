@@ -27,17 +27,20 @@ import {
 import express from 'express';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import request from 'supertest';
+import { createMcpHandler } from '@modelcontextprotocol/server';
 import { McpService } from '../services/McpService';
 import { createStreamableRouter } from './createStreamableRouter';
 
-jest.mock('@modelcontextprotocol/sdk/server/streamableHttp.js', () => ({
-  StreamableHTTPServerTransport: class {
-    close = jest.fn();
-    async handleRequest(_req: unknown, res: express.Response) {
-      // Start a streamed response and leave it open
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write('\n');
-    }
+jest.mock('@modelcontextprotocol/server', () => ({
+  ...jest.requireActual('@modelcontextprotocol/server'),
+  createMcpHandler: jest.fn(),
+}));
+
+jest.mock('@modelcontextprotocol/node', () => ({
+  toNodeHandler: () => async (_req: unknown, res: express.Response) => {
+    // Start a streamed response and leave it open
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('\n');
   },
 }));
 
@@ -114,6 +117,7 @@ describe('createStreamableRouter', () => {
 
       const response = await request(app)
         .post('/')
+        .set('MCP-Protocol-Version', '2025-11-25')
         .send({ jsonrpc: '2.0', method: 'tools/list', id: 1 });
 
       expect(response.status).toBe(status);
@@ -130,7 +134,7 @@ describe('createStreamableRouter', () => {
       expect(connectionEvent.fail).toHaveBeenCalledWith({ error });
       expect(connectionEvent.success).not.toHaveBeenCalled();
       expect(record).toHaveBeenCalledWith(expect.any(Number), {
-        'mcp.protocol.version': expect.any(String),
+        'mcp.protocol.version': '2025-11-25',
         'network.transport': 'tcp',
         'network.protocol.name': 'http',
         'error.type': name,
@@ -201,21 +205,21 @@ describe('createStreamableRouter', () => {
     );
 
     const closeStores: Array<string | undefined> = [];
-    const server = {
-      connect: jest.fn(),
-      close: jest.fn(() => closeStores.push(asyncStorage.getStore())),
-    };
-    const mcpService = {
-      getServer: () => server,
-    } as unknown as McpService;
+    jest.mocked(createMcpHandler).mockReturnValue({
+      close: jest.fn(async () => {
+        closeStores.push(asyncStorage.getStore());
+      }),
+    } as unknown as ReturnType<typeof createMcpHandler>);
+    const mcpService = {} as McpService;
 
+    const logger = mockServices.logger.mock();
     const app = express()
       .use((_req, _res, next) => asyncStorage.run('request', next))
       .use(
         createStreamableRouter({
           mcpService,
           httpAuth: mockServices.httpAuth(),
-          logger: mockServices.logger.mock(),
+          logger,
           metrics,
           tracing: tracingServiceMock.mock(),
           auditor,
@@ -240,5 +244,9 @@ describe('createStreamableRouter', () => {
     expect(closeStores).toEqual(['request']);
     expect(sessionDurationStores).toEqual(['request']);
     expect(closedAuditStores).toEqual(['request', 'request']);
+
+    const sdkLogger = jest.mocked(createMcpHandler).mock.calls[0][1]?.logger;
+    sdkLogger?.warn?.('tool %s is invalid', 'foo');
+    expect(logger.warn).toHaveBeenCalledWith('tool foo is invalid');
   });
 });
