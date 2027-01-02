@@ -14,6 +14,12 @@
  * limitations under the License.
  */
 
+/* Set by PluginHeader, and not defined while there is none on the page */
+@property --bui-header-height {
+  syntax: '*';
+  inherits: true;
+}
+
 @layer base {
   :where(a) {
     color: inherit;

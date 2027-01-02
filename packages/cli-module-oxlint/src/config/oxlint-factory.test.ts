@@ -200,7 +200,7 @@ describe('Oxlint configuration factory', () => {
     });
     expect(config.ignorePatterns).toContain('templates/**');
     expect(config).not.toHaveProperty('preset');
-    expectRegisteredBackstageRules(config, 7);
+    expectRegisteredBackstageRules(config, 8);
     for (const preset of ['agentic', 'compatibility']) {
       expect(() => factory(PACKAGE_DIR, { preset })).toThrow(
         `Unknown Oxlint preset: ${preset}`,
@@ -368,7 +368,7 @@ describe('Oxlint configuration factory', () => {
     });
 
     expect(config).not.toHaveProperty('preset');
-    expectRegisteredBackstageRules(config, 7);
+    expectRegisteredBackstageRules(config, 8);
     expect(config.options).toMatchObject({
       reportUnusedDisableDirectives: 'error',
       typeAware: true,

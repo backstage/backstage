@@ -1,0 +1,3 @@
+.c {
+  composes: b from './nested/imported.css';
+}

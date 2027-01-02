@@ -8022,7 +8022,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/ui@workspace:^, @backstage/ui@workspace:packages/ui":
+"@backstage/ui@workspace:*, @backstage/ui@workspace:^, @backstage/ui@workspace:packages/ui":
   version: 0.0.0-use.local
   resolution: "@backstage/ui@workspace:packages/ui"
   dependencies:
@@ -41235,6 +41235,7 @@ __metadata:
     "@backstage/repo-tools": "workspace:*"
     "@backstage/test-utils": "workspace:*"
     "@backstage/theme": "workspace:*"
+    "@backstage/ui": "workspace:*"
     "@changesets/cli": "npm:^2.14.0"
     "@changesets/parse": "npm:^0.4.3"
     "@internal/backend": "workspace:*"
@@ -41269,6 +41270,7 @@ __metadata:
     "@types/react-dom": "npm:^18.0.0"
     "@types/webpack": "npm:^5.28.0"
     "@types/webpack-env": "npm:^1.15.2"
+    "@typescript-eslint/parser": "npm:^8.16.0"
     array-to-table: "npm:^1.0.1"
     codeowners-utils: "npm:^1.0.2"
     command-exists: "npm:^1.2.9"

@@ -1,0 +1,13 @@
+@property --bui-registered {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 1px;
+}
+
+.a {
+  --bui-own: var(--bui-registered);
+  /* var(--bui-commented-out) */
+  color: var(--bui-fg-primary);
+  border-width: var(--bui-own) var(--bui-set-by-component) var(--other);
+  background: var(--bui-gray-1, url('data:image/svg+xml,/*'));
+}

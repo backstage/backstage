@@ -27,6 +27,7 @@ const recommendedRules = {
   '@backstage/no-ui-css-imports-in-non-frontend': 'error',
   '@backstage/no-self-package-imports': 'error',
   '@backstage/no-deprecated-bui-tokens': 'warn',
+  '@backstage/no-unknown-bui-tokens': 'error',
 };
 
 /** @type {import('eslint').ESLint.Plugin} */
@@ -52,6 +53,7 @@ const plugin = {
     'no-ui-css-imports-in-non-frontend': require('./rules/no-ui-css-imports-in-non-frontend'),
     'no-self-package-imports': require('./rules/no-self-package-imports'),
     'no-deprecated-bui-tokens': require('./rules/no-deprecated-bui-tokens'),
+    'no-unknown-bui-tokens': require('./rules/no-unknown-bui-tokens'),
     'require-copyright-header': require('./rules/require-copyright-header'),
   },
 };

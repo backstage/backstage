@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+import { Linter } from 'eslint';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import rule from '../rules/no-deprecated-bui-tokens';
 import { RuleTester } from './__testUtils__/ruleTester';
 
@@ -23,6 +27,8 @@ const ruleTester = new RuleTester({
     ecmaVersion: 2021,
   },
 });
+
+const filename = path.resolve(__dirname, '__fixtures__/bui-tokens/src/a.ts');
 
 ruleTester.run('no-deprecated-bui-tokens', rule, {
   valid: [
@@ -54,9 +60,25 @@ ruleTester.run('no-deprecated-bui-tokens', rule, {
     // Unrelated strings — should not warn
     { code: `const s = 'some-other-string'` },
     { code: `const n = 42` },
+    // Themes can still set deprecated tokens in stylesheets
+    { filename, code: `import './theme.css'` },
   ],
 
   invalid: [
+    // Imported stylesheets
+    {
+      filename,
+      code: `import './invalid.module.css'`,
+      errors: [
+        {
+          messageId: 'deprecatedInStylesheet',
+          data: {
+            token: '--bui-bg-solid',
+            location: ' in invalid.module.css:8',
+          },
+        },
+      ],
+    },
     // Plain string literals
     {
       code: `const s = 'var(--bui-bg-solid)'`,
@@ -250,4 +272,24 @@ ruleTester.run('no-deprecated-bui-tokens', rule, {
       ],
     },
   ],
+});
+
+it('notices when a stylesheet changes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bui-tokens-'));
+  const linter = new Linter({ configType: 'flat', cwd: dir });
+  const lint = (css: string) => {
+    fs.writeFileSync(path.join(dir, 'a.css'), css);
+    return linter.verify(
+      `import './a.css'`,
+      [{ plugins: { test: { rules: { rule } } }, rules: { 'test/rule': 2 } }],
+      { filename: path.join(dir, 'a.js') },
+    );
+  };
+
+  try {
+    expect(lint('a { color: var(--bui-fg-info); }')).toHaveLength(1);
+    expect(lint('a { color: var(--bui-fg-primary); }')).toEqual([]);
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
 });

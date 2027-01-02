@@ -281,6 +281,7 @@ const BACKSTAGE_RECOMMENDED_RULES: Record<string, OxlintRuleSetting> = {
   'backstage/no-self-package-imports': 'error',
   'backstage/no-ui-css-imports-in-non-frontend': 'error',
   'backstage/no-undeclared-imports': 'error',
+  'backstage/no-unknown-bui-tokens': 'error',
 };
 
 const RESTRICTED_IMPORT_PATTERNS = [

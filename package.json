@@ -73,6 +73,9 @@
       "node ./scripts/lint-staged-fix.js",
       "prettier --write"
     ],
+    "*.css": [
+      "node ./scripts/verify-bui-tokens.js"
+    ],
     "*.json": [
       "prettier --write"
     ],
@@ -130,6 +133,7 @@
     "@backstage/repo-tools": "workspace:*",
     "@backstage/test-utils": "workspace:*",
     "@backstage/theme": "workspace:*",
+    "@backstage/ui": "workspace:*",
     "@changesets/cli": "^2.14.0",
     "@changesets/parse": "^0.4.3",
     "@internal/backend": "workspace:*",
@@ -163,6 +167,7 @@
     "@types/react-dom": "^18.0.0",
     "@types/webpack": "^5.28.0",
     "@types/webpack-env": "^1.15.2",
+    "@typescript-eslint/parser": "^8.16.0",
     "array-to-table": "^1.0.1",
     "codeowners-utils": "^1.0.2",
     "command-exists": "^1.2.9",
