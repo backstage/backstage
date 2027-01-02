@@ -351,6 +351,7 @@ export default {
                 'features/software-catalog/catalog-customization',
                 'features/software-catalog/entity-presentation',
                 'features/software-catalog/org',
+                'features/software-catalog/catalog-graph',
               ],
             ),
             sidebarElementWithIndex(
