@@ -168,6 +168,7 @@ export class KubernetesProxy {
 // @public
 export type KubernetesProxyCreateRequestHandlerOptions = {
   permissionApi: import('@backstage/backend-plugin-api').PermissionsService;
+  permissionsRegistry: import('@backstage/backend-plugin-api').PermissionsRegistryService;
 };
 
 // @public
