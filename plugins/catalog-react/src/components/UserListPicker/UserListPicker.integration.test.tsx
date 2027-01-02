@@ -15,11 +15,11 @@
  */
 
 import { fireEvent, screen } from '@testing-library/react';
+import { prepareSpecializedApp } from '@backstage/frontend-app-api';
 import { coreApis } from '@backstage/frontend-plugin-api';
 import { mockApis, renderInTestApp } from '@backstage/frontend-test-utils';
+import appPlugin from '@backstage/plugin-app';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
-// eslint-disable-next-line @backstage/no-relative-monorepo-imports
-import { createAppHistory } from '../../../../../packages/frontend-app-api/src/routing/AppHistory';
 import { catalogApiRef } from '../../api';
 import { MockStarredEntitiesApi, starredEntitiesApiRef } from '../../apis';
 import { EntityListProvider, useEntityList } from '../../hooks';
@@ -52,7 +52,11 @@ it.each([false, true])(
         value: navigation,
       });
     }
-    const history = createAppHistory();
+    // Use browser history so replaceState also exercises Navigation API events.
+    const { apis } = prepareSpecializedApp({
+      features: [appPlugin],
+    }).getBootstrapApp();
+    const history = apis.get(coreApis.appHistory)!;
     const replaceState = window.history.replaceState.bind(window.history);
     const urls: string[] = [];
     const replaceSpy = jest
@@ -118,7 +122,9 @@ it.each([false, true])(
       );
     } finally {
       result.unmount();
-      history.dispose();
+      if ('dispose' in history && typeof history.dispose === 'function') {
+        history.dispose();
+      }
       replaceSpy.mockRestore();
       if (originalNavigation) {
         Object.defineProperty(window, 'navigation', originalNavigation);

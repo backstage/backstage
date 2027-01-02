@@ -49,6 +49,10 @@ import {
   stringifyEntityRef,
 } from '@backstage/catalog-model';
 import {
+  ApiBlueprint,
+  AppLanguageApi,
+  TranslationApi,
+  TranslationResource,
   useAppNode,
   createFrontendModule,
   createFrontendPlugin,
@@ -58,12 +62,31 @@ import {
   appLanguageApiRef,
 } from '@backstage/frontend-plugin-api';
 import { Helmet } from 'react-helmet';
-// eslint-disable-next-line @backstage/no-relative-monorepo-imports
-import { AppLanguageSelector } from '../../../../packages/core-app-api/src/apis/implementations/AppLanguageApi';
-// eslint-disable-next-line @backstage/no-relative-monorepo-imports
-import { I18nextTranslationApi } from '../../../../packages/core-app-api/src/apis/implementations/TranslationApi';
+import appPlugin from '@backstage/plugin-app';
+import { TranslationBlueprint } from '@backstage/plugin-app-react';
 
 jest.setTimeout(30_000);
+
+function createTranslationApi(options: {
+  languageApi: AppLanguageApi;
+  resources: TranslationResource[];
+}) {
+  const tester = createExtensionTester(
+    appPlugin.getExtension('api:app/translations'),
+  );
+  for (const resource of options.resources) {
+    tester.add(
+      TranslationBlueprint.make({
+        name: resource.id,
+        params: { resource },
+      }),
+    );
+  }
+  const factory = tester.get(ApiBlueprint.dataRefs.factory);
+  return factory.factory({
+    languageApi: options.languageApi,
+  }) as TranslationApi;
+}
 
 const mockEntityProviderStatuses: Array<{
   hasEntity: boolean;
@@ -367,11 +390,11 @@ describe('Entity page', () => {
           ...entityMock,
           metadata: { ...entityMock.metadata, description: 'Filtered entity' },
         });
-      const languageApi = AppLanguageSelector.create({
+      const languageApi = mockApis.appLanguage({
         availableLanguages: ['en', 'sv', 'de', 'fr'],
         defaultLanguage: 'sv',
       });
-      const translationApi = I18nextTranslationApi.create({
+      const translationApi = createTranslationApi({
         languageApi,
         resources: [
           createTranslationResource({
@@ -637,11 +660,11 @@ describe('Entity page', () => {
       const pending = new Promise<{ default: { title: string } }>(r => {
         resolve = r;
       });
-      const languageApi = AppLanguageSelector.create({
+      const languageApi = mockApis.appLanguage({
         availableLanguages: ['en', 'sv'],
         defaultLanguage: 'sv',
       });
-      const translationApi = I18nextTranslationApi.create({
+      const translationApi = createTranslationApi({
         languageApi,
         resources: [
           createTranslationResource({
