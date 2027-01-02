@@ -12,3 +12,4 @@ There are a few small differences:
 - The `Expect` header is no longer forwarded, even if it is listed in `allowedHeaders`.
 - The `hostRewrite`, `autoRewrite` and `protocolRewrite` options now also apply to the location of responses with status 303.
 - The proxy no longer logs a line for each endpoint at startup.
+- Log messages about opened and closed WebSocket connections are now written at the `debug` level instead of `info`.
