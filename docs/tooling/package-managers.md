@@ -222,8 +222,6 @@ Two more things change under `isolated`:
 
 pnpm 11.28 and later 11.x releases, and pnpm 12.7 and later, link workspace packages into the root `node_modules` under `hoisted`, as Yarn does. Under `isolated` with the default `hoist: true`, every package is also linked into the hidden `node_modules/.pnpm/node_modules` directory.
 
-If you set `hoistWorkspacePackages: false`, the backend no longer finds the app package that it serves. Add the app package to the `dependencies` of the root `package.json` with the `workspace:` protocol, as in `"app": "workspace:*"`, which links it into the root `node_modules`. Without that protocol, pnpm looks the package up in the registry. Use `dependencies` rather than `devDependencies`, so that production installs keep it.
-
 ### Undeclared third-party dependencies
 
 With `hoist: false` or the global virtual store, a package can only see its own dependencies when the frontend is built. The build of a new app then fails, since two third-party packages import packages that they don't declare. Add the missing dependencies to `pnpm-workspace.yaml`:
@@ -247,13 +245,12 @@ pnpm can link dependencies from a global virtual store in its store, instead of 
 Under `isolated`, set `virtualStoreType: project` in `pnpm-workspace.yaml`, unless you have checked these points. All supported pnpm versions accept the setting.
 
 - The `Dockerfile` of the backend installs with the pnpm store on a build cache mount, which isn't part of the image. With the global virtual store, `node_modules` in the image would link to packages in that mount. The `Dockerfile` of the template sets `PNPM_CONFIG_VIRTUAL_STORE_TYPE=project` for the install to avoid that, so set it in yours too if it was created before.
-- When the backend is started with plain `node`, it only finds the app package if the root `package.json` depends on it, as described under [Node linkers](#node-linkers), and the backend is started from within the project.
 - Frontend builds need the [undeclared third-party dependencies](#undeclared-third-party-dependencies).
 - Packages in the store can't see the `@types/react` of the root `package.json`. When `tsc` checks the type definitions of libraries, for example with `--skipLibCheck false`, it reports missing React types in some of them.
 
 ## Known gaps
 
-- Layouts where a package can only see its own dependencies are not supported: `hoist: false`, and the global virtual store when the backend is started with plain `node` rather than through `pnpm`. The backend plugins of the Backstage repository find their own files there, but a plugin that passes its package name to `resolvePackagePath` from `@backstage/backend-plugin-api`, instead of its module URL, fails to start. The backend also needs the app package in the `dependencies` of the root `package.json`, see [Node linkers](#node-linkers).
+- Layouts where a package can only see its own dependencies are not supported: `hoist: false`, and the global virtual store when the backend is started with plain `node` rather than through `pnpm`. The backend plugins of the Backstage repository find their own files there, but a plugin that passes its package name to `resolvePackagePath` from `@backstage/backend-plugin-api`, instead of its module URL, fails to start.
 - Some third-party packages import packages that they don't declare, which breaks frontend builds with `hoist: false` and the global virtual store. See [Undeclared third-party dependencies](#undeclared-third-party-dependencies).
 - Windows is not supported for pnpm projects.
 - The `backstage:^` version protocol needs the Backstage Yarn plugin.
