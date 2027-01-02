@@ -287,6 +287,7 @@ export const kubernetesPlugin = createBackendPlugin({
             config,
             catalog,
             permissions,
+            permissionsRegistry,
             discovery,
             auth,
             httpAuth,
