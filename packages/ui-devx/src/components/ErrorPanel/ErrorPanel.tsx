@@ -20,13 +20,12 @@ import {
   Accordion,
   AccordionPanel,
   AccordionTrigger,
-  ButtonIcon,
   Flex,
   Text,
   VisuallyHidden,
 } from '@backstage/ui';
-import { RiErrorWarningLine, RiFileCopyLine } from '@remixicon/react';
-import { copyText } from '../../copyText';
+import { RiErrorWarningLine } from '@remixicon/react';
+import { CopyTextButton } from '../CopyTextButton';
 import { createClassName } from '../../createClassName';
 import { ErrorPanelDefinition } from './definition';
 import type { ErrorPanelProps } from './types';
@@ -53,33 +52,18 @@ function Detail({ label, value }: { label: string; value: string }) {
     return () => observer.disconnect();
   }, [value]);
 
-  const [feedback, setFeedback] = useState('');
-  useEffect(() => {
-    if (!feedback) {
-      return undefined;
-    }
-    const timer = setTimeout(() => setFeedback(''), 2000);
-    return () => clearTimeout(timer);
-  }, [feedback]);
-
-  async function copy() {
-    setFeedback((await copyText(value)) ? 'Copied' : 'Copy failed');
-  }
-
   return (
     <div>
       <Flex align="center" gap="2">
         <Text weight="bold">{label}</Text>
-        <ButtonIcon
+        <CopyTextButton
           size="small"
           variant="tertiary"
-          icon={<RiFileCopyLine />}
+          text={value}
+          tooltipText="Copied"
+          tooltipDelay={2000}
           aria-label={`Copy ${label.toLowerCase()}`}
-          onPress={copy}
         />
-        <Text role="status" variant="body-small">
-          {feedback}
-        </Text>
       </Flex>
       <pre
         ref={valueRef}

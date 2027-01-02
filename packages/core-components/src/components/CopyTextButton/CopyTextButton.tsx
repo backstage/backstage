@@ -31,6 +31,7 @@ import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
  * Properties for {@link CopyTextButton}
  *
  * @public
+ * @deprecated Use CopyTextButtonProps from `@backstage/ui-devx` instead.
  */
 export interface CopyTextButtonProps {
   /**
@@ -77,6 +78,8 @@ export interface CopyTextButtonProps {
  * Copy text button with visual feedback
  *
  * @public
+ * @deprecated Use [CopyTextButton](https://ui.backstage.io/components/copy-text-button)
+ * from `@backstage/ui-devx` instead.
  * @remarks
  *
  * Visual feedback takes form of:
@@ -89,7 +92,7 @@ export interface CopyTextButtonProps {
  * ```
  * <CopyTextButton
  *   text="My text that I want to be copied to the clipboard"
- *   arial-label="Accessible label for this button" />
+ *   aria-label="Accessible label for this button" />
  * ```
  */
 export function CopyTextButton(props: CopyTextButtonProps) {

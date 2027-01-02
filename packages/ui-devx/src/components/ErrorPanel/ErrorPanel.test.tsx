@@ -20,13 +20,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ErrorPanel } from './ErrorPanel';
 
 describe('ErrorPanel', () => {
-  const execCommand = jest.fn();
-  const originalExecCommand = document.execCommand;
   const writeText = jest.fn();
   const clipboard = window.navigator.clipboard;
 
   beforeEach(() => {
-    document.execCommand = execCommand.mockReset();
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
       value: { writeText },
@@ -34,7 +31,6 @@ describe('ErrorPanel', () => {
   });
 
   afterAll(() => {
-    document.execCommand = originalExecCommand;
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
       value: clipboard,
@@ -71,11 +67,14 @@ describe('ErrorPanel', () => {
     writeText.mockRejectedValueOnce(new Error('Denied'));
     const copy = screen.getByRole('button', { name: 'Copy message' });
     fireEvent.click(copy);
-    expect(await screen.findByText('Copy failed')).toBeVisible();
+    expect(
+      await screen.findByRole('tooltip', { name: 'Copy failed' }),
+    ).toBeVisible();
     fireEvent.click(copy);
-    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(
+      await screen.findByRole('tooltip', { name: 'Copied' }),
+    ).toBeVisible();
     expect(writeText).toHaveBeenCalledWith(error.message);
-    expect(execCommand).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
     fireEvent.click(trigger);
@@ -100,39 +99,6 @@ describe('ErrorPanel', () => {
     expect(screen.getByText('Error', { selector: 'pre' })).not.toHaveAttribute(
       'tabindex',
     );
-  });
-
-  it('reports the fallback result when the Clipboard API is unavailable', async () => {
-    Object.defineProperty(window.navigator, 'clipboard', { value: undefined });
-    let selected: string | undefined;
-    execCommand
-      .mockImplementationOnce(() => {
-        const field = document.activeElement as HTMLTextAreaElement;
-        selected = field.value.slice(field.selectionStart, field.selectionEnd);
-        return true;
-      })
-      .mockImplementationOnce(() => {
-        throw new Error('Denied');
-      });
-    const error = new Error('Offline');
-    render(<ErrorPanel error={error} defaultExpanded />);
-    const copy = screen.getByRole('button', { name: 'Copy message' });
-    copy.focus();
-    const selection = document.getSelection()!;
-    selection.selectAllChildren(
-      screen.getByText('Offline', { selector: 'pre' }),
-    );
-    fireEvent.click(copy);
-    expect(await screen.findByText('Copied')).toBeVisible();
-    expect(execCommand).toHaveBeenCalledWith('copy');
-    expect(selected).toBe(error.message);
-    expect(copy).toHaveFocus();
-    expect(selection.toString()).toBe(error.message);
-    fireEvent.click(copy);
-    expect(await screen.findByText('Copy failed')).toBeVisible();
-    expect(copy).toHaveFocus();
-    expect(selection.toString()).toBe(error.message);
-    expect(document.querySelector('textarea')).toBeNull();
   });
 
   it('still shows a server error when optional diagnostics are malformed', async () => {
@@ -226,7 +192,9 @@ describe('ErrorPanel', () => {
       'NotFoundError\n  at getEntity',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Copy request' }));
-    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(
+      await screen.findByRole('tooltip', { name: 'Copied' }),
+    ).toBeVisible();
     expect(writeText).toHaveBeenCalledWith('GET /entities/example');
     await act(async () => {
       fireEvent.click(

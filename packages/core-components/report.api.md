@@ -175,12 +175,12 @@ export type ContentHeaderClassKey =
   | 'description'
   | 'title';
 
-// @public
+// @public @deprecated
 export function CopyTextButton(
   props: CopyTextButtonProps,
 ): import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export interface CopyTextButtonProps {
   text: string;
   tooltipDelay?: number;

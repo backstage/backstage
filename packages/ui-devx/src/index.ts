@@ -20,6 +20,8 @@
  * @packageDocumentation
  */
 
+export { CopyTextButton } from './components/CopyTextButton';
+export type { CopyTextButtonProps } from './components/CopyTextButton';
 export { EmptyState } from './components/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState';
 export { ErrorPanel } from './components/ErrorPanel';

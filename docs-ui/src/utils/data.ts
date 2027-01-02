@@ -63,6 +63,12 @@ export const components: Page[] = [
     slug: 'container',
   },
   {
+    title: 'CopyTextButton',
+    slug: 'copy-text-button',
+    packageName: '@backstage/ui-devx',
+    status: 'new',
+  },
+  {
     title: 'DatePicker',
     slug: 'date-picker',
   },
