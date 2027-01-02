@@ -83,10 +83,7 @@ function buildProjectUrl(
   try {
     const url = new URL(target);
 
-    const branchAndFilePath = url.pathname
-      .split('/blob/')
-      .slice(1)
-      .join('/blob/');
+    const [, branchAndFilePath] = splitBlobPath(url.pathname);
     const [branch, ...filePath] = branchAndFilePath.split('/');
     const relativePath = getGitLabIntegrationRelativePath(config);
 
@@ -122,13 +119,7 @@ export function extractProjectPath(
 ): string {
   const url = new URL(target);
 
-  if (!url.pathname.includes('/blob/')) {
-    throw new Error(
-      `Failed extracting project path from ${url.pathname}. Url path must include /blob/.`,
-    );
-  }
-
-  let repo = url.pathname.split('/-/blob/')[0].split('/blob/')[0];
+  let [repo] = splitBlobPath(url.pathname);
 
   // Get gitlab relative path
   const relativePath = getGitLabIntegrationRelativePath(config);
@@ -145,4 +136,16 @@ export function extractProjectPath(
 
   // Remove leading slash
   return repo.replace(/^\//, '');
+}
+
+function splitBlobPath(pathname: string): [string, string] {
+  // A group or project can itself be named "blob" on a scoped route.
+  const marker = pathname.includes('/-/blob/') ? '/-/blob/' : '/blob/';
+  const index = pathname.indexOf(marker);
+  if (index === -1) {
+    throw new Error(
+      `Failed extracting project path from ${pathname}. Url path must include /blob/.`,
+    );
+  }
+  return [pathname.slice(0, index), pathname.slice(index + marker.length)];
 }
