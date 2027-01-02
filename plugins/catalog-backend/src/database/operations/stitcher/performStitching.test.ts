@@ -133,6 +133,216 @@ it.each(databases.eachSupportedId())(
   },
 );
 
+function candidate(id: string, name = 'n'): DbRefreshStateRow {
+  return {
+    entity_id: id,
+    entity_ref: `k:ns/${name}`,
+    source_type: 'provider',
+    source_key: id,
+    unprocessed_entity: '{}',
+    processed_entity: JSON.stringify({
+      apiVersion: 'a',
+      kind: 'k',
+      metadata: { name, namespace: 'ns' },
+      status: { items: [{ type: 'test', level: 'info', message: 'existing' }] },
+    }),
+    errors: '[]',
+    next_update_at: new Date(),
+    last_discovery_at: new Date(),
+  };
+}
+
+it.each(databases.eachSupportedId())(
+  'elects by key tier, live incumbent, first readiness and ID for %p',
+  async databaseId => {
+    const knex = await databases.init(databaseId);
+    await applyDatabaseMigrations(knex);
+    const entityRef = 'k:ns/n';
+    const stitch = async () => {
+      await markForStitching({ knex, entityRefs: [entityRef] });
+      await performStitching({
+        knex,
+        logger: mockServices.logger.mock(),
+        ...(await getStitchClaim(knex, entityRef)),
+      });
+      return JSON.parse((await knex('final_entities').first()).final_entity);
+    };
+    const early = new Date('2026-01-01');
+    const late = new Date('2026-01-02');
+    await knex('refresh_state').insert([
+      { ...candidate('a'), location_key: '', ready_at: late },
+      { ...candidate('c'), location_key: null, ready_at: early },
+      { ...candidate('b'), location_key: null, ready_at: early },
+      {
+        ...candidate('d'),
+        location_key: 'key',
+        ready_at: null,
+        processed_entity: null,
+      },
+    ]);
+    expect((await stitch()).metadata.uid).toBe('b');
+    await knex('final_entities').update({ winner_candidate_id: null });
+    await knex('refresh_state')
+      .where('entity_id', 'a')
+      .update({ ready_at: null });
+    expect((await stitch()).metadata.uid).toBe('b');
+
+    await knex('refresh_state')
+      .where('entity_id', 'd')
+      .update({
+        processed_entity: candidate('d').processed_entity,
+        ready_at: late,
+        orphan: true,
+        errors: JSON.stringify([{ name: 'Error', message: 'current' }]),
+      });
+    expect((await stitch()).metadata.uid).toBe('d');
+    await knex('refresh_state')
+      .whereNot('entity_id', 'd')
+      .update({ location_key: 'other' });
+    const winner = await stitch();
+    expect(winner.metadata).toMatchObject({
+      uid: 'd',
+      annotations: { 'backstage.io/orphan': 'true' },
+    });
+    expect(winner.status.items).toMatchObject([
+      { level: 'info', message: 'existing' },
+      { level: 'error', message: 'Error: current' },
+      { level: 'warning', message: expect.stringContaining('3') },
+    ]);
+    await knex('refresh_state').where('entity_id', 'd').delete();
+    expect((await stitch()).metadata.uid).toBe('a');
+    await knex('refresh_state').whereNot('entity_id', 'a').delete();
+    expect((await stitch()).status.items).toEqual([
+      { type: 'test', level: 'info', message: 'existing' },
+    ]);
+  },
+);
+
+it.each(databases.eachSupportedId())(
+  'publishes only winning claims and fences old peer work without feedback for %p',
+  async databaseId => {
+    const knex = await databases.init(databaseId);
+    await applyDatabaseMigrations(knex);
+    const logger = mockServices.logger.mock();
+    const ref = 'k:ns/n';
+    const peer = 'k:ns/peer';
+    const stitch = async (entityRef: string) => {
+      await performStitching({
+        knex,
+        logger,
+        ...(await getStitchClaim(knex, entityRef)),
+      });
+      const row = await knex('final_entities')
+        .where('entity_ref', entityRef)
+        .first();
+      return JSON.parse(row.final_entity).relations;
+    };
+    const claims = (id: string) => [
+      {
+        originating_entity_id: id,
+        source_entity_ref: ref,
+        type: id,
+        target_entity_ref: peer,
+      },
+      {
+        originating_entity_id: id,
+        source_entity_ref: peer,
+        type: id,
+        target_entity_ref: ref,
+      },
+      {
+        originating_entity_id: id,
+        source_entity_ref: `k:ns/${id}`,
+        type: id,
+        target_entity_ref: ref,
+      },
+    ];
+    await knex('refresh_state').insert([
+      candidate('old'),
+      candidate('peer', 'peer'),
+    ]);
+    await knex('relations').insert([
+      ...claims('old'),
+      // If a change to the peer's body triggers another fan-out, this
+      // claim will incorrectly put the original ref back in the queue.
+      {
+        originating_entity_id: 'peer',
+        source_entity_ref: 'k:ns/old',
+        type: 'other',
+        target_entity_ref: ref,
+      },
+    ]);
+    await markForStitching({ knex, entityRefs: [ref] });
+    expect(await stitch(ref)).toEqual([{ type: 'old', targetRef: peer }]);
+    expect(await knex('stitch_queue').pluck('entity_ref')).toEqual(
+      expect.arrayContaining([peer, 'k:ns/old']),
+    );
+    await knex('final_entities').update({ winner_candidate_id: null });
+    expect(await stitch(peer)).toEqual([{ type: 'old', targetRef: ref }]);
+    await expect(
+      performStitching({
+        knex,
+        logger,
+        ...(await getStitchClaim(knex, 'k:ns/old')),
+      }),
+    ).resolves.toBe('abandoned');
+    await knex('refresh_state').insert({
+      ...candidate('new'),
+      location_key: 'key',
+    });
+    await knex('relations').insert(claims('new'));
+    await markForStitching({ knex, entityRefs: [peer, ref] });
+    const pending = await getDeferredStitchableEntities({
+      knex,
+      batchSize: 2,
+      stitchTimeout: { minutes: 1 },
+    });
+    const promote = pending.find(c => c.entityRef === ref)!;
+    const stale = pending.find(c => c.entityRef === peer)!;
+    await expect(performStitching({ knex, logger, ...promote })).resolves.toBe(
+      'changed',
+    );
+    const slot = await knex('final_entities').where('entity_ref', ref).first();
+    expect(slot.entity_id).toBe('old');
+    expect(JSON.parse(slot.final_entity).relations).toEqual([
+      { type: 'new', targetRef: peer },
+    ]);
+    expect((await knex('stitch_queue').pluck('entity_ref')).sort()).toEqual([
+      'k:ns/new',
+      'k:ns/old',
+      peer,
+    ]);
+    await expect(performStitching({ knex, logger, ...stale })).resolves.toBe(
+      'abandoned',
+    );
+    expect(await stitch(peer)).toEqual([{ type: 'new', targetRef: ref }]);
+    expect((await knex('stitch_queue').pluck('entity_ref')).sort()).toEqual([
+      'k:ns/new',
+      'k:ns/old',
+    ]);
+
+    await knex('refresh_state')
+      .where('entity_ref', ref)
+      .update({ processed_entity: null });
+    await markForStitching({ knex, entityRefs: [ref] });
+    await expect(
+      performStitching({ knex, logger, ...(await getStitchClaim(knex, ref)) }),
+    ).resolves.toBe('changed');
+    expect(await stitch(peer)).toEqual([]);
+
+    // A tombstone's slot ID is not a legacy incumbent. Both are now
+    // keyless and ready, so the ID tie-break favors 'new' over 'old'.
+    await knex('refresh_state')
+      .where('entity_ref', ref)
+      .update({
+        processed_entity: candidate('new').processed_entity,
+        location_key: null,
+      });
+    await markForStitching({ knex, entityRefs: [ref] });
+    expect(await stitch(ref)).toEqual([{ type: 'new', targetRef: peer }]);
+  },
+);
+
 it.each(databases.eachSupportedId())(
   'sorts relations in code unit order for %p',
   async databaseId => {

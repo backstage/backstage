@@ -46,8 +46,8 @@ export type DbLocationsRow = {
  *
  * @remarks
  *
- * Every unique entity ref emitted by a provider or a parent entity becomes a
- * row in this table, even before processing has started on it. The actual final
+ * Each provider or parent candidate has its own row per emitted ref in a
+ * bucket. These candidates are processed independently. The actual final
  * data, after processing and stitching completes, is instead in the
  * final_entities table.
  *
@@ -56,13 +56,13 @@ export type DbLocationsRow = {
  */
 export type DbRefreshStateRow = {
   /**
-   * The unique ID of the entity. This is different to the entity ref, in that
-   * it gets regenerated randomly each time a row is added to the table, no
-   * matter what the original entity data was.
+   * The candidate ID, also used as metadata.uid when published. It stays
+   * with the original source across input changes and orphan reassertions.
    */
   entity_id: string;
   /**
-   * The entity string ref (on lowercase kind:namespace/name form)
+   * The canonical kind:namespace/name shared by all candidates competing
+   * for the same publication slot.
    */
   entity_ref: string;
   /**

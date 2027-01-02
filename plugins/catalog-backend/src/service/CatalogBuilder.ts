@@ -413,7 +413,6 @@ export class CatalogBuilder {
     const processingDatabase = new DefaultProcessingDatabase({
       database: dbClient,
       logger,
-      events,
       refreshInterval: this.processingInterval,
       metrics,
     });

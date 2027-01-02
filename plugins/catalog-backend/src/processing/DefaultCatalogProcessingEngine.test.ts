@@ -44,8 +44,6 @@ describe('DefaultCatalogProcessingEngine', () => {
     updateProcessedEntityErrors: jest.fn(),
     updateEntityCache: jest.fn(),
     assertProcessingClaim: jest.fn(),
-    listParents: jest.fn(),
-    hasMissingEntities: jest.fn(),
     setRefreshKeys: jest.fn(),
   } as unknown as jest.Mocked<DefaultProcessingDatabase>;
   const orchestrator: jest.Mocked<CatalogProcessingOrchestrator> = {
@@ -58,10 +56,6 @@ describe('DefaultCatalogProcessingEngine', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    db.listParents.mockResolvedValue({
-      entityRefs: [],
-      unreferencedRefs: new Set(),
-    });
   });
 
   it('should process stuff', async () => {
@@ -488,7 +482,7 @@ describe('DefaultCatalogProcessingEngine', () => {
   ) {
     orchestrator.process.mockResolvedValue({
       ok: true,
-      completedEntity: parent,
+      completedEntity: { ...parent, metadata: { ...parent.metadata } },
       deferredEntities,
       relations: [],
       errors: [],
@@ -579,11 +573,9 @@ describe('DefaultCatalogProcessingEngine', () => {
 
     await processChildren(parent, collector.results().deferredEntities);
 
-    expect(db.listParents.mock.calls[0][0].entityRefs).toEqual([
-      stringifyEntityRef(parent),
-      stringifyEntityRef(generated),
-      'component:default/foo',
-    ]);
+    expect([
+      ...db.updateProcessedEntity.mock.calls[0][1].deferredEntities.keys(),
+    ]).toEqual([stringifyEntityRef(generated), 'component:default/foo']);
     expect([
       ...db.updateProcessedEntity.mock.calls[0][1].deferredEntities.values(),
     ]).toMatchObject([
@@ -600,7 +592,7 @@ describe('DefaultCatalogProcessingEngine', () => {
     ]);
   });
 
-  it('skips writes for unchanged unique emissions with a legacy result hash', async () => {
+  it('reconciles legacy results once and then skips unchanged candidates', async () => {
     const parent = {
       apiVersion: '1',
       kind: 'Location',
@@ -615,11 +607,14 @@ describe('DefaultCatalogProcessingEngine', () => {
         entity: { apiVersion: '1', kind: 'Component', metadata: { name: 'a' } },
       },
     ];
-    // The engine hashed unique children in sorted order before deduplication was introduced.
+    // The old parent-dependent hash could represent rejected assertions.
     const legacyHash = 'e039fddb92e6740dde0eea86677290418b5c4ceb';
     await processChildren(parent, children, legacyHash);
-
-    expect(db.updateProcessedEntity).not.toHaveBeenCalled();
+    expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1);
+    const { resultHash } = db.updateProcessedEntity.mock.calls[0][1];
+    mockMarkForStitching.mockClear();
+    await processChildren(parent, [...children].reverse(), resultHash);
+    expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1);
     expect(db.updateEntityCache).not.toHaveBeenCalled();
     expect(mockMarkForStitching).not.toHaveBeenCalled();
   });
@@ -683,7 +678,6 @@ describe('DefaultCatalogProcessingEngine', () => {
       expect(orchestrator.process).toHaveBeenCalledTimes(1);
       expect(hash.digest).toHaveBeenCalledTimes(1);
       expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1);
-      expect(db.listParents).toHaveBeenCalledTimes(1);
       expect(mockMarkForStitching).toHaveBeenCalledTimes(1);
     });
     expect(db.updateEntityCache).not.toHaveBeenCalled();
@@ -706,8 +700,6 @@ describe('DefaultCatalogProcessingEngine', () => {
       expect(hash.digest).toHaveBeenCalledTimes(2);
       expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1);
       expect(db.updateEntityCache).toHaveBeenCalledTimes(1);
-      expect(db.listParents).toHaveBeenCalledTimes(2);
-      expect(db.hasMissingEntities).not.toHaveBeenCalled();
       expect(db.assertProcessingClaim).not.toHaveBeenCalled();
       expect(mockMarkForStitching).toHaveBeenCalledTimes(1);
     });

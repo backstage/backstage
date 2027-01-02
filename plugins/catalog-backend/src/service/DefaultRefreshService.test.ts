@@ -54,7 +54,6 @@ describe.each(databases.eachSupportedId())(
           database: knex,
           logger,
           refreshInterval: () => 100,
-          events: mockServices.events.mock(),
           metrics: metricsServiceMock.mock(),
         }),
         catalogDb: new DefaultCatalogDatabase({
@@ -153,9 +152,11 @@ describe.each(databases.eachSupportedId())(
 
     const waitForRefresh = async (knex: Knex, entityRef: string) => {
       for (;;) {
-        const [result] = await knex<DbRefreshStateRow>('refresh_state')
+        const results = await knex<DbRefreshStateRow>('refresh_state')
           .where('entity_ref', entityRef)
           .select();
+        expect(results).toHaveLength(1);
+        const [result] = results;
 
         const entity = result.processed_entity
           ? (JSON.parse(result.processed_entity) as Entity)
@@ -171,7 +172,7 @@ describe.each(databases.eachSupportedId())(
                 .update({
                   processed_entity: JSON.stringify(entity),
                 })
-                .where('entity_ref', entityRef),
+                .where('entity_id', result.entity_id),
             knex,
           );
           return true;
@@ -179,6 +180,45 @@ describe.each(databases.eachSupportedId())(
         await new Promise(resolve => setTimeout(resolve, 500));
       }
     };
+
+    it('refreshes all candidates and only their exact active ancestors once', async () => {
+      const { knex, catalogDb } = await createDatabase();
+      const service = new DefaultRefreshService({ database: catalogDb });
+      const ref = 'component:default/shared';
+      const location = 'location:default/shared';
+      const rows = [
+        ['a', location, 'provider', 'one'],
+        ['b', location, 'provider', 'two'],
+        ['c', location, 'provider', 'three'],
+        ['d', 'component:default/parent', 'entity', 'a'],
+        ['e', ref, 'entity', 'd'],
+        ['f', ref, 'entity', 'b'],
+        ['g', ref, 'entity', 'c'],
+        ['h', ref, 'provider', 'c'],
+      ];
+      await knex('refresh_state').insert(
+        rows.map(([id, entityRef, type, key]) => ({
+          entity_id: id,
+          entity_ref: entityRef,
+          source_type: type,
+          source_key: key,
+          orphan: id === 'g',
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: '2031-01-01 23:00:00',
+          last_discovery_at: '2021-04-01 13:37:00',
+        })),
+      );
+
+      await service.refresh({
+        entityRef: ref.toUpperCase(),
+        credentials: mockCredentials.none(),
+      });
+      const revisions = await knex('refresh_state')
+        .orderBy('entity_id')
+        .pluck('processing_revision');
+      expect(revisions.map(Number)).toEqual([1, 1, 0, 1, 1, 1, 1, 1]);
+    });
 
     it('should refresh the parent location', async () => {
       const { knex, processingDb, catalogDb } = await createDatabase();

@@ -2,4 +2,4 @@
 '@backstage/plugin-catalog-backend': patch
 ---
 
-Reduced database round trips when looking up parent entities during catalog processing.
+Catalog processing no longer needs to look up other sources of the same entity reference to decide whether a processing result has changed.

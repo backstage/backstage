@@ -204,25 +204,42 @@ describe.each(databases.eachSupportedId())(
         // Seed a refresh_state row for the corresponding Location entity
         const entityId = uuid();
         const oldDate = new Date('2020-01-01T00:00:00Z');
-        await knex<DbRefreshStateRow>('refresh_state').insert({
+        const candidate = {
           entity_id: entityId,
           entity_ref: entityRef,
-          source_type: 'provider',
-          source_key: 'test',
+          source_type: 'provider' as const,
+          source_key: store.getProviderName(),
+          bucket: '',
           unprocessed_entity: '{}',
           errors: '[]',
           next_update_at: oldDate,
           last_discovery_at: oldDate,
           result_hash: 'old-hash',
           processing_revision: 7,
-        });
+        };
+        await knex<DbRefreshStateRow>('refresh_state').insert([
+          candidate,
+          { ...candidate, entity_id: uuid(), source_key: 'other' },
+          { ...candidate, entity_id: uuid(), bucket: 'other' },
+        ]);
 
         // Re-register the same location with onConflict: 'refresh'
         await store.createLocation(spec, { onConflict: 'refresh' });
 
         // Verify that the refresh_state row was updated
+        const siblings = await knex('refresh_state').whereNot(
+          'entity_id',
+          entityId,
+        );
+        expect(siblings.map(s => s.result_hash)).toEqual([
+          'old-hash',
+          'old-hash',
+        ]);
+        expect(siblings.map(s => Number(s.processing_revision))).toEqual([
+          7, 7,
+        ]);
         const [row] = await knex<DbRefreshStateRow>('refresh_state').where({
-          entity_ref: entityRef,
+          entity_id: entityId,
         });
         expect(row.result_hash).toBe('');
         expect(Number(row.processing_revision)).toBe(8);

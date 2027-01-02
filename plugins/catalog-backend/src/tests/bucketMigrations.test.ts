@@ -44,15 +44,19 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
     return db;
   }
 
-  it('requires explicit ownership while retaining global ref uniqueness', async () => {
+  it('upgrades existing candidates to require uniqueness only within an owner bucket', async () => {
     const db = await databases.init(id);
-    await db.migrate.latest({ directory });
+    for (const file of readdirSync(directory).sort()) {
+      await db.migrate.up({ directory });
+      if (file === '20261228000002_bucket_handoff.js') break;
+    }
     const root = {
       ...candidate('a'),
       source_type: 'provider',
       source_key: 'p',
     };
     await db('refresh_state').insert(root);
+    await db.migrate.latest({ directory });
     const row = await db('refresh_state').first();
     expect(row).toMatchObject({
       bucket: '',
@@ -70,16 +74,57 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
     await expect(
       db('refresh_state').insert({ ...candidate('b'), source_key: 'p' }),
     ).rejects.toThrow();
+    await db('refresh_state').insert({
+      ...root,
+      entity_id: 'other',
+      bucket: 'other',
+    });
+    await db('refresh_state').insert({
+      ...root,
+      entity_id: 'child',
+      source_type: 'entity',
+    });
+    const prefix = 'x'.repeat(255);
+    for (const [i, suffix] of ['a', 'A', 'a '].entries()) {
+      await db('refresh_state').insert({
+        ...root,
+        entity_id: `long-${i}`,
+        source_key: prefix + suffix,
+      });
+    }
     await expect(
       db('refresh_state').insert({
         ...root,
-        entity_id: 'other',
-        bucket: 'other',
+        entity_id: 'duplicate',
+        source_key: `${prefix}a`,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/unique|duplicate/i);
   });
 
   if (id.startsWith('POSTGRES')) {
+    it('only restores global uniqueness when no candidates share a ref', async () => {
+      const db = await databases.init(id);
+      await db.migrate.latest({ directory });
+      const root = {
+        ...candidate('a'),
+        source_type: 'provider',
+        source_key: 'p',
+      };
+      const other = { ...root, entity_id: 'other', bucket: 'other' };
+      await db('refresh_state').insert(root);
+      await db('refresh_state').insert(other);
+      await expect(db.migrate.down({ directory })).rejects.toThrow(
+        /multiple candidates.*k:ns\/a/i,
+      );
+      await db('refresh_state').where({ entity_id: 'other' }).del();
+      await db.migrate.down({ directory });
+      await expect(db('refresh_state').insert(other)).rejects.toThrow(
+        /unique/i,
+      );
+      await db.migrate.latest({ directory });
+      await db('refresh_state').insert(other);
+    });
+
     it('protects the snapshot between transactions until handoff', async () => {
       const db = await legacyDatabase();
       await db.migrate.up({ directory });
@@ -154,6 +199,13 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
           unique: 1,
         }),
       );
+      expect(await db.raw('PRAGMA index_list(refresh_state)')).toContainEqual(
+        expect.objectContaining({
+          name: 'refresh_state_entity_ref_idx',
+          unique: 0,
+        }),
+      );
+      expect(await db.raw('PRAGMA foreign_key_check')).toEqual([]);
       const columns = await db.raw(
         'PRAGMA index_info(refresh_state_bucket_uniq)',
       );

@@ -197,7 +197,7 @@ to the [Backstage threat model](../../overview/threat-model.md#common-backend-co
 
 Entities can become orphaned through multiple means, such as when a catalog-info YAML file is moved from one place to another in the version control system without updating the registration in the catalog. The default behavior is to automatically remove orphaned entities. You can read more about orphaned entities [here](life-of-an-entity.md#orphaning).
 
-However, if you wish to keep orphaned entities, you can use the following configuration, and automatic cleanup will be disabled.
+To disable automatic cleanup, use the following configuration. A retained orphan can remain the [published candidate](life-of-an-entity.md#stitching) even when another source supplies the same reference.
 
 ```yaml
 catalog:

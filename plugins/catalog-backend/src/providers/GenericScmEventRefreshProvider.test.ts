@@ -187,7 +187,7 @@ describe('GenericScmEventRefreshProvider', () => {
       },
       { type: 'repository.updated', url: 'https://github.com/backstage/demo' },
     ] as const)(
-      'refreshes a re-created entity found through search, for $type',
+      'targets only the published winner and candidates with matching keys for $type',
       async event => {
         const { knex, subscriber } = await initialize(databaseId);
 
@@ -207,6 +207,7 @@ describe('GenericScmEventRefreshProvider', () => {
         });
         await knex<DbFinalEntitiesRow>('final_entities').insert({
           entity_id: 'original-slot',
+          winner_candidate_id: 'new-candidate',
           entity_ref: 'k:ns/recreated',
           hash: 'h',
           final_entity: '{}',
@@ -218,16 +219,33 @@ describe('GenericScmEventRefreshProvider', () => {
           value:
             'url:https://github.com/backstage/demo/blob/master/catalog-info.yaml',
         });
-        // An unrelated candidate stays untouched.
-        await insertRefreshState(knex, 'other');
+        for (const id of ['other', 'keyed']) {
+          await insertRefreshState(knex, id);
+          await knex('refresh_state').where({ entity_id: id }).update({
+            entity_ref: 'k:ns/recreated',
+            source_key: id,
+          });
+        }
+        await knex('refresh_keys').insert({
+          entity_id: 'keyed',
+          key: 'url:https://github.com/backstage/demo/blob/master/catalog-info.yaml',
+        });
 
-        await subscriber!.onEvents([event]);
+        await subscriber.onEvents([event]);
+        const revisions = async () =>
+          (
+            await knex('refresh_state')
+              .orderBy('entity_id')
+              .pluck('processing_revision')
+          ).map(Number);
+        expect(await revisions()).toEqual([1, 1, 0]);
 
-        await expect(
-          knex<DbRefreshStateRow>('refresh_state')
-            .select('entity_id')
-            .where('next_update_at', '>', new Date('1981-01-01T00:00:00Z')),
-        ).resolves.toEqual([{ entity_id: 'new-candidate' }]);
+        // Search still describes the deleted winner until the next stitch.
+        await knex('refresh_state')
+          .where({ entity_id: 'new-candidate' })
+          .delete();
+        await subscriber.onEvents([event]);
+        expect(await revisions()).toEqual([2, 0]);
       },
     );
 

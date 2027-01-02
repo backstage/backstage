@@ -25,7 +25,7 @@ import waitForExpect from 'wait-for-expect';
 import { catalogPlugin } from '../service/CatalogPlugin';
 import { locationSpecToMetadataName } from '../util/conversion';
 
-it('imports a moved component after its previous location key is released', async () => {
+it('publishes a moved component after orphan cleanup without another refresh', async () => {
   const from = 'https://example.com/services.yaml';
   const to = 'https://example.com/apps.yaml';
   const scheduler = mockServices.scheduler();
@@ -101,8 +101,8 @@ it('imports a moved component after its previous location key is released', asyn
       expect(await component('orders')).toBeDefined(),
     );
 
-    // Updating an existing sibling lets us observe the destination refresh
-    // without introducing another parent reference on the next run.
+    const originalUid = (await component('payments'))!.metadata.uid;
+    // The sibling update lets us observe the destination refresh.
     files.set(to, [descriptor('reports', 'Reports'), payments].join('\n---\n'));
     await refresh(to);
     await waitForExpect(async () =>
@@ -112,13 +112,9 @@ it('imports a moved component after its previous location key is released', asyn
 
     await scheduler.triggerTask('catalog_orphan_cleanup');
     await waitForExpect(async () =>
-      expect(await component('payments')).toBeUndefined(),
-    );
-
-    await refresh(to);
-    await waitForExpect(async () =>
       expect(await locationOfPayments()).toBe(`url:${to}`),
     );
+    expect((await component('payments'))!.metadata.uid).not.toBe(originalUid);
   } finally {
     await backend.stop();
   }

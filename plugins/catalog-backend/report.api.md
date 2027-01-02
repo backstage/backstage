@@ -37,7 +37,7 @@ export class BuiltinKindsEntityProcessor
   ): Promise<import('@backstage/catalog-model').Entity>;
 }
 
-// @public
+// @public @deprecated
 export const CATALOG_CONFLICTS_TOPIC = 'experimental.catalog.conflict';
 
 // @public

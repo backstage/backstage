@@ -316,6 +316,16 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       ready_at: null,
     });
     expect(Number(rows[2].processing_revision)).toBe(3);
+    await db('refresh_state').insert({
+      entity_id: 'second-c',
+      entity_ref: 'k:ns/c',
+      source_type: 'provider',
+      source_key: 'Provider:2',
+      unprocessed_entity: '{}',
+      errors: '[]',
+      next_update_at: new Date(),
+      last_discovery_at: new Date(),
+    });
     expect(await db('refresh_keys')).toHaveLength(1);
     const ticket = await db('stitch_queue').first();
     expect(ticket.stitch_ticket).not.toBe('old');
@@ -323,6 +333,11 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       await db('stitch_queue').where('next_stitch_at', '<=', db.fn.now()),
     ).toHaveLength(1);
     await db('refresh_state').where({ entity_id: 'id-c' }).del();
+    expect(
+      await db('refresh_state')
+        .where({ entity_ref: 'k:ns/c' })
+        .pluck('entity_id'),
+    ).toEqual(['second-c']);
     expect(
       await db('stitch_queue').where({ entity_ref: 'k:ns/c' }),
     ).toHaveLength(1);

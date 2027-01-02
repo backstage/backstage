@@ -21,8 +21,8 @@ Some defining traits of entity providers:
   the full set or issuing individual additions and removals.
 - Their output is a set of unprocessed entities, which then go through the
   processing loops before becoming final, stitched entities.
-- When they remove an entity, the entire subtree of processor-generated
-  entities under that root is removed as well.
+- Removing a provider's entry also removes its attached descendants, but
+  doesn't affect other sources' entries for the same references.
 
 ## Creating an entity provider
 
@@ -255,9 +255,8 @@ minutes with a 3-minute timeout. You can also
 ## Provider mutations
 
 Each provider instance has its own "bucket" of entities, identified by the
-stable name returned from `getProviderName`. Every time the provider issues
-a "mutation", it changes the contents of that bucket. Nothing outside the
-bucket is accessible.
+exact, case-sensitive name returned from `getProviderName`. Keep this name
+stable. A mutation changes only the contents of that provider's bucket.
 
 There are two types of mutation.
 
@@ -279,11 +278,9 @@ await connection.applyMutation({
 
 _Delta mutation_ — creates or updates the entities in `added` and deletes
 those in `removed`. If the same reference appears in both lists, the catalog
-applies the addition without first removing the entity. If removing a parent
-deletes a child listed in `added`, the catalog recreates the child as a
-provider root, even if its definition is unchanged. The child may get a new
-`metadata.uid`. If another parent keeps the child alive, adding the unchanged
-child does not create a separate provider reference.
+applies the addition without first removing the entity. Adding a child directly
+creates or updates a separate provider candidate, even if a parent still emits
+an identical child. Removing the parent doesn't remove the provider candidate.
 This is a better fit for event-based providers where you receive individual
 change notifications rather than full snapshots.
 
@@ -312,10 +309,10 @@ data. Other databases can also retain a mixture of concurrent snapshots.
 
 ### Location keys
 
-Every entity emitted by a provider can have a `locationKey`. This is a
-conflict resolution key — an opaque string that should be unique for each
-location where an entity could originate. Set it to a string that distinctly
-identifies the provider and its instance properties.
+Each entity can have an optional `locationKey`. A non-empty key gives a
+successfully processed candidate priority over candidates without a key during
+[stitching](../life-of-an-entity.md#stitching). The key doesn't identify the
+source. Two providers using the same key still have independent candidates.
 
 Emit each entity reference (kind, namespace, and name) only once in a full
 mutation or in the `added` list of a delta. If you emit duplicates, the catalog
@@ -326,37 +323,12 @@ missing key.
 
 For example, if you emit the same reference with no key, then `a`, `b`, and
 `a`, the catalog uses the last `a` definition even if the stored key is `b`.
-The catalog checks ownership only for that definition. If it rejects the key
-change, it drops the provider's reference rather than falling back to `b`.
 
-In a delta mutation, a provider can change or clear the location key of an
-entity it exclusively owns. Include the entity in `added` with the same
-reference and omit it from `removed`. The catalog keeps the existing entity
-available while it processes the update. If the same reference appears in
-both `added` and `removed`, the addition takes precedence.
-
-A parent entity can also change or clear the location key of a child it
-exclusively owns. For example, if a registered location is the only source
-of a child and emits the same child reference after moving to a new target,
-the child keeps its `metadata.uid`.
-
-The original source can reclaim a retained [orphan](../life-of-an-entity.md#orphaning).
-For a child, the source is its immediate parent, not the provider that supplied
-that parent. A different source can replace the orphan only if the orphan has
-no location key and the new source supplies a non-empty key. A matching key
-isn't enough.
-
-For an active entity, a delta that repeats the stored definition and location
-key leaves ownership unchanged. Otherwise, when a different source emits the
-same reference, the following rules apply:
-
-- If the existing entity has no location key, the new entity wins.
-- If the existing entity has a location key, the new entity only wins when
-  the location keys match.
-- If the entity does not already exist, the catalog inserts it with the
-  provided location key.
-
-This prevents "rogue" takeovers of entities that belong to other providers.
+To change or clear a key in a delta, include the same reference in `added`
+with the new key or no key. The catalog updates your candidate in place.
+Likewise, a parent can change or clear a child's key without recreating that
+child. The candidate keeps its UID, but changing the key can change which
+candidate the catalog publishes.
 
 ## Example: User entity provider
 

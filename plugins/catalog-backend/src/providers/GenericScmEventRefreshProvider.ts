@@ -124,24 +124,23 @@ export class GenericScmEventRefreshProvider implements EntityProvider {
     // Search rows use the stable slot ID, not necessarily the candidate ID.
     const bySearch = this.#knex<DbSearchRow>('search')
       .join('final_entities', 'final_entities.entity_id', 'search.entity_id')
-      .join(
-        'refresh_state as candidate',
-        'candidate.entity_ref',
-        'final_entities.entity_ref',
+      .whereNotNull('final_entities.final_entity')
+      .select(
+        this.#knex.raw(
+          'COALESCE(final_entities.winner_candidate_id, final_entities.entity_id) AS entity_id',
+        ),
       )
-      .select('candidate.entity_id')
       .whereIn('search.key', [
         `metadata.annotations.${ANNOTATION_LOCATION}`,
         `metadata.annotations.${ANNOTATION_ORIGIN_LOCATION}`,
       ])
       .modify(match, 'search.value');
 
-    // A single IN over the UNION allows indexed candidate lookups. The derived
-    // table also lets MySQL read refresh_state while updating it.
-    const matches = byRefreshKey.union(bySearch).as('matches');
+    // A stale publication cannot match a replacement candidate by ref.
+    const matches = byRefreshKey.union(bySearch);
     const result = await this.#knex<DbRefreshStateRow>('refresh_state')
       .update(processingSchedule(this.#knex))
-      .whereIn('entity_id', this.#knex.select('entity_id').from(matches));
+      .whereIn('entity_id', matches);
     return Number(result);
   }
 }

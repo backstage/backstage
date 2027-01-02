@@ -155,10 +155,20 @@ it.each(databases.eachSupportedId())(
       },
     ]);
 
-    // Mark entities 3 and 4 by ID - entity 3 creates new row, entity 4 updates existing
+    // Both candidates for three must enqueue a single ref in this upsert.
+    await knex<DbRefreshStateRow>('refresh_state').insert({
+      entity_id: '5',
+      entity_ref: 'k:ns/three',
+      source_type: 'provider',
+      source_key: 'second',
+      unprocessed_entity: '{}',
+      errors: '[]',
+      next_update_at: knex.fn.now(),
+      last_discovery_at: knex.fn.now(),
+    });
     await markForStitching({
       knex,
-      entityIds: ['3', '4'],
+      entityIds: ['3', '4', '5'],
     });
     await expect(result()).resolves.toEqual([
       {

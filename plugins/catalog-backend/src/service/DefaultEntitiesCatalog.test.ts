@@ -57,21 +57,25 @@ describe.each(databases.eachSupportedId())(
       await applyDatabaseMigrations(knex);
     }
 
-    async function addEntity(entity: Entity, parent?: Entity) {
+    async function addCandidate(
+      entity: Entity,
+      parentId?: string,
+      provider = 'test',
+    ) {
       const id = uuid();
       const entityRef = stringifyEntityRef(entity);
       const entityJson = JSON.stringify(entity);
 
       const owner =
-        parent &&
+        parentId &&
         (await knex<DbRefreshStateRow>('refresh_state')
-          .where('entity_ref', stringifyEntityRef(parent))
-          .first('entity_id', 'entity_ref', 'ancestor_chain'));
+          .where('entity_id', parentId)
+          .first('entity_ref', 'ancestor_chain'));
       await knex<DbRefreshStateRow>('refresh_state').insert({
         entity_id: id,
         entity_ref: entityRef,
-        source_type: parent ? 'entity' : 'provider',
-        source_key: parent ? owner!.entity_id : 'test',
+        source_type: parentId ? 'entity' : 'provider',
+        source_key: parentId ?? provider,
         ancestor_chain: owner
           ? JSON.stringify([
               owner.entity_ref,
@@ -84,10 +88,15 @@ describe.each(databases.eachSupportedId())(
         last_discovery_at: '2021-04-01 13:37:00',
       });
 
+      return id;
+    }
+
+    async function addEntity(entity: Entity, parentId?: string) {
+      const id = await addCandidate(entity, parentId);
       await knex<DbFinalEntitiesRow>('final_entities').insert({
         entity_id: id,
-        entity_ref: entityRef,
-        final_entity: entityJson,
+        entity_ref: stringifyEntityRef(entity),
+        final_entity: JSON.stringify(entity),
         hash: 'h',
       });
 
@@ -157,9 +166,9 @@ describe.each(databases.eachSupportedId())(
           spec: {},
         };
 
-        await addEntity(grandparent);
-        await addEntity(parent, grandparent);
-        await addEntity(root, parent);
+        const grandparentId = await addEntity(grandparent);
+        const parentId = await addEntity(parent, grandparentId);
+        await addEntity(root, parentId);
 
         const catalog = new DefaultEntitiesCatalog({
           database: knex,
@@ -200,8 +209,8 @@ describe.each(databases.eachSupportedId())(
           kind: 'k',
           metadata: { name: 'child' },
         };
-        await addEntity(parent);
-        const uid = await addEntity(child, parent);
+        const parentId = await addEntity(parent);
+        const uid = await addEntity(child, parentId);
         await knex('refresh_state')
           .where({ entity_id: uid })
           .update({ orphan: true });
@@ -234,15 +243,24 @@ describe.each(databases.eachSupportedId())(
         };
         const root = { apiVersion: 'a', kind: 'k', metadata: { name: 'root' } };
         const parentId = await addEntity(parent);
-        await addEntity(root, parent);
+        const rootId = await addEntity(root);
+        const winner = await addCandidate(root, parentId);
+        const otherParent = await addCandidate(parent, undefined, 'other');
         await knex('final_entities')
-          .where('entity_id', parentId)
-          .update({ winner_candidate_id: uuid() });
+          .where('entity_id', rootId)
+          .update({ winner_candidate_id: winner });
 
         const catalog = new DefaultEntitiesCatalog({
           database: knex,
           logger: mockServices.logger.mock(),
         });
+        expect((await catalog.entityAncestry('k:default/root')).items).toEqual([
+          { entity: root, parentEntityRefs: ['k:default/parent'] },
+          { entity: parent, parentEntityRefs: [] },
+        ]);
+        await knex('final_entities')
+          .where('entity_id', parentId)
+          .update({ winner_candidate_id: otherParent });
         const result = await catalog.entityAncestry('k:default/root');
         expect(result.items).toEqual([{ entity: root, parentEntityRefs: [] }]);
       });
@@ -2463,8 +2481,8 @@ describe.each(databases.eachSupportedId())(
             kind: 'k',
             metadata: { name },
           });
-          await addEntity(entity('peer'));
-          const uid = await addEntity(entity('root'), entity('peer'));
+          const peerId = await addEntity(entity('peer'));
+          const uid = await addEntity(entity('root'), peerId);
           await knex('relations').insert({
             originating_entity_id: uid,
             type: 't',
@@ -2579,10 +2597,10 @@ describe.each(databases.eachSupportedId())(
           spec: {},
         };
 
-        await addEntity(grandparent);
-        await addEntity(parent1, grandparent);
-        await addEntity(parent2, grandparent);
-        const uid = await addEntity(root, parent1);
+        const grandparentId = await addEntity(grandparent);
+        const parentId = await addEntity(parent1, grandparentId);
+        await addEntity(parent2, grandparentId);
+        const uid = await addEntity(root, parentId);
         await addEntity(unrelated1);
         await addEntity(unrelated2);
         await knex('refresh_state').update({

@@ -34,49 +34,6 @@ type Mutation = { items: PreparedDeferredEntity[] } & (
   | { type: 'delta'; removed: string[] }
 );
 
-// Only needed while a ref can change owners in place. Attaching a child
-// requires locking its parent first. Keep those locks until commit and read
-// each next generation in a fresh statement: a child may have moved away or
-// emitted more children while we waited. Follow current edges, not old chains.
-async function moveDescendants(
-  tx: Knex.Transaction,
-  roots: Map<string, string[]>,
-) {
-  let parents = roots;
-  while (parents.size) {
-    const next = new Map<string, string[]>();
-    for (const ids of lodash.chunk([...parents.keys()], 500)) {
-      const children = await tx('refresh_state')
-        .where({ source_type: 'entity', orphan: false })
-        .whereIn('source_key', ids)
-        .orderBy('entity_id')
-        .forUpdate()
-        .select('entity_id', 'source_key', 'entity_ref');
-      for (const child of children) {
-        const chain = parents.get(child.source_key)!;
-        // Unlike a new emission, this edge already exists. Until candidates
-        // have immutable parents, stopping mid-move would leave stale chains.
-        if (
-          chain.length > MAX_ANCESTOR_DEPTH ||
-          chain.includes(child.entity_ref)
-        ) {
-          throw new Error(`Invalid candidate ancestry for ${child.entity_ref}`);
-        }
-        await tx('refresh_state')
-          .where({ entity_id: child.entity_id })
-          .update({
-            ancestor_chain: JSON.stringify(chain),
-            // An unchanged emission rejected under the old ancestry may now fit.
-            result_hash: null,
-            ...processingSchedule(tx),
-          });
-        next.set(child.entity_id, [child.entity_ref, ...chain]);
-      }
-    }
-    parents = next;
-  }
-}
-
 /**
  * Reconcile normalized inputs from one provider or emitting parent. A full
  * mutation withdraws missing refs; a delta only withdraws explicit removals.
@@ -104,8 +61,7 @@ export async function writeBucket(
   }
   const conflicts: {
     item: PreparedDeferredEntity;
-    existingKey?: string;
-    reason?: 'cycle' | 'depth';
+    reason: 'cycle' | 'depth';
   }[] = [];
   const ancestors: string[] = [];
   if (source.type === 'entity' && mutation.items.length) {
@@ -168,48 +124,54 @@ export async function writeBucket(
     }
   }
 
-  const moved = new Map<string, string[]>();
   const ancestorChain = JSON.stringify(ancestors);
   for (const chunk of lodash.chunk(accepted, 500)) {
-    const current = await insertMissingAndLockExisting(
-      tx,
-      owner,
-      ancestorChain,
-      chunk,
-    );
+    // The source lock protects absent rows. Other sources can independently
+    // assert the same ref without changing this candidate or its ancestry.
+    const rows = await tx('refresh_state')
+      .where(owner)
+      .where(
+        whereInArray(
+          'entity_ref',
+          chunk.map(item => item.entityRef),
+        ),
+      )
+      .orderBy('entity_id')
+      .forUpdate()
+      .select(
+        'entity_id',
+        'entity_ref',
+        'unprocessed_entity_hash',
+        'location_key',
+        'orphan',
+      );
+    const current = new Map(rows.map(row => [row.entity_ref, row]));
+    const inserts = [];
     const updates: InputUpdate[] = [];
     for (const item of chunk) {
       const row = current.get(item.entityRef);
-      if (!row) continue;
       const key = item.locationKey ?? null;
-      const sameOwner =
-        row.source_type === source.type &&
-        row.source_key === source.key &&
-        row.bucket === '';
-      if (!sameOwner && row.location_key && row.location_key !== key) {
-        conflicts.push({ item, existingKey: row.location_key });
-        continue;
-      }
-      // Retention breaks ties without strengthening a loose claim. Only a
-      // non-empty key can supersede a retained candidate without a key.
-      if (row.orphan && !sameOwner && (row.location_key || !key)) {
-        conflicts.push({ item });
-        continue;
-      }
-      if (
-        (sameOwner || mutation.type === 'delta') &&
-        !row.orphan &&
-        row.unprocessed_entity_hash === item.hash &&
-        row.location_key === key
-      )
-        continue;
-      if (row.orphan || !sameOwner) {
+      if (!row) {
+        inserts.push({
+          ...owner,
+          ancestor_chain: ancestorChain,
+          entity_ref: item.entityRef,
+          entity_id: randomUUID(),
+          created_at: tx.fn.now(),
+          errors: '',
+          unprocessed_entity_hash: item.hash,
+          unprocessed_entity: JSON.stringify(item.entity),
+          location_key: key,
+          last_discovery_at: tx.fn.now(),
+          next_update_at: tx.fn.now(),
+        });
         restitch.add(item.entityRef);
-        // A provider-to-provider transfer leaves the entire chain unchanged.
-        // A withdrawn child, however, may have missed its parent's moves.
-        if (source.type === 'entity' || row.source_type === 'entity') {
-          moved.set(row.entity_id, [item.entityRef, ...ancestors]);
-        }
+        continue;
+      }
+      if (row.orphan || row.location_key !== key) {
+        restitch.add(item.entityRef);
+      } else if (row.unprocessed_entity_hash === item.hash) {
+        continue;
       }
       updates.push({
         ref: item.entityRef,
@@ -219,16 +181,15 @@ export async function writeBucket(
         entity: JSON.stringify(item.entity),
       });
     }
+    if (inserts.length) {
+      if (tx.client.config.client === 'pg') {
+        await tx('refresh_state').insert(inserts);
+      } else {
+        await tx.batchInsert('refresh_state', inserts, 50);
+      }
+    }
     if (!updates.length) continue;
     const changes = {
-      ...owner,
-      // Recheck prior emissions after a move, even if processing produces
-      // the same output. MySQL evaluates this before assigning the new chain.
-      result_hash: tx.raw(
-        'CASE WHEN ancestor_chain = ? THEN result_hash ELSE NULL END',
-        [ancestorChain],
-      ),
-      ancestor_chain: ancestorChain,
       orphan: false,
       last_discovery_at: tx.fn.now(),
       ...processingSchedule(tx),
@@ -236,10 +197,9 @@ export async function writeBucket(
     if (tx.client.config.client === 'pg') {
       await updateInputsPostgres(tx, changes, updates);
     } else {
-      await upsertLockedInputs(tx, changes, updates);
+      await upsertLockedInputs(tx, owner, changes, updates);
     }
   }
-  await moveDescendants(tx, moved);
   await markForStitching({ knex: tx, entityRefs: restitch });
   return conflicts;
 }
@@ -250,73 +210,6 @@ type Owner = {
   bucket: string;
 };
 
-/** Insert new assertions and return only those that still need reconciliation. */
-async function insertMissingAndLockExisting(
-  tx: Knex.Transaction,
-  owner: Owner,
-  ancestorChain: string,
-  chunk: PreparedDeferredEntity[],
-) {
-  const lockInputs = (refs: string[]) =>
-    tx('refresh_state')
-      .select(
-        'entity_id',
-        'entity_ref',
-        'source_type',
-        'source_key',
-        'bucket',
-        'unprocessed_entity_hash',
-        'location_key',
-        'orphan',
-      )
-      .where(whereInArray('entity_ref', refs))
-      .orderBy('entity_id')
-      .forUpdate();
-  const rows = await lockInputs(chunk.map(item => item.entityRef));
-  const current = new Map(rows.map(row => [row.entity_ref, row]));
-  const inserts = chunk
-    .filter(item => !current.has(item.entityRef))
-    .map(item => ({
-      ...owner,
-      ancestor_chain: ancestorChain,
-      entity_ref: item.entityRef,
-      entity_id: randomUUID(),
-      created_at: tx.fn.now(),
-      errors: '',
-      unprocessed_entity_hash: item.hash,
-      unprocessed_entity: JSON.stringify(item.entity),
-      location_key: item.locationKey ?? null,
-      last_discovery_at: tx.fn.now(),
-      next_update_at: tx.fn.now(),
-    }));
-  if (!inserts.length) return current;
-  if (tx.client.config.client !== 'pg') {
-    await tx.batchInsert('refresh_state', inserts, 50);
-    return current;
-  }
-  // FOR UPDATE cannot lock absent rows. Reconcile concurrent arrivals
-  // under the same location-key rules as rows found on the first read.
-  const added = await tx('refresh_state')
-    .insert(inserts)
-    .onConflict('entity_ref')
-    .ignore()
-    .returning('entity_ref');
-  if (added.length !== inserts.length) {
-    const inserted = new Set(added.map(row => row.entity_ref));
-    const raced = inserts
-      .map(row => row.entity_ref)
-      .filter(ref => !inserted.has(ref));
-    const locked = await lockInputs(raced);
-    if (locked.length !== raced.length) {
-      throw new Error(
-        'Concurrent candidate removed during bucket reconciliation',
-      );
-    }
-    for (const row of locked) current.set(row.entity_ref, row);
-  }
-  return current;
-}
-
 type InputUpdate = {
   id: string;
   ref: string;
@@ -324,12 +217,10 @@ type InputUpdate = {
   hash: string;
   entity: string;
 };
-type InputChanges = Owner &
-  ReturnType<typeof processingSchedule> & {
-    ancestor_chain: string;
-    orphan: boolean;
-    last_discovery_at: Knex.Raw;
-  };
+type InputChanges = ReturnType<typeof processingSchedule> & {
+  orphan: boolean;
+  last_discovery_at: Knex.Raw;
+};
 
 async function updateInputsPostgres(
   tx: Knex.Transaction,
@@ -360,6 +251,7 @@ async function updateInputsPostgres(
 
 async function upsertLockedInputs(
   tx: Knex.Transaction,
+  owner: Owner,
   changes: InputChanges,
   updates: InputUpdate[],
 ) {
@@ -368,9 +260,7 @@ async function upsertLockedInputs(
     await tx('refresh_state')
       .insert(
         batch.map(update => ({
-          source_type: changes.source_type,
-          source_key: changes.source_key,
-          bucket: changes.bucket,
+          ...owner,
           entity_id: update.id,
           entity_ref: update.ref,
           unprocessed_entity: update.entity,

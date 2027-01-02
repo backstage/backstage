@@ -53,7 +53,11 @@ import { DefaultEntitiesCatalog } from '../service/DefaultEntitiesCatalog';
 import { DefaultRefreshService } from '../service/DefaultRefreshService';
 import { RefreshOptions, RefreshService } from '../service/types';
 import { DefaultStitcher } from '../stitching/DefaultStitcher';
-import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
+import {
+  mockCredentials,
+  mockServices,
+  TestDatabases,
+} from '@backstage/backend-test-utils';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { entitiesResponseToObjects } from '../service/response';
 import { deleteOrphanedEntities } from '../database/operations/util/deleteOrphanedEntities';
@@ -247,7 +251,6 @@ class TestHarness {
     const processingDatabase = new DefaultProcessingDatabase({
       database: options.db,
       logger,
-      events: mockServices.events.mock(),
       refreshInterval: () => 0.05,
       metrics: metricsServiceMock.mock(),
     });
@@ -406,12 +409,20 @@ class TestHarness {
     return this.#refresh.refresh(options);
   }
 
+  async removeEntityByUid(uid: string) {
+    await this.#catalog.removeEntityByUid(uid, {
+      credentials: mockCredentials.none(),
+    });
+  }
+
   async removeOrphanedEntities() {
     await deleteOrphanedEntities({
       knex: this.#db,
     });
-    // Deleted entities leave the catalog once the stitcher has turned their
-    // final rows into tombstones.
+    await this.stitch();
+  }
+
+  async stitch() {
     await this.#stitcher.start();
     await this.#drainStitchQueue();
     await this.#stitcher.stop();
@@ -907,10 +918,27 @@ describe('Catalog Backend Integration', () => {
     await store.updateLocation(id, moved);
     await expect(harness.process()).resolves.toEqual({});
     expect(nestedRef).toBeDefined();
-    expect((await harness.getRefreshState())[childRef].orphan).toBe(true);
-    expect((await harness.getRefreshState())[childRef].locationKey).toBe(
-      originalKey,
-    );
+    const claims = () =>
+      db('refresh_state')
+        .where({ entity_ref: childRef })
+        .orderBy('orphan', 'desc')
+        .select('entity_id', 'source_key', 'location_key', 'orphan');
+    const before = await claims();
+    const state = await harness.getRefreshState();
+    expect(before).toEqual([
+      {
+        entity_id: uid,
+        source_key: state[entityRef].id,
+        location_key: originalKey,
+        orphan: 1,
+      },
+      {
+        entity_id: expect.any(String),
+        source_key: state[nestedRef!].id,
+        location_key: nestedKey,
+        orphan: 0,
+      },
+    ]);
     expect(
       (await harness.getOutputEntities())[childRef].metadata,
     ).toMatchObject({
@@ -922,11 +950,10 @@ describe('Catalog Backend Integration', () => {
     // Only the key changes; the new parent and its definition stay the same.
     nestedKey = originalKey;
     await expect(harness.process()).resolves.toEqual({});
-    const state = await harness.getRefreshState();
-    expect(state[childRef]).toMatchObject({
-      sourceKey: state[entityRef].id,
-      orphan: true,
-    });
+    expect(await claims()).toEqual([
+      before[0],
+      { ...before[1], location_key: originalKey },
+    ]);
     expect(
       (await harness.getOutputEntities())[childRef].metadata,
     ).toMatchObject({
@@ -1084,133 +1111,74 @@ describe('Catalog Backend Integration', () => {
     });
   });
 
-  it('transfers ownership when a provider claims a keyless entity with a location key', async () => {
-    const firstProvider = new TestProvider('first');
-    const secondProvider = new TestProvider('second');
-
-    const harness = await TestHarness.create({
-      db: await databases.init('SQLITE_3'),
-      additionalProviders: [firstProvider, secondProvider],
-    });
-
-    await firstProvider.getConnection().applyMutation({
-      type: 'full',
-      entities: [
-        {
-          entity: {
-            apiVersion: 'backstage.io/v1alpha1',
-            kind: 'Component',
-            metadata: {
-              name: 'component-1',
-              annotations: {
-                'backstage.io/managed-by-location': 'url:.',
-                'backstage.io/managed-by-origin-location': 'url:.',
-              },
-            },
-            spec: {
-              type: 'service',
-              owner: 'no-location-key',
-            },
+  it.each(['provider withdrawal', 'UID deletion'])(
+    'promotes the surviving candidate in the same slot after %s without reingestion',
+    async removal => {
+      const db = await databases.init('SQLITE_3');
+      const second = new TestProvider('second');
+      const harness = await TestHarness.create({
+        db,
+        additionalProviders: [second],
+      });
+      const ref = 'component:default/shared';
+      const entity = (title: string) => ({
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Component',
+        metadata: {
+          name: 'shared',
+          title,
+          annotations: {
+            'backstage.io/managed-by-location': 'url:.',
+            'backstage.io/managed-by-origin-location': 'url:.',
           },
         },
-      ],
-    });
-
-    await expect(harness.process()).resolves.toEqual({});
-
-    await expect(harness.getOutputEntities()).resolves.toEqual({
-      'component:default/component-1': expect.objectContaining({
-        spec: {
-          type: 'service',
-          owner: 'no-location-key',
-        },
-      }),
-    });
-
-    await secondProvider.getConnection().applyMutation({
-      type: 'full',
-      entities: [
-        {
-          locationKey: 'takeover',
-          entity: {
-            apiVersion: 'backstage.io/v1alpha1',
-            kind: 'Component',
-            metadata: {
-              name: 'component-1',
-              annotations: {
-                'backstage.io/managed-by-location': 'url:.',
-                'backstage.io/managed-by-origin-location': 'url:.',
-              },
-            },
-            spec: {
-              type: 'service',
-              owner: 'location-key',
-            },
-          },
-        },
-      ],
-    });
-
-    await expect(harness.process()).resolves.toEqual({});
-
-    await expect(harness.getOutputEntities()).resolves.toEqual({
-      'component:default/component-1': expect.objectContaining({
-        spec: {
-          type: 'service',
-          owner: 'location-key',
-        },
-      }),
-    });
-
-    await expect(harness.getRefreshState()).resolves.toEqual({
-      'component:default/component-1': expect.objectContaining({
-        sourceType: 'provider',
-        sourceKey: 'second',
-      }),
-    });
-
-    await secondProvider.getConnection().applyMutation({
-      type: 'full',
-      entities: [
-        {
-          locationKey: 'takeover',
-          entity: {
-            apiVersion: 'backstage.io/v1alpha1',
-            kind: 'Component',
-            metadata: {
-              name: 'component-2',
-              annotations: {
-                'backstage.io/managed-by-location': 'url:.',
-                'backstage.io/managed-by-origin-location': 'url:.',
-              },
-            },
-            spec: {
-              type: 'service',
-              owner: 'location-key',
-            },
-          },
-        },
-      ],
-    });
-
-    await expect(harness.process()).resolves.toEqual({});
-
-    await expect(harness.getRefreshState()).resolves.toEqual({
-      'component:default/component-2': expect.objectContaining({
-        sourceType: 'provider',
-        sourceKey: 'second',
-      }),
-    });
-
-    await expect(harness.getOutputEntities()).resolves.toEqual({
-      'component:default/component-2': expect.objectContaining({
-        spec: {
-          type: 'service',
-          owner: 'location-key',
-        },
-      }),
-    });
-  });
+      });
+      const published = async () => (await harness.getOutputEntities())[ref];
+      const slot = () =>
+        db('final_entities').where({ entity_ref: ref }).first();
+      await harness.setInputEntities([entity('fallback')]);
+      await expect(harness.process()).resolves.toEqual({});
+      const original = await published();
+      const slotId = (await slot()).entity_id;
+      await second.getConnection().applyMutation({
+        type: 'full',
+        entities: [{ entity: entity('preferred'), locationKey: 'key' }],
+      });
+      expect(await db('refresh_state').where({ entity_ref: ref })).toHaveLength(
+        2,
+      );
+      expect(await published()).toEqual(original);
+      await expect(harness.process()).resolves.toEqual({});
+      const preferred = await published();
+      expect(preferred.metadata.title).toBe('preferred');
+      expect(preferred.metadata.uid).not.toBe(original.metadata.uid);
+      expect(await slot()).toMatchObject({
+        entity_id: slotId,
+        winner_candidate_id: preferred.metadata.uid,
+      });
+      await harness.setInputEntities([entity('updated fallback')]);
+      await expect(harness.process()).resolves.toEqual({});
+      expect(await published()).toEqual(preferred);
+      if (removal === 'UID deletion') {
+        await harness.removeEntityByUid(preferred.metadata.uid!);
+      } else {
+        await second
+          .getConnection()
+          .applyMutation({ type: 'full', entities: [] });
+      }
+      await harness.stitch();
+      expect(await published()).not.toHaveProperty('status');
+      expect((await published()).metadata).toMatchObject({
+        uid: original.metadata.uid,
+        title: 'updated fallback',
+      });
+      expect(await slot()).toMatchObject({
+        entity_id: slotId,
+        winner_candidate_id: original.metadata.uid,
+      });
+      expect(await db('stitch_queue')).toEqual([]);
+    },
+  );
 
   function withOutputFields(entity: Entity) {
     return {
@@ -1314,7 +1282,24 @@ describe('Catalog Backend Integration', () => {
     expect(await childRefs()).toEqual([childRef]);
   });
 
-  it('should fully replace existing entities when emitting override entities during processing', async () => {
+  function withCompetition(entity: Entity) {
+    return {
+      ...withOutputFields(entity),
+      status: {
+        items: [
+          {
+            type: 'backstage.io/catalog-processing',
+            level: 'warning',
+            message: `Multiple sources claim ${stringifyEntityRef(
+              entity,
+            )}. This entity shadows 1 other candidate.`,
+          },
+        ],
+      },
+    };
+  }
+
+  it('publishes the provider candidate again as soon as the stronger orphan is removed', async () => {
     const baseEntity = {
       apiVersion: 'backstage.io/v1alpha1',
       kind: 'Component',
@@ -1336,8 +1321,9 @@ describe('Catalog Backend Integration', () => {
         _emit: CatalogProcessorEmit,
       ) => entity,
     );
+    const db = await databases.init('SQLITE_3');
     const harness = await TestHarness.create({
-      db: await databases.init('SQLITE_3'),
+      db,
       processEntity,
     });
 
@@ -1352,78 +1338,30 @@ describe('Catalog Backend Integration', () => {
     await harness.setInputEntities([entityA, entityB]);
     await expect(harness.process()).resolves.toEqual({});
 
-    // Expect to find A and B' in the catalog
-    const parentId = (await harness.getRefreshState())['component:default/a']
-      .id;
-    await expect(harness.getRefreshState()).resolves.toEqual({
-      'component:default/a': expect.objectContaining({
-        sourceType: 'provider',
-        sourceKey: 'test',
-        locationKey: null,
-        unprocessedEntity: entityA,
-      }),
-      'component:default/b': expect.objectContaining({
-        sourceType: 'entity',
-        sourceKey: parentId,
-        locationKey: 'url:.',
-        unprocessedEntity: entityBOverride,
-      }),
-    });
-    await expect(harness.getOutputEntities()).resolves.toEqual({
-      'component:default/a': withOutputFields(entityA),
-      'component:default/b': withOutputFields(entityBOverride),
-    });
-
-    // Stop emitting B' from A, then do a full sync with A and B
+    const ref = 'component:default/b';
+    const rows = await db('refresh_state')
+      .where({ entity_ref: ref })
+      .orderBy('source_type');
+    expect(rows.map(row => JSON.parse(row.unprocessed_entity))).toEqual([
+      entityBOverride,
+      entityB,
+    ]);
+    expect((await harness.getOutputEntities())[ref]).toEqual(
+      withCompetition(entityBOverride),
+    );
     processEntity.mockImplementation(async entity => entity);
-    await harness.setInputEntities([entityA, entityB]);
-
-    // At this point we should still have A and B' in the catalog
-    await expect(harness.getRefreshState()).resolves.toEqual({
-      'component:default/a': expect.objectContaining({
-        sourceType: 'provider',
-        sourceKey: 'test',
-        locationKey: null,
-        unprocessedEntity: entityA,
-      }),
-      'component:default/b': expect.objectContaining({
-        sourceType: 'entity',
-        sourceKey: parentId,
-        locationKey: 'url:.',
-        unprocessedEntity: entityBOverride,
-      }),
-    });
-    await expect(harness.getOutputEntities()).resolves.toEqual({
-      'component:default/a': withOutputFields(entityA),
-      'component:default/b': withOutputFields(entityBOverride),
-    });
-
-    // Once we process, B' should be orphaned
     await expect(harness.process()).resolves.toEqual({});
-    // This is expected to remove B'
+    expect(
+      (await harness.getOutputEntities())[ref].metadata.annotations,
+    ).toMatchObject({ 'backstage.io/orphan': 'true' });
     await harness.removeOrphanedEntities();
-
-    // At this point only A is left in the catalog
-    await expect(harness.getRefreshState()).resolves.toEqual({
-      'component:default/a': expect.objectContaining({
-        sourceType: 'provider',
-        sourceKey: 'test',
-        locationKey: null,
-        unprocessedEntity: entityA,
-      }),
-    });
     await expect(harness.getOutputEntities()).resolves.toEqual({
       'component:default/a': withOutputFields(entityA),
+      [ref]: withOutputFields(entityB),
     });
-
-    // Next time the provider runs and does a full sync we should now be able to add back B
-    await harness.setInputEntities([entityA, entityB]);
-    await expect(harness.process()).resolves.toEqual({});
-
-    await expect(harness.getOutputEntities()).resolves.toEqual({
-      'component:default/a': withOutputFields(entityA),
-      'component:default/b': withOutputFields(entityB),
-    });
+    expect((await harness.getOutputEntities())[ref].metadata.uid).toBe(
+      rows[1].entity_id,
+    );
   });
 
   it('should be able to emit entities during processing with custom location keys', async () => {
@@ -1482,7 +1420,7 @@ describe('Catalog Backend Integration', () => {
 
     await expect(harness.getOutputEntities()).resolves.toEqual({
       'component:default/a': withOutputFields(entityA),
-      'component:default/b': withOutputFields(entityBOverride),
+      'component:default/b': withCompetition(entityBOverride),
     });
   });
 
@@ -1539,7 +1477,7 @@ describe('Catalog Backend Integration', () => {
 
     await expect(harness.getOutputEntities()).resolves.toEqual({
       'component:default/a': withOutputFields(entityA),
-      'component:default/b': withOutputFields(entityB),
+      'component:default/b': withCompetition(entityB),
     });
 
     // Stop emitting B from A
@@ -1549,13 +1487,12 @@ describe('Catalog Backend Integration', () => {
     await harness.setInputEntities([entityA, entityBOverride]);
     await expect(harness.process()).resolves.toEqual({});
 
+    const orphan = merge({}, entityB, {
+      metadata: { annotations: { 'backstage.io/orphan': 'true' } },
+    });
     const retained = {
       'component:default/a': withOutputFields(entityA),
-      'component:default/b': withOutputFields(
-        merge({}, entityB, {
-          metadata: { annotations: { 'backstage.io/orphan': 'true' } },
-        }),
-      ),
+      'component:default/b': withCompetition(orphan),
     };
     await expect(harness.getOutputEntities()).resolves.toEqual(retained);
 
@@ -1570,6 +1507,9 @@ describe('Catalog Backend Integration', () => {
 
     await harness.setInputEntities([entityA]);
     await expect(harness.process()).resolves.toEqual({});
-    await expect(harness.getOutputEntities()).resolves.toEqual(retained);
+    await expect(harness.getOutputEntities()).resolves.toEqual({
+      ...retained,
+      'component:default/b': withOutputFields(orphan),
+    });
   });
 });

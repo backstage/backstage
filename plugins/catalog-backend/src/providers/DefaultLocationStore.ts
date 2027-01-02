@@ -130,7 +130,12 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       // tries to recover from a bad state.
       const entityRef = stringifyEntityRef(entity);
       await this.db<DbRefreshStateRow>('refresh_state')
-        .where({ entity_ref: entityRef })
+        .where({
+          source_type: 'provider',
+          source_key: this.getProviderName(),
+          bucket: '',
+          entity_ref: entityRef,
+        })
         .update({
           ...processingSchedule(this.db),
           result_hash: '',

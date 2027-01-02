@@ -127,18 +127,11 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<void> {
     const tx = txOpaque as Knex.Transaction;
-    const conflicts = await writeBucket(
+    await writeBucket(
       tx,
       { type: 'provider', key: options.sourceKey },
       options,
     );
-    for (const { item, existingKey } of conflicts) {
-      this.options.logger.warn(
-        existingKey === undefined
-          ? `Source ${options.sourceKey} cannot replace retained orphan ${item.entityRef} owned by another source`
-          : `Source ${options.sourceKey} detected conflicting entityRef ${item.entityRef} already referenced by ${existingKey} and now also ${item.locationKey}`,
-      );
-    }
   }
 
   async listReferenceSourceKeys(txOpaque: Transaction): Promise<string[]> {

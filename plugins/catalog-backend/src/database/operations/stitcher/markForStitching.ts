@@ -82,7 +82,7 @@ export async function markForStitching(options: {
   for (const chunk of entityIds) {
     await retryOnDeadlock(async () => {
       const rows = await knex<DbRefreshStateRow>('refresh_state')
-        .select('entity_ref')
+        .distinct('entity_ref')
         .whereIn('entity_id', chunk);
       await enqueue(rows.map(row => row.entity_ref));
     }, knex);

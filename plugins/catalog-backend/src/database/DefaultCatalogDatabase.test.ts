@@ -79,7 +79,7 @@ describe.each(databases.eachSupportedId())(
       expect(revisions.map(Number)).toEqual([2, 0]);
     });
 
-    describe('listAncestors', () => {
+    describe('refresh', () => {
       it('allows the full 32 ancestors without counting the requested candidate', async () => {
         const { knex, db } = await createDatabase();
         const rows = Array.from({ length: 33 }, (_, i) =>
@@ -96,15 +96,13 @@ describe.each(databases.eachSupportedId())(
                 },
           ),
         );
-        const result = await db.transaction(tx =>
-          db.listAncestors(tx, { entityRef: rows[32].entity_ref }),
+        await db.transaction(tx =>
+          db.refresh(tx, { entityRef: rows[32].entity_ref }),
         );
-        expect(result.entityRefs).toEqual(
-          rows
-            .slice(0, 32)
-            .reverse()
-            .map(row => row.entity_ref),
+        const revisions = await knex('refresh_state').pluck(
+          'processing_revision',
         );
+        expect(revisions.map(Number)).toEqual(rows.map(() => 1));
       });
 
       it('can refresh a retained orphan whose original parent is gone', async () => {
@@ -116,18 +114,47 @@ describe.each(databases.eachSupportedId())(
           source_key: 'missing',
           orphan: true,
         });
-        const result = await db.transaction(tx =>
-          db.listAncestors(tx, { entityRef: orphan.entity_ref }),
+        await db.transaction(tx =>
+          db.refresh(tx, { entityRef: orphan.entity_ref }),
         );
-        expect(result.entityRefs).toEqual([]);
+        const revisions = await knex('refresh_state').pluck(
+          'processing_revision',
+        );
+        expect(revisions.map(Number)).toEqual([1]);
       });
 
-      it('should return ancestors', async () => {
+      it('refreshes both ownership chains and their shared ancestor exactly once', async () => {
+        const { knex, db } = await createDatabase();
+        const root = makeEntity('location:default/root');
+        const ref = 'component:default/shared';
+        const parents = ['a', 'b'].map(name => ({
+          ...makeEntity(`location:default/${name}`),
+          source_type: 'entity',
+          source_key: root.entity_id,
+        }));
+        await knex('refresh_state').insert([
+          root,
+          ...parents,
+          ...parents.map(parent => ({
+            ...makeEntity(ref),
+            source_type: 'entity',
+            source_key: parent.entity_id,
+          })),
+        ]);
+        await db.transaction(tx => db.refresh(tx, { entityRef: ref }));
+        const revisions = await knex('refresh_state').pluck(
+          'processing_revision',
+        );
+        expect(revisions.map(Number)).toEqual([1, 1, 1, 1, 1]);
+      });
+
+      it('follows exact parent IDs instead of cached ancestor refs', async () => {
         const { knex, db } = await createDatabase();
 
         const grandparent = makeEntity('location:default/root-2');
         const parent = makeEntity('location:default/root-1');
         await knex<DbRefreshStateRow>('refresh_state').insert([
+          { ...makeEntity('location:default/stale'), ancestor_chain: '[]' },
           { ...grandparent, ancestor_chain: '[]' },
           {
             ...parent,
@@ -141,19 +168,22 @@ describe.each(databases.eachSupportedId())(
             source_key: parent.entity_id,
             ancestor_chain: JSON.stringify([
               parent.entity_ref,
-              grandparent.entity_ref,
+              'location:default/stale',
             ]),
           },
         ]);
 
-        const result = await db.transaction(tx =>
-          db.listAncestors(tx, {
-            entityRef: 'component:default/foobar',
-          }),
+        await db.transaction(tx =>
+          db.refresh(tx, { entityRef: 'component:default/foobar' }),
         );
-        expect(result.entityRefs).toEqual([
-          'location:default/root-1',
-          'location:default/root-2',
+        const refreshed = await knex('refresh_state')
+          .where('processing_revision', 1)
+          .orderBy('entity_ref')
+          .pluck('entity_ref');
+        expect(refreshed).toEqual([
+          'component:default/foobar',
+          parent.entity_ref,
+          grandparent.entity_ref,
         ]);
       });
     });

@@ -2,15 +2,21 @@
 '@backstage/plugin-catalog-backend': major
 ---
 
-**BREAKING**: The catalog now records which provider or parent entity supplied each entity. The database migration preserves `metadata.uid` and rejects invalid source references, multiple distinct sources for one entity, cycles in the source hierarchy, and entities with more than 32 ancestors. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`.
+**BREAKING**: The catalog now processes a separate candidate for each source of an entity reference and publishes only one winner. The source is the exact, case-sensitive provider name or the specific parent candidate that emitted the child, not the parent's reference or the `locationKey`.
 
-A retained orphan keeps its original claim. Another source can replace it only if the orphan has no location key and the new source supplies a non-empty key. Matching the original key is not enough. This also applies to orphans without a recorded source.
+Among successfully processed candidates, those with a non-empty location key take priority. The current winner stays published if it still qualifies. Otherwise, the earliest successfully processed candidate at the highest priority wins. If the winner is removed, the catalog can publish a processed fallback without another import. `metadata.uid` changes when the winner changes.
+
+The catalog no longer emits `experimental.catalog.conflict` events. Instead, check the winner's `status.items` for a `backstage.io/catalog-processing` warning that counts the other candidates.
+
+A retained orphan remains eligible and can continue to win. Only the original parent candidate can reclaim an orphaned child. Other sources supply independent candidates, even with the same location key.
 
 During processing, the catalog skips individual child emissions that would create a cycle or exceed the depth limit. It logs a warning and keeps the parent's valid output and other children.
 
 On PostgreSQL, the catalog serializes full and delta mutations from the same provider. Providers must still submit changes in order because the catalog cannot determine which snapshot is newer.
 
 **Before upgrading**
+
+The migration preserves existing `metadata.uid` values. It rejects legacy entities with multiple distinct sources because it cannot split a shared definition into independent candidates. Resolve these cases before upgrading. It also rejects invalid source references, cycles in the source hierarchy, and entities with more than 32 ancestors. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`.
 
 SQLite requires version 3.53 or later. Check `SELECT sqlite_version()` using the same driver as your backend. If necessary, update the driver to a release that bundles a compatible version, such as `better-sqlite3` 12.10.0 or 13.2.0.
 

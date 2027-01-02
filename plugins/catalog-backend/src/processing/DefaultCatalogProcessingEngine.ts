@@ -236,7 +236,6 @@ export class DefaultCatalogProcessingEngine {
             );
 
             let hashBuilder = this.createHash().update(errorsString);
-            let unreferencedChildren: Set<string> | undefined;
             // Keep raw emissions for dry runs, which reject duplicate nested entities.
             const children = await normalizeEmissions(
               result.ok ? result.deferredEntities : [],
@@ -245,40 +244,24 @@ export class DefaultCatalogProcessingEngine {
             );
 
             if (result.ok) {
-              const { entityRefs: parents, unreferencedRefs } =
-                await this.processingDatabase.listParents({
-                  entityRefs: [entityRef, ...children.keys()],
-                });
-              unreferencedChildren = unreferencedRefs;
-              unreferencedChildren.delete(entityRef);
-
+              // Hash only this candidate's output. Deleting an asserted child
+              // explicitly invalidates the emitting candidate's result hash.
               hashBuilder = hashBuilder
                 .update(stableStringify({ ...result.completedEntity }))
                 .update(stableStringifyArray(children.values()))
                 .update(stableStringifyArray(result.relations))
-                .update(stableStringifyArray(result.refreshKeys))
-                .update(stableStringifyArray(parents));
+                .update(stableStringifyArray(result.refreshKeys));
             }
 
             const resultHash = hashBuilder.digest('hex');
-            // A location key conflict can leave a child orphaned. Deleting
-            // that orphan doesn't change the list of parents, so an unchanged
-            // result can still need to recreate the child.
             if (resultHash === previousResultHash) {
-              const missingChildren =
-                unreferencedChildren?.size &&
-                (await this.processingDatabase.hasMissingEntities(
-                  unreferencedChildren,
-                ));
-              if (!missingChildren) {
-                // Unchanged results may have skipped all guarded writes.
-                if (result.errors.length) {
-                  await this.processingDatabase.assertProcessingClaim(claim);
-                  publishErrors();
-                }
-                track.markSuccessfulWithNoChanges();
-                return;
+              // Unchanged results may have skipped all guarded writes.
+              if (result.errors.length) {
+                await this.processingDatabase.assertProcessingClaim(claim);
+                publishErrors();
               }
+              track.markSuccessfulWithNoChanges();
+              return;
             }
 
             // If the result was marked as not OK, it signals that some part of the

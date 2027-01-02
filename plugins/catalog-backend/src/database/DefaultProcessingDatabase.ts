@@ -22,8 +22,6 @@ import { initDatabaseMetrics } from './metrics';
 import { DbRefreshKeysRow, DbRefreshStateRow, DbRelationsRow } from './tables';
 import {
   GetProcessableEntitiesResult,
-  ListParentsOptions,
-  ListParentsResult,
   ProcessingClaim,
   ProcessingDatabase,
   RefreshStateItem,
@@ -39,10 +37,6 @@ import {
   syncRelations,
   SyncRelationsResult,
 } from './operations/relations/syncRelations';
-import { EventParams, EventsService } from '@backstage/plugin-events-node';
-import { DateTime } from 'luxon';
-import { CATALOG_CONFLICTS_TOPIC } from '../constants';
-import { CatalogConflictEventPayload } from '../catalog/types';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { MetricsService } from '@backstage/backend-plugin-api/alpha';
 
@@ -57,7 +51,6 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     database: Knex;
     logger: LoggerService;
     refreshInterval: ProcessingIntervalFunction;
-    events: EventsService;
     metrics: MetricsService;
   };
 
@@ -65,7 +58,6 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     database: Knex;
     logger: LoggerService;
     refreshInterval: ProcessingIntervalFunction;
-    events: EventsService;
     metrics: MetricsService;
   }) {
     this.options = options;
@@ -101,48 +93,22 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     const items = Array.from(deferredEntities, ([ref, item]) =>
       prepareDeferredEntity(ref, item),
     );
-    const conflicts = await writeBucket(
+    const rejected = await writeBucket(
       tx,
       { type: 'entity', key: id, ref: sourceEntityRef },
       { type: 'full', items },
     );
     for (const {
-      item: { entity, entityRef, locationKey },
-      existingKey,
+      item: { entityRef },
       reason,
-    } of conflicts) {
-      if (reason) {
-        this.options.logger.warn(
-          `Parent ${sourceEntityRef} cannot emit ${entityRef}: ${
-            reason === 'cycle'
-              ? 'cycle detected'
-              : 'maximum ancestry depth exceeded'
-          }`,
-        );
-        continue;
-      }
-      if (existingKey === undefined) {
-        this.options.logger.warn(
-          `Parent ${sourceEntityRef} cannot replace retained orphan ${entityRef} owned by another source`,
-        );
-        continue;
-      }
+    } of rejected) {
       this.options.logger.warn(
-        `Detected conflicting entityRef ${entityRef} already referenced by ${existingKey} and now also ${locationKey}`,
+        `Parent ${sourceEntityRef} cannot emit ${entityRef}: ${
+          reason === 'cycle'
+            ? 'cycle detected'
+            : 'maximum ancestry depth exceeded'
+        }`,
       );
-      if (locationKey) {
-        const eventParams: EventParams<CatalogConflictEventPayload> = {
-          topic: CATALOG_CONFLICTS_TOPIC,
-          eventPayload: {
-            unprocessedEntity: entity,
-            entityRef,
-            newLocationKey: locationKey,
-            existingLocationKey: existingKey,
-            lastConflictAt: DateTime.now().toISO()!,
-          },
-        };
-        await this.options.events.publish(eventParams);
-      }
     }
 
     // Sync relations using a diff-based approach — only touches rows that
@@ -329,42 +295,6 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
           } satisfies RefreshStateItem),
       ),
     };
-  }
-
-  async listParents(options: ListParentsOptions): Promise<ListParentsResult> {
-    const rows = await this.options
-      .database('refresh_state as child')
-      .leftJoin('refresh_state as parent', function joinParent() {
-        this.on('parent.entity_id', 'child.source_key').andOnVal(
-          'child.source_type',
-          'entity',
-        );
-      })
-      .whereIn('child.entity_ref', options.entityRefs)
-      .where('child.orphan', false)
-      .select(
-        'child.entity_ref as target_entity_ref',
-        'parent.entity_ref as source_entity_ref',
-      );
-
-    const entityRefs: string[] = [];
-    const unreferencedRefs = new Set(options.entityRefs);
-    for (const row of rows) {
-      unreferencedRefs.delete(row.target_entity_ref);
-      if (row.source_entity_ref) {
-        entityRefs.push(row.source_entity_ref);
-      }
-    }
-
-    return { entityRefs, unreferencedRefs };
-  }
-
-  async hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean> {
-    const [row] = await this.options
-      .database<DbRefreshStateRow>('refresh_state')
-      .where(whereInArray('entity_ref', [...entityRefs]))
-      .count({ count: '*' });
-    return Number(row.count) < entityRefs.size;
   }
 
   async transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
