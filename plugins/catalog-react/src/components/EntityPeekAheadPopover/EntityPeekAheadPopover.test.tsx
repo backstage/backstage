@@ -21,6 +21,11 @@ import { ApiProvider } from '@backstage/core-app-api';
 import { TestApiRegistry, renderInTestApp } from '@backstage/test-utils';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 import { catalogApiRef } from '../../api';
+import {
+  entityPresentationApiRef,
+  EntityPresentationApi,
+  EntityRefPresentationSnapshot,
+} from '../../apis';
 import Button from '@material-ui/core/Button';
 import { entityRouteRef } from '../../routes';
 
@@ -205,5 +210,56 @@ describe('<EntityPeekAheadPopover/>', () => {
     });
     act(() => jest.advanceTimersByTime(1000));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('renders entity title using presentation API', async () => {
+    const interaction = user.setup({ advanceTimers: jest.advanceTimersByTime });
+    const entityWithTitle = {
+      apiVersion: '',
+      kind: 'Component',
+      metadata: {
+        namespace: 'default',
+        name: 'service3',
+        title: 'Service Three',
+      },
+    };
+    const mockCatalogApi = catalogApiMock({
+      entities: [entityWithTitle],
+    });
+    const mockPresentationApi: EntityPresentationApi = {
+      forEntity: entityOrRef => {
+        const name =
+          typeof entityOrRef === 'string'
+            ? entityOrRef
+            : entityOrRef.metadata.name;
+        const snapshot: EntityRefPresentationSnapshot = {
+          entityRef: `component:default/${name}`,
+          primaryTitle: `Presented ${name}`,
+        };
+        return { snapshot, promise: Promise.resolve(snapshot) };
+      },
+    };
+
+    await renderInTestApp(
+      <ApiProvider
+        apis={TestApiRegistry.from(
+          [catalogApiRef, mockCatalogApi],
+          [entityPresentationApiRef, mockPresentationApi],
+        )}
+      >
+        <EntityPeekAheadPopover entityRef="component:default/service3">
+          <Button data-testid="popover3">s3</Button>
+        </EntityPeekAheadPopover>
+      </ApiProvider>,
+      {
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    fireEvent.pointerMove(document.body, { pointerType: 'mouse' });
+    await interaction.hover(screen.getByTestId('popover3'));
+    expect(await screen.findByText('Presented service3')).toBeInTheDocument();
   });
 });
