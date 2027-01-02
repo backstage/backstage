@@ -211,6 +211,9 @@ export const coreComponentsTranslationRef: import('@backstage/frontend-plugin-ap
     readonly 'errorPage.title': 'Looks like someone dropped the mic!';
     readonly 'logViewer.copyBtn.tooltip': 'Copy logs to clipboard';
     readonly 'logViewer.downloadBtn.tooltip': 'Download logs';
+    readonly 'logViewer.filterBtn.tooltip': 'Toggle filter';
+    readonly 'logViewer.nextResultBtn.tooltip': 'Next search result';
+    readonly 'logViewer.previousResultBtn.tooltip': 'Previous search result';
     readonly 'logViewer.searchField.placeholder': 'Search';
     readonly 'oauthRequestDialog.authRedirectTitle': 'This will trigger a http redirect to OAuth Login.';
     readonly 'oauthRequestDialog.login': 'Log in';
