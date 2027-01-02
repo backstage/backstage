@@ -7790,6 +7790,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/pnpm-plugin-backstage@workspace:^, @backstage/pnpm-plugin-backstage@workspace:packages/pnpm-plugin-backstage":
+  version: 0.0.0-use.local
+  resolution: "@backstage/pnpm-plugin-backstage@workspace:packages/pnpm-plugin-backstage"
+  dependencies:
+    "@backstage/cli": "workspace:^"
+  languageName: unknown
+  linkType: soft
+
 "@backstage/release-manifests@workspace:^, @backstage/release-manifests@workspace:packages/release-manifests":
   version: 0.0.0-use.local
   resolution: "@backstage/release-manifests@workspace:packages/release-manifests"
@@ -46491,6 +46499,7 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/errors": "workspace:^"
+    "@backstage/pnpm-plugin-backstage": "workspace:^"
     "@backstage/release-manifests": "workspace:^"
     "@types/fs-extra": "npm:^11.0.0"
     "@types/semver": "npm:^7"

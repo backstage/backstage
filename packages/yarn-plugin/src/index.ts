@@ -29,6 +29,7 @@ import {
   afterWorkspaceDependencyReplacement,
   beforeWorkspacePacking,
   reduceDependency,
+  registerPackageExtensions,
 } from './handlers';
 import { BackstageNpmResolver } from './resolvers';
 
@@ -56,6 +57,7 @@ const plugin: Plugin<Hooks & EssentialHooks & PackHooks> = {
     afterWorkspaceDependencyReplacement,
     reduceDependency,
     beforeWorkspacePacking,
+    registerPackageExtensions,
   },
   resolvers: [BackstageNpmResolver],
 };

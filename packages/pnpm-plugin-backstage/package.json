@@ -1,0 +1,33 @@
+{
+  "name": "@backstage/pnpm-plugin-backstage",
+  "version": "0.0.0",
+  "description": "pnpm plugin for Backstage projects",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "backstage",
+    "pnpm"
+  ],
+  "homepage": "https://backstage.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "packages/pnpm-plugin-backstage"
+  },
+  "license": "Apache-2.0",
+  "main": "./pnpmfile.cjs",
+  "files": [
+    "package-extensions.json",
+    "pnpmfile.cjs"
+  ],
+  "scripts": {
+    "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
+    "test": "backstage-cli package test"
+  },
+  "devDependencies": {
+    "@backstage/cli": "workspace:^"
+  }
+}
