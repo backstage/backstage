@@ -48,6 +48,35 @@ describe('createTemplateAction', () => {
     ).not.toThrow();
   });
 
+  it('accepts coercing schemas and limits raw values to JSON', async () => {
+    const schema = z4.object({ amount: z4.coerce.number() });
+    const action = createTemplateAction({
+      id: 'coerce',
+      schema: { input: schema, output: schema },
+      async handler(ctx) {
+        ctx.output('amount', (ctx.input.amount + 1).toString());
+        // @ts-expect-error Buffered output must be JSON.
+        const invalid: Parameters<typeof ctx.output> = ['amount', new Date()];
+        void invalid;
+      },
+    });
+
+    type Input = Parameters<typeof action.handler>[0]['input'];
+    // @ts-expect-error Coercion does not make the field optional.
+    const missing: Input = {};
+    // @ts-expect-error Action inputs must be JSON.
+    const invalid: Input = { amount: new Date() };
+    void [missing, invalid];
+
+    const output = jest.fn();
+    await action.handler({
+      ...createContext(),
+      input: { amount: '2' },
+      output,
+    });
+    expect(output).toHaveBeenCalledWith('amount', 3);
+  });
+
   it('validates input and transforms the combined output before publishing it', async () => {
     const action = createTemplateAction({
       id: 'convert',

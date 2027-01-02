@@ -617,12 +617,12 @@ export type TemplateActionSchema =
 // @public
 export type TemplateActionStandardSchemas = {
   input: import('@standard-schema/spec').StandardSchemaV1<
-    import('@backstage/types').JsonObject,
+    Record<string, unknown>,
     import('@backstage/types').JsonObject
   > &
     import('@standard-schema/spec').StandardJSONSchemaV1;
   output?: import('@standard-schema/spec').StandardSchemaV1<
-    import('@backstage/types').JsonObject,
+    Record<string, unknown>,
     import('@backstage/types').JsonObject
   > &
     import('@standard-schema/spec').StandardJSONSchemaV1;
@@ -663,7 +663,7 @@ type InferOutput<T> = T extends import('@standard-schema/spec').StandardSchemaV1
 
 // Not exported
 type InferInput<T> = T extends import('@standard-schema/spec').StandardSchemaV1
-  ? import('@standard-schema/spec').StandardSchemaV1.InferInput<T>
+  ? JsonInput<import('@standard-schema/spec').StandardSchemaV1.InferInput<T>>
   : InferOutput<T>;
 
 // Not exported
@@ -678,4 +678,11 @@ type FlattenOptionalProperties<
     [K in keyof T as undefined extends T[K] ? K : never]?: T[K];
   }
 >;
+
+// Not exported
+type JsonInput<T> = T extends import('@backstage/types').JsonObject
+  ? T
+  : {
+      [K in keyof T]: T[K] & import('@backstage/types').JsonValue;
+    };
 ```

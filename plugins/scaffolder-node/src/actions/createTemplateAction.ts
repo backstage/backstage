@@ -21,7 +21,7 @@ import type {
 import { InputError } from '@backstage/errors';
 import { ActionContext, TemplateAction } from './types';
 import { z } from 'zod/v3';
-import { Expand, JsonObject } from '@backstage/types';
+import { Expand, JsonObject, JsonValue } from '@backstage/types';
 import { parseSchemas } from './util';
 
 /** @public */
@@ -35,8 +35,10 @@ export type TemplateExample = {
  * @public
  */
 export type TemplateActionStandardSchemas = {
-  input: StandardSchemaV1<JsonObject, JsonObject> & StandardJSONSchemaV1;
-  output?: StandardSchemaV1<JsonObject, JsonObject> & StandardJSONSchemaV1;
+  input: StandardSchemaV1<Record<string, unknown>, JsonObject> &
+    StandardJSONSchemaV1;
+  output?: StandardSchemaV1<Record<string, unknown>, JsonObject> &
+    StandardJSONSchemaV1;
 };
 
 /**
@@ -97,8 +99,13 @@ type InferOutput<T> = T extends StandardSchemaV1
   : never;
 
 /** @ignore */
+type JsonInput<T> = T extends JsonObject
+  ? T
+  : { [K in keyof T]: T[K] & JsonValue };
+
+/** @ignore */
 type InferInput<T> = T extends StandardSchemaV1
-  ? StandardSchemaV1.InferInput<T>
+  ? JsonInput<StandardSchemaV1.InferInput<T>>
   : InferOutput<T>;
 
 /**
