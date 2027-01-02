@@ -120,6 +120,7 @@
     "@backstage/cli-module-eslint": "workspace:*",
     "@backstage/cli-module-oxlint": "workspace:*",
     "@backstage/cli-module-plugin-analyzer": "workspace:*",
+    "@backstage/cli-module-test-vitest": "workspace:*",
     "@backstage/connections-node": "workspace:*",
     "@backstage/core-app-api": "workspace:*",
     "@backstage/core-components": "workspace:*",

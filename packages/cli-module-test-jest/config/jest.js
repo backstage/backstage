@@ -382,6 +382,33 @@ async function getRootConfig() {
     }
   }
 
+  // When the @backstage/cli-module-test-vitest module is installed, packages
+  // with a Vitest config run their tests with Vitest, so Jest skips them
+  const vitestModule = '@backstage/cli-module-test-vitest';
+  const hasVitestModule = Boolean(
+    rootPkgJson.dependencies?.[vitestModule] ??
+      rootPkgJson.devDependencies?.[vitestModule],
+  );
+  const vitestPackageNames = [];
+  workspacePackages = workspacePackages.filter(({ dir, packageJson }) => {
+    const files = fs.readdirSync(dir);
+    if (
+      hasVitestModule &&
+      files.some(file => /^vitest\.config\.[cm]?[jt]s$/.test(file))
+    ) {
+      vitestPackageNames.push(packageJson.name);
+      return false;
+    }
+    return true;
+  });
+  if (vitestPackageNames.length > 0) {
+    console.warn(
+      `Skipped packages with a Vitest config, run "backstage-cli repo run test" to test them: ${vitestPackageNames.join(
+        ', ',
+      )}`,
+    );
+  }
+
   let projects = await Promise.all(
     workspacePackages.map(async ({ dir: projectPath, packageJson }) => {
       // We check for the presence of "backstage-cli test" in the package test
