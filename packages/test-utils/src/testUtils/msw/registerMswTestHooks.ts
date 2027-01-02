@@ -17,13 +17,14 @@
 /**
  * Sets up handlers for request mocking
  * @public
+ * @deprecated Use `registerMswTestHooks` from `@backstage/frontend-test-utils` instead.
  * @param worker - service worker
  */
-export function registerMswTestHooks(worker: {
+export const registerMswTestHooks = (worker: {
   listen: (t: any) => void;
   close: () => void;
   resetHandlers: () => void;
-}) {
+}) => {
   // msw 3 renamed onUnhandledRequest to onUnhandledFrame. Pass both, so that
   // msw 1, 2 and 3 all fail on unhandled requests
   beforeAll(() =>
@@ -31,4 +32,4 @@ export function registerMswTestHooks(worker: {
   );
   afterAll(() => worker.close());
   afterEach(() => worker.resetHandlers());
-}
+};

@@ -22,6 +22,7 @@ import { AnalyticsContextValue } from '../../analytics/types';
  * how users of a Backstage instance are using its features.
  *
  * @public
+ * @deprecated Use `AnalyticsEvent` from `@backstage/frontend-plugin-api` instead.
  */
 export type AnalyticsEvent = {
   /**
@@ -80,6 +81,7 @@ export type AnalyticsEvent = {
  * event emitters.
  *
  * @public
+ * @deprecated Use `AnalyticsEventAttributes` from `@backstage/frontend-plugin-api` instead.
  */
 export type AnalyticsEventAttributes = {
   [attribute in string]: string | boolean | number;
@@ -90,6 +92,7 @@ export type AnalyticsEventAttributes = {
  * configured analytics service.
  *
  * @public
+ * @deprecated Use `AnalyticsTracker` from `@backstage/frontend-plugin-api` instead.
  */
 export type AnalyticsTracker = {
   captureEvent: (
@@ -112,6 +115,7 @@ export type AnalyticsTracker = {
  * with relevant methods for instrumentation.
  *
  * @public
+ * @deprecated Use `AnalyticsApi` from `@backstage/frontend-plugin-api` instead.
  */
 export type AnalyticsApi = {
   /**
@@ -125,6 +129,7 @@ export type AnalyticsApi = {
  * The `ApiRef` of {@link AnalyticsApi}.
  *
  * @public
+ * @deprecated Use `coreApis.analytics` from `@backstage/frontend-plugin-api` instead.
  */
 export const analyticsApiRef: ApiRef<AnalyticsApi> = createApiRef({
   id: 'core.analytics',

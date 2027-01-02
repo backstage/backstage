@@ -48,6 +48,7 @@ const DEFAULT_PROVIDER = {
  * Implements a general SAML based auth flow.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export default class SamlAuth
   implements ProfileInfoApi, BackstageIdentityApi, SessionApi

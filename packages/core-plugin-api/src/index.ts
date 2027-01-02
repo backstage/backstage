@@ -17,6 +17,7 @@
 /**
  * Core API used by Backstage plugins
  *
+ * @deprecated This package is part of the deprecated old frontend system. Use `@backstage/frontend-plugin-api` for new development.
  * @packageDocumentation
  */
 

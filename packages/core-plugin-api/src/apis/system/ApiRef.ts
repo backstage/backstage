@@ -17,7 +17,7 @@
 import {
   createApiRef as createFrontendApiRef,
   type ApiRef,
-  type ApiRefConfig,
+  type ApiRefConfig as FrontendApiRefConfig,
 } from '@backstage/frontend-plugin-api';
 
 const createFrontendApiRefCompat = createFrontendApiRef as <T>(
@@ -28,9 +28,14 @@ const createFrontendApiRefCompat = createFrontendApiRef as <T>(
  * Creates a reference to an API.
  *
  * @public
+ * @deprecated Use `createApiRef<T>().with(config)` from `@backstage/frontend-plugin-api` instead.
  */
 export function createApiRef<T>(config: ApiRefConfig): ApiRef<T> {
   return createFrontendApiRefCompat<T>(config);
 }
 
-export type { ApiRefConfig };
+/**
+ * @public
+ * @deprecated Use `ApiRefConfig` from `@backstage/frontend-plugin-api` instead.
+ */
+export type ApiRefConfig = FrontendApiRefConfig;

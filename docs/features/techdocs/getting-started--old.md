@@ -4,7 +4,7 @@ title: Getting Started (Old Frontend System)
 description: Getting Started Documentation
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./getting-started.md) instead.

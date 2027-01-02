@@ -4,7 +4,7 @@ title: Enabling a public entry point (Old Frontend System)
 description: A guide for how to experiment with public and protected Backstage app bundles
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./enable-public-entry.md) instead.

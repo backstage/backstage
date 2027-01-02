@@ -32,6 +32,7 @@ function useAnalyticsApi(): AnalyticsApi {
  * Gets a pre-configured analytics tracker.
  *
  * @public
+ * @deprecated Use `useAnalytics` from `@backstage/frontend-plugin-api` instead.
  */
 export function useAnalytics(): AnalyticsTracker {
   const trackerRef = useRef<Tracker | null>(null);

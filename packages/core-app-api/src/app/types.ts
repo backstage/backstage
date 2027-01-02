@@ -32,6 +32,7 @@ import { AppConfig } from '@backstage/config';
  * Props for the `BootErrorPage` component of {@link AppComponents}.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type BootErrorPageProps = PropsWithChildren<{
   step: 'load-config' | 'load-chunk';
@@ -42,6 +43,7 @@ export type BootErrorPageProps = PropsWithChildren<{
  * Props for the `SignInPage` component of {@link AppComponents}.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type SignInPageProps = PropsWithChildren<{
   /**
@@ -54,6 +56,7 @@ export type SignInPageProps = PropsWithChildren<{
  * Props for the fallback error boundary.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type ErrorBoundaryFallbackProps = PropsWithChildren<{
   plugin?: BackstagePlugin;
@@ -65,6 +68,7 @@ export type ErrorBoundaryFallbackProps = PropsWithChildren<{
  * A set of replaceable core components that are part of every Backstage app.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AppComponents = {
   NotFoundErrorPage: ComponentType<PropsWithChildren<{}>>;
@@ -90,6 +94,7 @@ export type AppComponents = {
  * A set of well-known icons that should be available within an app.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AppIcons = {
   'kind:api': IconComponent;
@@ -126,6 +131,7 @@ export type AppIcons = {
  * will override later ones.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AppConfigLoader = () => Promise<AppConfig[]>;
 
@@ -169,6 +175,7 @@ type TargetRouteMap<
  * routes of other plugins. See {@link createSpecializedApp}.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AppRouteBinder = <
   ExternalRoutes extends { [name: string]: ExternalRouteRef },
@@ -184,6 +191,7 @@ export type AppRouteBinder = <
  * The options accepted by {@link createSpecializedApp}.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AppOptions = {
   /**
@@ -302,6 +310,7 @@ export type AppOptions = {
  * The public API of the output of {@link createSpecializedApp}.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type BackstageApp = {
   /**
@@ -361,6 +370,7 @@ export type BackstageApp = {
  * want to consume.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AppContext = {
   /**

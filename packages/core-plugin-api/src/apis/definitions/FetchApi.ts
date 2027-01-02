@@ -14,4 +14,16 @@
  * limitations under the License.
  */
 
-export { type FetchApi, fetchApiRef } from '@backstage/frontend-plugin-api';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `FetchApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type FetchApi = frontend.FetchApi;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.fetch` from `@backstage/frontend-plugin-api` instead.
+ */
+export const fetchApiRef: typeof frontend.fetchApiRef = frontend.fetchApiRef;

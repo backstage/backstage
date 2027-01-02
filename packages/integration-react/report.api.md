@@ -9,28 +9,28 @@ export class ScmAuth implements ScmAuthApi {
     ScmAuthApi,
     ScmAuthApi,
     {
-      github: import('@backstage/core-plugin-api').OAuthApi &
+      github: import('@backstage/frontend-plugin-api').OAuthApi &
         import('@backstage/frontend-plugin-api').ProfileInfoApi &
         import('@backstage/frontend-plugin-api').BackstageIdentityApi &
         import('@backstage/frontend-plugin-api').SessionApi;
-      gitlab: import('@backstage/core-plugin-api').OAuthApi &
+      gitlab: import('@backstage/frontend-plugin-api').OAuthApi &
         import('@backstage/frontend-plugin-api').OpenIdConnectApi &
         import('@backstage/frontend-plugin-api').ProfileInfoApi &
         import('@backstage/frontend-plugin-api').BackstageIdentityApi &
         import('@backstage/frontend-plugin-api').SessionApi;
-      azure: import('@backstage/core-plugin-api').OAuthApi &
+      azure: import('@backstage/frontend-plugin-api').OAuthApi &
         import('@backstage/frontend-plugin-api').OpenIdConnectApi &
         import('@backstage/frontend-plugin-api').ProfileInfoApi &
         import('@backstage/frontend-plugin-api').BackstageIdentityApi &
         import('@backstage/frontend-plugin-api').SessionApi;
-      bitbucket: import('@backstage/core-plugin-api').OAuthApi &
+      bitbucket: import('@backstage/frontend-plugin-api').OAuthApi &
         import('@backstage/frontend-plugin-api').ProfileInfoApi &
         import('@backstage/frontend-plugin-api').BackstageIdentityApi &
         import('@backstage/frontend-plugin-api').SessionApi;
     }
   >;
   static forAuthApi(
-    authApi: import('@backstage/core-plugin-api').OAuthApi,
+    authApi: import('@backstage/frontend-plugin-api').OAuthApi,
     options: {
       host: string;
       scopeMapping: {
@@ -40,25 +40,25 @@ export class ScmAuth implements ScmAuthApi {
     },
   ): ScmAuth;
   static forGithub(
-    githubAuthApi: import('@backstage/core-plugin-api').OAuthApi,
+    githubAuthApi: import('@backstage/frontend-plugin-api').OAuthApi,
     options?: {
       host?: string;
     },
   ): ScmAuth;
   static forGitlab(
-    gitlabAuthApi: import('@backstage/core-plugin-api').OAuthApi,
+    gitlabAuthApi: import('@backstage/frontend-plugin-api').OAuthApi,
     options?: {
       host?: string;
     },
   ): ScmAuth;
   static forAzure(
-    microsoftAuthApi: import('@backstage/core-plugin-api').OAuthApi,
+    microsoftAuthApi: import('@backstage/frontend-plugin-api').OAuthApi,
     options?: {
       host?: string;
     },
   ): ScmAuth;
   static forBitbucket(
-    bitbucketAuthApi: import('@backstage/core-plugin-api').OAuthApi,
+    bitbucketAuthApi: import('@backstage/frontend-plugin-api').OAuthApi,
     options?: {
       host?: string;
       scopeMapping?: {
@@ -68,7 +68,7 @@ export class ScmAuth implements ScmAuthApi {
     },
   ): ScmAuth;
   static forBitbucketServer(
-    bitbucketAuthApi: import('@backstage/core-plugin-api').OAuthApi,
+    bitbucketAuthApi: import('@backstage/frontend-plugin-api').OAuthApi,
     options: {
       host: string;
       scopeMapping?: {
@@ -89,11 +89,11 @@ export interface ScmAuthApi {
 }
 
 // @public
-export const scmAuthApiRef: import('@backstage/core-plugin-api').ApiRef<ScmAuthApi>;
+export const scmAuthApiRef: import('@backstage/frontend-plugin-api').ApiRef<ScmAuthApi>;
 
 // @public
 export interface ScmAuthTokenOptions
-  extends import('@backstage/core-plugin-api').AuthRequestOptions {
+  extends import('@backstage/frontend-plugin-api').AuthRequestOptions {
   url: string;
   additionalScope?: {
     repoWrite?: boolean;
@@ -132,7 +132,7 @@ export class ScmIntegrationsApi {
 }
 
 // @public
-export const scmIntegrationsApiRef: import('@backstage/core-plugin-api').ApiRef<
+export const scmIntegrationsApiRef: import('@backstage/frontend-plugin-api').ApiRef<
   import('@backstage/integration').ScmIntegrationRegistry
 >;
 ```

@@ -21,7 +21,7 @@ import { AnalyticsApi, AnalyticsEvent } from '@backstage/core-plugin-api';
  * Use getEvents in tests to verify captured events.
  *
  * @public
- * @deprecated Use {@link @backstage/test-utils#mockApis.(analytics:namespace)} instead
+ * @deprecated Use `mockApis.analytics` from `@backstage/frontend-test-utils` instead.
  */
 export class MockAnalyticsApi implements AnalyticsApi {
   private events: AnalyticsEvent[] = [];

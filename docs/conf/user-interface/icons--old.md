@@ -5,7 +5,7 @@ sidebar_label: Icons
 description: Learn how to customize and add icons to your Backstage app using the old frontend system.
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./icons.md) instead.

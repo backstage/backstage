@@ -4,7 +4,7 @@ title: Catalog Customization (Old Frontend System)
 description: How to add custom filters or interface elements to the Backstage software catalog
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./catalog-customization.md) instead.

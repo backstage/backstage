@@ -22,6 +22,7 @@ import { UrlPatternDiscovery } from './UrlPatternDiscovery';
  * It uses the app-config to determine the url for a plugin.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export class FrontendHostDiscovery implements DiscoveryApi {
   /**

@@ -23,6 +23,7 @@ const ERROR_PREFIX = 'Invalid discovery URL pattern,';
  * It uses a single template string to construct URLs for each plugin.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export class UrlPatternDiscovery implements DiscoveryApi {
   /**

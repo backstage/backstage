@@ -4,7 +4,7 @@ title: Authentication in Backstage
 description: Introduction to authentication in Backstage
 ---
 
-:::info
+:::caution[Deprecated frontend system]
 This documentation is written for the old frontend system. If you are on the [new frontend system](../frontend-system/index.md) you may want to read [its own article](./index.md) instead.
 :::
 

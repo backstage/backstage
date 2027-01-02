@@ -20,9 +20,15 @@
  * Contains utilities that can be used when testing frontend features such as extensions.
  */
 
+import * as testUtils from '@backstage/test-utils';
+
 export * from './apis';
 export * from './app';
 
-export { withLogCollector } from '@backstage/test-utils';
+/** Collects console output during a test. @public */
+export const withLogCollector: typeof testUtils.withLogCollector =
+  testUtils.withLogCollector;
 
-export { registerMswTestHooks } from '@backstage/test-utils';
+/** Sets up request mocking for a test suite. @public */
+export const registerMswTestHooks: typeof testUtils.registerMswTestHooks =
+  testUtils.registerMswTestHooks;

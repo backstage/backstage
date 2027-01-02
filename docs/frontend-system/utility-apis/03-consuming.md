@@ -27,11 +27,12 @@ The individual core refs exported by `@backstage/frontend-plugin-api`, such as
 `configApiRef`, are deprecated. Replace them with the matching `coreApis` or
 `coreApis.internal` member. Both forms refer to the same API ref, so existing
 factories and implementations continue to work together during migration.
-Imports from the old frontend system's `@backstage/core-plugin-api` package
-are unaffected.
+Imports from `@backstage/core-plugin-api` are deprecated, including refs
+shared by both systems. Import `coreApis` from `@backstage/frontend-plugin-api`
+even if your plugin still supports the old frontend system.
 
 Provider-specific authentication refs, such as `githubAuthApiRef`, remain
-separate exports and are not deprecated. The provider-independent OAuth request
+separate exports from `@backstage/frontend-plugin-api`. The provider-independent OAuth request
 coordinator is available as `coreApis.internal.oauthRequest`. The deprecated
 Alert API is not included; use `coreApis.toast` for
 notifications.

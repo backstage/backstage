@@ -17,6 +17,7 @@
 /**
  * Utilities to test Backstage plugins and apps.
  *
+ * @deprecated This package is part of the deprecated old frontend system. Use `@backstage/frontend-test-utils` for new development.
  * @packageDocumentation
  */
 

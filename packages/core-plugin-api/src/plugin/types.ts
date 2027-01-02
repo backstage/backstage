@@ -25,6 +25,7 @@ import { AnyApiFactory } from '../apis';
  * See {@link https://backstage.io/docs/plugins/composability#extensions}.
  *
  * @public
+ * @deprecated Use `Extension` from `@backstage/frontend-plugin-api` instead.
  */
 export type Extension<T> = {
   expose(plugin: BackstagePlugin): T;
@@ -34,6 +35,7 @@ export type Extension<T> = {
  * Catch-all route type.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type AnyRoutes = { [name: string]: RouteRef | SubRouteRef };
 
@@ -41,6 +43,7 @@ export type AnyRoutes = { [name: string]: RouteRef | SubRouteRef };
  * Catch-all type for {@link ExternalRouteRef}s.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type AnyExternalRoutes = { [name: string]: ExternalRouteRef };
 
@@ -48,6 +51,7 @@ export type AnyExternalRoutes = { [name: string]: ExternalRouteRef };
  * Plugin type.
  *
  * @public
+ * @deprecated Use `FrontendPlugin` from `@backstage/frontend-plugin-api` instead.
  */
 export type BackstagePlugin<
   Routes extends AnyRoutes = {},
@@ -69,6 +73,7 @@ export type BackstagePlugin<
  * Plugin feature flag configuration.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type PluginFeatureFlagConfig = {
   /** Feature flag name */
@@ -81,6 +86,7 @@ export type PluginFeatureFlagConfig = {
  * Plugin descriptor type.
  *
  * @public
+ * @deprecated Use `CreateFrontendPluginOptions` from `@backstage/frontend-plugin-api` instead.
  */
 export type PluginConfig<
   Routes extends AnyRoutes,
@@ -97,6 +103,7 @@ export type PluginConfig<
  * Interface for registering feature flags hooks.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type FeatureFlagsHooks = {
   register(name: string): void;

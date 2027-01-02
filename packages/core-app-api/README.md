@@ -1,5 +1,9 @@
 # @backstage/core-app-api
 
+> **Deprecated**
+>
+> This package is part of the deprecated old frontend system. Use `@backstage/frontend-defaults` to create an app or `@backstage/frontend-app-api` for specialized apps. See the [migration guide](https://backstage.io/docs/frontend-system/building-apps/migrating).
+
 This package provides the core API used by Backstage apps.
 
 ## Installation

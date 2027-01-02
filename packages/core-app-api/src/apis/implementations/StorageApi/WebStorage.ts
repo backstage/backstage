@@ -28,6 +28,7 @@ export const buckets = new Map<string, WebStorage>();
  * An implementation of the storage API, that uses the browser's local storage.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export class WebStorage implements StorageApi {
   private readonly namespace: string;

@@ -14,8 +14,23 @@
  * limitations under the License.
  */
 
-export {
-  type AppTheme,
-  type AppThemeApi,
-  appThemeApiRef,
-} from '@backstage/frontend-plugin-api';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `AppTheme` from `@backstage/frontend-plugin-api` instead.
+ */
+export type AppTheme = frontend.AppTheme;
+
+/**
+ * @public
+ * @deprecated Use `AppThemeApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type AppThemeApi = frontend.AppThemeApi;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.appTheme` from `@backstage/frontend-plugin-api` instead.
+ */
+export const appThemeApiRef: typeof frontend.appThemeApiRef =
+  frontend.appThemeApiRef;

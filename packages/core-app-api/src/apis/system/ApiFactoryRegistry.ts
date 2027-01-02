@@ -25,6 +25,7 @@ import {
 /**
  * Scope type when registering API factories.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type ApiFactoryScope =
   | 'default' // Default factories registered by core and plugins
@@ -50,6 +51,7 @@ type FactoryTuple = {
  * higher priority scopes override ones with lower priority.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export class ApiFactoryRegistry implements ApiFactoryHolder {
   private readonly factories = new Map<string, FactoryTuple>();

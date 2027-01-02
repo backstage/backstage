@@ -24,6 +24,7 @@ import { Observable } from '@backstage/types';
 /**
  * Constructor arguments for {@link MockErrorApi}
  * @public
+ * @deprecated Use `mockApis` from `@backstage/frontend-test-utils` instead.
  */
 export type MockErrorApiOptions = {
   // Need to be true if getErrors is used in testing.
@@ -33,6 +34,7 @@ export type MockErrorApiOptions = {
 /**
  * ErrorWithContext contains error and ErrorApiErrorContext
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type ErrorWithContext = {
   error: ErrorApiError;
@@ -56,6 +58,7 @@ const nullObservable = {
  * Mock implementation of the {@link core-plugin-api#ErrorApi} to be used in tests.
  * Includes withForError and getErrors methods for error testing.
  * @public
+ * @deprecated Use `mockApis` from `@backstage/frontend-test-utils` instead.
  */
 export class MockErrorApi implements ErrorApi {
   private readonly errors = new Array<ErrorWithContext>();

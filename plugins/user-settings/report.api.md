@@ -217,13 +217,13 @@ export const userSettingsTranslationRef: import('@backstage/frontend-plugin-api'
 // @public
 export const useUserProfile: () =>
   | {
-      profile: import('@backstage/core-plugin-api').ProfileInfo;
+      profile: import('@backstage/frontend-plugin-api').ProfileInfo;
       displayName: string;
       loading: boolean;
       backstageIdentity?: undefined;
     }
   | {
-      profile: import('@backstage/core-plugin-api').ProfileInfo;
+      profile: import('@backstage/frontend-plugin-api').ProfileInfo;
       backstageIdentity: import('@backstage/frontend-plugin-api').BackstageUserIdentity;
       displayName: string;
       loading: false;

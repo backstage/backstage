@@ -14,4 +14,16 @@
  * limitations under the License.
  */
 
-export { type ConfigApi, configApiRef } from '@backstage/frontend-plugin-api';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `ConfigApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type ConfigApi = frontend.ConfigApi;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.config` from `@backstage/frontend-plugin-api` instead.
+ */
+export const configApiRef: typeof frontend.configApiRef = frontend.configApiRef;

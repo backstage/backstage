@@ -14,10 +14,37 @@
  * limitations under the License.
  */
 
-export {
-  type OAuthRequesterOptions,
-  type OAuthRequester,
-  type PendingOAuthRequest,
-  type OAuthRequestApi,
-  oauthRequestApiRef,
-} from '@backstage/frontend-plugin-api';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `OAuthRequesterOptions` from `@backstage/frontend-plugin-api` instead.
+ */
+export type OAuthRequesterOptions<TOAuthResponse> =
+  frontend.OAuthRequesterOptions<TOAuthResponse>;
+
+/**
+ * @public
+ * @deprecated Use `OAuthRequester` from `@backstage/frontend-plugin-api` instead.
+ */
+export type OAuthRequester<TAuthResponse> =
+  frontend.OAuthRequester<TAuthResponse>;
+
+/**
+ * @public
+ * @deprecated Use `PendingOAuthRequest` from `@backstage/frontend-plugin-api` instead.
+ */
+export type PendingOAuthRequest = frontend.PendingOAuthRequest;
+
+/**
+ * @public
+ * @deprecated Use `OAuthRequestApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type OAuthRequestApi = frontend.OAuthRequestApi;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.internal.oauthRequest` from `@backstage/frontend-plugin-api` instead.
+ */
+export const oauthRequestApiRef: typeof frontend.oauthRequestApiRef =
+  frontend.oauthRequestApiRef;

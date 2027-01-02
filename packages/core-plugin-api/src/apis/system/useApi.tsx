@@ -15,11 +15,15 @@
  */
 
 import { ComponentType, PropsWithChildren } from 'react';
-import { useApiHolder } from '@backstage/frontend-plugin-api';
+import { useApiHolder as useFrontendApiHolder } from '@backstage/frontend-plugin-api';
 import { NotImplementedError } from '@backstage/errors';
 import type { ApiRef, TypesToApiRefs } from './types';
 
-export { useApiHolder };
+/**
+ * @public
+ * @deprecated Use `useApiHolder` from `@backstage/frontend-plugin-api` instead.
+ */
+export const useApiHolder: typeof useFrontendApiHolder = useFrontendApiHolder;
 
 /**
  * React hook for retrieving APIs in the old frontend system.
@@ -29,6 +33,7 @@ export { useApiHolder };
  *
  * @param apiRef - Reference of the API to use.
  * @public
+ * @deprecated Use `useApi` from `@backstage/frontend-plugin-api` instead. For promise-valued APIs, the new hook suspends until the API resolves.
  */
 export function useApi<T>(apiRef: ApiRef<T>): T {
   const apiHolder = useApiHolder();

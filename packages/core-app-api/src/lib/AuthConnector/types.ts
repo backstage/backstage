@@ -16,6 +16,7 @@
 
 /**
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AuthConnectorCreateSessionOptions = {
   scopes: Set<string>;
@@ -24,6 +25,7 @@ export type AuthConnectorCreateSessionOptions = {
 
 /**
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AuthConnectorRefreshSessionOptions = {
   scopes: Set<string>;
@@ -34,6 +36,7 @@ export type AuthConnectorRefreshSessionOptions = {
  * by for example communicating with a backend or interacting with the user.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AuthConnector<AuthSession> = {
   createSession(
@@ -48,6 +51,7 @@ export type AuthConnector<AuthSession> = {
 /**
  * Options for login popup
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type PopupOptions = {
   size?:

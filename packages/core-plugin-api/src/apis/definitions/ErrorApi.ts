@@ -14,9 +14,28 @@
  * limitations under the License.
  */
 
-export {
-  type ErrorApiError,
-  type ErrorApiErrorContext,
-  type ErrorApi,
-  errorApiRef,
-} from '@backstage/frontend-plugin-api';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `ErrorApiError` from `@backstage/frontend-plugin-api` instead.
+ */
+export type ErrorApiError = frontend.ErrorApiError;
+
+/**
+ * @public
+ * @deprecated Use `ErrorApiErrorContext` from `@backstage/frontend-plugin-api` instead.
+ */
+export type ErrorApiErrorContext = frontend.ErrorApiErrorContext;
+
+/**
+ * @public
+ * @deprecated Use `ErrorApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type ErrorApi = frontend.ErrorApi;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.error` from `@backstage/frontend-plugin-api` instead.
+ */
+export const errorApiRef: typeof frontend.errorApiRef = frontend.errorApiRef;

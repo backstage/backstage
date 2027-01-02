@@ -52,6 +52,7 @@ type MaybeComponentNode = ReactNode & {
  * @param type - The key under which the data will be stored.
  * @param data - Arbitrary value.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export function attachComponentData<P>(
   component: ComponentType<P>,
@@ -93,6 +94,7 @@ export function attachComponentData<P>(
  * @param type - Key of the data to retrieve.
  * @returns Data stored using {@link attachComponentData}.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export function getComponentData<T>(
   node: ReactNode,

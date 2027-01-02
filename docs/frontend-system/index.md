@@ -20,7 +20,9 @@ retain their existing stability levels. `@backstage/frontend-defaults` remains
 at version 0.x. Other packages, including compatibility and dynamic feature
 loading packages, retain their own versions and stability levels.
 
-We recommend migrating your frontend apps and plugins to the new frontend system.
+The old frontend system is deprecated. Use the new frontend system for new
+apps and plugins. If you maintain an existing app or plugin, you can migrate
+incrementally. The old APIs remain available during migration.
 See the [app migration guide](./building-apps/08-migrating.md) and the
 [plugin migration guide](./building-plugins/05-migrating.md).
 

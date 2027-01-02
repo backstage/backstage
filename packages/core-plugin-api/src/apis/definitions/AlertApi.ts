@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
+import * as frontend from '@backstage/frontend-plugin-api';
+
 /**
+ * @public
  * @deprecated AlertApi is deprecated. Use ToastApi from `@backstage/frontend-plugin-api` instead.
  *
  * ToastApi provides richer notification features including title/description,
@@ -23,16 +26,24 @@
  * @example
  * ```typescript
  * // Before (AlertApi)
- * import { alertApiRef } from '@backstage/core-plugin-api';
+ * const alertApi = useApi(alertApiRef);
  * alertApi.post({ message: 'Saved!', severity: 'success', display: 'transient' });
  *
  * // After (ToastApi)
- * import { toastApiRef } from '@backstage/frontend-plugin-api';
+ * const toastApi = useApi(coreApis.toast);
  * toastApi.post({ title: 'Saved!', status: 'success', timeout: 5000 });
  * ```
  */
-export {
-  type AlertApi,
-  type AlertMessage,
-  alertApiRef,
-} from '@backstage/frontend-plugin-api';
+export type AlertApi = frontend.AlertApi;
+
+/**
+ * @public
+ * @deprecated Use `ToastApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type AlertMessage = frontend.AlertMessage;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.toast` from `@backstage/frontend-plugin-api` instead.
+ */
+export const alertApiRef: typeof frontend.alertApiRef = frontend.alertApiRef;

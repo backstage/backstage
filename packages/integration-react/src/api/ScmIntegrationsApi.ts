@@ -19,7 +19,7 @@ import {
   ScmIntegrationRegistry,
   ScmIntegrations,
 } from '@backstage/integration';
-import { ApiRef, createApiRef } from '@backstage/core-plugin-api';
+import { ApiRef, createApiRef } from '@backstage/frontend-plugin-api';
 
 /**
  * Factory class for creating {@link @backstage/integration#ScmIntegrationRegistry} instances.
@@ -43,6 +43,6 @@ export class ScmIntegrationsApi {
  * @public
  */
 export const scmIntegrationsApiRef: ApiRef<ScmIntegrationRegistry> =
-  createApiRef({
+  createApiRef<ScmIntegrationRegistry>().with({
     id: 'integration.scmintegrations',
   });

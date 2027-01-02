@@ -26,6 +26,7 @@ import {
 /**
  * Prop types for the ApiProvider component.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type ApiProviderProps = {
   apis: ApiHolder;
@@ -39,6 +40,7 @@ const ApiContext = createVersionedContext<{ 1: ApiHolder }>('api-context');
  * the React tree.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export const ApiProvider = (props: PropsWithChildren<ApiProviderProps>) => {
   const { apis, children } = props;

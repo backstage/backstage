@@ -4,7 +4,7 @@ title: TechDocs Addons
 description: How to find, use, or create TechDocs Addons.
 ---
 
-:::info
+:::caution[Deprecated frontend system]
 This documentation is written for [the old frontend system](./getting-started--old.md#adding-techdocs-frontend-plugin). If you are on the [new frontend system](../../frontend-system/index.md) you may want to read [its own article](./addons.md) instead.
 :::
 

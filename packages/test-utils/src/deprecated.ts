@@ -18,7 +18,7 @@ import { registerMswTestHooks } from './testUtils/msw';
 
 /**
  * @public
- * @deprecated Use `registerMswTestHooks` from `@backstage/test-utils` instead.
+ * @deprecated Use `registerMswTestHooks` from `@backstage/frontend-test-utils` instead.
  */
 export function setupRequestMockHandlers(worker: {
   listen: (t: any) => void;

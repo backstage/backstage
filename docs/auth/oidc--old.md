@@ -4,7 +4,7 @@ title: OIDC provider from scratch (Old Frontend System)
 description: This section shows how to enable and use the Backstage OIDC provider.
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./oidc.md) instead.

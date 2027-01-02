@@ -61,6 +61,7 @@ export type OAuth2Response = {
  * Implements a generic OAuth2 flow for auth.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export default class OAuth2
   implements

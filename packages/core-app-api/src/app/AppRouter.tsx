@@ -90,6 +90,7 @@ function SignInPageWrapper({
 /**
  * Props for the {@link AppRouter} component.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export interface AppRouterProps {
   children?: ReactNode;
@@ -105,6 +106,7 @@ export interface AppRouterProps {
  * Until the user has successfully signed in, this component will render
  * the sign-in page. Once the user has signed-in, it will instead render
  * the app, while providing routing and route tracking for the app.
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export function AppRouter(props: AppRouterProps) {
   const { Router: RouterComponent, SignInPage: SignInPageComponent } =

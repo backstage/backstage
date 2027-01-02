@@ -32,6 +32,7 @@ type TestApiProviderPropsApiPairs<TApiPairs> = {
  * Properties for the {@link TestApiProvider} component.
  *
  * @public
+ * @deprecated Use `TestApiProviderProps` from `@backstage/frontend-test-utils` instead.
  */
 export type TestApiProviderProps<TApiPairs extends any[]> = {
   apis: readonly [...TestApiProviderPropsApiPairs<TApiPairs>];
@@ -44,6 +45,7 @@ export type TestApiProviderProps<TApiPairs extends any[]> = {
  * unit tests, storybooks, and isolated plugin development setups.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export class TestApiRegistry implements ApiHolder {
   /**
@@ -123,6 +125,7 @@ export class TestApiRegistry implements ApiHolder {
  * implements a subset of the `IdentityApi`.
  *
  * @public
+ * @deprecated Use `TestApiProvider` from `@backstage/frontend-test-utils` instead.
  */
 export const TestApiProvider = <T extends any[]>(
   props: TestApiProviderProps<T>,

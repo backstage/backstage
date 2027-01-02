@@ -18,7 +18,7 @@ import {
   ErrorApi,
   ErrorApiError,
   ErrorApiErrorContext,
-} from '@backstage/core-plugin-api';
+} from '@backstage/frontend-plugin-api';
 import { Observable } from '@backstage/types';
 
 type Waiter = {
@@ -38,7 +38,7 @@ const nullObservable = {
 };
 
 /**
- * Mock implementation of the {@link core-plugin-api#ErrorApi} to be used in tests.
+ * Mock implementation of the {@link frontend-plugin-api#ErrorApi} to be used in tests.
  * Includes withForError and getErrors methods for error testing.
  */
 export class MockErrorApi implements ErrorApi {

@@ -26,6 +26,7 @@ import { PublishSubject } from '../../../lib/subjects';
  * Base implementation for the ErrorApi that simply forwards errors to consumers.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export class ErrorApiForwarder implements ErrorApi {
   private readonly subject = new PublishSubject<{

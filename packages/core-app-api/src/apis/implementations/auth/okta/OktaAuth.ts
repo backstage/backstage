@@ -40,6 +40,7 @@ const OKTA_SCOPE_PREFIX: string = 'okta.';
  * Implements the OAuth flow to Okta products.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export default class OktaAuth {
   static create(options: OAuthApiCreateOptions): typeof oktaAuthApiRef.T {

@@ -17,6 +17,8 @@
 import { AppManager } from './AppManager';
 import { AppOptions, BackstageApp } from './types';
 
+let warnedAboutDeprecation = false;
+
 /**
  * Creates a new Backstage App where the full set of options are required.
  *
@@ -30,7 +32,15 @@ import { AppOptions, BackstageApp } from './types';
  * including your own `components`, `icons`, `defaultApis`, and `themes`. This
  * is particularly useful if you are not using `@backstage/core-components` or
  * Material UI, as it allows you to avoid those dependencies completely.
+ * @deprecated Use `prepareSpecializedApp` from `@backstage/frontend-app-api` instead.
  */
 export function createSpecializedApp(options: AppOptions): BackstageApp {
+  if (process.env.NODE_ENV === 'development' && !warnedAboutDeprecation) {
+    warnedAboutDeprecation = true;
+    // eslint-disable-next-line no-console
+    console.warn(
+      'The old Backstage frontend system is deprecated. See https://backstage.io/docs/frontend-system/building-apps/migrating for migration instructions.',
+    );
+  }
   return new AppManager(options);
 }
