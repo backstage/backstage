@@ -182,6 +182,51 @@ The configuration factory also provides utilities for extending the configuratio
 | `restrictedSrcSyntax`      | Additional patterns to add to `no-restricted-syntax` in src files  |
 | `restrictedTestSyntax`     | Additional patterns to add to `no-restricted-syntax` in test files |
 
+### Flat config
+
+The CLI also includes a configuration factory for the ESLint [flat config](https://eslint.org/docs/latest/use/configure/configuration-files) format. Using it is optional, and the `.eslintrc` factory above stays available. The `lint` commands use flat config for a package when they find an `eslint.config.js` file, see the [lint module](./module-lint.md#package-lint) for details.
+
+To switch a package to flat config, replace its `.eslintrc.js` file with an `eslint.config.js` file. The factory picks the configuration based on the package role. It accepts `rules`, `ignorePatterns`, `parserOptions`, and the extra keys in the table above:
+
+```js
+module.exports = require('@backstage/cli-module-eslint/config/flat-factory')(
+  __dirname,
+  {
+    ignorePatterns: ['templates/'],
+    rules: {
+      'jest/expect-expect': 'off',
+    },
+  },
+);
+```
+
+The other `.eslintrc` options, such as `overrides`, `plugins`, `extends`, and `env`, aren't supported and give an error. The factory returns an array of flat config objects, so add your own objects to it instead, for example to change rules for specific files:
+
+```js
+const createConfig = require('@backstage/cli-module-eslint/config/flat-factory');
+
+module.exports = [
+  ...createConfig(__dirname),
+  {
+    files: ['src/generated/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-redeclare': 'off',
+    },
+  },
+];
+```
+
+Flat config behaves differently from `.eslintrc` in a few ways:
+
+- Flat config files are not combined with the configuration in parent directories or subdirectories. Move the rules and plugins from your root `.eslintrc.js` file into the configuration of each package, and turn the configuration from subdirectories into flat config objects with `files`.
+- ESLint 8 and 9 look for the flat config file from the current directory, not from the linted file. If you run `eslint` directly in the project root, for example with `lint-staged`, it doesn't find the flat config of the package. Run `backstage-cli package lint` in the package instead.
+- Flat config doesn't read `.eslintignore` files. Move those patterns into the `ignorePatterns` option, which accepts the same pattern format. The patterns can be case-sensitive in flat config, so make sure that they match the case of your files.
+- Flat config doesn't support `/* eslint-env */` comments. Replace them with `/* global */` comments, or set `languageOptions.globals` for those files in a flat config object.
+- The factory only lints files with the `js`, `jsx`, `ts`, `tsx`, `mjs`, and `cjs` extensions. To lint other files, add your own flat config object to the array, with the plugins and rules that you need. TypeScript files such as `.mts` also need `@typescript-eslint/parser` in `languageOptions.parser`.
+- To use a shareable config that only supports the `.eslintrc` format, convert it with [`FlatCompat`](https://eslint.org/docs/latest/use/configure/migration-guide#using-eslintrc-configs-in-flat-config).
+- The factory doesn't include `eslint-plugin-import`. ESLint's own `padding-line-between-statements` rule replaces `import/newline-after-import`. It doesn't check `require()` calls, and it also asks for a blank line before a comment that follows the imports. To use other rules from the plugin, add it in your own flat config object. Otherwise, remove `eslint-disable` comments for `import/` rules, since ESLint reports an error when a comment names a rule that it can't find.
+- Plugins that the factory already includes can't be registered again from another copy. Use their rules without adding them to `plugins`.
+
 ### Oxlint (experimental)
 
 The `@backstage/cli-module-oxlint` package adds Oxlint commands to the Backstage
