@@ -17,8 +17,8 @@ It defines:
 - A unique type key, such as `github` or `aws`.
 - A display title.
 - Whether configuration can contain one instance or many instances.
-- A lookup strategy, which determines the query accepted by
-  `ConnectionsService.find`.
+- A query shape accepted by `ConnectionsService.find` and a `match` function
+  that selects a configured connection.
 - A schema for fields shared by every authentication method.
 - One or more authentication method definitions.
 - Optional authentication selection and whole-connection validation logic.
@@ -28,7 +28,7 @@ connection fields include `baseUrl`, `apiBaseUrl`, and `rawBaseUrl`. Its
 authentication methods are `none`, `token`, and `app`.
 
 The exported `ConnectionType` descriptor contains runtime metadata such as
-`getLookupIdentity`, `configSchema`, and `authMethods`. The query and returned
+`match`, `getLookupIdentity`, `configSchema`, and `authMethods`. The query and returned
 authentication shapes are inferred through its generic definition; they are
 not runtime properties named `query` or `auth` on the descriptor.
 
