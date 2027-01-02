@@ -36,21 +36,23 @@ export const buiTranslationRef = createTranslationRef({
 export function useBuiTranslation() {
   const translationApi = useApi(coreApis.translation);
   const errorApi = useApi(coreApis.error);
+  const languageApi = useApi(coreApis.appLanguage);
   // This provider wraps the entire app. Render component defaults instead
   // of suspending the root while the initial translation resource loads.
   const [snapshot, setSnapshot] = useState(() =>
     translationApi.getTranslation(buiTranslationRef),
   );
   useEffect(() => {
-    const subscription = translationApi
-      .translation$(buiTranslationRef)
-      .subscribe({
+    let failedLanguage: string | undefined;
+    const subscribe = () =>
+      translationApi.translation$(buiTranslationRef).subscribe({
         next(next) {
           if (next.ready) {
             setSnapshot(next);
           }
         },
         error(cause) {
+          failedLanguage = languageApi.getLanguage().language;
           errorApi.post(
             new Error(
               `Failed to load translation resource '${buiTranslationRef.id}'`,
@@ -59,8 +61,23 @@ export function useBuiTranslation() {
           );
         },
       });
-    return () => subscription.unsubscribe();
-  }, [translationApi, errorApi]);
+    let subscription = subscribe();
+    const languageSubscription = languageApi
+      .language$()
+      .subscribe(({ language }) => {
+        // A load error closes the stream. Reconnect only on a language change
+        // and read cached translations, which the stream doesn't replay.
+        if (failedLanguage !== undefined && language !== failedLanguage) {
+          failedLanguage = undefined;
+          subscription = subscribe();
+          setSnapshot(translationApi.getTranslation(buiTranslationRef));
+        }
+      });
+    return () => {
+      subscription.unsubscribe();
+      languageSubscription.unsubscribe();
+    };
+  }, [translationApi, errorApi, languageApi]);
 
   // The ref has no runtime templates to infer arguments from. BUI checks
   // the arguments at the call site, including keys newer than this app.

@@ -15,8 +15,8 @@
  */
 
 import { createDeferred } from '@backstage/types';
-import { fireEvent, screen } from '@testing-library/react';
-import { renderTestApp } from '@backstage/frontend-test-utils';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { mockApis, renderTestApp } from '@backstage/frontend-test-utils';
 import {
   AppRootElementBlueprint,
   appLanguageApiRef,
@@ -53,6 +53,8 @@ function Fields() {
         totalCount={7}
         pageSizeOptions={[2]}
       />
+      <button onClick={() => language.setLanguage('en')}>English</button>
+      <button onClick={() => language.setLanguage('fr')}>French</button>
       <button onClick={() => language.setLanguage('pl')}>Polish</button>
       <div>{translate('newComponent.futureKey', 'New default')}</div>
     </>
@@ -72,7 +74,9 @@ function renderFields(defaultLanguage: string, pending?: Promise<void>) {
       'tablePagination.items_other': '{{count}} items';
     };
   };
+  const errorApi = mockApis.error.mock();
   renderTestApp({
+    apis: [errorApi],
     features: [
       createFrontendModule({
         pluginId: 'app',
@@ -87,6 +91,9 @@ function renderFields(defaultLanguage: string, pending?: Promise<void>) {
               resource: createTranslationResource({
                 ref,
                 translations: {
+                  fr: async () => {
+                    throw new Error('Failed to download French messages');
+                  },
                   pl: async () => {
                     await pending;
                     return {
@@ -117,7 +124,7 @@ function renderFields(defaultLanguage: string, pending?: Promise<void>) {
           {
             'api:app/app-language': {
               config: {
-                availableLanguages: ['en', 'pl'],
+                availableLanguages: ['en', 'pl', 'fr'],
                 defaultLanguage,
               },
             },
@@ -126,6 +133,7 @@ function renderFields(defaultLanguage: string, pending?: Promise<void>) {
       },
     },
   });
+  return errorApi;
 }
 
 it('renders English defaults while the initial BUI resource loads', async () => {
@@ -164,3 +172,26 @@ it('loads BUI overrides on language change and falls back for unknown and untran
   ).toBeInTheDocument();
   expect(screen.getByText('New default')).toBeInTheDocument();
 });
+
+it.each(['en', 'pl'])(
+  'recovers from a failed BUI download on language change (initial language %s)',
+  async initialLanguage => {
+    const errorApi = renderFields(initialLanguage);
+    if (initialLanguage === 'pl') {
+      // Cache Polish so switching back won't emit a new translation snapshot.
+      await screen.findByText('2 wyniki');
+      fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    }
+    expect(await screen.findByText('2 items')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'French' }));
+    await waitFor(() =>
+      expect(errorApi.post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: "Failed to load translation resource 'bui'",
+        }),
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Polish' }));
+    expect(await screen.findByText('2 wyniki')).toBeInTheDocument();
+  },
+);
