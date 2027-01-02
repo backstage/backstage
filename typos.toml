@@ -49,6 +49,7 @@ extend-exclude = [
     "packages/backend-defaults/src/entrypoints/auth/authServiceFactory.test.ts",
     "packages/backend-defaults/src/entrypoints/auth/external/jwks.test.ts",
     "packages/config-loader/src/sources/EnvConfigSource.test.ts",
+    "packages/core-app-api/src/apis/implementations/TranslationApi/I18nextTranslationApi.test.tsx",
     "packages/core-components/src/components/LogViewer/LogLine.test.tsx",
     "packages/core-components/src/layout/ProxiedSignInPage/ProxiedSignInIdentity.test.ts",
     "packages/eslint-plugin/src/no-undeclared-imports.test.ts",

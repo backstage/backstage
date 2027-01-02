@@ -75,10 +75,12 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
       config: {
         defaultLanguage: string | undefined;
         availableLanguages: string[] | undefined;
+        pseudoLocalization: boolean | string[] | undefined;
       };
       configInput: {
         defaultLanguage?: string | undefined;
         availableLanguages?: string[] | undefined;
+        pseudoLocalization?: boolean | string[] | undefined;
       };
       output: import('@backstage/frontend-plugin-api').ExtensionDataRef<
         import('@backstage/frontend-plugin-api').ApiFactory,
