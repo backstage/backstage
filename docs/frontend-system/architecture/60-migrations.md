@@ -192,6 +192,7 @@ The old frontend system core packages `@backstage/core-plugin-api`,
 `@backstage/core-components` retain React 17 in their own peer dependency
 ranges. However, their dependencies include packages that now require React 18,
 so apps using the old frontend system also need to plan the upgrade.
+Starting with Backstage 1.59, these packages also require React 18.
 
 Update your app or plugin's `package.json` dependencies and peer dependencies
 as appropriate. For example, a plugin's peer dependencies can change from:
