@@ -155,6 +155,15 @@ version runs its migrations. If you skip migrations, you must do this yourself.
 
 ## Development
 
+### Catalog architecture
+
+The catalog processes each source's candidates independently. Stitching picks
+one winner per entity reference. See [Catalog ownership, processing, and publication](src/database/README.md)
+for why processing doesn't follow the winner, how removal differs from
+orphaning, and which identity to use when reading or deleting an entity.
+
+### Running locally
+
 This backend plugin can be started in a standalone mode from directly in this
 package with `yarn start`. However, it will have limited functionality and that
 process is most convenient when developing the catalog backend plugin itself.
