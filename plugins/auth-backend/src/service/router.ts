@@ -125,6 +125,10 @@ export async function createRouter(
     config.getOptionalBoolean('auth.experimentalUserIdentityProofIssuer') ??
     false;
 
+  const includeClientIdInProof =
+    config.getOptionalBoolean('auth.experimentalUserIdentityProofClientId') ??
+    false;
+
   let tokenIssuer: TokenIssuer;
   if (keyStore instanceof StaticKeyStore) {
     tokenIssuer = new StaticTokenIssuer(
@@ -134,6 +138,7 @@ export async function createRouter(
         sessionExpirationSeconds: backstageTokenExpiration,
         omitClaimsFromToken,
         includeIssuerInProof,
+        includeClientIdInProof,
         claimsProviders: userTokenClaimsProviders,
       },
       keyStore as StaticKeyStore,
@@ -149,6 +154,7 @@ export async function createRouter(
         config.getOptionalString('auth.identityTokenAlgorithm'),
       omitClaimsFromToken,
       includeIssuerInProof,
+      includeClientIdInProof,
       claimsProviders: userTokenClaimsProviders,
     });
   }

@@ -157,6 +157,53 @@ describe('MockAuthService', () => {
     ).rejects.toThrow('Service token is invalid');
   });
 
+  it('should keep the OAuth client of user credentials in all token types', async () => {
+    const credentials = mockCredentials.user('user:default/other', {
+      clientId: 'my-client',
+    });
+
+    await expect(
+      auth.authenticate(
+        mockCredentials.user.token('user:default/other', {
+          clientId: 'my-client',
+        }),
+      ),
+    ).resolves.toEqual(credentials);
+
+    const { token: pluginToken } = await auth.getPluginRequestToken({
+      onBehalfOf: credentials,
+      targetPluginId: 'test',
+    });
+    await expect(auth.authenticate(pluginToken)).resolves.toEqual(credentials);
+
+    const { token: limitedToken } = await auth.getLimitedUserToken(credentials);
+    await expect(
+      auth.authenticate(limitedToken, { allowLimitedAccess: true }),
+    ).resolves.toEqual(credentials);
+  });
+
+  it('should use the default user for tokens with only options', async () => {
+    await expect(
+      auth.authenticate(
+        mockCredentials.user.token(undefined, { clientId: 'my-client' }),
+      ),
+    ).resolves.toEqual(
+      mockCredentials.user(undefined, { clientId: 'my-client' }),
+    );
+    await expect(
+      auth.authenticate(
+        mockCredentials.user.token(undefined, {
+          actor: { subject: 'plugin:other' },
+        }),
+      ),
+    ).resolves.toEqual(
+      mockCredentials.user(undefined, { actor: { subject: 'plugin:other' } }),
+    );
+    expect(mockCredentials.user.token(undefined, {})).toBe(
+      mockCredentials.user.token(),
+    );
+  });
+
   it('should return none credentials', async () => {
     await expect(auth.getNoneCredentials()).resolves.toEqual(
       mockCredentials.none(),

@@ -316,6 +316,18 @@ export class OidcRouter {
             );
           }
 
+          // Consent has to come from the user's own session. A token that was
+          // issued to an OAuth client must not be able to approve or reject a
+          // session, since that would let the client obtain a token for any
+          // other client on behalf of the user.
+          if (httpCredentials.principal.clientId) {
+            throw new OidcError(
+              'access_denied',
+              'Authorization sessions cannot be approved with a token issued to an OAuth client',
+              403,
+            );
+          }
+
           const { userEntityRef } = httpCredentials.principal;
 
           const result = await this.oidc.approveAuthorizationSession({
@@ -340,6 +352,18 @@ export class OidcRouter {
 
         if (!this.auth.isPrincipal(httpCredentials, 'user')) {
           throw new OidcError('access_denied', 'Authentication required', 403);
+        }
+
+        // Consent has to come from the user's own session. A token that was
+        // issued to an OAuth client must not be able to approve or reject a
+        // session, since that would let the client obtain a token for any
+        // other client on behalf of the user.
+        if (httpCredentials.principal.clientId) {
+          throw new OidcError(
+            'access_denied',
+            'Authorization sessions cannot be rejected with a token issued to an OAuth client',
+            403,
+          );
         }
 
         const { userEntityRef } = httpCredentials.principal;

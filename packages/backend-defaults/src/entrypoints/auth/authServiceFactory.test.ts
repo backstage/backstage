@@ -23,7 +23,14 @@ import {
   authServiceFactory,
   pluginTokenHandlerDecoratorServiceRef,
 } from './authServiceFactory';
-import { base64url, decodeJwt, decodeProtectedHeader } from 'jose';
+import {
+  base64url,
+  decodeJwt,
+  decodeProtectedHeader,
+  GeneralSign,
+  importJWK,
+  SignJWT,
+} from 'jose';
 import { discoveryServiceFactory } from '../discovery';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -476,6 +483,109 @@ describe('authServiceFactory', () => {
       targetPluginId: 'permission',
     });
     expect(decodeJwt(oboToken2).obo).toBe(limitedToken);
+  });
+
+  it('should expose the OAuth client of a user token', async () => {
+    const tester = ServiceFactoryTester.from(authServiceFactory, {
+      dependencies: mockDeps,
+    });
+    const searchAuth = await tester.getSubject('search');
+    const catalogAuth = await tester.getSubject('catalog');
+
+    const publicKey = {
+      kty: 'EC',
+      x: 'c9cPvv_S7zETBKDlAa3oOjr7RvyUueIYIak0TRph7mg',
+      y: 'bKaxDRAWgmEJ9Ix8e85blH_IsnbQxX31x0oQTVwLZ2c',
+      crv: 'P-256',
+      kid: '8d01c3db-56f9-45f0-86dd-05b3c835b3d3',
+      alg: 'ES256',
+    };
+    const privateKey = await importJWK({
+      ...publicKey,
+      d: '2eJlhCDdGx9fxKDL1D9BnY3CCTEKxL60Bkms0hmubmY',
+    });
+    server.use(
+      http.get('http://localhost:7007/api/auth/.well-known/jwks.json', () =>
+        HttpResponse.json({ keys: [publicKey] }),
+      ),
+      http.get(
+        'http://localhost:7007/api/search/.backstage/auth/v1/jwks.json',
+        async () => HttpResponse.json(await searchAuth.listPublicServiceKeys()),
+      ),
+    );
+
+    const iat = Math.floor(Date.now() / 1000);
+    const claims = {
+      sub: 'user:development/guest',
+      iat,
+      exp: iat + 3600,
+      client_id: 'my-client',
+    };
+
+    async function createUserToken(uipc: Array<keyof typeof claims>) {
+      const {
+        signatures: [{ signature: uip }],
+      } = await new GeneralSign(
+        new TextEncoder().encode(
+          JSON.stringify(
+            Object.fromEntries(uipc.map(claim => [claim, claims[claim]])),
+          ),
+        ),
+      )
+        .addSignature(privateKey)
+        .setProtectedHeader({
+          typ: 'vnd.backstage.limited-user',
+          alg: 'ES256',
+          kid: publicKey.kid,
+        })
+        .done()
+        .sign();
+      return new SignJWT({ ...claims, aud: 'backstage', uip, uipc })
+        .setProtectedHeader({
+          typ: 'vnd.backstage.user',
+          alg: 'ES256',
+          kid: publicKey.kid,
+        })
+        .sign(privateKey);
+    }
+
+    async function authenticateOnBehalfOf(token: string) {
+      const credentials = await searchAuth.authenticate(token);
+      expect(credentials.principal).toEqual({
+        type: 'user',
+        userEntityRef: 'user:development/guest',
+        clientId: 'my-client',
+      });
+      const { token: oboToken } = await searchAuth.getPluginRequestToken({
+        onBehalfOf: credentials,
+        targetPluginId: 'catalog',
+      });
+      return (await catalogAuth.authenticate(oboToken)).principal;
+    }
+
+    const forwarded = await authenticateOnBehalfOf(
+      await createUserToken(['sub', 'iat', 'exp', 'client_id']),
+    );
+    expect(forwarded).toEqual({
+      type: 'user',
+      userEntityRef: 'user:development/guest',
+      actor: { type: 'service', subject: 'plugin:search' },
+      clientId: 'my-client',
+    });
+    expect(String(forwarded)).toBe(
+      'userPrincipal{user:development/guest,actor={servicePrincipal{plugin:search}},clientId=my-client}',
+    );
+
+    // Only forwarded when the user identity proof covers it
+    const notForwarded = await authenticateOnBehalfOf(
+      await createUserToken(['sub', 'iat', 'exp']),
+    );
+    expect(notForwarded).toEqual({
+      type: 'user',
+      userEntityRef: 'user:development/guest',
+      actor: { type: 'service', subject: 'plugin:search' },
+    });
+    expect(notForwarded).not.toHaveProperty('clientId');
   });
 
   it('should eagerly reject access to external access tokens based on plugin id', async () => {

@@ -237,6 +237,14 @@ auth:
     #   - 'http://[::1]:*/*'
 ```
 
+Access tokens issued through this flow identify the client in a `client_id`
+claim. The backend that receives the token sees it as `clientId` on the user
+principal and includes it in audit events as `actor.clientId`. To also make it
+available to other backends and to a
+[permission policy](../permissions/writing-a-policy.md#requests-made-through-an-oauth-client),
+enable [forwarding of the client ID](../auth/service-to-service-auth.md#client-id-claims).
+Without such a policy, the token carries all of the user's permissions.
+
 #### Pre-registered clients
 
 Some MCP clients and integration platforms support neither CIMD nor Dynamic Client Registration, and instead only offer a manual OAuth setup with a fixed client ID, client secret, and the authorization and token URLs. You can register these clients statically in config:

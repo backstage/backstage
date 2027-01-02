@@ -974,6 +974,84 @@ describe('OidcRouter', () => {
         );
         expect(redirectUrl.searchParams.get('state')).toBe('test-state');
       });
+
+      it.each(['approve', 'reject'] as const)(
+        'should not %s an authorization session with a token issued to an OAuth client',
+        async action => {
+          const {
+            mocks: { auth, service, httpAuth },
+            router,
+          } = await createRouter(databaseId);
+
+          const client = createCimdClient({
+            clientName: 'Trusted Client',
+            redirectUris: ['https://example.com/callback'],
+            responseTypes: ['code'],
+            grantTypes: ['authorization_code'],
+            scope: 'openid',
+          });
+
+          const authSession = await service.createAuthorizationSession({
+            codeChallenge: TEST_CODE_CHALLENGE,
+            codeChallengeMethod: 'S256',
+            clientId: client.clientId,
+            redirectUri: 'https://example.com/callback',
+            responseType: 'code',
+            scope: 'openid',
+            state: 'test-state',
+          });
+
+          const { server } = await startTestBackend({
+            features: [
+              createBackendPlugin({
+                pluginId: 'auth',
+                register(reg) {
+                  reg.registerInit({
+                    deps: { httpRouter: coreServices.httpRouter },
+                    async init({ httpRouter }) {
+                      httpRouter.use(router.getRouter());
+                      httpRouter.addAuthPolicy({
+                        path: '/',
+                        allow: 'unauthenticated',
+                      });
+                    },
+                  });
+                },
+              }),
+            ],
+          });
+
+          httpAuth.credentials.mockResolvedValueOnce(
+            mockCredentials.user('user:default/test-user', {
+              clientId: 'https://example.com/untrusted-client.json',
+            }),
+          );
+          auth.isPrincipal.mockReturnValueOnce(true);
+
+          const denied = await request(server)
+            .post(`/api/auth/v1/sessions/${authSession.id}/${action}`)
+            .set('Authorization', `Bearer ${MOCK_USER_TOKEN}`)
+            .expect(403);
+
+          expect(denied.body.error).toBe('access_denied');
+          expect(denied.body.redirectUrl).toBeUndefined();
+
+          // The session is left untouched, so the user can still approve it
+          httpAuth.credentials.mockResolvedValueOnce(
+            mockCredentials.user('user:default/test-user'),
+          );
+          auth.isPrincipal.mockReturnValueOnce(true);
+
+          const approved = await request(server)
+            .post(`/api/auth/v1/sessions/${authSession.id}/approve`)
+            .set('Authorization', `Bearer ${MOCK_USER_TOKEN}`)
+            .expect(200);
+
+          expect(
+            new URL(approved.body.redirectUrl).searchParams.get('code'),
+          ).toEqual(expect.any(String));
+        },
+      );
     });
 
     describe('token exchange', () => {
