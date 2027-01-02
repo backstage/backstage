@@ -21,7 +21,10 @@ import { ReactNode, useEffect, useState } from 'react';
 import Box from '@material-ui/core/Box';
 import classNames from 'classnames';
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use a local meter tailored to the metric being displayed.
+ */
 export type GaugeClassKey =
   | 'root'
   | 'overlay'
@@ -65,7 +68,10 @@ const useStyles = makeStyles(
   { name: 'BackstageGauge' },
 );
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use a local meter tailored to the metric being displayed.
+ */
 export type GaugeProps = {
   value: number;
   fractional?: boolean;
@@ -79,7 +85,10 @@ export type GaugeProps = {
   decimalDigits?: number;
 };
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use a local meter tailored to the metric being displayed.
+ */
 export type GaugePropsGetColorOptions = {
   palette: BackstagePalette;
   value: number;
@@ -87,7 +96,10 @@ export type GaugePropsGetColorOptions = {
   max?: number;
 };
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use a local meter tailored to the metric being displayed.
+ */
 export type GaugePropsGetColor = (args: GaugePropsGetColorOptions) => string;
 
 const defaultGaugeProps = {
@@ -124,9 +136,8 @@ export const getProgressColor: GaugePropsGetColor = ({
  * Circular Progress Bar
  *
  * @public
- *
+ * @deprecated Use a local meter tailored to the metric being displayed.
  */
-
 export function Gauge(props: GaugeProps) {
   const [hoverRef, setHoverRef] = useState<HTMLDivElement | null>(null);
   const { getColor = getProgressColor, size = 'normal' } = props;

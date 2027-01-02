@@ -30,6 +30,10 @@ type Props = {
   getColor?: GaugePropsGetColor;
 };
 
+/**
+ * @public
+ * @deprecated Use a local meter tailored to the metric being displayed.
+ */
 export function LinearGauge(props: Props) {
   const { value, getColor = getProgressColor, width = 'thick' } = props;
   const { palette } = useTheme();

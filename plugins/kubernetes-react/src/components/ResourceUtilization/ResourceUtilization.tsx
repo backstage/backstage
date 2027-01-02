@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import Grid from '@material-ui/core/Grid';
-import Typography from '@material-ui/core/Typography';
 
-import { GaugePropsGetColor, LinearGauge } from '@backstage/core-components';
+import { Text, Tooltip, TooltipTrigger } from '@backstage/ui';
+import { Focusable } from 'react-aria-components';
+import styles from './ResourceUtilization.module.css';
 import { currentToDeclaredResourceToPerc } from '../../utils/resources';
 
 /**
@@ -32,29 +32,31 @@ export interface ResourceUtilizationProps {
   totalFormatted: string;
 }
 
-const getProgressColor: GaugePropsGetColor = ({
-  palette,
-  value,
-  inverse,
-  max,
-}) => {
-  if (isNaN(value)) {
-    return palette.status.pending;
+function getUtilization(usage: number | string, total: number | string) {
+  try {
+    return currentToDeclaredResourceToPerc(usage, total);
+  } catch (error) {
+    // Invalid quantities can fail conversion to BigInt.
+    if (error instanceof RangeError) {
+      return NaN;
+    }
+    throw error;
   }
-  const actualMax = max ? max : 100;
-  const actualValue = inverse ? actualMax - value : value;
+}
 
-  if (actualValue >= actualMax) {
-    return palette.status.error;
-  } else if (actualValue > 90 || actualValue < 40) {
-    return palette.status.warning;
+function getMeterColor(value: number) {
+  if (value >= 100) {
+    return 'var(--bui-fg-negative)';
   }
-
-  return palette.status.ok;
-};
+  if (value > 90 || value < 40) {
+    return 'var(--bui-fg-warning)';
+  }
+  return 'var(--bui-fg-positive)';
+}
 
 /**
- * Context for Pod Metrics
+ * Displays resource usage relative to the declared total. The meter stops
+ * at 100%, while the tooltip and label show the actual usage.
  *
  * @public
  */
@@ -65,24 +67,49 @@ export const ResourceUtilization = ({
   total,
   totalFormatted,
 }: ResourceUtilizationProps) => {
-  const utilization = currentToDeclaredResourceToPerc(usage, total);
+  const utilization = getUtilization(usage, total);
+  const percent = Math.max(0, Math.min(100, utilization));
+  const label = `${title}: ${totalFormatted}`;
   return (
-    <Grid container spacing={0}>
-      <Grid item xs={12}>
-        <Typography
-          variant={compressed ? 'caption' : 'subtitle2'}
-        >{`${title}: ${totalFormatted}`}</Typography>
-      </Grid>
-      <Grid item xs={12}>
-        <LinearGauge
-          getColor={getProgressColor}
-          width={compressed ? 'thin' : 'thick'}
-          value={utilization / 100}
-        />
-        {!compressed && (
-          <Typography variant="caption">usage: {`${utilization}%`}</Typography>
-        )}
-      </Grid>
-    </Grid>
+    <div>
+      <Text
+        as="div"
+        variant={compressed ? 'body-small' : 'body-medium'}
+        weight={compressed ? 'regular' : 'bold'}
+      >
+        {label}
+      </Text>
+      {Number.isFinite(utilization) && (
+        <TooltipTrigger>
+          <Focusable>
+            <div
+              role="meter"
+              aria-label={label}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              aria-valuetext={`${utilization}%`}
+              className={styles.meter}
+            >
+              <div className={compressed ? styles.thin : styles.thick}>
+                <div
+                  className={styles.fill}
+                  style={{
+                    width: `${percent}%`,
+                    backgroundColor: getMeterColor(percent),
+                  }}
+                />
+              </div>
+            </div>
+          </Focusable>
+          <Tooltip>{utilization}%</Tooltip>
+        </TooltipTrigger>
+      )}
+      {!compressed && (
+        <Text as="div" variant="body-small">
+          usage: {Number.isFinite(utilization) ? `${utilization}%` : '—'}
+        </Text>
+      )}
+    </div>
   );
 };
