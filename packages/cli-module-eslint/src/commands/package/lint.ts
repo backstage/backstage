@@ -17,8 +17,8 @@
 import fs from 'node:fs/promises';
 import { cli } from 'cleye';
 import { targetPaths } from '@backstage/cli-common';
-import { ESLint } from 'eslint';
 import type { CliCommandContext } from '@backstage/cli-node';
+import { loadESLint } from '../../lib/loadESLint';
 
 export default async ({ args, info }: CliCommandContext) => {
   const {
@@ -61,10 +61,14 @@ export default async ({ args, info }: CliCommandContext) => {
       ? require.resolve('eslint-formatter-friendly')
       : format;
 
+  const ESLint = await loadESLint(targetPaths.dir);
   const eslint = new ESLint({
     cwd: targetPaths.dir,
     fix,
-    extensions: ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs'],
+    // Flat config selects files through the `files` patterns of the config
+    ...(ESLint.configType === 'eslintrc' && {
+      extensions: ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs'],
+    }),
   });
 
   const results = await eslint.lintFiles(

@@ -26,9 +26,14 @@ jest.mock('@backstage/cli-common', () => ({
     installationRootDir: '/workspace/apps/backstage',
   },
 }));
-jest.mock('eslint', () => ({
-  ESLint: jest.fn(),
-}));
+jest.mock('eslint', () => {
+  const MockESLint = jest.fn();
+  return {
+    ESLint: MockESLint,
+    loadESLint: async () =>
+      Object.assign(MockESLint, { configType: 'eslintrc' }),
+  };
+});
 
 const mockLoadFormatter = jest.fn();
 const mockCli = cli as jest.Mock;

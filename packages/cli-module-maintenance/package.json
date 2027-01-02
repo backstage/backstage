@@ -41,7 +41,8 @@
     "chalk": "^4.0.0",
     "cleye": "^2.6.0",
     "eslint": "^8.57.1",
-    "fs-extra": "^11.2.0"
+    "fs-extra": "^11.2.0",
+    "globby": "^11.1.0"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
