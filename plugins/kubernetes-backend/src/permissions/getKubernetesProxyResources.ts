@@ -14,23 +14,24 @@
  * limitations under the License.
  */
 
-import type { KubernetesProxyRequest } from '@backstage/plugin-kubernetes-node';
+import type { KubernetesProxyPermissionResource } from '@backstage/plugin-kubernetes-node';
 
 /**
  * Resolves Kubernetes proxy permission resource refs for frontend checks.
  *
  * The resource ref encoding is the target cluster name (the same value used in
- * the `Backstage-Kubernetes-Cluster` header).
+ * the `Backstage-Kubernetes-Cluster` header). Returns a cluster-only resource;
+ * path-based rules are not evaluated for these refs.
  *
  * @internal
  */
 export function getKubernetesProxyResources(
   resourceRefs: string[],
-): Array<KubernetesProxyRequest | undefined> {
+): Array<KubernetesProxyPermissionResource | undefined> {
   return resourceRefs.map(resourceRef => {
     if (!resourceRef) {
       return undefined;
     }
-    return { cluster: resourceRef };
+    return { kind: 'cluster', cluster: resourceRef };
   });
 }

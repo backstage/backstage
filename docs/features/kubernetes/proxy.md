@@ -161,11 +161,11 @@ cluster.
 
 Frontend code that gates UI on `kubernetes.proxy` (for example pod logs) must
 pass a `resourceRef` set to the **target cluster name** — the same value used in
-the `Backstage-Kubernetes-Cluster` header. That ref only carries the cluster
-name, so `RequirePermission` / `usePermission` can evaluate cluster-scoped
-conditions such as `isCluster`. Path-based attributes are not available on the
-frontend; those rules are evaluated when the proxy authorizes the actual
-request.
+the `Backstage-Kubernetes-Cluster` header. That resolves to a cluster-only
+permission resource (`kind: 'cluster'`), so `RequirePermission` /
+`usePermission` currently support only cluster-scoped conditions such as
+`isCluster`. Treat permission errors as not granted. Path-based rules are
+enforced when the proxy authorizes the actual request, not by frontend gates.
 
 ```tsx
 import { RequirePermission } from '@backstage/plugin-permission-react';

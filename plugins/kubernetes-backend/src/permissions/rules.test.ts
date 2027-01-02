@@ -14,36 +14,37 @@
  * limitations under the License.
  */
 
-import { KubernetesProxyRequest } from '@backstage/plugin-kubernetes-node';
+import { KubernetesProxyPermissionResource } from '@backstage/plugin-kubernetes-node';
 import { isCluster } from './rules';
 
-const baseRequest: KubernetesProxyRequest = {
+const clusterResource: KubernetesProxyPermissionResource = {
+  kind: 'cluster',
   cluster: 'production',
 };
 
 describe('permission rules', () => {
   describe('isCluster', () => {
     it('allows matching cluster', () => {
-      expect(isCluster.apply(baseRequest, { clusters: ['production'] })).toBe(
-        true,
-      );
+      expect(
+        isCluster.apply(clusterResource, { clusters: ['production'] }),
+      ).toBe(true);
     });
 
     it('denies case-mismatched cluster names', () => {
-      expect(isCluster.apply(baseRequest, { clusters: ['Production'] })).toBe(
-        false,
-      );
+      expect(
+        isCluster.apply(clusterResource, { clusters: ['Production'] }),
+      ).toBe(false);
     });
 
     it('denies non-matching cluster', () => {
-      expect(isCluster.apply(baseRequest, { clusters: ['staging'] })).toBe(
+      expect(isCluster.apply(clusterResource, { clusters: ['staging'] })).toBe(
         false,
       );
     });
 
     it('allows when any cluster in list matches', () => {
       expect(
-        isCluster.apply(baseRequest, {
+        isCluster.apply(clusterResource, {
           clusters: ['staging', 'production', 'dev'],
         }),
       ).toBe(true);

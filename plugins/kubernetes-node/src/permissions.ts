@@ -16,7 +16,7 @@
 
 import { RESOURCE_TYPE_KUBERNETES_PROXY } from '@backstage/plugin-kubernetes-common';
 import { createPermissionResourceRef } from '@backstage/plugin-permission-node';
-import { KubernetesProxyRequest } from './types/permissions';
+import { KubernetesProxyPermissionResource } from './types/permissions';
 
 /**
  * Filter type for Kubernetes proxy permission queries.
@@ -35,12 +35,12 @@ export type KubernetesProxyFilter = {
 /**
  * Permission resource ref for Kubernetes proxy requests.
  * Used by the permission integration to evaluate conditions against
- * the target cluster of a proxy request.
+ * proxy permission resources.
  *
  * @public
  */
 export const kubernetesProxyPermissionResourceRef = createPermissionResourceRef<
-  KubernetesProxyRequest,
+  KubernetesProxyPermissionResource,
   KubernetesProxyFilter
 >().with({
   pluginId: 'kubernetes',

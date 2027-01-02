@@ -197,16 +197,21 @@ export type KubernetesProxyFilter = {
 
 // @public
 export const kubernetesProxyPermissionResourceRef: import('@backstage/plugin-permission-node').PermissionResourceRef<
-  KubernetesProxyRequest,
+  KubernetesProxyPermissionResource,
   KubernetesProxyFilter,
   'kubernetes-proxy-request',
   'kubernetes'
 >;
 
 // @public
-export interface KubernetesProxyRequest {
+export type KubernetesProxyClusterPermissionResource = {
+  kind: 'cluster';
   cluster: string;
-}
+};
+
+// @public
+export type KubernetesProxyPermissionResource =
+  KubernetesProxyClusterPermissionResource;
 
 // @public
 export const kubernetesRouterExtensionPoint: import('@backstage/backend-plugin-api').ExtensionPoint<KubernetesRouterExtensionPoint>;

@@ -17,9 +17,13 @@
 import { getKubernetesProxyResources } from './getKubernetesProxyResources';
 
 describe('getKubernetesProxyResources', () => {
-  it('maps cluster-name resource refs for frontend permission checks', () => {
+  it('maps cluster-name resource refs to cluster-only permission resources', () => {
     expect(getKubernetesProxyResources(['minikube', '', 'production'])).toEqual(
-      [{ cluster: 'minikube' }, undefined, { cluster: 'production' }],
+      [
+        { kind: 'cluster', cluster: 'minikube' },
+        undefined,
+        { kind: 'cluster', cluster: 'production' },
+      ],
     );
   });
 });

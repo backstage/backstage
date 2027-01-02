@@ -38,7 +38,7 @@ import {
   AuthenticationStrategy,
   ClusterDetails,
   KubernetesClustersSupplier,
-  KubernetesProxyRequest,
+  KubernetesProxyPermissionResource,
   kubernetesProxyPermissionResourceRef,
 } from '@backstage/plugin-kubernetes-node';
 
@@ -208,7 +208,7 @@ export class KubernetesProxy {
     permissionApi: PermissionsService,
     conditionAuthorizer: (
       decision: PolicyDecision,
-      resource: KubernetesProxyRequest | undefined,
+      resource: KubernetesProxyPermissionResource | undefined,
     ) => boolean,
     auditSession: ProxyAuditSession,
     onSocketClose: () => void,
@@ -248,6 +248,7 @@ export class KubernetesProxy {
 
       const matchesConditions = (clusterName: string) =>
         conditionAuthorizer(decision, {
+          kind: 'cluster',
           cluster: clusterName,
         });
 
