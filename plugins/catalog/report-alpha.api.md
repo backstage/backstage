@@ -105,7 +105,7 @@ export const catalogTranslationRef: import('@backstage/frontend-plugin-api').Tra
   'catalog',
   {
     readonly entityProcessingErrorsDescription: 'The error below originates from';
-    readonly entityRelationWarningDescription: "This entity has relations to other entities, which can't be found in the catalog.\n Entities not found are: ";
+    readonly entityRelationWarningDescription: "This entity has relations to other entities, which can't be found in the catalog or which you don't have access to: ";
     readonly 'aboutCard.createSimilarButtonTitle': 'Create something similar';
     readonly 'aboutCard.descriptionField.label': 'Description';
     readonly 'aboutCard.descriptionField.value': 'No description';
