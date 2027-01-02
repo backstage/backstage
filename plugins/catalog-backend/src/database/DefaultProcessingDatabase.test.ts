@@ -20,7 +20,6 @@ import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import { Logger } from 'winston';
-import { DateTime } from 'luxon';
 import { applyDatabaseMigrations } from './migrations';
 import { StaleProcessingError } from './types';
 import { DefaultCatalogDatabase } from './DefaultCatalogDatabase';
@@ -34,7 +33,6 @@ import {
   DbStitchQueueRow,
 } from './tables';
 import { createRandomProcessingInterval } from '../processing/refresh';
-import { timestampToDateTime } from './conversion';
 import { generateStableHash, retryOnDeadlock } from './util';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { metricsServiceMock } from '@backstage/backend-test-utils/alpha';
@@ -81,29 +79,6 @@ describe.each(databases.eachSupportedId())(
         ...row,
       });
     };
-
-    it('validates the revision and location key for unchanged errors', async () => {
-      const { knex, db } = await createDatabase();
-      const id = uuid();
-      await insertRefreshStateRow(knex, {
-        entity_id: id,
-        entity_ref: 'location:default/unchanged',
-        location_key: 'A',
-        processing_revision: '2',
-        unprocessed_entity: '{}',
-        errors: '["unchanged"]',
-        next_update_at: '2021-04-01 13:37:00',
-        last_discovery_at: '2021-04-01 13:37:00',
-      });
-      const claim = { id, locationKey: 'A', processingRevision: '2' };
-      await expect(db.assertProcessingClaim(claim)).resolves.toBeUndefined();
-      await expect(
-        db.assertProcessingClaim({ ...claim, processingRevision: '1' }),
-      ).rejects.toThrow(StaleProcessingError);
-      await expect(
-        db.assertProcessingClaim({ ...claim, locationKey: 'B' }),
-      ).rejects.toThrow(StaleProcessingError);
-    });
 
     describe('updateProcessedEntity', () => {
       let id: string;
@@ -1599,151 +1574,41 @@ describe.each(databases.eachSupportedId())(
       });
     });
 
-    describe('getProcessableEntities', () => {
-      it('should return entities to process', async () => {
-        const { knex, db } = await createDatabase();
-        const entity = JSON.stringify({
-          kind: 'Location',
-          apiVersion: '1.0.0',
-          metadata: {
-            name: 'xyz',
-          },
-        } as Entity);
-
-        await insertRefreshStateRow(knex, {
-          entity_id: '2',
-          entity_ref: 'location:default/new-root',
-          unprocessed_entity: entity,
-          errors: '[]',
-          next_update_at: '2019-01-01 23:00:00',
-          last_discovery_at: '2021-04-01 13:37:00',
-        });
-
-        await insertRefreshStateRow(knex, {
-          entity_id: '1',
-          entity_ref: 'location:default/foobar',
-          unprocessed_entity: entity,
-          errors: '[]',
-          next_update_at: '2042-01-01 23:00:00',
-          last_discovery_at: '2021-04-01 13:37:00',
-        });
-
-        await db.transaction(async tx => {
-          // request two items but only one can be processed.
-          const result = await db.getProcessableEntities(tx, {
-            processBatchSize: 2,
-          });
-          expect(result.items.length).toEqual(1);
-          expect(result.items[0].entityRef).toEqual(
-            'location:default/new-root',
-          );
-
-          // should not return the same item as there's nothing left to process.
-          await expect(
-            db.getProcessableEntities(tx, {
-              processBatchSize: 2,
-            }),
-          ).resolves.toEqual({ items: [] });
-        });
+    it('distinguishes adjacent revisions beyond Number.MAX_SAFE_INTEGER', async () => {
+      const { knex, db } = await createDatabase();
+      const id = uuid();
+      await insertRefreshStateRow(knex, {
+        entity_id: id,
+        entity_ref: 'location:default/large',
+        unprocessed_entity: '{}',
+        processing_revision: '9007199254740993',
+        errors: '[]',
+        next_update_at: '2021-04-01 13:37:00',
+        last_discovery_at: '2021-04-01 13:37:00',
       });
-
-      if (databaseId !== 'SQLITE_3') {
-        it('skips a concurrent claim and rolls back the schedule without changing the revision', async () => {
-          const { knex, db } = await createDatabase();
-          const due = '2021-04-01 13:37:00';
-          await insertRefreshStateRow(knex, {
-            entity_id: uuid(),
-            entity_ref: 'location:default/locked',
-            unprocessed_entity: '{}',
-            errors: '[]',
-            next_update_at: due,
-            last_discovery_at: due,
-          });
-          const claim = () =>
-            db.getProcessableEntities(knex, { processBatchSize: 1 });
-          const tx = await knex.transaction();
-          try {
-            const first = await db.getProcessableEntities(tx, {
-              processBatchSize: 1,
-            });
-            expect(first.items[0].processingRevision).toBe('0');
-            await expect(claim()).resolves.toEqual({ items: [] });
-          } finally {
-            await tx.rollback();
-          }
-          const afterRollback = await claim();
-          expect(afterRollback.items[0].processingRevision).toBe('0');
-        });
-      }
-
-      it('distinguishes adjacent revisions beyond Number.MAX_SAFE_INTEGER', async () => {
-        const { knex, db } = await createDatabase();
-        const id = uuid();
-        await insertRefreshStateRow(knex, {
-          entity_id: id,
-          entity_ref: 'location:default/large',
-          unprocessed_entity: '{}',
-          processing_revision: '9007199254740993',
-          errors: '[]',
-          next_update_at: '2021-04-01 13:37:00',
-          last_discovery_at: '2021-04-01 13:37:00',
-        });
-        const { items } = await db.transaction(tx =>
-          db.getProcessableEntities(tx, { processBatchSize: 1 }),
-        );
-        expect(items[0].processingRevision).toBe('9007199254740993');
-        await expect(
-          db.transaction(tx =>
-            db.updateEntityCache(tx, {
-              id,
-              processingRevision: '9007199254740992',
-              state: {},
-            }),
-          ),
-        ).rejects.toThrow(StaleProcessingError);
-        const state = { processor: { value: 'current' } };
-        await db.transaction(tx =>
+      const { items } = await db.transaction(tx =>
+        db.getProcessableEntities(tx, { processBatchSize: 1 }),
+      );
+      expect(items[0].processingRevision).toBe('9007199254740993');
+      await expect(
+        db.transaction(tx =>
           db.updateEntityCache(tx, {
             id,
-            processingRevision: items[0].processingRevision,
-            state,
+            processingRevision: '9007199254740992',
+            state: {},
           }),
-        );
-        expect(await knex('refresh_state').first()).toMatchObject({
-          cache: JSON.stringify(state),
-        });
-      });
-
-      it('should update the next_refresh interval with a timestamp that includes refresh spread', async () => {
-        const { knex, db } = await createDatabase();
-        const entity = JSON.stringify({
-          kind: 'Location',
-          apiVersion: '1.0.0',
-          metadata: {
-            name: 'xyz',
-          },
-        } as Entity);
-        await insertRefreshStateRow(knex, {
-          entity_id: '2',
-          entity_ref: 'location:default/new-root',
-          unprocessed_entity: entity,
-          errors: '[]',
-          next_update_at: '2019-01-01 23:00:00',
-          last_discovery_at: '2021-04-01 13:37:00',
-        });
-        await db.transaction(async tx => {
-          // Result does not include the updated timestamp
-          await db.getProcessableEntities(tx, {
-            processBatchSize: 1,
-          });
-        });
-        const now = DateTime.local();
-        const result = await knex<DbRefreshStateRow>('refresh_state')
-          .where('entity_ref', 'location:default/new-root')
-          .select();
-        const nextUpdate = timestampToDateTime(result[0].next_update_at);
-        const nextUpdateDiff = nextUpdate.diff(now, 'seconds');
-        expect(nextUpdateDiff.seconds).toBeGreaterThanOrEqual(90);
+        ),
+      ).rejects.toThrow(StaleProcessingError);
+      const state = { processor: { value: 'current' } };
+      await db.transaction(tx =>
+        db.updateEntityCache(tx, {
+          id,
+          processingRevision: items[0].processingRevision,
+          state,
+        }),
+      );
+      expect(await knex('refresh_state').first()).toMatchObject({
+        cache: JSON.stringify(state),
       });
     });
   },

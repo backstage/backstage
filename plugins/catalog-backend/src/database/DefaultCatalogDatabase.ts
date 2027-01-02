@@ -14,14 +14,11 @@
  * limitations under the License.
  */
 
-import { NotFoundError } from '@backstage/errors';
-import { Knex } from 'knex';
-import chunk from 'lodash/chunk';
-import { CatalogDatabase, RefreshOptions, Transaction } from './types';
-import { DbRefreshStateRow } from './tables';
-import { rethrowError } from './conversion';
-import { MAX_ANCESTOR_DEPTH, processingSchedule } from './util';
 import { LoggerService } from '@backstage/backend-plugin-api';
+import { Knex } from 'knex';
+import { rethrowError } from './conversion';
+import { refreshEntities } from './operations/refreshState/refreshEntities';
+import { CatalogDatabase, RefreshOptions, Transaction } from './types';
 
 export class DefaultCatalogDatabase implements CatalogDatabase {
   constructor(
@@ -55,63 +52,9 @@ export class DefaultCatalogDatabase implements CatalogDatabase {
   }
 
   async refresh(txOpaque: Transaction, options: RefreshOptions): Promise<void> {
-    const tx = txOpaque as Knex.Transaction;
-    const candidateIds = await this.#refreshTargets(tx, options.entityRef);
-    for (const ids of chunk([...candidateIds].sort(), 500)) {
-      const updated = await tx<DbRefreshStateRow>('refresh_state')
-        .whereIn('entity_id', ids)
-        .update(processingSchedule(tx));
-      if (updated !== ids.length) {
-        throw new NotFoundError(
-          `Failed to schedule ${options.entityRef} for refresh`,
-        );
-      }
-    }
-  }
-
-  async #refreshTargets(tx: Knex.Transaction, entityRef: string) {
-    const candidates = () =>
-      tx<DbRefreshStateRow>('refresh_state').select(
-        'entity_id',
-        'source_type',
-        'source_key',
-        'orphan',
-      );
-    let level = await candidates().where('entity_ref', entityRef.toLowerCase());
-    if (!level.length) {
-      throw new NotFoundError(`Entity ${entityRef.toLowerCase()} not found`);
-    }
-
-    // Only the requested ref fans out. An ancestor ref can belong to unrelated trees.
-    const candidateIds = new Set<string>();
-    for (let depth = 0; level.length; depth += 1) {
-      const parents = new Set<string>();
-      for (const row of level) {
-        candidateIds.add(row.entity_id);
-        if (!row.orphan && row.source_type === 'entity') {
-          parents.add(row.source_key);
-        }
-      }
-      const pending = [...parents].filter(id => !candidateIds.has(id));
-      if (pending.length && depth >= MAX_ANCESTOR_DEPTH) {
-        throw new Error(
-          `Unable to retrieve ancestors for ${entityRef}, exceeded maximum depth of ${MAX_ANCESTOR_DEPTH}`,
-        );
-      }
-      level = [];
-      for (const ids of chunk(pending, 500)) {
-        const rows = await candidates().whereIn('entity_id', ids);
-        if (rows.length !== ids.length) {
-          const missing = ids.find(
-            id => !rows.some(row => row.entity_id === id),
-          );
-          throw new NotFoundError(
-            `Entity ${entityRef} has a broken parent reference chain at ${missing}`,
-          );
-        }
-        level.push(...rows);
-      }
-    }
-    return candidateIds;
+    return refreshEntities({
+      tx: txOpaque as Knex.Transaction,
+      entityRef: options.entityRef,
+    });
   }
 }
