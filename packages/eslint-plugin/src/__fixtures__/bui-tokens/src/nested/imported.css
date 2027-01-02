@@ -1,0 +1,5 @@
+@import '../invalid.module.css';
+
+.b {
+  color: var(--bui-removed);
+}

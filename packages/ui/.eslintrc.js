@@ -20,5 +20,6 @@ module.exports = {
     'react/forbid-elements': 'off',
     '@backstage/no-mixed-plugin-imports': 'off',
     '@backstage/no-deprecated-bui-tokens': 'warn',
+    '@backstage/no-unknown-bui-tokens': 'error',
   },
 };

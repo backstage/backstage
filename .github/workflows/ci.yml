@@ -123,6 +123,9 @@ jobs:
       - name: verify that all used dependencies are declared
         run: node scripts/verify-undeclared-dependencies.js
 
+      - name: verify Backstage UI tokens
+        run: node scripts/verify-bui-tokens.js
+
       - name: verify peer dependency ranges
         run: node --run lint:peer-deps
 

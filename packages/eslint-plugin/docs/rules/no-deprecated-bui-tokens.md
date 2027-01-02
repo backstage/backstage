@@ -1,12 +1,14 @@
 # no-deprecated-bui-tokens
 
-Warns when a deprecated `@backstage/ui` CSS token is referenced inside a JS/TS string or template literal.
+Warns when a deprecated `@backstage/ui` CSS token is referenced inside a JS/TS string or template literal, or read in a CSS file that the JS/TS file imports.
 
 The `@backstage/ui` design token system has been updated with a new set of semantic color families. The old tokens still work for backward compatibility, but they are scheduled for removal in a future major version.
 
 ## Rule Details
 
 This rule reports a warning for any string value that contains a reference to a deprecated BUI CSS custom property, such as `var(--bui-bg-solid)` or `var(--bui-fg-danger)`.
+
+It also follows relative imports of CSS files, such as `import styles from './Card.module.css'`. Problems in those files are reported on the import, with the file and line in the message. Themes can keep setting deprecated tokens in CSS, because only `var()` is reported.
 
 Examples of **incorrect** code for this rule:
 

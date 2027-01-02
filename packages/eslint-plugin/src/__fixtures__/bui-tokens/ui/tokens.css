@@ -1,0 +1,10 @@
+:root {
+  --bui-bg-app: #f5f5f5;
+  --bui-fg-primary: #000000;
+  --bui-gray-1: #fafafa;
+  --bui-gray-2: #f5f5f5;
+  /* --bui-removed: #ffffff; */
+
+  /* Deprecated tokens */
+  --bui-bg-solid: #1f5493;
+}

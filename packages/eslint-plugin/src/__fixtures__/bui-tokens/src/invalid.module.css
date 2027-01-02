@@ -1,0 +1,9 @@
+@import url('./nested/imported.css');
+
+/*
+ * A comment with several lines
+ */
+.a {
+  background: var(--bui-bg-surface-0);
+  border: 1px solid var(--bui-missing, var(--bui-bg-solid));
+}

@@ -16,6 +16,17 @@
 
 @layer tokens, base, components, theme, utilities;
 
+/* Set by Dialog */
+@property --bui-dialog-min-width {
+  syntax: '*';
+  inherits: true;
+}
+
+@property --bui-dialog-height {
+  syntax: '*';
+  inherits: true;
+}
+
 @layer components {
   .bui-DialogOverlay {
     position: fixed;

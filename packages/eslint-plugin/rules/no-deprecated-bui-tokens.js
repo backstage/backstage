@@ -16,6 +16,8 @@
 
 // @ts-check
 
+const { visitStylesheetImports } = require('../lib/buiTokens');
+
 /** @type {string[]} */
 const DEPRECATED_TOKENS = [
   '--bui-bg-solid',
@@ -56,6 +58,9 @@ const DEPRECATED_TOKENS = [
 
 const DEPRECATED_SET = new Set(DEPRECATED_TOKENS);
 
+const GUIDANCE =
+  " Replace it with the appropriate current BUI token for its usage (for example, a semantic intent, surface/background, or shadow token); see this rule's migration guide for the correct mapping.";
+
 /**
  * Extracts all CSS custom property names referenced inside a string value,
  * e.g. "var(--bui-bg-solid)" → ["--bui-bg-solid"]
@@ -73,12 +78,12 @@ module.exports = {
     type: 'suggestion',
     docs: {
       description:
-        'Warn when deprecated Backstage UI CSS tokens are referenced in JS/TS string literals.',
+        'Warn when deprecated Backstage UI CSS tokens are referenced in JS/TS string literals or in imported stylesheets.',
       url: 'https://github.com/backstage/backstage/blob/master/packages/eslint-plugin/docs/rules/no-deprecated-bui-tokens.md',
     },
     messages: {
-      deprecated:
-        "'{{token}}' is a deprecated BUI token. Replace it with the appropriate current BUI token for its usage (for example, a semantic intent, surface/background, or shadow token); see this rule's migration guide for the correct mapping.",
+      deprecated: `'{{token}}' is a deprecated BUI token.${GUIDANCE}`,
+      deprecatedInStylesheet: `'{{token}}'{{location}} is a deprecated BUI token.${GUIDANCE}`,
     },
     schema: [],
   },
@@ -101,6 +106,20 @@ module.exports = {
     }
 
     return {
+      // Only reads are reported in stylesheets, since themes still need to set
+      // the deprecated tokens for as long as `@backstage/ui` reads them
+      ...visitStylesheetImports(context, (node, { reads }) => {
+        for (const { token, location } of reads) {
+          if (DEPRECATED_SET.has(token)) {
+            context.report({
+              node,
+              messageId: 'deprecatedInStylesheet',
+              data: { token, location },
+            });
+          }
+        }
+      }),
+
       Literal(node) {
         if (typeof node.value === 'string') {
           checkValue(node, node.value);
