@@ -22,6 +22,7 @@ import {
   MAX_ANCESTOR_DEPTH,
   processingSchedule,
   whereInArray,
+  whereInArrayBatches,
 } from '../../util';
 import { deleteCandidates } from '../provider/deleteCandidates';
 import { markForStitching } from '../stitcher/markForStitching';
@@ -114,7 +115,7 @@ export async function writeBucket(
     if (source.type === 'provider') {
       for (const id of ids) withdrawals.push(id);
     } else {
-      for (const chunk of lodash.chunk(ids, 500)) {
+      for (const chunk of whereInArrayBatches(tx, ids)) {
         await tx('refresh_state')
           .where(whereInArray('entity_id', chunk))
           .update({ orphan: true });
@@ -127,12 +128,13 @@ export async function writeBucket(
   if (mutation.type === 'full') {
     await remove();
   } else {
-    for (const refs of lodash.chunk(mutation.removed, 500)) {
+    for (const refs of whereInArrayBatches(tx, mutation.removed)) {
       await remove(refs);
     }
   }
 
   const ancestorChain = JSON.stringify(ancestors);
+  // Bound the multi-row inserts and serialized entity payloads, not just the lookup.
   for (const chunk of lodash.chunk(accepted, 500)) {
     // The source lock protects absent rows. Other sources can independently
     // assert the same ref without changing this candidate or its ancestry.

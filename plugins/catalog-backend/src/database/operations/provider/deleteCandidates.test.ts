@@ -143,7 +143,7 @@ describe.each(databases.eachSupportedId())(
     });
 
     if (databaseId.startsWith('POSTGRES')) {
-      it('does not orphan children awaiting deletion in a later batch', async () => {
+      it('queues peers and deletes a wide subtree without splitting the ID list', async () => {
         await knex.raw(`INSERT INTO refresh_state
           (entity_id, entity_ref, source_type, source_key, unprocessed_entity, errors, next_update_at, last_discovery_at)
           SELECT 'id-' || i, 'ref-' || i, 'entity', 'id-child', '{}', '[]', now(), now()
@@ -175,7 +175,10 @@ describe.each(databases.eachSupportedId())(
           );
           expect(
             queries.slice(0, enqueue).filter(sql => sql.includes('relations')),
-          ).toHaveLength(2);
+          ).toHaveLength(1);
+          expect(
+            queries.filter(sql => sql.includes('delete from')),
+          ).toHaveLength(1);
           expect(
             queries.findIndex(sql => sql.includes('delete from')),
           ).toBeGreaterThan(enqueue);

@@ -43,7 +43,7 @@ import { markDeferredStitchFailed } from './markDeferredStitchFailed';
 import { syncSearchRows } from './syncSearchRows';
 import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { retryOnDeadlock } from '../../util';
+import { retryOnDeadlock, whereInArray } from '../../util';
 import { assignGeneration } from './assignGeneration';
 
 function generateStableHash(entity: Entity) {
@@ -408,7 +408,7 @@ async function finishPublication(
     );
     const claims = await tx<DbRelationsRow>('relations')
       .distinct('source_entity_ref', 'target_entity_ref')
-      .whereIn('originating_entity_id', origins);
+      .where(whereInArray('originating_entity_id', origins));
     for (const claim of claims) {
       peers.add(claim.source_entity_ref);
       peers.add(claim.target_entity_ref);

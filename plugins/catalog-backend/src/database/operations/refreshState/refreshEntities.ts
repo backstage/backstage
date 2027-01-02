@@ -16,9 +16,13 @@
 
 import { NotFoundError } from '@backstage/errors';
 import { Knex } from 'knex';
-import chunk from 'lodash/chunk';
 import { DbRefreshStateRow } from '../../tables';
-import { MAX_ANCESTOR_DEPTH, processingSchedule } from '../../util';
+import {
+  MAX_ANCESTOR_DEPTH,
+  processingSchedule,
+  whereInArray,
+  whereInArrayBatches,
+} from '../../util';
 
 /**
  * Schedule every candidate for the requested ref and each of their active
@@ -35,9 +39,9 @@ export async function refreshEntities(options: {
 }): Promise<void> {
   const { tx, entityRef } = options;
   const candidateIds = await refreshTargets(tx, entityRef);
-  for (const ids of chunk([...candidateIds].sort(), 500)) {
+  for (const ids of whereInArrayBatches(tx, [...candidateIds].sort())) {
     const updated = await tx<DbRefreshStateRow>('refresh_state')
-      .whereIn('entity_id', ids)
+      .where(whereInArray('entity_id', ids))
       .update(processingSchedule(tx));
     if (updated !== ids.length) {
       throw new NotFoundError(`Failed to schedule ${entityRef} for refresh`);
@@ -75,15 +79,16 @@ async function refreshTargets(tx: Knex.Transaction, entityRef: string) {
       );
     }
     level = [];
-    for (const ids of chunk(pending, 500)) {
-      const rows = await candidates().whereIn('entity_id', ids);
+    for (const ids of whereInArrayBatches(tx, pending)) {
+      const rows = await candidates().where(whereInArray('entity_id', ids));
       if (rows.length !== ids.length) {
-        const missing = ids.find(id => !rows.some(row => row.entity_id === id));
+        const found = new Set(rows.map(row => row.entity_id));
+        const missing = ids.find(id => !found.has(id));
         throw new NotFoundError(
           `Entity ${entityRef} has a broken parent reference chain at ${missing}`,
         );
       }
-      level.push(...rows);
+      for (const row of rows) level.push(row);
     }
   }
   return candidateIds;

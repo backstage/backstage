@@ -18,7 +18,7 @@ import { Knex } from 'knex';
 import chunk from 'lodash/chunk';
 import { randomUUID } from 'node:crypto';
 import { DbRefreshStateRow, DbStitchQueueRow } from '../../tables';
-import { retryOnDeadlock } from '../../util';
+import { retryOnDeadlock, whereInArray, whereInArrayBatches } from '../../util';
 import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
 import { consumeStitchTicket } from './markDeferredStitchCompleted';
 
@@ -42,10 +42,10 @@ export async function markForStitching(options: {
 }): Promise<void> {
   const { knex, entityRefs, entityIds } = options;
   const refs = new Set(entityRefs);
-  for (const ids of chunk(Array.from(entityIds ?? []), 500)) {
+  for (const ids of whereInArrayBatches(knex, Array.from(entityIds ?? []))) {
     const rows = await knex<DbRefreshStateRow>('refresh_state')
       .distinct('entity_ref')
-      .whereIn('entity_id', ids);
+      .where(whereInArray('entity_id', ids));
     for (const row of rows) refs.add(row.entity_ref);
   }
   if (!refs.size) return;

@@ -1348,14 +1348,14 @@ than reading the whole bucket for each batch.
 ## 26. Child discovery during subtree deletion
 
 `deleteCandidates` looks up one generation at a time, excluding withdrawn
-children. Bind `parent_id` to a candidate ID, not an entity ref. Check a
-leaf and a high fan-out parent. For a large deletion, also use a batch of
-up to 1,000 parent IDs in the `IN` list.
+children. Bind `parent_ids` to a PostgreSQL array of candidate IDs, not
+entity refs. Check a leaf, a high fan-out parent, and a wide generation
+with more than 1,000 parents.
 
 ```sql
 SELECT entity_id, entity_ref
 FROM refresh_state
-WHERE source_type = 'entity' AND source_key IN (:'parent_id') AND orphan = FALSE
+WHERE source_type = 'entity' AND source_key = ANY(:'parent_ids'::text[]) AND orphan = FALSE
 ORDER BY entity_id;
 ```
 
@@ -1380,13 +1380,13 @@ WHERE entity_ref = :'ref';
 ```
 
 For each level, collect unseen parent IDs from `source_key` on non-orphan
-rows with `source_type = 'entity'`. Expand the list to at most 500 IDs per
-query. Do not expand ancestor refs back into candidates.
+rows with `source_type = 'entity'`. Bind the entire level as a PostgreSQL
+array in `parent_ids`. Do not expand ancestor refs back into candidates.
 
 ```sql
 SELECT entity_id, source_type, source_key, orphan
 FROM refresh_state
-WHERE entity_id IN (:'parent_id');
+WHERE entity_id = ANY(:'parent_ids'::text[]);
 ```
 
 **Healthy plan**: `refresh_state_entity_ref_idx` for the initial fan-out,

@@ -99,6 +99,38 @@ describe.each(databases.eachSupportedId())(
       expect(revisions.map(Number)).toEqual([2, 0]);
     });
 
+    it('refreshes a wide level of parents and their children once each', async () => {
+      const entityRef = 'component:default/shared';
+      const parents = Array.from({ length: 501 }, (_, i) =>
+        makeEntity(`location:default/parent-${i}`),
+      );
+      const children = parents.map(parent => ({
+        ...makeEntity(entityRef),
+        source_type: 'entity',
+        source_key: parent.entity_id,
+      }));
+      await knex.batchInsert('refresh_state', [...parents, ...children], 50);
+      const bindings: number[] = [];
+      await knex.transaction(async tx => {
+        tx.on('query', query => {
+          if (query.sql.includes('refresh_state'))
+            bindings.push(query.bindings.length);
+        });
+        await refreshEntities({ tx, entityRef });
+      });
+      // One ref lookup, then 501 parents to read and 1,002 candidates to update.
+      expect(bindings).toEqual(
+        databaseId.startsWith('POSTGRES')
+          ? [1, 1, 1]
+          : [1, 500, 1, 500, 500, 2],
+      );
+      expect(
+        await knex('refresh_state')
+          .where({ processing_revision: 1 })
+          .pluck('entity_id'),
+      ).toHaveLength(1002);
+    });
+
     it('allows the full 32 ancestors without counting the requested candidate', async () => {
       const rows = Array.from({ length: 33 }, (_, i) =>
         makeEntity(`location:default/l${i}`),

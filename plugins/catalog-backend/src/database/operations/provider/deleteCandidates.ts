@@ -15,7 +15,7 @@
  */
 
 import { Knex } from 'knex';
-import chunk from 'lodash/chunk';
+import { whereInArray, whereInArrayBatches } from '../../util';
 import { markForStitching } from '../stitcher/markForStitching';
 
 /**
@@ -40,8 +40,8 @@ export async function deleteCandidates(
       .orderBy('entity_id')
       .forUpdate();
 
-  for (const batch of chunk([...new Set(ids)].sort(), 1000)) {
-    const roots = await candidates().whereIn('entity_id', batch);
+  for (const batch of whereInArrayBatches(tx, [...new Set(ids)].sort())) {
+    const roots = await candidates().where(whereInArray('entity_id', batch));
     for (const root of roots) {
       deleted.set(root.entity_id, root.entity_ref);
     }
@@ -54,11 +54,11 @@ export async function deleteCandidates(
   let parents = [...deleted.keys()];
   while (parents.length) {
     const next: string[] = [];
-    for (const batch of chunk(parents, 1000)) {
+    for (const batch of whereInArrayBatches(tx, parents)) {
       const children = await candidates()
         // A withdrawn child retains its source key only for reclamation.
         .where({ source_type: 'entity', orphan: false })
-        .whereIn('source_key', batch);
+        .where(whereInArray('source_key', batch));
       for (const child of children) {
         if (deleted.has(child.entity_id)) {
           continue;
@@ -72,9 +72,9 @@ export async function deleteCandidates(
       }
     }
     if (!cascade) {
-      for (const batch of chunk(next, 1000)) {
+      for (const batch of whereInArrayBatches(tx, next)) {
         await tx('refresh_state')
-          .whereIn('entity_id', batch)
+          .where(whereInArray('entity_id', batch))
           .update({ orphan: true });
       }
       break;
@@ -84,10 +84,10 @@ export async function deleteCandidates(
 
   // Capture relation peers before cascading deletes remove their assertions.
   // Queue all affected refs together so batches can't reorder queue locks.
-  const batches = chunk([...deleted.keys()], 1000);
+  const batches = whereInArrayBatches(tx, [...deleted.keys()]);
   for (const batch of batches) {
     const peers = await tx('relations')
-      .whereIn('originating_entity_id', batch)
+      .where(whereInArray('originating_entity_id', batch))
       .modify(qb => {
         // Use a current read even under MySQL repeatable read.
         if (tx.client.config.client.includes('mysql')) {
@@ -106,7 +106,7 @@ export async function deleteCandidates(
   await markForStitching({ knex: tx, entityRefs });
 
   for (const batch of batches) {
-    await tx('refresh_state').whereIn('entity_id', batch).delete();
+    await tx('refresh_state').where(whereInArray('entity_id', batch)).delete();
   }
   return deleted.size;
 }
