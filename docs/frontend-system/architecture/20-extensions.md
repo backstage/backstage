@@ -45,7 +45,7 @@ The ordering of extensions is sometimes very important, as it may for example af
 
 Extensions can also be conditionally enabled by providing an `if` predicate. This is available both on `createExtension(...)` directly and when creating extensions from blueprints.
 
-The predicate uses the same `FilterPredicate` syntax as elsewhere in Backstage, but in the frontend system it is evaluated against app-level data such as `featureFlags` and `permissions`. For example, the following page is only installed when the `experimental-features` flag is active:
+The predicate uses the same `FilterPredicate` syntax as elsewhere in Backstage, but in the frontend system it is evaluated against app-level data such as `featureFlags`, `permissions` and `config`. For example, the following page is only installed when the `experimental-features` flag is active:
 
 ```tsx
 const examplePage = PageBlueprint.make({
@@ -74,6 +74,24 @@ const guardedCard = CardBlueprint.make({
 });
 ```
 
+#### Config conditions
+
+Extensions can also be conditioned on frontend app config. A predicate key of the form `config.<path>` is matched against the config value at `<path>`, which lets you install an extension only when an integrator has turned it on in `app-config.yaml`:
+
+```tsx
+const betaPage = PageBlueprint.make({
+  params: {
+    path: '/beta',
+    loader: () => import('./BetaPage').then(m => <m.BetaPage />),
+  },
+  if: { 'config.myPlugin.beta.enabled': true },
+});
+```
+
+Config conditions work with the same operators as other conditions, for example `{ 'config.myPlugin.mode': { $in: ['a', 'b'] } }`, `{ 'config.myPlugin.legacy': { $exists: false } }`, or combined with feature flags and permissions in `$all`, `$any` and `$not`. A missing config value matches neither `true` nor `false`, so use `$not` to treat a missing value as off: `{ $not: { 'config.myPlugin.disabled': true } }`. Values are compared by equality, so the string `'true'` does not match `true`.
+
+Only config paths named in predicates are read, and only config that is visible to the frontend can be used, which means that keys need `@visibility frontend` in the plugin's config schema. Config is read synchronously, so config conditions never delay app startup.
+
 #### Permission name format
 
 Permission names in the `if` predicate support an optional `#action` suffix to specify the `action` attribute on the permission check. The format is `permissionName#action`:
@@ -91,7 +109,7 @@ const actionGatedPage = PageBlueprint.make({
 
 Without the suffix (e.g. `catalog.entity.create`), the permission is checked with an empty `attributes` object, which matches basic permissions that carry no action. With the suffix (e.g. `catalog.entity.refresh#update`), the part before `#` is the permission name and the part after is passed as `attributes.action` to the permission API.
 
-Conditions are evaluated when the app tree is prepared, not continuously while the app is running. If the underlying feature flags or permissions change, the app needs to be prepared again in order for the extension tree to change, which in practice typically means reloading the app.
+Conditions are evaluated when the app tree is prepared, not continuously while the app is running. If the underlying feature flags, permissions or config change, the app needs to be prepared again in order for the extension tree to change, which in practice typically means reloading the app.
 
 Permissions referenced by conditions are checked once while the app starts, by calling the permission backend. Because the backend may be briefly unavailable at that point, for example while it is still starting up, a check that fails with a network error or a 5xx response is retried after 0.5, 1, 2, 4 and 8 seconds, for up to about 15 seconds in total plus the time the requests take. Other failures, such as a 401 or 403 response or a response that can't be parsed, are not retried. If a check still fails, the app fails to start with a `Failed to authorize extension permissions` error.
 
