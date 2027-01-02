@@ -154,6 +154,8 @@ export const catalogReactTranslationRef: import('@backstage/frontend-plugin-api'
     readonly 'entityPeekAheadPopover.entityCardActionsTitle': 'Show details';
     readonly 'entityPeekAheadPopover.title': 'Drill into the entity to see all of the tags.';
     readonly 'entityProcessingStatusPicker.title': 'Processing Status';
+    readonly 'entityRefLinks.showLess': 'show less';
+    readonly 'entityRefLinks.showMore': '+{{hiddenCount}} more';
     readonly 'entityRelationCard.emptyHelpLinkTitle': 'Learn how to change this.';
     readonly 'entitySearchBar.placeholder': 'Search';
     readonly 'entityTableColumnTitle.description': 'Description';
@@ -730,6 +732,7 @@ export type EntityRefLinksProps<
   defaultKind?: string;
   entityRefs: TRef[];
   hideIcons?: boolean;
+  max?: number;
   /** @deprecated */
   fetchEntities?: boolean;
   /** @deprecated */

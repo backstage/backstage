@@ -18,9 +18,11 @@ import {
   CompoundEntityRef,
   stringifyEntityRef,
 } from '@backstage/catalog-model';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { EntityRefLink } from './EntityRefLink';
 import { LinkProps } from '@backstage/core-components';
+import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import { catalogReactTranslationRef } from '../../translation';
 
 /**
  * Props for {@link EntityRefLink}.
@@ -33,6 +35,11 @@ export type EntityRefLinksProps<
   defaultKind?: string;
   entityRefs: TRef[];
   hideIcons?: boolean;
+  /**
+   * Maximum number of links to show before collapsing the rest behind a
+   * "+N more" toggle. When not set, all links are shown.
+   */
+  max?: number;
   /** @deprecated This option is no longer used; presentation is handled by entityPresentationApiRef instead */
   fetchEntities?: boolean;
   /** @deprecated This option is no longer used; presentation is handled by entityPresentationApiRef instead */
@@ -47,11 +54,18 @@ export type EntityRefLinksProps<
 export function EntityRefLinks<
   TRef extends string | CompoundEntityRef | Entity,
 >(props: EntityRefLinksProps<TRef>) {
-  const { entityRefs, hideIcons, ...linkProps } = props;
+  const { entityRefs, hideIcons, max, ...linkProps } = props;
+  const [expanded, setExpanded] = useState(false);
+  const { t } = useTranslationRef(catalogReactTranslationRef);
+
+  const collapsible = max !== undefined && entityRefs.length > max;
+  const visibleRefs =
+    collapsible && !expanded ? entityRefs.slice(0, max) : entityRefs;
+  const hiddenCount = entityRefs.length - visibleRefs.length;
 
   return (
     <>
-      {entityRefs.map((r: TRef, i: number) => {
+      {visibleRefs.map((r: TRef, i: number) => {
         const entityRefString =
           typeof r === 'string' ? r : stringifyEntityRef(r);
         return (
@@ -61,6 +75,31 @@ export function EntityRefLinks<
           </Fragment>
         );
       })}
+      {collapsible && (
+        <>
+          {' '}
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(prev => !prev)}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              font: 'inherit',
+              color: 'inherit',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            {expanded
+              ? t('entityRefLinks.showLess')
+              : t('entityRefLinks.showMore', {
+                  hiddenCount: String(hiddenCount),
+                })}
+          </button>
+        </>
+      )}
     </>
   );
 }
