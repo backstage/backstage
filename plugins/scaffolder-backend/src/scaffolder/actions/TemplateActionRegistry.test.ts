@@ -16,6 +16,7 @@
 
 import { ConflictError, NotFoundError } from '@backstage/errors';
 import { createTemplateAction } from '@backstage/plugin-scaffolder-node';
+import { createMockActionContext } from '@backstage/plugin-scaffolder-node-test-utils';
 import { DefaultTemplateActionRegistry } from './TemplateActionRegistry';
 import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import { actionsRegistryServiceMock } from '@backstage/backend-test-utils/alpha';
@@ -107,6 +108,14 @@ describe('DefaultTemplateActionRegistry', () => {
       expect(result.id).toBe('test:service-action');
       expect(result.description).toBe('Service action');
       expect(result.supportsDryRun).toBe(true);
+
+      const reason = new Error('Task cancelled');
+      await expect(
+        result.handler({
+          ...createMockActionContext(),
+          signal: AbortSignal.abort(reason),
+        }),
+      ).rejects.toBe(reason);
     });
 
     it('should throw NotFoundError when action is not found', async () => {
