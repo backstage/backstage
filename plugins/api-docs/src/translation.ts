@@ -93,6 +93,18 @@ export const apiDocsTranslationRef = createTranslationRef({
         title: 'No component provides this API.',
       },
     },
+    graphQlDefinition: {
+      title: 'Schema',
+      backButtonTitle: 'Back',
+      searchLabel: 'Search types and fields',
+      rootTypesTitle: 'Root types',
+      allTypesTitle: 'All types',
+      implementsTitle: 'Implements',
+      fieldsTitle: 'Fields',
+      enumValuesTitle: 'Enum values',
+      possibleTypesTitle: 'Possible types',
+      deprecated: 'Deprecated: {{reason}}',
+    },
     apisCardHelpLinkTitle: 'Learn how to change this.',
   },
 });

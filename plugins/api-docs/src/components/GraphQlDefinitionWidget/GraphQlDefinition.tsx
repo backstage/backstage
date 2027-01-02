@@ -13,67 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-import { makeStyles } from '@material-ui/core/styles';
-import {
-  DocExplorer,
-  EditorContextProvider,
-  ExplorerContextProvider,
-  SchemaContextProvider,
-} from '@graphiql/react';
-import 'graphiql/graphiql.css';
 import { buildSchema } from 'graphql';
-
-const useStyles = makeStyles({
-  root: {
-    height: '100%',
-    display: 'flex',
-    flexFlow: 'column nowrap',
-  },
-  graphiQlWrapper: {
-    flex: 1,
-    '@global': {
-      '.graphiql-container': {
-        boxSizing: 'initial',
-        height: '100%',
-        minHeight: '600px',
-        flex: '1 1 auto',
-      },
-      '.graphiql-sidebar': {
-        width: '100%',
-      },
-    },
-  },
-});
+import { useMemo } from 'react';
+import { GraphQlSchemaDocs } from './GraphQlSchemaDocs';
 
 type Props = {
   definition: string;
 };
 
 export const GraphQlDefinition = ({ definition }: Props) => {
-  const classes = useStyles();
-  const schema = buildSchema(definition);
+  const schema = useMemo(() => buildSchema(definition), [definition]);
 
-  return (
-    <div className={classes.root}>
-      <div className={classes.graphiQlWrapper}>
-        <EditorContextProvider>
-          <SchemaContextProvider
-            schema={schema}
-            fetcher={() => Promise.resolve(null) as any}
-          >
-            <div className="graphiql-container">
-              <div className="graphiql-sidebar">
-                <div className="graphiql-sidebar-section">
-                  <ExplorerContextProvider>
-                    <DocExplorer />
-                  </ExplorerContextProvider>
-                </div>
-              </div>
-            </div>
-          </SchemaContextProvider>
-        </EditorContextProvider>
-      </div>
-    </div>
-  );
+  // The key resets the navigation when another API is shown
+  return <GraphQlSchemaDocs key={definition} schema={schema} />;
 };
