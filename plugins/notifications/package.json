@@ -64,7 +64,7 @@
     "lodash": "^4.17.21",
     "luxon": "^3.0.0",
     "notistack": "^3.0.1",
-    "react-aria-components": "~1.22.0",
+    "react-aria-components": "~1.23.0",
     "react-use": "^17.2.4"
   },
   "devDependencies": {
