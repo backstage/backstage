@@ -90,6 +90,10 @@ export const HEADER_KUBERNETES_AUTH: string =
  */
 export type KubernetesProxyCreateRequestHandlerOptions = {
   permissionApi: PermissionsService;
+  /**
+   * Permission rules registry used to evaluate conditional `kubernetes.proxy`
+   * decisions. Pass `coreServices.permissionsRegistry` from the plugin env.
+   */
   permissionsRegistry: PermissionsRegistryService;
 };
 
