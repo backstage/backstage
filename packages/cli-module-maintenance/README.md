@@ -4,10 +4,10 @@ CLI module that provides repository maintenance commands for the Backstage CLI.
 
 ## Commands
 
-| Command                  | Description                               |
-| :----------------------- | :---------------------------------------- |
-| `repo fix`               | Automatically fix packages in the project |
-| `repo list-deprecations` | List deprecations                         |
+| Command                  | Description                                                                                                        |
+| :----------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `repo fix`               | Deprecated. [Migrate to Monorepolint](https://backstage.io/docs/tooling/package-metadata/#migrating-from-repo-fix) |
+| `repo list-deprecations` | List deprecations                                                                                                  |
 
 ## Documentation
 

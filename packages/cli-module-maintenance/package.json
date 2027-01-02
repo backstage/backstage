@@ -35,7 +35,10 @@
   "dependencies": {
     "@backstage/cli-common": "workspace:^",
     "@backstage/cli-node": "workspace:^",
+    "@backstage/monorepolint-rules": "workspace:^",
     "@backstage/types": "workspace:^",
+    "@monorepolint/core": "0.6.0-alpha.7",
+    "@monorepolint/utils": "0.6.0-alpha.7",
     "@typescript-eslint/eslint-plugin": "^8.17.0",
     "@typescript-eslint/parser": "^8.16.0",
     "chalk": "^4.0.0",

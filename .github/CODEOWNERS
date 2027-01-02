@@ -39,6 +39,7 @@
 /packages/cli/src/commands/onboard                @backstage/sharks
 /packages/e2e-test                                @backstage/operations-maintainers
 /packages/eslint-plugin                           @backstage/tooling-maintainers
+/packages/monorepolint-rules                      @backstage/tooling-maintainers
 /packages/release-manifests                       @backstage/operations-maintainers
 /packages/cli-module-package-manager-patch        @backstage/tooling-maintainers
 /packages/repo-tools                              @backstage/tooling-maintainers

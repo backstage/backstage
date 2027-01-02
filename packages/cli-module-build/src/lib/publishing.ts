@@ -36,7 +36,7 @@ export function publishPreflightCheck(pkg: BackstagePackage): void {
   ) {
     if (!backstage.pluginId) {
       throw new Error(
-        `Plugin package ${name} is missing a backstage.pluginId, please run 'backstage-cli repo fix --publish'`,
+        `Plugin package ${name} is missing a backstage.pluginId. Set it manually or use recommended() from @backstage/monorepolint-rules.`,
       );
     }
   }
@@ -44,7 +44,7 @@ export function publishPreflightCheck(pkg: BackstagePackage): void {
   if (role === 'backend-plugin' || role === 'frontend-plugin') {
     if (!backstage.pluginPackages) {
       throw new Error(
-        `Plugin package ${name} is missing a backstage.pluginPackages, please run 'backstage-cli repo fix --publish'`,
+        `Plugin package ${name} is missing a backstage.pluginPackages. Set it manually or use recommended() from @backstage/monorepolint-rules.`,
       );
     }
   }
@@ -57,7 +57,7 @@ export function publishPreflightCheck(pkg: BackstagePackage): void {
   ) {
     if (!backstage.pluginPackages) {
       throw new Error(
-        `Plugin library package ${name} is missing a backstage.pluginPackages, please run 'backstage-cli repo fix --publish'`,
+        `Plugin library package ${name} is missing a backstage.pluginPackages. Set it manually or use recommended() from @backstage/monorepolint-rules.`,
       );
     }
   }
@@ -66,7 +66,7 @@ export function publishPreflightCheck(pkg: BackstagePackage): void {
     // TODO(Rugvip): Remove this .pluginId check once frontend modules are required to have a plugin ID
     if (backstage.pluginId && !backstage.pluginPackage) {
       throw new Error(
-        `Plugin module package ${name} is missing a backstage.pluginPackage, please run 'backstage-cli repo fix --publish'`,
+        `Plugin module package ${name} is missing a backstage.pluginPackage. Set it manually or use recommended() from @backstage/monorepolint-rules.`,
       );
     }
   }

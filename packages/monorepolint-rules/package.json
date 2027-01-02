@@ -1,0 +1,32 @@
+{
+  "name": "@backstage/monorepolint-rules",
+  "version": "0.0.0",
+  "description": "Monorepolint rules for Backstage workspaces",
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://backstage.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "packages/monorepolint-rules"
+  },
+  "license": "Apache-2.0",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.mts",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack"
+  },
+  "dependencies": {
+    "@monorepolint/config": "0.6.0-alpha.7",
+    "@monorepolint/rules": "0.6.0-alpha.7"
+  },
+  "devDependencies": {
+    "@backstage/cli": "workspace:^"
+  }
+}

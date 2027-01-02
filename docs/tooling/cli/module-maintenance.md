@@ -9,17 +9,12 @@ package issues and tracks deprecations across the project.
 
 ## repo fix
 
-Automatically fix packages in the project. This command scans all packages and
-applies automated fixes for common issues such as missing or incorrect
-configuration. Among other things it rewrites `.eslintrc.js` files that still
-load the ESLint config factory through the deprecated `@backstage/cli` path,
-moving them to `@backstage/cli-module-eslint/config/factory`.
+This command is deprecated and will be removed soon.
+[Follow the migration guide](../package-metadata.md#migrating-from-repo-fix)
+to replace it with `mrl check --fix` for fixes and `mrl check` for read-only checks.
 
-```text
-Usage: backstage-cli repo fix [options]
-
-Automatically fix packages in the project
-```
+The deprecated command still accepts `--check` and `--publish`. The recommended
+Monorepolint rules include the checks that previously required `--publish`.
 
 ## repo list-deprecations
 

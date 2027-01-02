@@ -749,7 +749,6 @@ Commands:
   analyze-eager-size
   build
   clean
-  fix
   help
   lint
   list-deprecations
@@ -788,17 +787,6 @@ Options:
 Usage: backstage-cli repo clean [flags...]
 
 Options:
-  -h, --help
-```
-
-### `backstage-cli repo fix`
-
-```
-Usage: backstage-cli repo fix [flags...]
-
-Options:
-  --check
-  --publish
   -h, --help
 ```
 

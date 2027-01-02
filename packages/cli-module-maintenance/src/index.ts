@@ -21,7 +21,9 @@ export default createCliModule({
   init: async reg => {
     reg.addCommand({
       path: ['repo', 'fix'],
-      description: 'Automatically fix packages in the project',
+      deprecated: true,
+      description:
+        'Deprecated. Use @backstage/monorepolint-rules to fix workspace packages',
       execute: { loader: () => import('./commands/repo/fix') },
     });
 
