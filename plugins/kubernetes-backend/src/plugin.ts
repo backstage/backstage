@@ -53,7 +53,6 @@ import {
 } from '@backstage/plugin-kubernetes-node';
 import { KubernetesRouter } from './service/KubernetesRouter';
 import { KubernetesInitializer } from './service/KubernetesInitializer';
-import { getKubernetesProxyResources } from './permissions/getKubernetesProxyResources';
 import { kubernetesProxyPermissionRules } from './permissions/rules';
 import { createKubernetesActions } from './actions';
 
@@ -258,7 +257,7 @@ export const kubernetesPlugin = createBackendPlugin({
           // Resource refs are cluster names so frontend checks such as
           // RequirePermission / usePermission can evaluate isCluster conditions.
           getResources: async resourceRefs =>
-            getKubernetesProxyResources(resourceRefs),
+            resourceRefs.map(cluster => (cluster ? { cluster } : undefined)),
         });
         permissionsRegistry.addPermissions([
           kubernetesResourcesReadPermission,
