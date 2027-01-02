@@ -1833,7 +1833,13 @@ type Props_12 = {
 type Props_13 = {
   content: string;
   dialect?: 'gfm' | 'common-mark';
-  linkTarget?: import('react-markdown').Options['linkTarget'];
+  linkTarget?:
+    | import('react').HTMLAttributeAnchorTarget
+    | ((
+        href: string,
+        children: Array<import('hast').ElementContent>,
+        title: string | null,
+      ) => import('react').HTMLAttributeAnchorTarget | undefined);
   transformLinkUri?: (href: string) => string;
   transformImageUri?: (href: string) => string;
   className?: string;
