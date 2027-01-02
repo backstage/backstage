@@ -46,7 +46,9 @@ import {
   KubernetesClustersSupplier,
   AuthenticationStrategy,
   KubernetesCredential,
+  KubernetesProxyPermissionResource,
 } from '@backstage/plugin-kubernetes-node';
+import { isCluster } from '../permissions/rules';
 import {
   HEADER_KUBERNETES_AUTH,
   HEADER_KUBERNETES_CLUSTER,
@@ -1844,6 +1846,111 @@ describe('KubernetesProxy', () => {
         apiVersion: 'v1',
         items: [],
       });
+    });
+  });
+
+  describe('conditional path attributes', () => {
+    afterEach(() => {
+      permissionsRegistry.getPermissionRuleset.mockReturnValue({
+        getRuleByName: jest.fn(),
+      });
+    });
+
+    function conditionalClusterDecision() {
+      return {
+        result: AuthorizeResult.CONDITIONAL,
+        pluginId: 'kubernetes',
+        resourceType: 'kubernetes-proxy-request',
+        conditions: {
+          rule: 'IS_CLUSTER',
+          resourceType: 'kubernetes-proxy-request',
+          params: { clusters: ['cluster1'] },
+        },
+      };
+    }
+
+    it('supplies parsed path attributes to conditional authorization', async () => {
+      const apply = jest.spyOn(isCluster, 'apply').mockReturnValue(false);
+      permissionsRegistry.getPermissionRuleset.mockReturnValue({
+        getRuleByName: (name: string) => {
+          if (name === isCluster.name) {
+            return isCluster;
+          }
+          throw new Error(`Unexpected permission rule: ${name}`);
+        },
+      });
+
+      const conditionalPermissionApi = mockServices.permissions.mock();
+      conditionalPermissionApi.authorizeConditional.mockResolvedValue([
+        conditionalClusterDecision(),
+      ]);
+
+      const req = buildMockRequest(
+        'cluster1',
+        'api/v1/namespaces/default/pods/my-pod',
+      );
+      const { res, next } = getMockRes();
+      clusterSupplier.getClusters.mockClear();
+
+      try {
+        await proxy.createRequestHandler({
+          permissionApi: conditionalPermissionApi,
+          permissionsRegistry,
+        })(req, res, next);
+
+        expect(apply).toHaveBeenCalledWith(
+          {
+            kind: 'request',
+            cluster: 'cluster1',
+            verb: 'get',
+            action: 'read',
+            resourceType: 'pods',
+            namespace: 'default',
+          } satisfies KubernetesProxyPermissionResource,
+          { clusters: ['cluster1'] },
+        );
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(clusterSupplier.getClusters).not.toHaveBeenCalled();
+      } finally {
+        apply.mockRestore();
+      }
+    });
+
+    it('denies an ambiguous path before evaluating conditional policies', async () => {
+      const apply = jest.spyOn(isCluster, 'apply');
+      permissionsRegistry.getPermissionRuleset.mockReturnValue({
+        getRuleByName: (name: string) => {
+          if (name === isCluster.name) {
+            return isCluster;
+          }
+          throw new Error(`Unexpected permission rule: ${name}`);
+        },
+      });
+
+      const conditionalPermissionApi = mockServices.permissions.mock();
+      conditionalPermissionApi.authorizeConditional.mockResolvedValue([
+        conditionalClusterDecision(),
+      ]);
+
+      const req = buildMockRequest(
+        'cluster1',
+        'api/v1/namespaces/prod/secret%2fs',
+      );
+      const { res, next } = getMockRes();
+      clusterSupplier.getClusters.mockClear();
+
+      try {
+        await proxy.createRequestHandler({
+          permissionApi: conditionalPermissionApi,
+          permissionsRegistry,
+        })(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(apply).not.toHaveBeenCalled();
+        expect(clusterSupplier.getClusters).not.toHaveBeenCalled();
+      } finally {
+        apply.mockRestore();
+      }
     });
   });
 

@@ -537,6 +537,8 @@ subplans
 subroute
 subroutes
 subquery
+subresource
+subresources
 substring
 subtree
 superfences

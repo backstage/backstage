@@ -161,10 +161,12 @@ cluster.
 
 Frontend code that gates UI on `kubernetes.proxy` (for example pod logs) must
 pass a `resourceRef` set to the **target cluster name** — the same value used in
-the `Backstage-Kubernetes-Cluster` header. That resolves to a permission
-resource with that cluster name, so `RequirePermission` / `usePermission`
-support cluster-scoped conditions such as `isCluster`. Treat permission errors
-as not granted.
+the `Backstage-Kubernetes-Cluster` header. That resolves to a cluster-only
+permission resource (`kind: 'cluster'`), so `RequirePermission` /
+`usePermission` support cluster-scoped conditions such as `isCluster`. Treat
+permission errors as not granted. The proxy evaluates a `kind: 'request'`
+resource with attributes parsed from the path when authorizing the proxied
+request.
 
 ```tsx
 import { RequirePermission } from '@backstage/plugin-permission-react';

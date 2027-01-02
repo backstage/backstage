@@ -18,14 +18,30 @@ import { KubernetesProxyPermissionResource } from '@backstage/plugin-kubernetes-
 import { isCluster } from './rules';
 
 const clusterResource: KubernetesProxyPermissionResource = {
+  kind: 'cluster',
   cluster: 'production',
+};
+
+const requestResource: KubernetesProxyPermissionResource = {
+  kind: 'request',
+  cluster: 'production',
+  verb: 'get',
+  action: 'read',
+  resourceType: 'pods',
+  namespace: 'default',
 };
 
 describe('permission rules', () => {
   describe('isCluster', () => {
-    it('allows matching cluster', () => {
+    it('allows matching cluster on cluster resources', () => {
       expect(
         isCluster.apply(clusterResource, { clusters: ['production'] }),
+      ).toBe(true);
+    });
+
+    it('allows matching cluster on request resources', () => {
+      expect(
+        isCluster.apply(requestResource, { clusters: ['production'] }),
       ).toBe(true);
     });
 
