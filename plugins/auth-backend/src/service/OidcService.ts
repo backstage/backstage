@@ -33,12 +33,16 @@ import { OidcDatabase } from '../database/OidcDatabase';
 import { DateTime } from 'luxon';
 import matcher from 'matcher';
 import { OfflineAccessService } from './OfflineAccessService';
-import { OidcError } from './OidcError';
+import { OidcAuthorizationError, OidcError } from './OidcError';
 import { validateCimdUrl, fetchCimdMetadata } from './CimdClient';
 import { readBackstageTokenExpiration } from './readTokenExpiration';
 
 const WILDCARD_PORT = /:\*(?=\/|$)/;
 const EXPLICIT_PROTOCOL = /^[a-z][a-z0-9+.-]*:/i;
+
+function supportsAuthorizationResponseIssuer(issuer: string): boolean {
+  return URL.parse(issuer)?.protocol === 'https:' && !/[?#]/.test(issuer);
+}
 
 function createUrlPatternMatcher(pattern: string): (url: URL) => boolean {
   if (pattern === '*') {
@@ -315,9 +319,49 @@ export class OidcService {
       code_challenge_methods_supported: ['S256'],
       ...((cimdEnabled || staticClientsEnabled) && {
         revocation_endpoint: `${baseUrl}/v1/revoke`,
+        ...(supportsAuthorizationResponseIssuer(baseUrl) && {
+          authorization_response_iss_parameter_supported: true,
+        }),
       }),
       ...(cimdEnabled && { client_id_metadata_document_supported: true }),
     };
+  }
+
+  private async createAuthorizationResponse(
+    redirectUri: string,
+    params: Record<string, string>,
+    state?: string,
+  ): Promise<string> {
+    const redirectUrl = new URL(redirectUri);
+    for (const [name, value] of Object.entries(params)) {
+      redirectUrl.searchParams.set(name, value);
+    }
+    if (state) {
+      redirectUrl.searchParams.set('state', state);
+    }
+    const issuer = await this.discovery.getExternalBaseUrl('auth');
+    if (supportsAuthorizationResponseIssuer(issuer)) {
+      redirectUrl.searchParams.set('iss', issuer);
+    }
+    return redirectUrl.toString();
+  }
+
+  public async createAuthorizationError(
+    redirectUri: string,
+    error: string,
+    description: string,
+    state?: string,
+  ): Promise<OidcAuthorizationError> {
+    // Callers must validate the redirect URI before building a client response.
+    return new OidcAuthorizationError(
+      error,
+      description,
+      await this.createAuthorizationResponse(
+        redirectUri,
+        { error, error_description: description },
+        state,
+      ),
+    );
   }
 
   public isCimdEnabled(): boolean {
@@ -374,20 +418,33 @@ export class OidcService {
       codeChallengeMethod,
     } = opts;
 
-    if (responseType !== 'code') {
-      throw new InputError('Only authorization code flow is supported');
-    }
-
     const client = await this.resolveClient({ clientId, redirectUri });
 
+    if (responseType !== 'code') {
+      throw await this.createAuthorizationError(
+        redirectUri,
+        'unsupported_response_type',
+        'Only authorization code flow is supported',
+        state,
+      );
+    }
+
     if (!codeChallenge) {
-      throw new InputError(
+      throw await this.createAuthorizationError(
+        redirectUri,
+        'invalid_request',
         'PKCE is required for all clients. Provide a code_challenge parameter.',
+        state,
       );
     }
 
     if (codeChallengeMethod !== 'S256') {
-      throw new InputError('Invalid code_challenge_method');
+      throw await this.createAuthorizationError(
+        redirectUri,
+        'invalid_request',
+        'Invalid code_challenge_method',
+        state,
+      );
     }
 
     const sessionId = crypto.randomUUID();
@@ -547,6 +604,12 @@ export class OidcService {
   }) {
     const { sessionId, userEntityRef } = opts;
     const session = await this.getValidPendingSession(sessionId);
+    const authorizationCode = crypto.randomBytes(32).toString('base64url');
+    const redirectUrl = await this.createAuthorizationResponse(
+      session.redirectUri,
+      { code: authorizationCode },
+      session.state,
+    );
 
     const resolved = await this.oidc.resolveAuthorizationSession({
       id: session.id,
@@ -557,7 +620,6 @@ export class OidcService {
       throw new NotFoundError('Authorization session not found or expired');
     }
 
-    const authorizationCode = crypto.randomBytes(32).toString('base64url');
     const codeExpiresAt = DateTime.now().plus({ minutes: 10 }).toJSDate();
 
     await this.oidc.createAuthorizationCode({
@@ -566,16 +628,7 @@ export class OidcService {
       expiresAt: codeExpiresAt,
     });
 
-    const redirectUrl = new URL(session.redirectUri);
-
-    redirectUrl.searchParams.append('code', authorizationCode);
-    if (session.state) {
-      redirectUrl.searchParams.append('state', session.state);
-    }
-
-    return {
-      redirectUrl: redirectUrl.toString(),
-    };
+    return { redirectUrl };
   }
 
   public async getAuthorizationSession(opts: { sessionId: string }) {

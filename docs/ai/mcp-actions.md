@@ -265,6 +265,13 @@ Removing a client from `auth.staticClients` and restarting the backend prevents 
 
 Confidential clients must authenticate for both code exchange and refresh token requests. Missing or incorrect credentials return HTTP 401 with `invalid_client`. Public clients can identify themselves using HTTP Basic with an empty secret. This does not authenticate a confidential client.
 
+#### Authorization response issuer
+
+When the auth backend uses an HTTPS issuer URL without a query string or fragment,
+it advertises [RFC 9207 issuer identification](https://www.rfc-editor.org/rfc/rfc9207.html)
+for both CIMD and pre-registered clients. Authorization responses include an
+`iss` query parameter that matches the discovery document's `issuer` value.
+
 #### Migrating from Dynamic Client Registration
 
 Backstage previously supported experimental Dynamic Client Registration (DCR).
