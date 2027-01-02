@@ -18,7 +18,10 @@ import {
   Entity,
   entityEnvelopeSchemaValidator,
 } from '@backstage/catalog-model';
-import { ProviderDatabase } from '../database/types';
+import {
+  PrepareUnprocessedEntitiesOptions,
+  ProviderDatabase,
+} from '../database/types';
 import {
   EntityProvider,
   EntityProviderConnection,
@@ -45,35 +48,30 @@ class Connection implements EntityProviderConnection {
   }
 
   async applyMutation(mutation: EntityProviderMutation): Promise<void> {
-    const db = this.config.providerDatabase;
-
+    const { providerDatabase: db, id: sourceKey } = this.config;
+    let input: PrepareUnprocessedEntitiesOptions;
     if (mutation.type === 'full') {
-      this.check(mutation.entities.map(e => e.entity));
-      const options = await db.prepareUnprocessedEntities({
-        sourceKey: this.config.id,
-        type: 'full',
-        items: mutation.entities,
-      });
-      await db.transaction(async tx => {
-        await db.replaceUnprocessedEntities(tx, options);
-      });
+      const { entities } = mutation;
+      for (const item of entities) {
+        this.check(item.entity);
+      }
+      input = { type: 'full', sourceKey, entities };
     } else if (mutation.type === 'delta') {
-      this.check(mutation.added.map(e => e.entity));
-      this.check(
-        mutation.removed
-          .map(e => ('entity' in e ? e.entity : undefined))
-          .filter((e): e is Entity => Boolean(e)),
-      );
-      const options = await db.prepareUnprocessedEntities({
-        sourceKey: this.config.id,
-        type: 'delta',
-        added: mutation.added,
-        removed: mutation.removed,
-      });
-      await db.transaction(async tx => {
-        await db.replaceUnprocessedEntities(tx, options);
-      });
+      const { added, removed } = mutation;
+      for (const item of added) {
+        this.check(item.entity);
+      }
+      for (const item of removed) {
+        if ('entity' in item && item.entity) {
+          this.check(item.entity);
+        }
+      }
+      input = { type: 'delta', sourceKey, added, removed };
+    } else {
+      throw new TypeError('Unknown entity provider mutation type');
     }
+    const options = await db.prepareUnprocessedEntities(input);
+    await db.transaction(tx => db.replaceUnprocessedEntities(tx, options));
   }
 
   async refresh(options: EntityProviderRefreshOptions): Promise<void> {
@@ -86,13 +84,11 @@ class Connection implements EntityProviderConnection {
     });
   }
 
-  private check(entities: Entity[]) {
-    for (const entity of entities) {
-      try {
-        this.validateEntityEnvelope(entity);
-      } catch (e) {
-        throw new TypeError(`Malformed entity envelope, ${e}`);
-      }
+  private check(entity: Entity) {
+    try {
+      this.validateEntityEnvelope(entity);
+    } catch (e) {
+      throw new TypeError(`Malformed entity envelope, ${e}`);
     }
   }
 }

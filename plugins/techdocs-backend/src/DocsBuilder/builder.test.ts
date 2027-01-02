@@ -23,7 +23,7 @@ import {
   PreparerBase,
   PublisherBase,
 } from '@backstage/plugin-techdocs-node';
-import fs from 'fs-extra';
+import fs from 'node:fs/promises';
 import * as winston from 'winston';
 import { DocsBuilder } from './builder';
 
@@ -66,7 +66,7 @@ function createBuilder(preparer: PreparerBase) {
 
 describe('DocsBuilder', () => {
   const preparedDir = createMockDirectory().path;
-  const remove = jest.spyOn(fs, 'remove');
+  const remove = jest.spyOn(fs, 'rm');
 
   afterEach(() => remove.mockClear());
 
@@ -92,8 +92,12 @@ describe('DocsBuilder', () => {
 
       await expect(createBuilder(preparer).build()).resolves.toBe(true);
 
-      const removedDirs = remove.mock.calls.map(([dir]) => dir);
-      expect(removedDirs.includes(preparedDir)).toBe(removed);
+      expect(remove.mock.calls.some(([dir]) => dir === preparedDir)).toBe(
+        removed,
+      );
+      for (const [, options] of remove.mock.calls) {
+        expect(options).toEqual({ recursive: true, force: true });
+      }
     },
   );
 });

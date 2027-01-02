@@ -19,6 +19,43 @@ import { ProviderDatabase } from '../database/types';
 import { connectEntityProviders } from './connectEntityProviders';
 
 describe('connectEntityProviders', () => {
+  it('passes inherited delta fields through and rejects unknown mutation types before writing', async () => {
+    class Delta {
+      get type() {
+        return 'delta' as const;
+      }
+      added = [];
+      removed = [{ entityRef: 'component:default/a', entity: undefined }];
+    }
+    const prepare = jest.fn(async options => options);
+    const transaction = jest.fn(async callback => callback({}));
+    const db = {
+      prepareUnprocessedEntities: prepare,
+      transaction,
+      replaceUnprocessedEntities: jest.fn(),
+    } as unknown as ProviderDatabase;
+    const provider: EntityProvider = {
+      getProviderName: () => 'test',
+      connect: async connection => {
+        await connection.applyMutation(new Delta());
+        await expect(
+          connection.applyMutation({
+            ...new Delta(),
+            type: 'invalid' as 'delta',
+          }),
+        ).rejects.toThrow(/mutation type/i);
+      },
+    };
+    await connectEntityProviders(db, [{ provider }]);
+    expect(prepare).toHaveBeenCalledWith({
+      sourceKey: 'test',
+      type: 'delta',
+      added: [],
+      removed: new Delta().removed,
+    });
+    expect(transaction).toHaveBeenCalledTimes(1);
+  });
+
   it('prepares mutations before acquiring a transaction', async () => {
     const calls: string[] = [];
     const db = {

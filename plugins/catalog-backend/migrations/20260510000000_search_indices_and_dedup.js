@@ -205,11 +205,14 @@ async function upPostgres(knex) {
   //            a single DELETE. Only the duplicate rows (~2× their count)
   //            are ever read from the heap; the full table is never scanned.
   const uniqueCheck = await knex.raw(
-    `SELECT indisvalid
-     FROM pg_index
-     WHERE indexrelid = (
-       SELECT oid FROM pg_class WHERE relname = ? AND relkind = 'i'
-     ) AND indisunique = true`,
+    `SELECT i.indisvalid
+     FROM pg_index i
+     JOIN pg_class c ON c.oid = i.indexrelid
+     JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relname = ?
+       AND c.relkind = 'i'
+       AND n.nspname = current_schema()
+       AND i.indisunique = true`,
     ['search_entity_key_value_idx'],
   );
   const needsDedup = !uniqueCheck.rows[0]?.indisvalid;
@@ -306,11 +309,13 @@ async function ensurePgIndex(knex, opts) {
 
   const result = await knex.raw(
     `
-    SELECT indisunique, indisvalid
-    FROM pg_index
-    WHERE indexrelid = (
-      SELECT oid FROM pg_class WHERE relname = ? AND relkind = 'i'
-    )
+    SELECT i.indisunique, i.indisvalid
+    FROM pg_index i
+    JOIN pg_class c ON c.oid = i.indexrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relname = ?
+      AND c.relkind = 'i'
+      AND n.nspname = current_schema()
   `,
     [name],
   );
@@ -338,7 +343,12 @@ async function ensurePgIndex(knex, opts) {
 async function dropPgIndexIfExists(knex, name) {
   const result = await knex.raw(
     `
-    SELECT 1 FROM pg_class WHERE relname = ? AND relkind = 'i'
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relname = ?
+      AND c.relkind = 'i'
+      AND n.nspname = current_schema()
   `,
     [name],
   );

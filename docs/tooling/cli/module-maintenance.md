@@ -30,6 +30,11 @@ Automatically fix packages in the project
 List deprecations found across all packages in the project. Use the output to
 track deprecated API usage and plan migration work.
 
+Each package is checked with its own ESLint config format, `.eslintrc` or flat
+config, which is picked in the same way as for
+[`package lint`](./module-lint.md#package-lint). Files that fail to parse can't
+be checked, so the command prints a warning for each package that has them.
+
 ```text
 Usage: backstage-cli repo list-deprecations [options]
 

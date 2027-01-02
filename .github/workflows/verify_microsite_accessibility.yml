@@ -34,6 +34,6 @@ jobs:
 
       - name: run Lighthouse CI
         run: |
-          yarn dlx @lhci/cli@0.11.x --config=microsite/lighthouserc.js autorun
+          yarn dlx @lhci/cli@0.18.x --config=microsite/lighthouserc.js autorun
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

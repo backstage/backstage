@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 import { useState } from 'react';
-/* eslint-disable @backstage/no-relative-monorepo-imports */
+import { Button, Flex, Text } from '@backstage/ui';
+// eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import preview from '../../../../../.storybook/preview';
-import { Button, Flex, Text } from '../../../../../packages/ui/src';
-/* eslint-enable @backstage/no-relative-monorepo-imports */
 import { ToastQueue } from 'react-stately';
 import { ToastContainer } from './index';
 import type { ToastApiMessageContent } from './types';

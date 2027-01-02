@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-
 export * from '../models/AnalyzeLocationEntityField.model'
 export * from '../models/AnalyzeLocationExistingEntity.model'
 export * from '../models/AnalyzeLocationGenerateEntity.model'

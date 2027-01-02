@@ -74,6 +74,7 @@
     "@backstage/plugin-events-backend-test-utils": "workspace:^",
     "@backstage/repo-tools": "workspace:^",
     "@types/content-type": "^1.1.8",
+    "@types/supertest": "^2.0.8",
     "supertest": "^7.0.0"
   },
   "configSchema": "config.d.ts"

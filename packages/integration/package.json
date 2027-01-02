@@ -67,6 +67,8 @@
     "@backstage/cli": "workspace:^",
     "@backstage/config-loader": "workspace:^",
     "@types/git-url-parse": "^9.0.0",
+    "@types/lodash": "^4.14.151",
+    "@types/luxon": "^3.0.0",
     "msw": "^3.0.4"
   },
   "configSchema": "config.d.ts"

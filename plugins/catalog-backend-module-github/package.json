@@ -80,6 +80,8 @@
     "@backstage/plugin-events-backend": "workspace:^",
     "@backstage/plugin-events-backend-module-github": "workspace:^",
     "@backstage/plugin-events-backend-module-google-pubsub": "workspace:^",
+    "@octokit/types": "^13.0.0",
+    "@types/git-url-parse": "^9.0.0",
     "@types/lodash": "^4.14.151",
     "graphql": "^16.0.0",
     "msw": "^3.0.4"

@@ -15,12 +15,12 @@
     "directory": "packages/backend-openapi-test-utils"
   },
   "license": "Apache-2.0",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json"
   },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
   "typesVersions": {
     "*": {
       "package.json": [
@@ -55,6 +55,8 @@
     "@backstage/backend-openapi-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
     "@backstage/test-utils": "workspace:^",
+    "@types/lodash": "^4.14.151",
+    "@types/supertest": "^2.0.8",
     "msw": "^3.0.4",
     "supertest": "^7.0.0"
   }

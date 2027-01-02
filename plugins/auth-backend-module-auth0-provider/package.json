@@ -50,8 +50,10 @@
     "@backstage/cli": "workspace:^",
     "@backstage/plugin-auth-backend": "workspace:^",
     "@backstage/types": "workspace:^",
+    "@types/express": "^4.17.6",
     "@types/passport-auth0": "^1.0.5",
     "@types/passport-oauth2": "^1.4.15",
+    "@types/supertest": "^2.0.8",
     "supertest": "^7.0.0"
   },
   "configSchema": "config.d.ts"

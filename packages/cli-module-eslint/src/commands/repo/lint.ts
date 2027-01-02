@@ -30,6 +30,7 @@ import {
   detectPackageManager,
   PackageManagerLockfile,
 } from '@backstage/cli-node/alpha';
+import type { LoadESLint } from '../../lib/loadESLint';
 import type { CliCommandContext } from '@backstage/cli-node';
 import { targetPaths } from '@backstage/cli-common';
 
@@ -229,7 +230,9 @@ export default async ({ args, info }: CliCommandContext) => {
       globbyPath,
       maxWarnings: workerMaxWarnings,
     }) => {
-      const { ESLint } = require(eslintPath) as typeof import('eslint');
+      const { loadESLint } = require(eslintPath) as {
+        loadESLint: LoadESLint;
+      };
       const crypto = require('node:crypto') as typeof import('crypto');
       const globby = require(globbyPath) as typeof import('globby');
       const { readFile } =
@@ -255,20 +258,29 @@ export default async ({ args, info }: CliCommandContext) => {
         process.cwd = () => fullDir;
 
         const start = Date.now();
+        const ESLint = await loadESLint({ cwd: fullDir });
         const eslint = new ESLint({
           cwd: fullDir,
           fix: workerFix,
-          extensions: ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs'],
+          // Flat config selects files through the `files` patterns of the config
+          ...(ESLint.configType === 'eslintrc' && {
+            extensions: ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs'],
+          }),
         });
 
         let sha: string | undefined = undefined;
         if (shouldCache) {
           isGitIgnored ??= await globby.gitignore({ cwd: workspaceRootDir });
+          const isFlatConfig = ESLint.configType === 'flat';
           const files = await globby(
             workerPath.relative(workspaceRootDir, fullDir),
             {
               onlyFiles: true,
               cwd: workspaceRootDir,
+              // Flat config lints dotfiles, while .eslintrc ignores them
+              dot: isFlatConfig,
+              // Never linted, and not covered by .gitignore
+              ignore: ['**/.git/**'],
             },
           );
           const result = files.filter(file => !isGitIgnored!(file));
@@ -277,30 +289,71 @@ export default async ({ args, info }: CliCommandContext) => {
           hash.update(parentHash!);
           hash.update('\0');
 
+          // The flat config file can be outside the package, and the
+          // serialized config doesn't capture everything in it, such as the
+          // implementation of a plugin that is defined inline. Modules that
+          // the config file imports are not included.
+          if (isFlatConfig) {
+            const configFile = await (
+              eslint as typeof eslint & {
+                findConfigFile(): Promise<string | undefined>;
+              }
+            ).findConfigFile();
+            if (configFile) {
+              hash.update(workerPath.relative(workspaceRootDir, configFile));
+              hash.update('\0');
+              hash.update(await readFile(configFile));
+              hash.update('\0');
+            }
+          }
+
+          // Cleared if the config of a file can't be serialized, in which case
+          // the package is linted without the success cache
+          let cacheable = true;
           for (const path of result.sort()) {
             const absPath = workerPath.resolve(workspaceRootDir, path);
             const pathInPackage = workerPath.relative(fullDir, absPath);
 
-            if (await eslint.isPathIgnored(pathInPackage)) {
+            // Flat config also treats files that no config object matches as
+            // ignored, for example package.json, which lint rules still read.
+            // Ignored files are therefore only skipped with .eslintrc.
+            if (!isFlatConfig && (await eslint.isPathIgnored(pathInPackage))) {
               continue;
+            }
+
+            let config: string | undefined;
+            try {
+              config = JSON.stringify(
+                await eslint.calculateConfigForFile(pathInPackage),
+              );
+            } catch (error) {
+              // Flat config can't serialize a parser or processor object that
+              // has no `meta` object with its name
+              if (
+                error instanceof Error &&
+                error.message.startsWith('Could not serialize ')
+              ) {
+                cacheable = false;
+                break;
+              }
+              throw error;
             }
             hash.update(pathInPackage);
             hash.update('\0');
             hash.update(await readFile(absPath));
             hash.update('\0');
-            // The config refers to files in the node_modules of the
-            // workspace root, which may be above the installation root
-            hash.update(
-              JSON.stringify(
-                await eslint.calculateConfigForFile(pathInPackage),
-              ).replaceAll(workspaceRootDir, ''),
-            );
+            // Flat config has no config for files that it doesn't lint. The
+            // config refers to files in the node_modules of the workspace
+            // root, which may be above the installation root.
+            hash.update((config ?? '').replaceAll(workspaceRootDir, ''));
             hash.update('\0');
           }
-          sha = await hash.digest('hex');
-          if (successCache?.has(sha)) {
-            console.log(`Skipped ${relativeDir} due to cache hit`);
-            return { relativeDir, sha, failed: false };
+          if (cacheable) {
+            sha = await hash.digest('hex');
+            if (successCache?.has(sha)) {
+              console.log(`Skipped ${relativeDir} due to cache hit`);
+              return { relativeDir, sha, failed: false };
+            }
           }
         }
 

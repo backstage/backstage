@@ -417,12 +417,12 @@ export namespace DependencyGraphTypes {
   }
 }
 
-// @public
+// @public @deprecated
 export const DismissableBanner: (
   props: Props_3,
 ) => import('react/jsx-runtime').JSX.Element;
 
-// @public
+// @public @deprecated
 export type DismissableBannerClassKey =
   | 'root'
   | 'topPosition'

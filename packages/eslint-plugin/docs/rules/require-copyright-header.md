@@ -37,6 +37,8 @@ module.exports = [
 ];
 ```
 
+To lint TypeScript files, your config also needs a parser for them, such as `@typescript-eslint/parser`.
+
 In an `.eslintrc.js`, add `'@backstage'` to `plugins` and use the same `rules` entry.
 
 To share the header with other tools, keep it in a file and read it with `fs.readFileSync`.

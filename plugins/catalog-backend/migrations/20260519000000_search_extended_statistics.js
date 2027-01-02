@@ -61,7 +61,11 @@ exports.up = async function up(knex) {
   }
 
   const exists = await knex.raw(
-    `SELECT 1 FROM pg_statistic_ext WHERE stxname = 'search_key_value_stats'`,
+    `SELECT 1
+     FROM pg_statistic_ext s
+     JOIN pg_namespace n ON n.oid = s.stxnamespace
+     WHERE s.stxname = 'search_key_value_stats'
+       AND n.nspname = current_schema()`,
   );
 
   if (exists.rows.length > 0) {

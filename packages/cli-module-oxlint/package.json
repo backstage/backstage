@@ -63,7 +63,8 @@
     "oxlint-tsgolint": "^7.0.2009"
   },
   "devDependencies": {
-    "@backstage/cli": "workspace:^"
+    "@backstage/cli": "workspace:^",
+    "@types/node": "^24.0.0"
   },
   "peerDependencies": {
     "@backstage/cli": "workspace:^"
