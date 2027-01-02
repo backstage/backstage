@@ -17,7 +17,7 @@
 import { execFile } from 'node:child_process';
 import os from 'node:os';
 import fs from 'fs-extra';
-import { rm } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import handlebars from 'handlebars';
 import killTree from 'tree-kill';
 import { resolve as resolvePath, join as joinPath } from 'node:path';
@@ -125,7 +125,7 @@ export async function runCommand(opts: OptionValues) {
       print(`All tests successful, app dir available at ${appDir}`);
     } else {
       print('All tests successful, removing test dir');
-      // pnpm can still be writing its run state for the stopped backend
+      // The stopped backend can still be writing files to the app
       await rm(rootDir, { recursive: true, force: true, maxRetries: 5 });
     }
   }
@@ -469,9 +469,9 @@ async function checkPinnedPnpmVersion(appDir: string) {
  */
 async function setPnpmNodeLinker(appDir: string, nodeLinker: string) {
   const workspaceYamlPath = resolvePath(appDir, 'pnpm-workspace.yaml');
-  const doc = parseDocument(await fs.readFile(workspaceYamlPath, 'utf8'));
+  const doc = parseDocument(await readFile(workspaceYamlPath, 'utf8'));
   doc.set('nodeLinker', nodeLinker);
-  await fs.writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
+  await writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
 }
 
 /**
@@ -533,12 +533,12 @@ async function overrideModuleResolutions(
     await fs.writeJson(pkgJsonPath, pkgJson, { spaces: 2 });
 
     const workspaceYamlPath = resolvePath(appDir, 'pnpm-workspace.yaml');
-    const doc = parseDocument(await fs.readFile(workspaceYamlPath, 'utf8'));
+    const doc = parseDocument(await readFile(workspaceYamlPath, 'utf8'));
     for (const [name, target] of overrides) {
       doc.setIn(['overrides', name], target);
     }
     // Single quotes match the template and the prettier config of the app
-    await fs.writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
+    await writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
   }
 }
 
@@ -560,7 +560,7 @@ async function overrideModuleResolutions(
  */
 async function relaxPnpmInstallChecks(appDir: string) {
   const workspaceYamlPath = resolvePath(appDir, 'pnpm-workspace.yaml');
-  const doc = parseDocument(await fs.readFile(workspaceYamlPath, 'utf8'));
+  const doc = parseDocument(await readFile(workspaceYamlPath, 'utf8'));
   doc.set('minimumReleaseAge', 0);
   const pair = doc.createPair('frozenLockfile', false);
   pair.key.commentBefore =
@@ -568,7 +568,7 @@ async function relaxPnpmInstallChecks(appDir: string) {
     ' created update the lockfile even though CI is set.';
   pair.key.spaceBefore = true;
   doc.add(pair);
-  await fs.writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
+  await writeFile(workspaceYamlPath, doc.toString({ singleQuote: true }));
 }
 
 /**
