@@ -24,6 +24,12 @@ import { discoverCliModules } from './wiring/discoverCliModules';
   const discoveredModules = discoverCliModules();
 
   if (discoveredModules.length > 0) {
+    if (discoveredModules.some(path => /\.(?:ts|cts|mts)$/.test(path))) {
+      // Workspace modules can expose TypeScript source with imports that need
+      // the same transform as the development CLI.
+      require('@backstage/cli-node/config/nodeTransform.cjs');
+    }
+
     for (const resolvedPath of discoveredModules) {
       initializer.add(import(resolvedPath));
     }
