@@ -32,8 +32,60 @@ const manypkg = require('@manypkg/get-packages');
  * @property {ExtendedPackage[]} list
  * @property {Map<string, ExtendedPackage>} map
  * @property {() => void} clearCache
- * @property {(path: string) => ExtendedPackage | undefined} byPath
+ * @property {(path: string) => ExtendedPackage | undefined} byPath Finds the package with the deepest directory that contains the path
  */
+
+/**
+ * Creates a function that finds the package that a path belongs to, which is
+ * the package with the deepest directory that contains the path.
+ *
+ * @param {ExtendedPackage[]} pkgs
+ * @returns {(filePath: string) => ExtendedPackage | undefined}
+ */
+function createPathLookup(pkgs) {
+  // Windows paths are case-insensitive, and the drive letter casing in
+  // particular varies between tools.
+  const toKey =
+    process.platform === 'win32'
+      ? (/** @type {string} */ p) => p.toLowerCase()
+      : (/** @type {string} */ p) => p;
+
+  /** @type {Map<string, ExtendedPackage>} */
+  const byDir = new Map(pkgs.map(pkg => [toKey(path.resolve(pkg.dir)), pkg]));
+  // This lookup runs for every linted file and often for every import in
+  // those files, so the result is cached for each visited directory.
+  /** @type {Map<string, ExtendedPackage | undefined>} */
+  const dirCache = new Map();
+
+  return function byPath(filePath) {
+    /** @type {string[]} */
+    const visited = [];
+    /** @type {ExtendedPackage | undefined} */
+    let found = undefined;
+
+    // The path itself may be a package directory, so start the walk there
+    let dir = toKey(path.resolve(filePath));
+    for (;;) {
+      if (dirCache.has(dir)) {
+        found = dirCache.get(dir);
+        break;
+      }
+      visited.push(dir);
+      found = byDir.get(dir);
+      const parent = path.dirname(dir);
+      if (found || parent === dir) {
+        break;
+      }
+      dir = parent;
+    }
+
+    // The first entry may be a file path, which is not worth caching
+    for (let i = 1; i < visited.length; i++) {
+      dirCache.set(visited[i], found);
+    }
+    return found;
+  };
+}
 
 // Loads all packages in the monorepo once, and caches the result
 module.exports = (function () {
@@ -60,11 +112,7 @@ module.exports = (function () {
       map: new Map(packages.packages.map(pkg => [pkg.packageJson.name, pkg])),
       list: packages.packages,
       root: packages.root,
-      byPath(filePath) {
-        return packages.packages.find(
-          pkg => !path.relative(pkg.dir, filePath).startsWith('..'),
-        );
-      },
+      byPath: createPathLookup(packages.packages),
       clearCache() {
         result = undefined;
       },
