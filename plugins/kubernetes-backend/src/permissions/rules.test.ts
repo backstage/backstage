@@ -18,6 +18,7 @@ import { KubernetesProxyPermissionResource } from '@backstage/plugin-kubernetes-
 import { isCluster } from './rules';
 
 const clusterResource: KubernetesProxyPermissionResource = {
+  kind: 'cluster',
   cluster: 'production',
 };
 
