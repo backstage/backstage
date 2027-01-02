@@ -7,14 +7,14 @@ description: TechDocs How-To guides related to TechDocs
 
 ::::info
 This documentation is written for the new frontend system, which is the default
-in new Backstage apps. If your Backstage app still uses the old frontend system,
+in new [Backstage](../../references/glossary.md#backstage) apps. If your Backstage [app](../../references/glossary.md#app) still uses the old frontend system,
 read the [old frontend system version of this guide](./how-to-guides--old.md)
 instead.
 ::::
 
 ## How to migrate from TechDocs Basic to Recommended deployment approach?
 
-The main difference between TechDocs Basic and Recommended deployment approach
+The main difference between [TechDocs](../../references/glossary.md#techdocs) Basic and Recommended deployment approach
 is where the docs are generated and stored. In Basic or the out-of-the-box
 setup, docs are generated and stored at the server running your Backstage
 instance. But the recommended setup is to generate docs on CI/CD and store the
@@ -46,11 +46,11 @@ docs. Look at [TechDocs configuration](configuration.md) for reference.
 
 If TechDocs is configured to generate docs, it will first download source files
 based on the value of the `backstage.io/techdocs-ref` annotation defined in the
-Entity's `catalog-info.yaml` file. This is also called the
+[Entity](../../references/glossary.md#entity)'s `catalog-info.yaml` file. This is also called the
 [Prepare](./concepts.md#techdocs-preparer) step.
 
 We strongly recommend that the `backstage.io/techdocs-ref` annotation in each
-documented catalog entity's `catalog-info.yaml` be set to `dir:.` in almost all
+documented [catalog](../../references/glossary.md#catalog) entity's `catalog-info.yaml` be set to `dir:.` in almost all
 situations. This is because TechDocs is aligned with the "docs like code"
 philosophy, whereby documentation should be authored and managed alongside the
 source code of the underlying software itself.
@@ -114,9 +114,9 @@ much data git clone has to transfer.
 
 ## How to customize the TechDocs home page?
 
-TechDocs uses a composability pattern similar to the Search and Catalog plugins
+TechDocs uses a composability pattern similar to the [Search](../../references/glossary.md#search) and Catalog plugins
 in Backstage. The default TechDocs home page provides a table experience
-similar to the one provided by the Catalog plugin. TechDocs also comes with
+similar to the one provided by the Catalog [plugin](../../references/glossary.md#plugin). TechDocs also comes with
 an alternative grid based layout and panel layout.
 
 Customization of the TechDocs home page in the new frontend system is done by
@@ -235,7 +235,7 @@ export class TechDocsCustomApiClient implements TechDocsApi {
 }
 ```
 
-2. Override the default API extensions by creating custom API extensions using
+2. Override the default [API](../../references/glossary.md#api) extensions by creating custom API extensions using
    `createApiExtension` from `@backstage/frontend-plugin-api`, and install them
    in your app. See the [Utility APIs](../../frontend-system/utility-apis/01-index.md) documentation for details on how to create and install custom API extensions.
 
@@ -248,7 +248,7 @@ but you can also
 [add your own templates](https://backstage.io/docs/features/software-templates/adding-templates).
 
 If you have your own templates set up, we highly recommend that you include the
-required setup for TechDocs in those templates. When creating a new component,
+required setup for TechDocs in those templates. When creating a new [component](../../references/glossary.md#component-catalog-plugin),
 your users will then get a TechDocs site up and running automatically, ready for
 them to start writing technical documentation.
 
@@ -695,7 +695,7 @@ backend.start();
 
 :::note
 
-You may need to add the `@backstage/plugin-techdocs-node` package to your backend `package.json` if it's not been imported already.
+You may need to add the `@backstage/plugin-techdocs-node` [package](../../references/glossary.md#package) to your backend `package.json` if it's not been imported already.
 
 :::
 
@@ -734,7 +734,7 @@ See the [Permitted MkDocs Plugins](./configuration.md#permitted-mkdocs-plugins) 
 
 ## Reference another components TechDocs
 
-In systems where you might have multiple entities for example a System with a Website and an API, when served from a Monorepo you might want to keep the TechDocs in one location in the repository.
+In systems where you might have multiple entities for example a System with a Website and an API, when served from a [Monorepo](../../references/glossary.md#monorepo) you might want to keep the TechDocs in one location in the repository.
 
 In this case you can add the `backstage.io/techdocs-entity` annotation and point to the owners `entityRef` and use its TechDocs. This allows the Subcomponents to read the parents docs, filling the TechDocs link on the `AboutCard` element and the Techdocs tab
 
@@ -819,9 +819,9 @@ downloaded:
 
 By default, TechDocs serves documentation to anyone who can view the entity in the catalog. However, you may want to restrict documentation further — for example, to protect sensitive security runbooks or internal architecture documents from people who can otherwise see the entity.
 
-TechDocs supports the Backstage permission framework through the `techdocs.entity.read` permission. This is an **opt-in** behavior that you enable with an experimental flag, described below.
+TechDocs supports the Backstage [permission framework](../../references/glossary.md#permission-permission-plugin) through the `techdocs.entity.read` [permission](../../references/glossary.md#permission). This is an **opt-in** behavior that you enable with an experimental flag, described below.
 
-TechDocs does not enforce any access rules of its own beyond this check — **you decide in your own permission policy what stays open to everyone and what gets locked down**. The sections below show a suggested convention, using a well-known annotation to activate restriction for specific entities, but you are free to base your policy on any entity property (owner, tags, labels, kind, and so on).
+TechDocs does not enforce any access rules of its own beyond this check — **you decide in your own [permission policy](../../references/glossary.md#policy-permission-plugin) what stays open to everyone and what gets locked down**. The sections below show a suggested convention, using a well-known annotation to activate restriction for specific entities, but you are free to base your policy on any entity property (owner, tags, labels, kind, and so on).
 
 This is an all-or-nothing gate per entity. Restricting individual pages within a single documentation site is not supported.
 
@@ -938,7 +938,7 @@ so you remain free to define what "restricted" means for your organization.
 
 ### Search results
 
-The TechDocs search collator follows the same flag. With it enabled, indexed
+The TechDocs search [collator](../../references/glossary.md#collator-search-plugin) follows the same flag. With it enabled, indexed
 documentation is filtered against `techdocs.entity.read` rather than
 `catalog.entity.read`, so hiding an entity's documentation also removes it from
 search results and keeps titles and content snippets from leaking.
@@ -947,7 +947,7 @@ Unlike documentation pages, search results are only checked against
 `techdocs.entity.read`. If you hide entities with `catalog.entity.read`, make
 sure your policy also denies `techdocs.entity.read` for them.
 
-Both permissions use the `catalog-entity` resource type and documents are
+Both permissions use the `catalog-entity` [resource](../../references/glossary.md#resource-permission-plugin) type and documents are
 filtered at query time, so there is no need to rebuild the search index when you
 switch the flag.
 

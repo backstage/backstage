@@ -5,7 +5,7 @@ description: Configuring CI/CD to generate and publish TechDocs sites to cloud s
 ---
 
 In the [Recommended deployment setup](./architecture.md#recommended-deployment),
-TechDocs reads the static generated documentation files from a cloud storage
+[TechDocs](../../references/glossary.md#techdocs) reads the static generated documentation files from a cloud storage
 bucket (GCS, AWS S3, etc.). The documentation site is generated on the CI/CD
 workflow associated with the repository containing the documentation files. This
 document explains the steps needed to generate docs on CI and publish to a cloud
@@ -90,7 +90,7 @@ above clones the repository.
 ### 4. Publish step
 
 Depending on your cloud storage provider (AWS, Google Cloud, or Azure), set the
-necessary authentication environment variables.
+necessary [authentication](../../references/glossary.md#authentication) environment variables.
 
 - [Google Cloud authentication](https://cloud.google.com/storage/docs/authentication#libauth)
 - [AWS authentication](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/loading-node-credentials-environment.html)
@@ -103,7 +103,7 @@ npx @techdocs/cli publish --publisher-type <awsS3|googleGcs> --storage-name <buc
 ```
 
 The updated TechDocs site built in this workflow is now ready to be served by
-the TechDocs plugin in your Backstage app.
+the TechDocs [plugin](../../references/glossary.md#plugin) in your [Backstage](../../references/glossary.md#backstage) [app](../../references/glossary.md#app).
 
 ## Example: GitHub Actions CI and AWS S3
 

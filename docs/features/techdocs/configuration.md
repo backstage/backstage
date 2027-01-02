@@ -4,7 +4,7 @@ title: TechDocs Configuration Options
 description: Reference documentation for configuring TechDocs using app-config.yaml
 ---
 
-Using the `app-config.yaml` in the Backstage app, you can configure TechDocs using several options. This page serves as a reference to all the available configuration options for TechDocs.
+Using the `app-config.yaml` in the [Backstage](../../references/glossary.md#backstage) [app](../../references/glossary.md#app), you can configure [TechDocs](../../references/glossary.md#techdocs) using several options. This page serves as a reference to all the available configuration options for TechDocs.
 
 ## Generator Configuration
 
@@ -14,7 +14,7 @@ Using the `app-config.yaml` in the Backstage app, you can configure TechDocs usi
 
 `techdocs.generator.defaultEngine`
 
-(Optional) The [documentation engine](./engines.md) used for entities without a `backstage.io/techdocs-engine` annotation. Must be an engine with a registered generator, such as `mkdocs` (built in) or `zensical` (from the [Zensical module](./engines-zensical.md)). Defaults to `mkdocs`.
+(Optional) The [documentation engine](./engines.md) used for [entities](../../references/glossary.md#entity) without a `backstage.io/techdocs-engine` annotation. Must be an engine with a registered generator, such as `mkdocs` (built in) or `zensical` (from the [Zensical module](./engines-zensical.md)). Defaults to `mkdocs`.
 
 **Example:**
 
@@ -231,7 +231,7 @@ Plugins listed in `defaultPlugins` are also automatically permitted and carry th
 
 #### Permitted Markdown Extensions
 
-TechDocs also validates the `markdown_extensions` entries in `mkdocs.yml` during documentation generation. By default, it permits the extensions that are built into the `markdown` package (usable with either their short name like `admonition`, or the full module path like `markdown.extensions.admonition`), the `pymdownx.*` family of extensions, and the rendering extensions that ship with the official TechDocs build images. Other extensions are removed before the build runs, and a warning is logged.
+TechDocs also validates the `markdown_extensions` entries in `mkdocs.yml` during documentation generation. By default, it permits the extensions that are built into the `markdown` [package](../../references/glossary.md#package) (usable with either their short name like `admonition`, or the full module path like `markdown.extensions.admonition`), the `pymdownx.*` family of extensions, and the rendering extensions that ship with the official TechDocs build images. Other extensions are removed before the build runs, and a warning is logged.
 
 If your documentation requires another extension, for example one from a custom build image, you can extend the permitted set using `dangerouslyAllowAdditionalExtensions`. Only allow extensions that have been audited for use in your environment, including every configuration option that documentation authors can supply. Some markdown extensions load files or execute code as part of documentation generation.
 
@@ -631,7 +631,7 @@ techdocs:
 
 `techdocs.legacyUseCaseSensitiveTripletPaths`
 
-(Optional and not recommended) Prior to version [0.x.y] of TechDocs, docs sites could only be accessed over paths with case-sensitive entity triplets e.g. (namespace/Kind/name). If you are upgrading from an older version of TechDocs and are unable to perform the necessary migration of files in your external storage, you can set this value to `true` to temporarily revert to the old, case-sensitive entity triplet behavior.
+(Optional and not recommended) Prior to version [0.x.y] of TechDocs, docs sites could only be accessed over paths with case-sensitive entity triplets e.g. ([namespace](../../references/glossary.md#namespace-catalog-plugin)/Kind/name). If you are upgrading from an older version of TechDocs and are unable to perform the necessary migration of files in your external storage, you can set this value to `true` to temporarily revert to the old, case-sensitive entity triplet behavior.
 
 **Example:**
 

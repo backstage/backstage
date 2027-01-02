@@ -5,12 +5,12 @@ description: Getting Started Documentation
 ---
 
 ::::info
-This documentation is written for the new frontend system, which is the default in new Backstage apps. If your Backstage app still uses the old frontend system, read the [old frontend system version of this guide](./getting-started--old.md) instead.
+This documentation is written for the new frontend system, which is the default in new [Backstage](../../references/glossary.md#backstage) apps. If your Backstage [app](../../references/glossary.md#app) still uses the old frontend system, read the [old frontend system version of this guide](./getting-started--old.md) instead.
 ::::
 
 If you haven't set up Backstage already, start [here](../../getting-started/index.md).
 
-TechDocs functions as a plugin in Backstage, so you will need to use Backstage to use TechDocs. In newly scaffolded Backstage apps, created with the default `@backstage/create-app@latest` template, TechDocs is installed and wired into both the frontend and backend out of the box.
+[TechDocs](../../references/glossary.md#techdocs) functions as a plugin in Backstage, so you will need to use Backstage to use TechDocs. In newly scaffolded Backstage apps, created with the default `@backstage/create-app@latest` template, TechDocs is installed and wired into both the frontend and backend out of the box.
 
 Now let us tweak some configurations to suit your needs.
 
@@ -33,7 +33,7 @@ techdocs:
     type: 'local' # Alternatives include 'googleGcs', 'awsS3', and other supported publishers. See configuration documentation for the full list.
 ```
 
-This basic configuration allows you to get started quickly. It processes the component documentation, as follows:
+This basic configuration allows you to get started quickly. It processes the [component](../../references/glossary.md#component-catalog-plugin) documentation, as follows:
 
 - **builder = local** - uses the TechDocs backend to generate the docs, publish to storage, and show the generated docs.
 - **generator.runIn = docker** - spins up the techdocs-container docker image running `mkdocs` inside it to process the documentation. The Docker image is automatically pulled by TechDocs.
@@ -48,7 +48,7 @@ techdocs:
   builder: 'local'
 ```
 
-Note that we recommend generating docs on CI/CD instead. Read more in the "Basic" and "Recommended" sections of the [TechDocs Architecture](architecture.md). But if you want to get started quickly set `techdocs.builder` to `'local'` so that TechDocs Backend is responsible for generating documentation sites. If set to `'external'`, Backstage will assume that the sites are being generated on each entity's CI/CD pipeline, and are being stored in a storage somewhere.
+Note that we recommend generating docs on CI/CD instead. Read more in the "Basic" and "Recommended" sections of the [TechDocs Architecture](architecture.md). But if you want to get started quickly set `techdocs.builder` to `'local'` so that TechDocs Backend is responsible for generating documentation sites. If set to `'external'`, Backstage will assume that the sites are being generated on each [entity](../../references/glossary.md#entity)'s CI/CD pipeline, and are being stored in a storage somewhere.
 
 When `techdocs.builder` is set to `'external'`, TechDocs becomes more or less a read-only experience where it serves static files from a storage containing all the generated documentation.
 
@@ -69,7 +69,7 @@ techdocs:
 
 You can skip this if your `techdocs.builder` is set to `'external'`.
 
-The TechDocs Backend plugin runs a docker container with mkdocs installed to generate the frontend of the docs from source files (Markdown). If you are deploying Backstage using Docker, this will mean that your Backstage Docker container will try to run another Docker container for TechDocs Backend.
+The TechDocs Backend [plugin](../../references/glossary.md#plugin) runs a docker container with mkdocs installed to generate the frontend of the docs from source files (Markdown). If you are deploying Backstage using Docker, this will mean that your Backstage Docker container will try to run another Docker container for TechDocs Backend.
 
 To avoid this problem, we have a configuration available. You can set a value in your `app-config.yaml` that tells the techdocs generator if it should run the `local` mkdocs or run it from `docker`. This defaults to running as `docker` if no config is provided.
 
@@ -84,7 +84,7 @@ techdocs:
 
 Setting `generator.runIn` to `local` means you will have to make sure your environment is compatible with techdocs.
 
-You will have to install the `mkdocs` and `mkdocs-techdocs-core` package from pip, optionally also `graphviz` and `plantuml` from your OS package manager (e.g. apt).
+You will have to install the `mkdocs` and `mkdocs-techdocs-core` [package](../../references/glossary.md#package) from pip, optionally also `graphviz` and `plantuml` from your OS package manager (e.g. apt).
 
 You can do so by including the following lines right above `USER node` of your `Dockerfile`:
 

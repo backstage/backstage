@@ -5,10 +5,10 @@ description: Using Cloud Storage for TechDocs generated files
 ---
 
 In the [TechDocs architecture](./architecture.md) you have the option to choose
-where you want to store the Generated static files which TechDocs uses to render
+where you want to store the Generated static files which [TechDocs](../../references/glossary.md#techdocs) uses to render
 documentation. In both the "Basic" and "Recommended" setup, you can add cloud
 storage providers like Google GCS, Amazon AWS S3, etc. By default, TechDocs uses
-the local filesystem of the `techdocs-backend` plugin in the "Basic" setup. And
+the local filesystem of the `techdocs-backend` [plugin](../../references/glossary.md#plugin) in the "Basic" setup. And
 in the recommended setup, having one of the cloud storage is a prerequisite.
 Read more on the TechDocs Architecture documentation page.
 
@@ -34,7 +34,7 @@ techdocs:
 
 Create a dedicated Google Cloud Storage bucket for TechDocs sites.
 techdocs-backend will publish documentation to this bucket. TechDocs will fetch
-files from here to serve documentation in Backstage. Note that the bucket names
+files from here to serve documentation in [Backstage](../../references/glossary.md#backstage). Note that the bucket names
 are globally unique.
 
 Set the config `techdocs.publisher.googleGcs.bucketName` in your
@@ -51,11 +51,11 @@ techdocs:
       projectId: 'name-of-project'
 ```
 
-**3a. (Recommended) Authentication using environment variable**
+**3a. (Recommended) [Authentication](../../references/glossary.md#authentication) using environment variable**
 
 The GCS Node.js client will automatically use the environment variable
 `GOOGLE_APPLICATION_CREDENTIALS` to authenticate with Google Cloud. It might
-already be set in Compute Engine, Google Kubernetes Engine, etc. Read
+already be set in Compute Engine, Google [Kubernetes](../../references/glossary.md#kubernetes-cncf-project) Engine, etc. Read
 <https://cloud.google.com/docs/authentication/production> for more details.
 
 **3b. Authentication using app-config.yaml**
@@ -74,8 +74,8 @@ A service account can have many keys. Open your newly created account's page (in
 IAM & Admin console), and create a new key. Use JSON format for the key.
 
 A `<GCP-PROJECT-ID-random-uid>.json` file will be downloaded. This is the secret
-key TechDocs will use to make API calls. Make it available in your Backstage
-server and/or your local development server and set it in the app config
+key TechDocs will use to make [API calls](../../references/glossary.md#api). Make it available in your Backstage
+server and/or your local development server and set it in the [app](../../references/glossary.md#app) config
 `techdocs.publisher.googleGcs.credentials`.
 
 ```yaml
@@ -204,7 +204,7 @@ permissions to:
 :::note
 
 If you need to migrate documentation objects from an older-style path
-format including case-sensitive entity metadata, you will need to add some
+format including case-sensitive [entity](../../references/glossary.md#entity) metadata, you will need to add some
 additional permissions to be able to perform the migration, including:
 
 - `s3:PutObjectAcl` (for copying files,

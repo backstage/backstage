@@ -10,7 +10,7 @@ This documentation is written for [the old frontend system](./getting-started--o
 
 ## Concepts
 
-TechDocs is a centralized platform for publishing, viewing, and discovering
+[TechDocs](../../references/glossary.md#techdocs) is a centralized platform for publishing, viewing, and discovering
 technical documentation across an entire organization. It's a solid foundation!
 But it doesn't solve higher-order documentation needs on its own: how do you
 create and reinforce a culture of documentation? How do you build trust in the
@@ -22,7 +22,7 @@ experience in order to try and address some of these higher-order needs.
 ### Addons
 
 An Addon is just a react component. Like any react component, it can retrieve
-and render data using normal Backstage or native hooks, APIs, and components.
+and render data using normal [Backstage](../../references/glossary.md#backstage) or native hooks, APIs, and components.
 Props can be used to configure its behavior, where appropriate.
 
 ### Locations
@@ -49,16 +49,16 @@ representative of physical spaces in the TechDocs UI:
 
 ### Addon Registry
 
-The installation and configuration of Addons happens within a Backstage app's
-frontend. Addons are imported from plugins and added underneath a registry
+The installation and configuration of Addons happens within a Backstage [app](../../references/glossary.md#app)'s
+frontend. Addons are imported from [plugins](../../references/glossary.md#plugin) and added underneath a registry
 component called `<TechDocsAddons>`. This registry can be configured for both
-the TechDocs Reader page as well as the Entity docs page.
+the TechDocs Reader page as well as the [Entity](../../references/glossary.md#entity) docs page.
 
 Addons are rendered in the order in which they are registered.
 
 ## Installing and using Addons
 
-To start using Addons you need to add the `@backstage/plugin-techdocs-module-addons-contrib` package to your app. You can do that by running this command from the root of your project: `yarn --cwd packages/app add @backstage/plugin-techdocs-module-addons-contrib`
+To start using Addons you need to add the `@backstage/plugin-techdocs-module-addons-contrib` [package](../../references/glossary.md#package) to your app. You can do that by running this command from the root of your project: `yarn --cwd packages/app add @backstage/plugin-techdocs-module-addons-contrib`
 
 Addons can be installed and configured in much the same way as extensions for
 other Backstage plugins: by adding them underneath an extension registry
@@ -118,7 +118,7 @@ import { ReportIssue } from '@backstage/plugin-techdocs-module-addons-contrib';
 </EntityLayout.Route>;
 ```
 
-Note that on the entity page, because the Catalog plugin is responsible for the
+Note that on the entity page, because the [Catalog](../../references/glossary.md#catalog) plugin is responsible for the
 page header, TechDocs Addons whose location is `Header` will not be rendered.
 
 ## Available Addons
