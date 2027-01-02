@@ -165,7 +165,11 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
     : RspackDevServer;
 
   if (webpack) {
-    console.log(chalk.yellow(`⚠️  WARNING: Using legacy WebPack dev server.`));
+    console.log(
+      chalk.yellow(
+        `⚠️  WARNING: Using the legacy WebPack dev server, which is deprecated and will be removed in a future release. Unset LEGACY_WEBPACK_BUILD to use Rspack instead.`,
+      ),
+    );
   }
 
   const publicPaths = await resolveOptionalBundlingPaths({
