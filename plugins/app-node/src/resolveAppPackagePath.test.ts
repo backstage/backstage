@@ -16,8 +16,7 @@
 
 import { overridePackagePathResolution } from '@backstage/backend-plugin-api/testUtils';
 import { createMockDirectory } from '@backstage/backend-test-utils';
-import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
-import fs from 'fs-extra';
+import { realpathSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { resolveAppPackagePath } from './resolveAppPackagePath';
 
@@ -26,51 +25,55 @@ const appPackageName = 'resolve-app-package-path-test-app';
 const missingAppPackageName = 'resolve-app-package-path-missing-app';
 
 describe('resolveAppPackagePath', () => {
-  const mockDir = createMockDirectory({
-    content: {
-      'project/packages/app/package.json': JSON.stringify({
-        name: appPackageName,
-      }),
-      // The link that a root dependency on the app package creates
-      [`project/node_modules/${appPackageName}`]: ({ symlink }) =>
-        symlink('../packages/app'),
-      'project/packages/backend/package.json': '{}',
-      'project/pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
-      // An installation in a subdirectory of a pnpm workspace
-      'workspace/backstage/packages/app/package.json': JSON.stringify({
-        name: appPackageName,
-      }),
-      [`workspace/backstage/node_modules/${appPackageName}`]: ({ symlink }) =>
-        symlink('../packages/app'),
-      // The workspace root links an app package of its own
-      'workspace/packages/app/package.json': JSON.stringify({
-        name: appPackageName,
-      }),
-      [`workspace/node_modules/${appPackageName}`]: ({ symlink }) =>
-        symlink('../packages/app'),
-      // An installation in a subdirectory without a link of its own
-      'workspace/unlinked/packages/backend/package.json': '{}',
-    },
-  });
-  const rootDir = mockDir.resolve('project');
-  const backendDir = mockDir.resolve('project/packages/backend');
-  const appDir = fs.realpathSync(mockDir.resolve('project/packages/app'));
+  const mockDir = createMockDirectory();
+  const main = require.main!;
+  const originalFilename = main.filename;
+  const originalArgv = process.argv;
 
-  let targetPathsOverride: { restore(): void };
+  const setBackend = (options: {
+    main?: string;
+    script?: string;
+    cwd?: string;
+  }) => {
+    main.filename = mockDir.resolve(options.main ?? 'elsewhere/index.js');
+    process.argv = [
+      process.argv[0],
+      mockDir.resolve(options.script ?? 'elsewhere/index.js'),
+    ];
+    jest
+      .spyOn(process, 'cwd')
+      .mockReturnValue(mockDir.resolve(options.cwd ?? 'elsewhere'));
+  };
 
   beforeEach(() => {
-    targetPathsOverride = overrideTargetPaths({
-      dir: backendDir,
-      rootDir,
-      workspaceRootDir: rootDir,
+    const app = { 'package.json': JSON.stringify({ name: appPackageName }) };
+    mockDir.setContent({
+      elsewhere: {},
+      // Only the backend package links the app package
+      'project/packages/app': app,
+      'project/packages/backend/dist/index.cjs.js': '',
+      [`project/packages/backend/node_modules/${appPackageName}`]: ({
+        symlink,
+      }) => symlink('../../app'),
+      // Only the root links the app package
+      'hoisted/packages/app': app,
+      'hoisted/packages/backend/dist/index.cjs.js': '',
+      [`hoisted/node_modules/${appPackageName}`]: ({ symlink }) =>
+        symlink('../packages/app'),
+      // A process manager next to another package with the same name
+      [`tools/node_modules/${appPackageName}`]: app,
+      'tools/node_modules/manager/index.js': '',
     });
   });
 
   afterEach(() => {
-    targetPathsOverride.restore();
+    main.filename = originalFilename;
+    process.argv = originalArgv;
+    jest.restoreAllMocks();
   });
 
   it('uses the regular package path resolution first', () => {
+    setBackend({ main: 'project/packages/backend/dist/index.cjs.js' });
     const override = overridePackagePathResolution({
       packageName: appPackageName,
       path: '/mocked/app',
@@ -102,53 +105,45 @@ describe('resolveAppPackagePath', () => {
     }
   });
 
-  it('falls back to the node_modules of the workspace root when the regular resolution fails', () => {
-    expect(resolveAppPackagePath(appPackageName, 'dist')).toBe(
-      resolvePath(appDir, 'dist'),
-    );
-    expect(resolveAppPackagePath(appPackageName)).toBe(appDir);
+  it.each([
+    ['the main module', { main: 'packages/backend/dist/index.cjs.js' }],
+    ['the script path', { script: 'packages/backend' }],
+    ['the working directory', { cwd: 'packages/backend' }],
+  ])('finds the app package from %s', (_, options) => {
+    for (const root of ['project', 'hoisted']) {
+      setBackend(
+        Object.fromEntries(
+          Object.entries(options).map(([key, p]) => [key, `${root}/${p}`]),
+        ),
+      );
+      const appDir = realpathSync(mockDir.resolve(root, 'packages/app'));
+      expect(resolveAppPackagePath(appPackageName)).toBe(appDir);
+      expect(resolveAppPackagePath(appPackageName, 'dist', 'static')).toBe(
+        resolvePath(appDir, 'dist/static'),
+      );
+    }
   });
 
-  it('checks the node_modules of the installation root before those of the workspace root', () => {
-    const installationRootDir = mockDir.resolve('workspace/backstage');
-    targetPathsOverride.restore();
-    targetPathsOverride = overrideTargetPaths({
-      dir: resolvePath(installationRootDir, 'packages/backend'),
-      workspaceRootDir: mockDir.resolve('workspace'),
-      installationRootDir,
+  it('does not search from an entry point in an installed package', () => {
+    const manager = 'tools/node_modules/manager/index.js';
+    setBackend({
+      main: manager,
+      script: manager,
+      cwd: 'project/packages/backend',
     });
-    expect(resolveAppPackagePath(appPackageName, 'dist')).toBe(
-      resolvePath(
-        fs.realpathSync(resolvePath(installationRootDir, 'packages/app')),
-        'dist',
-      ),
+    expect(resolveAppPackagePath(appPackageName)).toBe(
+      realpathSync(mockDir.resolve('project/packages/app')),
     );
   });
 
-  it('falls back to the node_modules of the workspace root when the installation root has no link', () => {
-    const installationRootDir = mockDir.resolve('workspace/unlinked');
-    targetPathsOverride.restore();
-    targetPathsOverride = overrideTargetPaths({
-      dir: resolvePath(installationRootDir, 'packages/backend'),
-      workspaceRootDir: mockDir.resolve('workspace'),
-      installationRootDir,
-    });
-    expect(resolveAppPackagePath(appPackageName, 'dist')).toBe(
-      resolvePath(
-        fs.realpathSync(mockDir.resolve('workspace/packages/app')),
-        'dist',
-      ),
-    );
-  });
-
-  it('throws the original error when the fallback does not find the app package either', () => {
+  it('throws the original error when the app package is not found', () => {
+    setBackend({ main: 'project/packages/backend/dist/index.cjs.js' });
     expect(() => resolveAppPackagePath(missingAppPackageName, 'dist')).toThrow(
       expect.objectContaining({
         code: 'MODULE_NOT_FOUND',
         message: expect.stringContaining(
-          `The app package was also not found in ${resolvePath(
-            rootDir,
-            'node_modules',
+          `The app package was also not found from ${mockDir.resolve(
+            'project/packages/backend/dist/index.cjs.js',
           )}`,
         ),
       }),

@@ -13,15 +13,7 @@ yarn --cwd packages/backend add @backstage/plugin-app-backend app
 
 By adding the app package as a dependency we ensure that it is built as part of the backend, and that it can be resolved at runtime.
 
-The app package is resolved from the location of `@backstage/backend-plugin-api`, and if it isn't found there, from the root `node_modules` directory. If your package manager doesn't hoist workspace packages, for example pnpm with `hoistWorkspacePackages: false`, or installs dependencies outside of the project, as with the global virtual store of pnpm, add the app package to the `dependencies` of the root `package.json` as well. This links it into the root `node_modules`, where it can be found. That directory is found from the working directory of the backend, so start the backend from within the project. Use `dependencies` rather than `devDependencies`, so that production installs keep it. This is a workaround for now, until the backend can find the app through its own dependency on it.
-
-```json title="package.json"
-{
-  "dependencies": {
-    "app": "workspace:*"
-  }
-}
-```
+If the app package can't be found from `@backstage/backend-plugin-api`, for example because your package manager doesn't hoist workspace packages or installs dependencies outside of the project, it's resolved from your backend package. The backend package is found through the entry point of the process and the working directory.
 
 Now add the plugin to your app, creating it for example like this:
 
