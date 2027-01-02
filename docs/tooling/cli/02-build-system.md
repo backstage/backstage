@@ -388,6 +388,28 @@ that are exported from the package, leaving a much cleaner type definition file
 and making sure that the type definitions are in sync with the generated
 JavaScript.
 
+### Styles in package builds
+
+Package builds turn imported CSS files into modules that add their styles to the
+document head when loaded. Each CSS file is processed with
+[PostCSS](https://postcss.org/). Files named `*.module.<extension>` are CSS
+modules, and their default export maps each class name in the file to a
+generated class name. For other CSS files, the default export is the CSS itself.
+
+Sass (`.scss` and `.sass`), Less (`.less`), and Stylus (`.styl` and `.stylus`)
+files are compiled to CSS first. Each compiler is loaded from the location of the
+CSS file, so it must be installed in that package or a parent directory. If it
+isn't, the build fails and asks you to install it. Sass must be version 1.45 or
+later, and only the `sass` package is used for Sass files.
+
+PostCSS configuration is searched for starting in the directory of each CSS file
+and moving up through its parent directories. The search stops at your home
+directory, or at the root of the file system if the CSS file is outside it.
+Configuration can be in a `postcss` key in `package.json`, a `.postcssrc` file,
+or a `postcss.config.*` file, in the formats that `postcss-load-config` supports,
+such as `.mjs` and `.ts`. A `.postcssrc` file without an extension must contain
+JSON. Plugins named in a configuration file are resolved relative to that file.
+
 ### Building Module Federation Remotes
 
 Frontend plugin packages can be built as module federation remotes, which allows them to be loaded dynamically at runtime by a module federation host (typically your main frontend app). To build a package as a module federation remote, use the `--module-federation` option with the `package build` command.
