@@ -39,7 +39,7 @@ import { FileReaderProcessor } from '../processors/FileReaderProcessor';
 import { DefaultCatalogProcessingOrchestrator } from './DefaultCatalogProcessingOrchestrator';
 import { defaultEntityDataParser } from '../util/parse';
 import { ConfigReader } from '@backstage/config';
-import { InputError } from '@backstage/errors';
+import { ConflictError, InputError } from '@backstage/errors';
 import { mockServices } from '@backstage/backend-test-utils';
 
 class FooBarProcessor implements CatalogProcessor {
@@ -114,6 +114,151 @@ describe('DefaultCatalogProcessingOrchestrator', () => {
         state: {
           cache: {},
         },
+      });
+    });
+
+    describe('entity identity', () => {
+      function processEntity(
+        processors: CatalogProcessor[],
+        policy: EntityPolicy = EntityPolicies.allOf([]),
+        rulesEnforcer: CatalogRulesEnforcer = { isAllowed: () => true },
+      ) {
+        return new DefaultCatalogProcessingOrchestrator({
+          processors,
+          integrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+          logger: mockServices.logger.mock(),
+          parser: defaultEntityDataParser,
+          policy,
+          rulesEnforcer,
+        }).process({ entity: structuredClone(entity) });
+      }
+
+      const conflict = { ok: false, errors: [expect.any(ConflictError)] };
+
+      it('rejects a replacement before another preprocessor can restore the kind', async () => {
+        const restore = jest.fn(async () => entity);
+        const result = await processEntity([
+          {
+            getProcessorName: () => 'replace',
+            preProcessEntity: async e => ({ ...e, kind: 'Other' }),
+          },
+          { getProcessorName: () => 'restore', preProcessEntity: restore },
+          new FooBarProcessor(),
+        ]);
+        expect(result).toEqual(conflict);
+        expect(restore).not.toHaveBeenCalled();
+      });
+
+      it('rejects a policy that mutates its input but returns the original identity', async () => {
+        const result = await processEntity([new FooBarProcessor()], {
+          async enforce(e) {
+            e.metadata.name = 'changed';
+            return entity;
+          },
+        });
+        expect(result).toEqual(conflict);
+      });
+
+      it('rejects in-place changes before the next validator runs', async () => {
+        const validate = jest.fn(async () => true);
+        const result = await processEntity([
+          {
+            getProcessorName: () => 'mutate',
+            async validateEntityKind(e) {
+              e.metadata.namespace = 'other';
+              return false;
+            },
+          },
+          { getProcessorName: () => 'next', validateEntityKind: validate },
+        ]);
+        expect(result).toEqual(conflict);
+        expect(validate).not.toHaveBeenCalled();
+      });
+
+      it('rejects changes through a retained reference between location readers', async () => {
+        const location = {
+          ...structuredClone(entity),
+          kind: 'Location',
+          spec: { target: 'https://example.com/other.yaml' },
+        };
+        const next = jest.fn(async () => true);
+        const reader = new DefaultCatalogProcessingOrchestrator({
+          processors: [
+            {
+              getProcessorName: () => 'mutate',
+              validateEntityKind: async () => true,
+              async readLocation() {
+                location.metadata.name = 'changed';
+                return false;
+              },
+            },
+            { getProcessorName: () => 'next', readLocation: next },
+          ],
+          integrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+          logger: mockServices.logger.mock(),
+          parser: defaultEntityDataParser,
+          policy: EntityPolicies.allOf([]),
+          rulesEnforcer: { isAllowed: () => true },
+        });
+        expect(await reader.process({ entity: location })).toEqual(conflict);
+        expect(next).not.toHaveBeenCalled();
+      });
+
+      it('rejects a renamed replacement before the next postprocessor runs', async () => {
+        const next = jest.fn(async () => entity);
+        const result = await processEntity([
+          new FooBarProcessor(),
+          {
+            getProcessorName: () => 'rename',
+            postProcessEntity: async e => ({
+              ...e,
+              metadata: { ...e.metadata, name: 'changed' },
+            }),
+          },
+          { getProcessorName: () => 'next', postProcessEntity: next },
+        ]);
+        expect(result).toEqual(conflict);
+        expect(next).not.toHaveBeenCalled();
+      });
+
+      it('checks the completed entity after enforcing rules on emitted entities', async () => {
+        let completed: Entity;
+        const result = await processEntity(
+          [
+            new FooBarProcessor(),
+            {
+              getProcessorName: () => 'emit',
+              async postProcessEntity(e, location, emit) {
+                completed = { ...e };
+                emit(
+                  processingResult.entity(location, { ...e, kind: 'Child' }),
+                );
+                return completed;
+              },
+            },
+          ],
+          EntityPolicies.allOf([]),
+          {
+            isAllowed() {
+              completed.kind = 'Other';
+              return true;
+            },
+          },
+        );
+        expect(result).toEqual(conflict);
+      });
+
+      it('allows equivalent casing and an explicit default namespace', async () => {
+        const result = await processEntity([new FooBarProcessor()], {
+          async enforce(e) {
+            return {
+              ...e,
+              kind: 'foobar',
+              metadata: { ...e.metadata, namespace: 'default' },
+            };
+          },
+        });
+        expect(result.ok).toBe(true);
       });
     });
 

@@ -20,6 +20,7 @@ import { DeferredEntity } from '@backstage/plugin-catalog-node';
 import type { PreparedDeferredEntity } from './types';
 import stableStringify from 'fast-json-stable-stringify';
 import { Knex } from 'knex';
+import chunk from 'lodash/chunk';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -53,6 +54,15 @@ export function generateTargetKey(target: string) {
         .update(target)
         .digest('hex')}`
     : target;
+}
+
+/**
+ * Batch values for whereInArray only where each value needs a bind parameter.
+ * An empty list produces no queries, including on PostgreSQL.
+ */
+export function whereInArrayBatches(knex: Knex, values: string[]) {
+  if (!values.length) return [];
+  return knex.client.config.client === 'pg' ? [values] : chunk(values, 500);
 }
 
 /** Applies an array-backed WHERE clause with a stable query shape on PostgreSQL. */

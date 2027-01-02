@@ -2,6 +2,6 @@
 '@backstage/plugin-catalog-backend': patch
 ---
 
-Providers using delta mutations and parents emitting children during processing can now change or clear the location keys of entities they exclusively own without recreating them. Updating a registered location's target keeps the `Location` and its exclusively owned children available and preserves their `metadata.uid` when their references and parent stay the same. When a provider includes the same entity reference in both `added` and `removed` in a delta, the addition takes precedence.
+Providers and processors can now change or clear a location key without changing the candidate's `metadata.uid`. In a delta, adding a reference takes precedence over removing it.
 
-Emit each entity reference only once per provider mutation or parent processing run. For duplicates in a full mutation, delta additions, or child entities and locations, the catalog now uses the **first non-empty location key and the last definition with that key**. If no emission has a key, the last definition wins. The catalog warns about conflicting later emissions and checks ownership only for the selected definition, even if a discarded definition matches the stored key. Discarded children no longer trigger separate `experimental.catalog.conflict` events.
+Emit each reference only once per mutation or processing run. For duplicates, the catalog uses the last definition matching the first non-empty location key, or the last definition if all keys are empty.

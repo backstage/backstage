@@ -55,11 +55,16 @@ entities_ that will be subject to later processing (see below), and they form
 the very basis of existence for entities. If there were no entity providers, no
 entities would ever enter the system.
 
-The database always keeps track of the set of entities that belong to each
-provider; no two providers can try to output the same entity. And when a
-provider signals the removal of an entity, then that leads to an _eager
-deletion_: the entity and all auxiliary data that it has led to in the database
-is immediately purged.
+Several sources can supply the same [entity reference](./references.md).
+The catalog keeps a separate _candidate_ for each source and reference. For
+provider output, the source is the exact, case-sensitive provider name. For a
+child emitted during processing, the source is the specific parent candidate,
+not just the parent's reference. Two parents with the same reference can
+therefore produce separate candidates for the same child.
+
+The catalog processes each candidate independently, but [stitching](#stitching)
+publishes at most one entity per reference. When a provider withdraws a
+candidate, it doesn't remove another source's candidate.
 
 ![Ingestion overview](../../assets/features/catalog/life-of-an-entity_ingestion.svg)
 
@@ -113,10 +118,9 @@ refresh requests, for example from a burst of source control events, can
 delay updates until a run finishes without interruption. The last published
 version remains available in the meantime.
 
-When a parent emits a child again with unchanged content and location key,
-the child keeps its processing schedule only if that parent is already its
-sole owner. Reclaiming an orphan or taking over a child from another parent
-or provider still schedules the child for immediate processing.
+A child keeps its processing schedule when it becomes an orphan or when its
+parent emits it again with unchanged content and location key. Stitching updates
+the orphan annotation without interrupting processing.
 
 Each catalog deployment has a number of _processors_ installed. They are
 responsible for receiving unprocessed entities that the catalog decided are due
@@ -167,22 +171,17 @@ the last definition wins. The catalog never merges fields.
 
 For example, if a parent emits `component:default/payments` with keys `a`, `b`,
 then `a`, the catalog uses the third definition, even if the stored key is `b`.
-Only the selected definition goes through the ownership check. The same rule
-applies within a [provider mutation](./external-integrations/entity-providers.md#location-keys).
+The same rule applies within a
+[provider mutation](./external-integrations/entity-providers.md#location-keys).
 Location dry runs still report duplicate nested entities as errors.
 
 The catalog skips a child emission if it repeats the parent's own reference,
 repeats an ancestor's reference, or would give the child more than 32 ancestors.
 It logs a warning and continues processing the parent and its other children.
 
-> Optional low level detail note: When entities are emitted, the catalog keeps
-> track of the edges between the emitting entity and the ones emitted. This
-> happens behind the scenes, hidden from the outside, and is used to form a
-> graph. This is _not_ the same thing as relations! The purpose of these edges,
-> is to be able to detect when an entity becomes orphaned (see below), and to be
-> able to perform eager deletions throughout the graph when a root is explicitly
-> unregistered and nothing else is keeping lower nodes alive. We will talk more
-> about orphaning and deletions later on in this article.
+> The catalog tracks which parent candidate emitted each child. These links
+> are distinct from entity relations. They determine which candidates become
+> [orphaned](#orphaning) or are [deleted](#implicit-deletion).
 
 When the final step has completed, and no errors were encountered, the processed
 entity and all of the relations are finally persisted in the database. Then the
@@ -196,10 +195,28 @@ later.
 
 ## Stitching
 
-Stitching finalizes the entity, by gathering all of the output from the previous
-steps and merging them into the final object which is what is visible from the
-catalog API. As the final entity itself gets updated, the stitcher makes sure
-that the search table gets refreshed accordingly as well.
+Stitching selects one _winner_ for each entity reference and updates the
+catalog API and search results. It never merges competing definitions.
+
+1. Only candidates with a successful processing result can win. A later
+   processing error doesn't discard the last successful result.
+2. If any eligible candidate has a non-empty `locationKey`, only candidates
+   with non-empty keys can win. The key values don't rank the candidates.
+3. The current winner stays published if it still qualifies. Otherwise, the
+   candidate that first processed successfully wins, with ties broken by UID.
+
+For example, suppose the published entity has no location key. If a second
+provider supplies a candidate with a key, the catalog switches to it after
+successful processing. If that provider
+withdraws it, the catalog can publish the first provider's latest processed
+result without waiting for another import. `metadata.uid` belongs to the
+winning candidate, so it changes when the winner changes. If no processed
+candidate remains, the reference disappears from the catalog API.
+
+When multiple candidates exist, the winner's `status.items` includes a
+`backstage.io/catalog-processing` warning with the number of other candidates,
+including those that haven't processed successfully. The catalog no longer
+emits `experimental.catalog.conflict` events.
 
 :::note
 
@@ -219,8 +236,8 @@ The diagram shows how the stitcher reads from several sources:
   relations emitted by _other_ entity processing steps that happen to point at
   the current entity
 
-The last part is noteworthy: This is how the stitcher is able to collect all of
-the relation edges, both incoming and outgoing, no matter who produced them.
+Only relations emitted by winning candidates contribute to the published
+relations, including incoming relations from other entities.
 
 :::note[Technical note]
 
@@ -268,28 +285,17 @@ processing loop errors.
 
 ## Orphaning
 
-As mentioned earlier, entities internally form a graph. The edges go from
-processed parent entities, to child entities emitted while processing the
-parent.
+When a successful processing run no longer emits a previous child, that
+child candidate becomes _orphaned_, even if another source supplies the same
+reference. Only the original parent candidate can reclaim it by emitting the
+child again. A different source creates its own candidate, even if it uses the
+same location key.
 
-The processing loop runs continuously, so these edges are reconsidered over
-time. If processing a parent entity no longer emits a given child entity, then
-that former edge is severed. If that child has no other edges pointing at it
-either, it becomes _orphaned_. The end result is as follows:
-
-- The stitching process injects a `backstage.io/orphan: 'true'` annotation on
-  the child entity.
-- The child stays in the catalog until the original parent emits it again,
-  another source replaces it under the rules below, or it is deleted. Deletion
-  can be explicit via the catalog API or automatic with `orphanStrategy: delete`
-  (the default).
-- The catalog page in Backstage for the child entity detects the new annotation
-  and informs users about the orphan status.
-
-Orphaning does not change the strength of a location key. If a retained orphan
-has a location key, another source cannot replace it, even by supplying the
-same key. If the orphan has no key, a source with a non-empty location key can
-still replace it, but another source without a key cannot.
+Until deleted, an orphan competes under the usual [stitching rules](#stitching).
+If it wins, the published entity carries `backstage.io/orphan: 'true'` and the
+catalog page shows its orphan status. With `catalog.orphanStrategy: keep`, a
+keyed orphan can remain the winner indefinitely, even when another source
+supplies an active keyed candidate.
 
 Orphaning can occur in several different scenarios.
 
@@ -314,10 +320,10 @@ Orphaning can occur in several different scenarios.
 > to inform the owner that something is wrong. But processing and other
 > behaviors continue as usual.
 
-When you move an entity between two registered locations, the new location
-may find it while the old entry is still orphaned. With the default cleanup
-strategy, the entity can briefly disappear from the catalog. The next refresh
-of the new location after cleanup imports it again, even if the file is unchanged.
+When you move an entity between registered locations, the new location can
+supply its candidate before the old orphan is deleted. If the new candidate
+has already processed successfully, it can take over at the next stitch after
+cleanup. Otherwise, the entity may briefly disappear.
 
 The default behavior of the catalog is to automatically remove orphaned
 entities. However, if you want to keep them instead, you can disable the
@@ -330,25 +336,10 @@ catalog:
 
 ## Implicit Deletion
 
-Entity providers - not processors - are subject to _eager_ deletion of entities,
-which may trigger the implicit deletion of more than just the entity you thought
-you were deleting. This concept is explained here.
-
-Recall that all entity providers manage a private "bucket" of entities, as
-described in the [External integrations](external-integrations/index.md) article. They
-can perform some operations on those entities, including additions, updates, and
-deletions. Entity additions/updates are subject to the regular processing loops,
-which means that bucket entities may end up forming roots of an entire graph of
-entities that are emitted by those processors as they recursively work they way
-through the bucket contents and its descendants.
-
-When a provider issues a deletion of an entity in its bucket, that entity as
-well as _the entire tree of entities processed out of it_, if any, are
-considered for immediate deletion. Note "considered" - they are deleted if and
-only if they would otherwise have become orphaned (no other parent entities
-emitting them). Since the graph of entities is not strictly a tree, multiple
-roots may actually end up indirectly referencing a node farther down in the
-graph. If that's the case, that node won't go away until all such roots go away.
+When a [provider](external-integrations/entity-providers.md#provider-mutations)
+removes a candidate, the catalog immediately deletes it and
+its still-attached descendants. This doesn't delete previously detached
+orphans or candidates from other sources, even if they have the same references.
 
 URLs to yaml files that you register using either the Create button or add to
 your app-config, are both handled by entity providers. That means that this

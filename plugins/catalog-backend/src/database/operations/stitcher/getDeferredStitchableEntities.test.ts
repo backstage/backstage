@@ -17,6 +17,7 @@
 import { TestDatabases } from '@backstage/backend-test-utils';
 import { applyDatabaseMigrations } from '../../migrations';
 import { DbStitchQueueRow } from '../../tables';
+import { removeEntityByUid } from '../refreshState/removeEntityByUid';
 import { getDeferredStitchableEntities } from './getDeferredStitchableEntities';
 import { timestampToDateTime } from '../../conversion';
 import { markForStitching } from './markForStitching';
@@ -87,6 +88,7 @@ describe.each(databases.eachSupportedId())(
           ['updated', 'deleted', 'overdue'].map(ref => ({
             entity_ref: ref,
             stitch_ticket: 'old',
+            pending: false,
             failure_count: 2,
             next_stitch_at:
               ref === 'overdue' ? '1971-01-01 00:00:00' : '2099-01-01 00:00:00',
@@ -100,7 +102,7 @@ describe.each(databases.eachSupportedId())(
           entityIds: ['updated'],
           entityRefs: ['overdue'],
         });
-        await knex('refresh_state').where('entity_id', 'deleted').delete();
+        await knex.transaction(tx => removeEntityByUid(tx, 'deleted'));
         const ready = await knex('stitch_queue')
           .where('next_stitch_at', '<=', knex.fn.now())
           .orderBy('next_stitch_at');
@@ -112,7 +114,8 @@ describe.each(databases.eachSupportedId())(
         expect(ready[0].next_stitch_at).toEqual(before.next_stitch_at);
         for (const row of ready) {
           expect(row.failure_count).toBe(0);
-          expect(row.stitch_ticket).not.toBe('old');
+          expect(row.stitch_ticket).toBe('old');
+          expect(Boolean(row.pending)).toBe(true);
         }
       });
     }
@@ -204,6 +207,32 @@ describe.each(databases.eachSupportedId())(
       } finally {
         random.mockRestore();
       }
+    });
+
+    it('reclaims a crashed worker only when due, with or without pending input', async () => {
+      const knex = await databases.init(databaseId);
+      await applyDatabaseMigrations(knex);
+      await markForStitching({ knex, entityRefs: ['a', 'b'] });
+      const claim = () =>
+        getDeferredStitchableEntities({
+          knex,
+          batchSize: 2,
+          stitchTimeout: { minutes: 1 },
+        });
+      const [original] = await claim();
+      await markForStitching({ knex, entityRefs: ['a'] });
+      expect(
+        await knex('stitch_queue').where({ pending: true }).pluck('entity_ref'),
+      ).toEqual(['a']);
+      expect(await claim()).toEqual([]);
+
+      await knex('stitch_queue').update({ next_stitch_at: knex.fn.now() });
+      const reclaimed = await claim();
+      expect(reclaimed.map(c => c.entityRef).sort()).toEqual(['a', 'b']);
+      expect(reclaimed[0].stitchTicket).not.toBe(original.stitchTicket);
+      expect(await knex('stitch_queue').where({ pending: false })).toHaveLength(
+        2,
+      );
     });
 
     it('claims a batch with per-ref leases and leaves future work untouched', async () => {

@@ -14,19 +14,11 @@
  * limitations under the License.
  */
 
-import { NotFoundError } from '@backstage/errors';
-import { Knex } from 'knex';
-import {
-  CatalogDatabase,
-  ListAncestorsOptions,
-  ListAncestorsResult,
-  RefreshOptions,
-  Transaction,
-} from './types';
-import { DbRefreshStateRow } from './tables';
-import { rethrowError } from './conversion';
-import { MAX_ANCESTOR_DEPTH, processingSchedule } from './util';
 import { LoggerService } from '@backstage/backend-plugin-api';
+import { Knex } from 'knex';
+import { rethrowError } from './conversion';
+import { refreshEntities } from './operations/refreshState/refreshEntities';
+import { CatalogDatabase, RefreshOptions, Transaction } from './types';
 
 export class DefaultCatalogDatabase implements CatalogDatabase {
   constructor(
@@ -59,57 +51,10 @@ export class DefaultCatalogDatabase implements CatalogDatabase {
     }
   }
 
-  async listAncestors(
-    txOpaque: Transaction,
-    options: ListAncestorsOptions,
-  ): Promise<ListAncestorsResult> {
-    const tx = txOpaque as Knex.Transaction;
-    const { entityRef } = options;
-    const entityRefs = new Array<string>();
-
-    // A cached ancestor ref may now belong to a different candidate.
-    let candidateId: string | undefined;
-    for (let depth = 0; depth <= MAX_ANCESTOR_DEPTH; depth += 1) {
-      const candidate = await tx<DbRefreshStateRow>('refresh_state')
-        .where(
-          candidateId === undefined
-            ? { entity_ref: entityRef.toLowerCase() }
-            : { entity_id: candidateId },
-        )
-        .first('entity_ref', 'source_type', 'source_key', 'orphan');
-
-      if (!candidate) {
-        if (depth === 0) {
-          throw new NotFoundError(
-            `Entity ${entityRef.toLowerCase()} not found`,
-          );
-        }
-        throw new NotFoundError(
-          `Entity ${entityRef} has a broken parent reference chain at ${candidateId}`,
-        );
-      }
-      if (depth > 0) {
-        entityRefs.push(candidate.entity_ref);
-      }
-      if (candidate.orphan || candidate.source_type !== 'entity') {
-        return { entityRefs };
-      }
-      candidateId = candidate.source_key;
-    }
-    throw new Error(
-      `Unable to retrieve ancestors for ${entityRef}, exceeded maximum depth of ${MAX_ANCESTOR_DEPTH}`,
-    );
-  }
-
   async refresh(txOpaque: Transaction, options: RefreshOptions): Promise<void> {
-    const tx = txOpaque as Knex.Transaction;
-    const { entityRef } = options;
-
-    const updateResult = await tx<DbRefreshStateRow>('refresh_state')
-      .where({ entity_ref: entityRef.toLowerCase() })
-      .update(processingSchedule(tx));
-    if (updateResult === 0) {
-      throw new NotFoundError(`Failed to schedule ${entityRef} for refresh`);
-    }
+    return refreshEntities({
+      tx: txOpaque as Knex.Transaction,
+      entityRef: options.entityRef,
+    });
   }
 }

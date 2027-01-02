@@ -2,4 +2,4 @@
 '@backstage/plugin-catalog-backend': patch
 ---
 
-If removing a parent deletes a child that the provider adds directly in the same delta mutation, the catalog now recreates the child even if its definition is unchanged. The recreated child may receive a new `metadata.uid`.
+Providers can now remove a parent and add its child directly in the same delta mutation, even when the child's definition is unchanged.

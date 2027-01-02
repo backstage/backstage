@@ -34,7 +34,6 @@ describe('AuthorizedEntitiesCatalog', () => {
     entityAncestry: jest.fn(),
     facets: jest.fn(),
     refresh: jest.fn(),
-    listAncestors: jest.fn(),
     queryEntities: jest.fn(),
   };
   const fakePermissionApi = {

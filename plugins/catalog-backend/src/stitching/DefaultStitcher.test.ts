@@ -64,7 +64,8 @@ describe.each(databases.eachSupportedId())('Stitcher, %p', databaseId => {
         const claimed = await db('stitch_queue').first();
         await markForStitching({ knex: db, entityRefs: [entityRef] });
         const requested = await db('stitch_queue').first();
-        expect(requested.stitch_ticket).not.toBe(claimed.stitch_ticket);
+        expect(requested.stitch_ticket).toBe(claimed.stitch_ticket);
+        expect(requested.pending).toBe(true);
         expect(requested.next_stitch_at).toEqual(claimed.next_stitch_at);
         await blocker.commit();
         released = true;

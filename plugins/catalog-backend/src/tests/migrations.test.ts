@@ -235,6 +235,45 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     ).toBe('0');
   });
 
+  async function stitchEnqueueTriggers(knex: Knex) {
+    const name = 'refresh_state_stitch_enqueue';
+    if (databaseId.startsWith('POSTGRES')) {
+      const triggers = await knex('pg_trigger')
+        .whereRaw("tgrelid = 'refresh_state'::regclass")
+        .where({ tgname: name })
+        .pluck('tgfoid');
+      const functions = await knex('pg_proc')
+        .whereRaw('pronamespace = current_schema()::regnamespace')
+        .where({ proname: 'catalog_enqueue_stitch_for_deleted_refresh_state' })
+        .pluck('oid');
+      expect(functions).toEqual(triggers);
+      return triggers;
+    }
+    if (databaseId.startsWith('MYSQL')) {
+      return knex('information_schema.triggers')
+        .whereRaw('trigger_schema = DATABASE()')
+        .where({ trigger_name: name, event_object_table: 'refresh_state' });
+    }
+    return knex('sqlite_master').where({
+      type: 'trigger',
+      tbl_name: 'refresh_state',
+      name,
+    });
+  }
+
+  it('20261228000002_bucket_handoff.js removes the stitch enqueue trigger', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20261228000002_bucket_handoff.js');
+    expect(await stitchEnqueueTriggers(knex)).toHaveLength(1);
+    await migrateUpOnce(knex);
+    expect(await stitchEnqueueTriggers(knex)).toHaveLength(0);
+    if (!databaseId.startsWith('POSTGRES')) return;
+    await migrateDownOnce(knex);
+    expect(await stitchEnqueueTriggers(knex)).toHaveLength(1);
+    await migrateUpOnce(knex);
+    expect(await stitchEnqueueTriggers(knex)).toHaveLength(0);
+  });
+
   it('20261228 bucket migrations preserve candidates, ownership and dependent data', async () => {
     const db = await databases.init(databaseId);
     await migrateUntilBefore(db, '20261228000000_bucket_fence.js');
@@ -316,6 +355,16 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       ready_at: null,
     });
     expect(Number(rows[2].processing_revision)).toBe(3);
+    await db('refresh_state').insert({
+      entity_id: 'second-c',
+      entity_ref: 'k:ns/c',
+      source_type: 'provider',
+      source_key: 'Provider:2',
+      unprocessed_entity: '{}',
+      errors: '[]',
+      next_update_at: new Date(),
+      last_discovery_at: new Date(),
+    });
     expect(await db('refresh_keys')).toHaveLength(1);
     const ticket = await db('stitch_queue').first();
     expect(ticket.stitch_ticket).not.toBe('old');
@@ -324,11 +373,14 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     ).toHaveLength(1);
     await db('refresh_state').where({ entity_id: 'id-c' }).del();
     expect(
-      await db('stitch_queue').where({ entity_ref: 'k:ns/c' }),
-    ).toHaveLength(1);
+      await db('refresh_state')
+        .where({ entity_ref: 'k:ns/c' })
+        .pluck('entity_id'),
+    ).toEqual(['second-c']);
+    expect(await db('stitch_queue')).toEqual([ticket]);
   });
 
-  it('latest version correctly cascades deletions', async () => {
+  it('latest direct SQL deletes cascade relations without withdrawing children or queuing stitches', async () => {
     const knex = await databases.init(databaseId);
     await knex.migrate.latest({ directory: migrationsDir });
 
@@ -376,31 +428,18 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       })
       .into('relations');
 
+    const before = await knex('refresh_state')
+      .where({ entity_id: 'i2' })
+      .first();
     await knex.delete().from('refresh_state').where({ entity_id: 'i1' });
 
-    // Only the PostgreSQL trigger withdraws children on legacy direct deletes.
-    const withdrawsChildren = databaseId.startsWith('POSTGRES');
-    const remaining = await knex('refresh_state');
-    expect(remaining).toMatchObject([{ entity_id: 'i2', source_key: 'i1' }]);
-    const [child] = remaining;
-    expect(Boolean(child.orphan)).toBe(withdrawsChildren);
-    expect(Number(child.processing_revision)).toBe(withdrawsChildren ? 1 : 0);
+    expect(await knex('refresh_state')).toEqual([before]);
+    expect(await knex('stitch_queue')).toEqual([]);
     await expect(knex('relations')).resolves.toEqual([]);
-    // The final row and its search rows stay until the stitcher turns them
-    // into a tombstone, which the trigger asks it to do.
     await expect(knex('final_entities').pluck('entity_id')).resolves.toEqual([
       'i1',
     ]);
     await expect(knex('search').pluck('entity_id')).resolves.toEqual(['i1']);
-    const queued = [{ entity_ref: 'k:ns/n1', failure_count: 0 }];
-    if (withdrawsChildren) {
-      queued.push({ entity_ref: 'k:ns/n2', failure_count: 0 });
-    }
-    await expect(
-      knex('stitch_queue')
-        .select('entity_ref', 'failure_count')
-        .orderBy('entity_ref'),
-    ).resolves.toEqual(queued);
   });
 
   it('20221109192547_search_add_original_value_column.js', async () => {
@@ -2291,6 +2330,42 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     await knex('locations').insert(
       location('aaaaaaaa-0000-0000-0000-000000000004', target),
     );
+  });
+
+  const pendingCases = ['clean upgrade'];
+  if (databaseId.startsWith('MYSQL')) {
+    pendingCases.push('interrupted upgrade');
+  }
+  it.each(pendingCases)('20270103000000_stitch_pending.js: %s', async mode => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20270103000000_stitch_pending.js');
+    const future = '2099-01-01 00:00:00';
+    await knex('stitch_queue').insert(
+      [0, 3].map(failure_count => ({
+        entity_ref: failure_count ? 'k:ns/a' : 'k:ns/b',
+        stitch_ticket: 'old',
+        failure_count,
+        next_stitch_at: future,
+      })),
+    );
+    if (mode === 'interrupted upgrade') {
+      // MySQL can commit the column before the queue reset runs.
+      await knex.schema.alterTable('stitch_queue', table => {
+        table.boolean('pending').notNullable().defaultTo(true);
+      });
+      await knex('stitch_queue').update({ pending: false });
+    }
+    await migrateUpOnce(knex);
+    expect(
+      await knex('stitch_queue')
+        .where({ pending: true, failure_count: 0 })
+        .where('next_stitch_at', '<=', knex.fn.now()),
+    ).toHaveLength(2);
+    expect(await stitchEnqueueTriggers(knex)).toHaveLength(0);
+
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasColumn('stitch_queue', 'pending')).toBe(false);
+    expect(await stitchEnqueueTriggers(knex)).toHaveLength(0);
   });
 
   it('20261007000000_stitch_failure_count.js', async () => {

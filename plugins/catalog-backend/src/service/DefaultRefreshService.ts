@@ -25,21 +25,8 @@ export class DefaultRefreshService implements RefreshService {
   }
 
   async refresh(options: RefreshOptions) {
-    await this.database.transaction(async tx => {
-      const { entityRefs } = await this.database.listAncestors(tx, {
-        entityRef: options.entityRef,
-      });
-
-      const locationAncestors = entityRefs.filter(ref =>
-        ref.startsWith('location:'),
-      );
-
-      // TODO: Refreshes are currently scheduled(as soon as possible) for execution and will therefore happen in the future.
-      // There's room for improvements here where the refresh could potentially hang or return an ID so that the user can check progress.
-      for (const locationAncestor of locationAncestors) {
-        await this.database.refresh(tx, { entityRef: locationAncestor });
-      }
-      await this.database.refresh(tx, { entityRef: options.entityRef });
-    });
+    await this.database.transaction(tx =>
+      this.database.refresh(tx, { entityRef: options.entityRef }),
+    );
   }
 }

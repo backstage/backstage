@@ -25,6 +25,11 @@ type StitchClaim = {
   stitchLeaseExpiresAt: StitchLeaseExpiresAt;
 };
 
+/**
+ * Deletes the queue row only if the ticket and lease still match and no new
+ * input arrived. Returns the number of rows deleted (zero or one). A zero
+ * means the caller must not commit a publication based on this claim.
+ */
 export async function consumeStitchTicket(
   option: StitchClaim,
 ): Promise<number> {
@@ -33,33 +38,35 @@ export async function consumeStitchTicket(
     .where('entity_ref', '=', entityRef)
     .andWhere('stitch_ticket', '=', stitchTicket)
     .andWhere('next_stitch_at', '=', stitchLeaseExpiresAt)
+    .andWhere('pending', false)
     .delete();
 }
 
 /**
- * Marks a single entity as having been stitched.
- *
- * @remarks
- *
- * If the ticket and captured lease still match, the stitch_queue entry is
- * deleted — no further stitching is needed. Both guards are needed during
- * mixed-version rollouts: old workers reclaim without replacing the ticket.
- *
- * A changed ticket with the same lease means a new request arrived during this
- * attempt. Make it immediately eligible, whether this attempt succeeded or was
- * abandoned. A changed lease belongs to a successor and must not be disturbed.
- * The captured lease is opaque and must be passed through unchanged from
- * getDeferredStitchableEntities, not reconstructed from a Date or ISO string.
+ * Makes input received during this claim eligible now rather than waiting for
+ * lease expiry. Leaves successor claims and already due requests untouched.
+ */
+export async function wakePendingStitch(option: StitchClaim): Promise<void> {
+  const { knex, entityRef, stitchTicket, stitchLeaseExpiresAt } = option;
+  // A successor may have the same deadline. Only wake our own follow-up,
+  // and leave overdue work in its original position in the queue.
+  await knex<DbStitchQueueRow>('stitch_queue')
+    .where('entity_ref', entityRef)
+    .where('stitch_ticket', stitchTicket)
+    .where('next_stitch_at', stitchLeaseExpiresAt)
+    .where('pending', true)
+    .where('next_stitch_at', '>', knex.fn.now())
+    .update({ next_stitch_at: knex.fn.now() });
+}
+
+/**
+ * Consume an unchanged claim or wake input received during that claim.
+ * Pass the opaque lease from getDeferredStitchableEntities unchanged.
  */
 export async function markDeferredStitchCompleted(
   option: StitchClaim,
 ): Promise<void> {
-  const { knex, entityRef, stitchLeaseExpiresAt } = option;
-
   if (!(await consumeStitchTicket(option))) {
-    await knex<DbStitchQueueRow>('stitch_queue')
-      .where('entity_ref', '=', entityRef)
-      .where('next_stitch_at', '=', stitchLeaseExpiresAt)
-      .update({ next_stitch_at: knex.fn.now() });
+    await wakePendingStitch(option);
   }
 }

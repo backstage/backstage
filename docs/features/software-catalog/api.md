@@ -654,8 +654,10 @@ error if there was no entity with that UID.
 
 ### `DELETE /entities/by-uid/<uid>`
 
-Deletes an entity by its `metadata.uid` field value. The catalog schedules
-updates to related entities as part of the deletion. If scheduling fails,
+Deletes only the candidate identified by `metadata.uid`. If another source
+supplies the same reference, its [candidate](life-of-an-entity.md#stitching)
+can become visible instead. The catalog schedules updates to related
+entities as part of the deletion. If scheduling fails,
 the deletion is rolled back. The updates themselves happen asynchronously.
 
 > **Note:** This method of deletion is appropriate for orphaned entities, but
@@ -688,7 +690,8 @@ error if there was no entity with that reference triplet.
 
 ### `GET /entities/by-name/{kind}/{namespace}/{name}/ancestry`
 
-Get an entity's ancestry by entity ref.
+Returns the published candidate's ancestry. The chain stops if the parent
+that emitted a child isn't the published candidate for its own reference.
 
 ### `POST /entities/by-refs`
 
@@ -723,7 +726,9 @@ where the `items` array has _the same length_ and _the same order_ as the input
 
 ### `POST /refresh`
 
-Refresh the entity related to `entityRef`.
+Schedules all candidates for `entityRef` for refresh, along with their active
+ancestor chains. Other candidates that merely share an ancestor's reference
+aren't refreshed.
 
 Request body is JSON, on the form
 

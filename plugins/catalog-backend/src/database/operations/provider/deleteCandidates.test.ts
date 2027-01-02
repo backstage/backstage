@@ -58,7 +58,10 @@ describe.each(databases.eachSupportedId())(
       await insert('other', 'entity', 'root');
     });
 
-    it('reschedules and stitches only direct children by default', async () => {
+    it('orphans and restitches direct children without rescheduling processing', async () => {
+      const before = await knex('refresh_state')
+        .where({ entity_ref: 'child' })
+        .first();
       await expect(
         knex.transaction(tx => deleteCandidates(tx, ['id-root', 'id-root'])),
       ).resolves.toBe(1);
@@ -67,10 +70,8 @@ describe.each(databases.eachSupportedId())(
         .where({ entity_ref: 'child' })
         .first();
       expect(Boolean(child.orphan)).toBe(true);
-      expect(Number(child.processing_revision)).toBe(8);
-      expect(new Date(child.next_update_at).getTime()).toBeLessThan(
-        Date.parse('2037-01-01'),
-      );
+      expect(child.processing_revision).toEqual(before.processing_revision);
+      expect(child.next_update_at).toEqual(before.next_update_at);
       await expect(
         knex('refresh_state')
           .where({ orphan: false, processing_revision: 7 })
@@ -80,6 +81,44 @@ describe.each(databases.eachSupportedId())(
       await expect(
         knex('stitch_queue').orderBy('entity_ref').pluck('entity_ref'),
       ).resolves.toEqual(['child', 'root']);
+    });
+
+    it('invalidates claims and resets retries atomically with deletion', async () => {
+      await knex('stitch_queue').insert(
+        ['root', 'child'].map(entity_ref => ({
+          entity_ref,
+          stitch_ticket: `claim-${entity_ref}`,
+          pending: false,
+          failure_count: entity_ref === 'root' ? 0 : 3,
+          next_stitch_at: '2099-01-01 00:00:00',
+        })),
+      );
+      const before = await knex('stitch_queue').orderBy('entity_ref');
+      await expect(
+        knex.transaction(async tx => {
+          await deleteCandidates(tx, ['id-root']);
+          const queue = tx('stitch_queue').where({
+            pending: true,
+            failure_count: 0,
+          });
+          const [child, root] = await queue.clone().orderBy('entity_ref');
+          expect(root).toMatchObject({
+            stitch_ticket: 'claim-root',
+            next_stitch_at: before[1].next_stitch_at,
+          });
+          expect(child.stitch_ticket).toBe('claim-child');
+          expect(
+            await queue
+              .where('next_stitch_at', '<=', tx.fn.now())
+              .pluck('entity_ref'),
+          ).toEqual(databaseId.startsWith('POSTGRES') ? ['child'] : []);
+          throw new Error('abort deletion');
+        }),
+      ).rejects.toThrow('abort deletion');
+      expect(await knex('stitch_queue').orderBy('entity_ref')).toEqual(before);
+      expect(await knex('refresh_state').where({ orphan: false })).toHaveLength(
+        5,
+      );
     });
 
     it('deletes overlapping subtrees once and restitches surviving relation sources', async () => {
@@ -104,7 +143,7 @@ describe.each(databases.eachSupportedId())(
     });
 
     if (databaseId.startsWith('POSTGRES')) {
-      it('does not orphan children awaiting deletion in a later batch', async () => {
+      it('queues peers and deletes a wide subtree without splitting the ID list', async () => {
         await knex.raw(`INSERT INTO refresh_state
           (entity_id, entity_ref, source_type, source_key, unprocessed_entity, errors, next_update_at, last_discovery_at)
           SELECT 'id-' || i, 'ref-' || i, 'entity', 'id-child', '{}', '[]', now(), now()
@@ -117,11 +156,35 @@ describe.each(databases.eachSupportedId())(
                 .where({ relname: 'refresh_state' })
                 .first('n_tup_upd')
             ).n_tup_upd;
+          await tx('relations').insert(
+            ['id-root', 'id-999'].map(originating_entity_id => ({
+              originating_entity_id,
+              source_entity_ref: `peer-${originating_entity_id}`,
+              target_entity_ref: 'root',
+              type: 'fake',
+            })),
+          );
           const before = await updates();
+          const queries: string[] = [];
+          tx.on('query', ({ sql }: { sql: string }) =>
+            queries.push(sql.toLowerCase()),
+          );
           expect(await deleteCandidates(tx, ['id-root'], true)).toBe(1003);
+          const enqueue = queries.findIndex(sql =>
+            sql.includes('stitch_queue'),
+          );
+          expect(
+            queries.slice(0, enqueue).filter(sql => sql.includes('relations')),
+          ).toHaveLength(1);
+          expect(
+            queries.filter(sql => sql.includes('delete from')),
+          ).toHaveLength(1);
+          expect(
+            queries.findIndex(sql => sql.includes('delete from')),
+          ).toBeGreaterThan(enqueue);
           expect(await updates()).toBe(before);
           expect(await tx('stitch_queue').pluck('entity_ref')).toHaveLength(
-            1003,
+            1005,
           );
         });
       });

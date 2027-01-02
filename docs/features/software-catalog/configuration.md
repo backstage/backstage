@@ -197,7 +197,7 @@ to the [Backstage threat model](../../overview/threat-model.md#common-backend-co
 
 Entities can become orphaned through multiple means, such as when a catalog-info YAML file is moved from one place to another in the version control system without updating the registration in the catalog. The default behavior is to automatically remove orphaned entities. You can read more about orphaned entities [here](life-of-an-entity.md#orphaning).
 
-However, if you wish to keep orphaned entities, you can use the following configuration, and automatic cleanup will be disabled.
+To disable automatic cleanup, use the following configuration. A retained orphan can remain the [published candidate](life-of-an-entity.md#stitching) even when another source supplies the same reference.
 
 ```yaml
 catalog:
@@ -264,10 +264,12 @@ adding up to 10% jitter. A configured timeout longer than one hour remains the
 minimum. Initial attempts use the configured timeout without jitter. Process
 restarts or expired leases alone do not increase the failure count.
 
-A new stitch request resets the failure count without shortening an existing
-lease. If it arrives during an attempt, that attempt makes the new request
-eligible when it finishes or fails. Errors continue to be logged; failed work is
-never discarded because of its retry count.
+A new request for the same entity reference supersedes an in-progress stitch.
+The catalog discards the outdated result and retries when the worker finishes
+or its lease expires, even if the worker crashes. Repeated requests don't
+extend the lease. New input resets the failure count. On PostgreSQL it also
+wakes work waiting for a failure retry. The catalog logs errors and never
+discards work because of its retry count.
 
 These parameters accept a duration object, similar to the `processingInterval` parameter.
 

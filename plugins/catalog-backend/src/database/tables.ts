@@ -46,73 +46,90 @@ export type DbLocationsRow = {
  *
  * @remarks
  *
- * Every unique entity ref emitted by a provider or a parent entity becomes a
- * row in this table, even before processing has started on it. The actual final
- * data, after processing and stitching completes, is instead in the
- * final_entities table.
+ * A candidate exists as soon as a provider or parent emits it, even before
+ * the first processing run. The combination of source_type, source_key,
+ * bucket, and entity_ref identifies one candidate. Candidates for the same
+ * ref are processed independently. Only stitching selects which candidate
+ * supplies the published body in final_entities.
  *
  * Datetime columns are both string and Date, because different database engines
  * return them in different forms on the client side.
  */
 export type DbRefreshStateRow = {
   /**
-   * The unique ID of the entity. This is different to the entity ref, in that
-   * it gets regenerated randomly each time a row is added to the table, no
-   * matter what the original entity data was.
+   * A random ID assigned on insertion, also used as `metadata.uid` when
+   * published. It survives input changes and reattachment. Recreating a
+   * deleted candidate gets a new ID, so an old processing claim or UID
+   * deletion cannot affect its replacement.
    */
   entity_id: string;
   /**
-   * The entity string ref (on lowercase kind:namespace/name form)
+   * The canonical lowercase `kind:namespace/name`. Shared by all candidates
+   * competing for the same publication slot, not unique in this table.
    */
   entity_ref: string;
   /**
-   * The JSON of the raw entity, as it was received from the entity provider.
+   * JSON input supplied by the provider or emitted by the parent candidate.
    */
   unprocessed_entity: string;
-  /** Incremented on input writes and refresh requests, not periodic claims. */
+  /**
+   * Input revision, not an attempt counter. Input or location key changes
+   * and explicit refreshes increment it to reject stale output, errors, and
+   * cache writes. Periodic claims don't supersede slow runs on the same
+   * input. Read this BIGINT as text when claiming to avoid precision loss.
+   */
   processing_revision?: string | number;
   /**
-   * A stable hash of the unprocessed entity, used to detect changed/unchanged
-   * data for a given entity over time.
+   * Stable hash of the input body. Compare `location_key` separately before
+   * treating a repeated emission as unchanged.
    */
   unprocessed_entity_hash?: string;
   /** Who emitted this candidate. Only migrated rows without a known owner use `unknown`. */
   source_type: 'provider' | 'entity' | 'unknown';
   /**
-   * The opaque provider name, the emitting parent's candidate ID (not its
-   * ref), or this candidate's own ID for an unknown source. Retained on
-   * withdrawal so the same owner can reclaim an orphan.
+   * The exact, case-sensitive provider name, the emitting parent's candidate
+   * ID (not its ref), or this candidate's own ID for an unknown source.
+   * Orphaning retains the key even if the parent is deleted. A new parent
+   * with the same ref cannot reclaim the old parent's children.
    */
   source_key: string;
   /** Replacement scope within the source. All current emitters use the empty string. */
   bucket?: string;
   /**
-   * No longer asserted by the source. The stitcher annotates the entity
-   * while it is retained; cleanup may delete it and its descendants.
+   * Detached from its parent, or migrated without a known source. An orphan
+   * is excluded from its former parent's cascading deletion, but remains
+   * eligible to win at the same priority. Stitching adds the orphan annotation;
+   * changing this flag alone doesn't change the processor input or schedule.
+   * Cleanup may delete the orphan and its still-attached descendants.
    * SQLite and MySQL return numeric booleans.
    */
   orphan?: boolean | 0 | 1;
   /**
    * JSON-encoded array of canonical ancestor entity refs, nearest parent
-   * first, excluding this candidate. Roots use `[]`. Used to reject cycles
-   * and emissions that would exceed the maximum depth of 32.
+   * first, excluding this candidate. Roots use `[]`. Immutable even after
+   * orphaning, so a processor can reject cycles and paths exceeding 32
+   * ancestors without traversing the tree or consulting published winners.
    */
   ancestor_chain?: string;
   /** When this candidate was inserted, or null if it predates ownership tracking. */
   created_at?: string | Date | null;
   /**
-   * First successful processing result, never reset on subsequent writes.
+   * Time of first successful processing, never reset on subsequent writes.
+   * Earlier times win ties when no incumbent qualifies in the top tier.
    * Null for unprocessed candidates and for those already processed when
    * tracking began. Check processed_entity to distinguish the two.
    */
   ready_at?: string | Date | null;
   /**
-   * The JSON of the processed entity (if processing has run yet on it).
+   * Last successfully processed body as JSON. A later failure updates
+   * `errors` without removing this body from consideration for publication.
    */
   processed_entity?: string;
   /**
-   * A stable hash of the processed entity AND all other emitted things during
-   * processing, such as relations.
+   * Hash of the latest processing result, including errors and, on success,
+   * the body, children, relations, and refresh keys. A match skips output
+   * reconciliation. Deleting an attached child therefore invalidates its
+   * parent's hash so unchanged output can recreate the missing child.
    */
   result_hash?: string;
   /**
@@ -121,18 +138,16 @@ export type DbRefreshStateRow = {
    */
   cache?: string;
   /**
-   * The next point in time that this entity is due for processing. This
-   * continuously gets moved forward as items are picked up for processing.
+   * Earliest time this candidate can be claimed for processing. A periodic
+   * claim advances it by the processing interval before processors run.
+   * This lets a crashed worker's work become due again, but doesn't prevent
+   * overlapping runs if processing takes longer than the interval.
    */
   next_update_at: string | Date;
   /**
-   * The last time that this entity was emitted by somebody (the entity provider
-   * or a parent entity).
-   *
-   * @remarks
-   *
-   * Don't rely on this column more than at most as being loosely informative.
-   * Its semantics aren't fully settled yet.
+   * Approximate discovery time. Repeated emissions of unchanged active
+   * candidates skip the write, so this is not a heartbeat or proof that
+   * the source has stopped emitting the candidate.
    */
   last_discovery_at: string | Date;
   /**
@@ -140,30 +155,27 @@ export type DbRefreshStateRow = {
    */
   errors?: string;
   /**
-   * A conflict detection/resolution key for the entity.
-   *
-   * @remarks
-   *
-   * The exact value semantics differs, but may for example be a URL pointing to
-   * where the entity was sourced from. If a "competing" provider or parent
-   * entity tries to emit an entity that has the same entity ref but a different
-   * location key, a conflict is detected (you aren't allowed to "trample" over
-   * a previously existing entity).
-   *
-   * Some providers may choose to emit entities with no location key set at all.
-   * This is a signal that it's only loosely claimed, and that any other
-   * competing provider/parent is allowed to overwrite and claim it as theirs
-   * instead.
+   * Optional source-supplied key, for example the URL of a descriptor.
+   * A non-empty key outranks a missing or empty key during stitching. The
+   * current winner stays published if it still qualifies in the top tier.
+   * The key does not identify the owner: even identical keys never let one
+   * source overwrite another source's candidate.
    */
   location_key?: string;
 };
 
 export type DbRefreshKeysRow = {
+  /** Candidate to refresh, whether or not it is the published winner. */
   entity_id: string;
+  /** Refresh target, with a digest suffix for targets too long to store verbatim. */
   key: string;
 };
 
 export type DbRelationsRow = {
+  /**
+   * Candidate that emitted the relation, not necessarily either endpoint.
+   * Only assertions from winning candidates contribute to published relations.
+   */
   originating_entity_id: string;
   source_entity_ref: string;
   target_entity_ref: string;
@@ -171,7 +183,11 @@ export type DbRelationsRow = {
 };
 
 export type DbFinalEntitiesRow = {
-  /** Internal publication bookkeeping; null for legacy/untracked rows. */
+  /**
+   * Catalog-wide publication order, including tombstones. Not a processing
+   * revision. Only the latest generation is retained; legacy or untracked
+   * rows can have no generation.
+   */
   generation?: string | number | null;
   /**
    * A stable internal slot ID for the entity ref. It starts out equal to the
@@ -183,6 +199,10 @@ export type DbFinalEntitiesRow = {
    * rather than being renamed to something like `slot_id`.
    */
   entity_id: string;
+  /**
+   * Detects unchanged publications. Includes the winner ID when it differs
+   * from the slot ID so identical bodies still publish a change of UID.
+   */
   hash: string;
   /** Null for a tombstone; this is the only test of whether the entity exists. */
   final_entity?: string | null;
@@ -205,50 +225,47 @@ export type DbFinalEntitiesRow = {
  *
  * @remarks
  *
- * Each row represents pending stitch work for an entity. A completed attempt
- * removes the row only if both its ticket and captured lease still match.
- * Failed attempts leave the row available for retry after the lease expires.
+ * One row per ref, not per candidate or request. A worker can consume the
+ * row only if its ticket and captured deadline still match and `pending` is
+ * false. Changed publications consume the row in the same transaction as
+ * the final entity and search writes, so losing the claim rolls them back.
  */
 export type DbStitchQueueRow = {
-  /** Failed attempts since the latest stitch request, used for claim backoff. */
-  failure_count: number;
   /**
-   * The entity ref that needs stitching (primary key).
+   * A claim clears this flag. New requests set it again without replacing
+   * the ticket, invalidating the attempt but letting that worker wake the
+   * follow-up. Repeated requests coalesce. SQLite and MySQL return numbers.
    */
+  pending: boolean | 0 | 1;
+  /**
+   * Failed attempts since the latest request. A claim uses this count to
+   * set its retry delay up front. A failure increments it for the next claim.
+   */
+  failure_count: number;
+  /** The entity ref that needs stitching (primary key). */
   entity_ref: string;
   /**
-   * A random value replaced by every new stitch request and every claim or
-   * reclaim. Used for request versioning and optimistic claim fencing: an
-   * updated worker's claim supersedes any previous attempt, even without a
-   * new request. Completion requires both this ticket and the captured lease
-   * to match before deleting the row.
+   * Random token replaced on every claim, including a retry with no new
+   * input. A batch can share a ticket, so always match `entity_ref` too.
+   * Two attempts can have identical deadlines, so the timestamp alone
+   * cannot protect a successor from a late completion or failure.
    */
   stitch_ticket: string;
   /**
-   * The point in time when this entity should next be stitched.
+   * Earliest claim time, regardless of `pending`. New rows are due now.
+   * Claiming moves the deadline forward so failed or abandoned work becomes
+   * eligible again even if no further request arrives.
    *
-   * @remarks
-   *
-   * A new queue row starts at the current time. Requests for an existing row
-   * replace its ticket but preserve this timestamp, so they do not interrupt
-   * an active lease.
-   *
-   * When the stitch loop runs and picks up an entity, this timestamp is not
-   * immediately reset. It's instead moved forward in time by a certain amount,
-   * which means that if the stitcher for some reason fails (eg if the process
-   * crashes or gets shut down), the entity will be picked up again in the
-   * future.
-   *
-   * Completion deletes the row when both the ticket and captured lease match,
-   * including when an attempt is abandoned because the entity is missing or
-   * unprocessed. A changed ticket with the same lease makes the row immediately
-   * eligible for a follow-up; a changed lease is left untouched. The lease guard
-   * also protects reclaims by old workers that do not replace the ticket.
+   * Requests normally preserve the lease. PostgreSQL also wakes failed work
+   * on new input. A superseded worker can bring its own pending follow-up
+   * forward, but must never postpone overdue work or alter a newer claim.
+   * Compare the captured database value without rounding its precision.
    */
   next_stitch_at: string | Date;
 };
 
 export type DbSearchRow = {
+  /** Publication slot (`final_entities.entity_id`), not the winner's UID. */
   entity_id: string;
   key: string;
   original_value: string | null;

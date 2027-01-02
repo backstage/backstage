@@ -14,11 +14,7 @@
  * limitations under the License.
  */
 
-import {
-  ANNOTATION_LOCATION,
-  Entity,
-  stringifyEntityRef,
-} from '@backstage/catalog-model';
+import { ANNOTATION_LOCATION, Entity } from '@backstage/catalog-model';
 import { serializeError, stringifyError, toError } from '@backstage/errors';
 import { Hash } from 'node:crypto';
 import stableStringify from 'fast-json-stable-stringify';
@@ -236,7 +232,6 @@ export class DefaultCatalogProcessingEngine {
             );
 
             let hashBuilder = this.createHash().update(errorsString);
-            let unreferencedChildren: Set<string> | undefined;
             // Keep raw emissions for dry runs, which reject duplicate nested entities.
             const children = await normalizeEmissions(
               result.ok ? result.deferredEntities : [],
@@ -245,40 +240,24 @@ export class DefaultCatalogProcessingEngine {
             );
 
             if (result.ok) {
-              const { entityRefs: parents, unreferencedRefs } =
-                await this.processingDatabase.listParents({
-                  entityRefs: [entityRef, ...children.keys()],
-                });
-              unreferencedChildren = unreferencedRefs;
-              unreferencedChildren.delete(entityRef);
-
+              // Hash only this candidate's output. Deleting an asserted child
+              // explicitly invalidates the emitting candidate's result hash.
               hashBuilder = hashBuilder
                 .update(stableStringify({ ...result.completedEntity }))
                 .update(stableStringifyArray(children.values()))
                 .update(stableStringifyArray(result.relations))
-                .update(stableStringifyArray(result.refreshKeys))
-                .update(stableStringifyArray(parents));
+                .update(stableStringifyArray(result.refreshKeys));
             }
 
             const resultHash = hashBuilder.digest('hex');
-            // A location key conflict can leave a child orphaned. Deleting
-            // that orphan doesn't change the list of parents, so an unchanged
-            // result can still need to recreate the child.
             if (resultHash === previousResultHash) {
-              const missingChildren =
-                unreferencedChildren?.size &&
-                (await this.processingDatabase.hasMissingEntities(
-                  unreferencedChildren,
-                ));
-              if (!missingChildren) {
-                // Unchanged results may have skipped all guarded writes.
-                if (result.errors.length) {
-                  await this.processingDatabase.assertProcessingClaim(claim);
-                  publishErrors();
-                }
-                track.markSuccessfulWithNoChanges();
-                return;
+              // Unchanged results may have skipped all guarded writes.
+              if (result.errors.length) {
+                await this.processingDatabase.assertProcessingClaim(claim);
+                publishErrors();
               }
+              track.markSuccessfulWithNoChanges();
+              return;
             }
 
             // If the result was marked as not OK, it signals that some part of the
@@ -302,7 +281,7 @@ export class DefaultCatalogProcessingEngine {
                     );
                     await markForStitching({
                       knex: tx as Knex.Transaction,
-                      entityRefs: [stringifyEntityRef(unprocessedEntity)],
+                      entityRefs: [entityRef],
                     });
                   }),
                 this.knex,
@@ -333,33 +312,14 @@ export class DefaultCatalogProcessingEngine {
             await retryOnDeadlock(
               () =>
                 this.processingDatabase.transaction(async tx => {
-                  const { relationsChange } =
-                    await this.processingDatabase.updateProcessedEntity(tx, {
-                      ...claim,
-                      processedEntity: result.completedEntity,
-                      resultHash,
-                      errors: errorsString,
-                      relations: result.relations,
-                      deferredEntities: children,
-                      refreshKeys: result.refreshKeys,
-                    });
-
-                  // Only stitch entities whose relations actually changed.
-                  // In steady state (no relation changes), this is just the
-                  // entity itself — no unnecessary stitching of neighbors.
-                  const setOfThingsToStitch = new Set<string>([
-                    stringifyEntityRef(result.completedEntity),
-                  ]);
-                  for (const r of relationsChange.deleted) {
-                    setOfThingsToStitch.add(r.source_entity_ref);
-                  }
-                  for (const r of relationsChange.inserted) {
-                    setOfThingsToStitch.add(r.source_entity_ref);
-                  }
-
-                  await markForStitching({
-                    knex: tx as Knex.Transaction,
-                    entityRefs: setOfThingsToStitch,
+                  await this.processingDatabase.updateProcessedEntity(tx, {
+                    ...claim,
+                    processedEntity: result.completedEntity,
+                    resultHash,
+                    errors: errorsString,
+                    relations: result.relations,
+                    deferredEntities: children,
+                    refreshKeys: result.refreshKeys,
                   });
                 }),
               this.knex,

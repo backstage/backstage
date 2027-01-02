@@ -15,85 +15,137 @@
  */
 
 import { Knex } from 'knex';
-import splitToChunks from 'lodash/chunk';
-import { randomUUID as uuid } from 'node:crypto';
+import chunk from 'lodash/chunk';
+import { randomUUID } from 'node:crypto';
 import { DbRefreshStateRow, DbStitchQueueRow } from '../../tables';
-import { retryOnDeadlock } from '../../util';
+import { retryOnDeadlock, whereInArray, whereInArrayBatches } from '../../util';
+import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
+import { consumeStitchTicket } from './markDeferredStitchCompleted';
 
-const UPDATE_CHUNK_SIZE = 100; // Smaller chunks reduce contention
+export class StitchPublicationSupersededError extends Error {}
+
+type Claim = {
+  entityRef: string;
+  stitchTicket: string;
+  stitchLeaseExpiresAt: StitchLeaseExpiresAt;
+};
 
 /**
- * Marks a number of entities for stitching some time in the near
- * future.
- *
- * @remarks
- *
- * A new ticket resets the failure count but normally preserves the deadline
- * so requests coalesce while a worker is active. PostgreSQL also wakes a
- * failed stitch immediately, even if a retry has already started. Only the
- * current ticket can publish.
+ * Queues one stitch per distinct entity reference. Resolves candidate IDs
+ * before ordering queue writes because multiple candidates can share a
+ * reference. IDs no longer in refresh state contribute no request.
  */
 export async function markForStitching(options: {
   knex: Knex | Knex.Transaction;
   entityRefs?: Iterable<string>;
   entityIds?: Iterable<string>;
 }): Promise<void> {
-  const entityRefs = sortSplit(options.entityRefs);
-  const entityIds = sortSplit(options.entityIds);
-  const knex = options.knex;
-
-  // It's OK that this is shared across stitch_queue rows; it just needs to
-  // be uniquely generated for every new stitch request.
-  const ticket = uuid();
-
-  async function enqueue(refs: string[]) {
-    if (!refs.length) {
-      return;
-    }
-    const insert = knex<DbStitchQueueRow>('stitch_queue')
-      .insert(
-        refs.map(ref => ({
-          entity_ref: ref,
-          stitch_ticket: ticket,
-          failure_count: 0,
-          next_stitch_at: knex.fn.now(),
-        })),
-      )
-      .onConflict('entity_ref');
-
-    if (knex.client.config.client === 'pg') {
-      // Keep in sync with the refresh_state deletion trigger.
-      await insert.merge({
-        stitch_ticket: knex.raw('excluded.stitch_ticket'),
-        failure_count: 0,
-        next_stitch_at: knex.raw(`CASE WHEN stitch_queue.failure_count > 0
-          THEN LEAST(stitch_queue.next_stitch_at, excluded.next_stitch_at)
-          ELSE stitch_queue.next_stitch_at END`),
-      });
-    } else {
-      await insert.merge(['stitch_ticket', 'failure_count']);
-    }
+  const { knex, entityRefs, entityIds } = options;
+  const refs = new Set(entityRefs);
+  for (const ids of whereInArrayBatches(knex, Array.from(entityIds ?? []))) {
+    const rows = await knex<DbRefreshStateRow>('refresh_state')
+      .distinct('entity_ref')
+      .where(whereInArray('entity_id', ids));
+    for (const row of rows) refs.add(row.entity_ref);
   }
-
-  for (const chunk of entityRefs) {
-    await retryOnDeadlock(() => enqueue(chunk), knex);
-  }
-
-  for (const chunk of entityIds) {
-    await retryOnDeadlock(async () => {
-      const rows = await knex<DbRefreshStateRow>('refresh_state')
-        .select('entity_ref')
-        .whereIn('entity_id', chunk);
-      await enqueue(rows.map(row => row.entity_ref));
-    }, knex);
+  if (!refs.size) return;
+  const apply = (tx: Knex.Transaction) =>
+    applyStitchRequests({ tx, request: refs });
+  if (knex.isTransaction) {
+    await apply(knex as Knex.Transaction);
+  } else {
+    await retryOnDeadlock(() => knex.transaction(apply), knex);
   }
 }
 
-function sortSplit(input: Iterable<string> | undefined): string[][] {
-  if (!input) {
-    return [];
+/**
+ * Apply the entire queue footprint of a transaction in reference order. Call
+ * after writing processing or publication data, before assigning generations.
+ * A ref both consumed and requested stays queued for a follow-up stitch so
+ * that publication does not discard a peer's invalidation.
+ *
+ * @throws StitchPublicationSupersededError if a claim cannot be consumed.
+ * The caller must roll back all writes, including requests for other refs.
+ */
+export async function applyStitchRequests(options: {
+  tx: Knex.Transaction;
+  request: Iterable<string>;
+  consume?: readonly Claim[];
+}): Promise<void> {
+  const { tx, consume = [] } = options;
+  const request = new Set(options.request);
+  const claims = new Map(consume.map(c => [c.entityRef, c]));
+  const refs = [...new Set([...request, ...claims.keys()])];
+  if (tx.client.config.client === 'pg') {
+    if (request.size || claims.size > 1) {
+      // ON CONFLICT locks even the rows excluded by WHERE. Lock our own
+      // claims in the same pass as peers, without invalidating them. A
+      // missing claim inserts a pending row, which fails consumption below.
+      await tx.raw(
+        `
+        INSERT INTO stitch_queue (entity_ref, stitch_ticket, pending, failure_count, next_stitch_at)
+        SELECT ref, ?, TRUE, 0, CURRENT_TIMESTAMP
+        FROM unnest(?::text[]) AS refs(ref) ORDER BY ref
+        ON CONFLICT (entity_ref) DO UPDATE SET
+          pending = TRUE, failure_count = 0,
+          next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
+            THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
+            ELSE stitch_queue.next_stitch_at END
+        WHERE NOT stitch_queue.pending AND stitch_queue.entity_ref <> ALL(?::text[])
+      `,
+        [randomUUID(), refs, [...claims.keys()]],
+      );
+    }
+    for (const claim of consume) {
+      await settle(tx, claim, request.has(claim.entityRef));
+    }
+    return;
   }
-  const array = Array.isArray(input) ? input.slice() : [...input];
-  array.sort();
-  return splitToChunks(array, UPDATE_CHUNK_SIZE);
+
+  const ticket = randomUUID();
+  const enqueue = async (requests: string[]) => {
+    for (const batch of chunk(requests, 100)) {
+      await tx<DbStitchQueueRow>('stitch_queue')
+        .insert(
+          batch.map(entity_ref => ({
+            entity_ref,
+            stitch_ticket: ticket,
+            pending: true,
+            failure_count: 0,
+            next_stitch_at: tx.fn.now(),
+          })),
+        )
+        .onConflict('entity_ref')
+        .merge(['pending', 'failure_count']);
+    }
+  };
+  const batch: string[] = [];
+  for (const ref of refs.sort()) {
+    const claim = claims.get(ref);
+    if (claim) {
+      await enqueue(batch);
+      batch.length = 0;
+      await settle(tx, claim, request.has(ref));
+    } else {
+      batch.push(ref);
+    }
+  }
+  await enqueue(batch);
+}
+
+async function settle(tx: Knex.Transaction, claim: Claim, requested: boolean) {
+  if (!(await consumeStitchTicket({ knex: tx, ...claim }))) {
+    throw new StitchPublicationSupersededError();
+  }
+  // A peer in this same publication may have prepared its projection from
+  // the previous winner. Its invalidation must survive consumption.
+  if (requested) {
+    await tx<DbStitchQueueRow>('stitch_queue').insert({
+      entity_ref: claim.entityRef,
+      stitch_ticket: randomUUID(),
+      pending: true,
+      next_stitch_at: tx.fn.now(),
+      failure_count: 0,
+    });
+  }
 }

@@ -28,22 +28,23 @@ import { createHash } from 'node:crypto';
 import stableStringify from 'fast-json-stable-stringify';
 import {
   DbFinalEntitiesRow,
+  DbRefreshStateRow,
+  DbRelationsRow,
   DbSearchRow,
   DbStitchQueueRow,
 } from '../../tables';
 import { buildEntitySearch } from './buildEntitySearch';
+import { markDeferredStitchCompleted } from './markDeferredStitchCompleted';
 import {
-  consumeStitchTicket,
-  markDeferredStitchCompleted,
-} from './markDeferredStitchCompleted';
+  applyStitchRequests,
+  StitchPublicationSupersededError,
+} from './markForStitching';
 import { markDeferredStitchFailed } from './markDeferredStitchFailed';
 import { syncSearchRows } from './syncSearchRows';
 import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { retryOnDeadlock } from '../../util';
+import { retryOnDeadlock, whereInArray } from '../../util';
 import { assignGeneration } from './assignGeneration';
-
-class StitchPublicationSupersededError extends Error {}
 
 function generateStableHash(entity: Entity) {
   return createHash('sha1')
@@ -64,17 +65,23 @@ function compareCodeUnits(a: string, b: string): number {
 }
 
 /**
- * Performs the act of stitching - to take all of the various outputs from the
- * ingestion process, and stitching them together into the final entity JSON
- * shape.
+ * Assembles ingestion outputs for a claimed reference and publishes the final
+ * entity and its search rows atomically. Pass the claim's ticket and lease
+ * unchanged so a superseded worker cannot publish stale results.
  *
  * The final entity row is a stable slot for the entity ref. Its `entity_id`
  * starts out equal to the first candidate's ID and is kept across deletion
  * and re-creation, while `metadata.uid` always comes from the current
- * candidate. When the candidate is gone, a live row becomes a tombstone.
+ * candidate. A live incumbent stays elected within the strongest eligible
+ * location key tier, even when orphaned. With no processed candidates the
+ * slot becomes a tombstone.
  *
  * Requires a root connection so each publication can commit or roll back
  * independently and retry the entire transaction on deadlock.
+ *
+ * @returns `changed` for a published entity or tombstone, `unchanged` for a
+ * matching hash, or `abandoned` if there was nothing to publish or another
+ * write or claim superseded this attempt.
  */
 export async function performStitching(options: {
   knex: Knex;
@@ -94,19 +101,21 @@ export async function performStitching(options: {
   let settleClaim = false;
 
   try {
-    // The candidate and the final slot are both looked up by ref. Their IDs
-    // are equal for rows that were never deleted and re-created, but code
-    // must not rely on that.
-    const [processedResult, slotResult, relationsResult] = await Promise.all([
-      knex
-        .select({
-          candidateId: 'refresh_state.entity_id',
-          processedEntity: 'refresh_state.processed_entity',
-          errors: 'refresh_state.errors',
-          orphan: 'refresh_state.orphan',
-        })
-        .from('refresh_state')
-        .where({ 'refresh_state.entity_ref': entityRef }),
+    const [candidates, slotResult] = await Promise.all([
+      knex<DbRefreshStateRow>('refresh_state')
+        .select(
+          'entity_id',
+          'processed_entity',
+          'location_key',
+          'errors',
+          'orphan',
+        )
+        .where('entity_ref', entityRef)
+        // Legacy processed rows predate readiness tracking. Order in the
+        // database so sub-millisecond differences survive driver conversion.
+        .orderByRaw('CASE WHEN ready_at IS NULL THEN 0 ELSE 1 END')
+        .orderBy('ready_at')
+        .orderBy('entity_id'),
       knex<DbFinalEntitiesRow>('final_entities')
         .where('entity_ref', entityRef)
         .select({
@@ -115,15 +124,6 @@ export async function performStitching(options: {
           live: knex.raw('CASE WHEN final_entity IS NULL THEN 0 ELSE 1 END'),
           winnerId: knex.raw('COALESCE(winner_candidate_id, entity_id)'),
         }),
-      knex
-        .distinct({
-          relationType: 'type',
-          relationTarget: 'target_entity_ref',
-        })
-        .from('relations')
-        // No ORDER BY on purpose: the relations are sorted in memory
-        // further down, which is much faster than a collation sort.
-        .where({ source_entity_ref: entityRef }),
     ]);
 
     const slot = slotResult[0] as
@@ -135,13 +135,17 @@ export async function performStitching(options: {
         }
       | undefined;
 
-    // No candidate exists. This happens when the entity was deleted, and also
-    // when a relation points at something that hasn't been ingested yet.
-    if (!processedResult.length) {
-      if (!slot || !Number(slot.live)) {
-        logger.debug(
-          `Unable to stitch ${entityRef}, item does not exist in refresh state table`,
-        );
+    const previousWinnerId =
+      slot && Number(slot.live) ? slot.winnerId : undefined;
+    const eligible = candidates.filter(
+      c => typeof c.processed_entity === 'string',
+    );
+    const keyed = eligible.filter(c => c.location_key);
+    const tier = keyed.length ? keyed : eligible;
+    const winner = tier.find(c => c.entity_id === previousWinnerId) ?? tier[0];
+    if (!winner) {
+      if (!slot || !previousWinnerId) {
+        logger.debug(`Unable to stitch ${entityRef}, no processed candidate`);
         settleClaim = true;
         return 'abandoned';
       }
@@ -151,6 +155,7 @@ export async function performStitching(options: {
             tx,
             entityRef,
             slotId: slot.slotId,
+            previousWinnerId,
             stitchTicket,
             stitchLeaseExpiresAt,
           }),
@@ -160,41 +165,8 @@ export async function performStitching(options: {
       return outcome;
     }
 
-    const { candidateId, processedEntity, errors, orphan } = processedResult[0];
-
-    // If there was no processed entity in place, the target hasn't been
-    // through the processing steps yet. It's safe to ignore this stitch
-    // attempt in that case, since another stitch will be triggered when
-    // that processing has finished.
-    if (!processedEntity) {
-      // A live slot can still hold the body of a deleted predecessor, if the
-      // entity was re-created before its tombstone was written. That body
-      // must not stay published while the new candidate waits for processing.
-      if (slot && Number(slot.live) && slot.winnerId !== candidateId) {
-        const outcome = await publish(knex, () =>
-          knex.transaction(tx =>
-            writeTombstone({
-              tx,
-              entityRef,
-              slotId: slot.slotId,
-              stitchTicket,
-              stitchLeaseExpiresAt,
-            }),
-          ),
-        );
-        settleClaim = outcome === 'abandoned';
-        return outcome;
-      }
-      logger.debug(
-        `Unable to stitch ${entityRef}, the entity has not yet been processed`,
-      );
-      settleClaim = true;
-      return 'abandoned';
-    }
-
-    // Grab the processed entity and stitch all of the relevant data into
-    // it
-    const entity = JSON.parse(processedEntity) as AlphaEntity;
+    const { entity_id: candidateId, errors, orphan } = winner;
+    const entity = JSON.parse(winner.processed_entity!) as AlphaEntity;
     let statusItems: EntityStatusItem[] = [];
 
     if (orphan) {
@@ -215,6 +187,16 @@ export async function performStitching(options: {
         }));
       }
     }
+    const shadowed = candidates.length - 1;
+    if (shadowed) {
+      statusItems.push({
+        type: ENTITY_STATUS_CATALOG_PROCESSING_TYPE,
+        level: 'warning',
+        message: `Multiple sources claim ${entityRef}. This entity shadows ${shadowed} other candidate${
+          shadowed === 1 ? '' : 's'
+        }.`,
+      });
+    }
     // We opt to do this check here as we otherwise can't guarantee that it will be run after all processors
     for (const annotation of [ANNOTATION_VIEW_URL, ANNOTATION_EDIT_URL]) {
       const value = entity.metadata.annotations?.[annotation];
@@ -224,8 +206,34 @@ export async function performStitching(options: {
       }
     }
 
-    // TODO: entityRef is lower case and should be uppercase in the final
-    // result
+    // Keep both joins indexable. The stored winner of this ref may be
+    // outgoing, so only the newly elected candidate can speak for this ref.
+    const relationsResult = await knex('relations as r')
+      .distinct({
+        relationType: 'r.type',
+        relationTarget: 'r.target_entity_ref',
+      })
+      .where('r.source_entity_ref', entityRef)
+      .leftJoin('final_entities as explicit', join => {
+        join
+          .on('explicit.winner_candidate_id', 'r.originating_entity_id')
+          .onNotNull('explicit.final_entity')
+          .on('explicit.entity_ref', '<>', 'r.source_entity_ref');
+      })
+      .leftJoin('final_entities as legacy', join => {
+        join
+          .on('legacy.entity_id', 'r.originating_entity_id')
+          .onNull('legacy.winner_candidate_id')
+          .onNotNull('legacy.final_entity')
+          .on('legacy.entity_ref', '<>', 'r.source_entity_ref');
+      })
+      .where(q =>
+        q
+          .where('r.originating_entity_id', candidateId)
+          .orWhereNotNull('explicit.entity_id')
+          .orWhereNotNull('legacy.entity_id'),
+      );
+
     // Deliberately sorted here and not with ORDER BY in the relations query
     // above, for performance. A database sort compares in the database
     // collation, and with a non-C collation such as en_US that took about
@@ -293,6 +301,7 @@ export async function performStitching(options: {
           tx,
           entityRef,
           candidateId,
+          previousWinnerId,
           slotId,
           entity,
           hash,
@@ -368,6 +377,7 @@ async function hasValidTicket(
   const row = await tx<DbStitchQueueRow>('stitch_queue')
     .where('entity_ref', entityRef)
     .where('stitch_ticket', stitchTicket)
+    .where('pending', false)
     .first();
   return Boolean(row);
 }
@@ -379,22 +389,37 @@ async function finishPublication(
   options: {
     tx: Knex.Transaction;
     entityRef: string;
+    previousWinnerId?: string;
+    candidateId?: string;
     stitchTicket: string;
     stitchLeaseExpiresAt: StitchLeaseExpiresAt;
   },
   slotId: string,
 ) {
   const { tx, entityRef, stitchTicket, stitchLeaseExpiresAt } = options;
-  if (
-    !(await consumeStitchTicket({
-      knex: tx,
-      entityRef,
-      stitchTicket,
-      stitchLeaseExpiresAt,
-    }))
-  ) {
-    throw new StitchPublicationSupersededError();
+  const peers = new Set<string>();
+
+  // Invalidate peers atomically with the selection, never just because
+  // incoming relations or diagnostics changed this entity's body.
+  const { previousWinnerId, candidateId } = options;
+  if (previousWinnerId !== candidateId) {
+    const origins = [previousWinnerId, candidateId].filter(
+      (id): id is string => id !== undefined,
+    );
+    const claims = await tx<DbRelationsRow>('relations')
+      .distinct('source_entity_ref', 'target_entity_ref')
+      .where(whereInArray('originating_entity_id', origins));
+    for (const claim of claims) {
+      peers.add(claim.source_entity_ref);
+      peers.add(claim.target_entity_ref);
+    }
+    peers.delete(entityRef);
   }
+  await applyStitchRequests({
+    tx,
+    request: peers,
+    consume: [{ entityRef, stitchTicket, stitchLeaseExpiresAt }],
+  });
 
   // Always lock the global counter last. PostgreSQL does this at commit.
   if (tx.client.config.client !== 'pg') {
@@ -406,6 +431,7 @@ async function writeEntity(options: {
   tx: Knex.Transaction;
   entityRef: string;
   candidateId: string;
+  previousWinnerId?: string;
   slotId: string;
   entity: Entity;
   hash: string;
@@ -439,7 +465,7 @@ async function writeEntity(options: {
         : tx.raw(
             '(entity_id, entity_ref, final_entity, hash, last_updated_at, deleted_at, winner_candidate_id) ' +
               'select ?, ?, ?, ?, CURRENT_TIMESTAMP, NULL, ? ' +
-              'where exists (select 1 from stitch_queue where entity_ref = ? and stitch_ticket = ? and next_stitch_at = ?)',
+              'where exists (select 1 from stitch_queue where entity_ref = ? and stitch_ticket = ? and next_stitch_at = ? and not pending)',
             [
               options.slotId,
               entityRef,
@@ -498,6 +524,7 @@ async function writeEntity(options: {
  */
 async function writeTombstone(options: {
   tx: Knex.Transaction;
+  previousWinnerId: string;
   entityRef: string;
   slotId: string;
   stitchTicket: string;
@@ -512,7 +539,8 @@ async function writeTombstone(options: {
       tx<DbStitchQueueRow>('stitch_queue')
         .select(tx.raw('1'))
         .where('entity_ref', entityRef)
-        .where('stitch_ticket', stitchTicket),
+        .where('stitch_ticket', stitchTicket)
+        .where('pending', false),
     )
     .update({
       final_entity: null,

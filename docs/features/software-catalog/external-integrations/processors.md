@@ -23,10 +23,14 @@ Some defining traits of processors:
   called unconditionally for every entity. You cannot control this behavior
   beyond adjusting the loop frequency, which applies equally to all
   processors.
-- They cannot delete entities directly. If a processor stops emitting a
-  certain child entity, that child becomes marked as an orphan.
+- They cannot delete entities directly. If a parent stops emitting a child,
+  that parent's [child candidate](../life-of-an-entity.md#orphaning) becomes
+  orphaned, even if another parent emits the same reference.
 - Their input is an unprocessed entity, and their output is modifications to
   that same entity plus optional auxiliary data including child entities.
+  If a processor changes the entity reference (`kind`, `metadata.namespace`,
+  or `metadata.name`), the catalog rejects the processing result. To create an
+  entity with a different reference, emit it as a child instead.
 
 ## Processors and the processing loop
 
@@ -342,7 +346,7 @@ used by the catalog's built-in processors.
 
 If your processor does need to call an external system — and an
 [entity provider](entity-providers.md) is not an option — use the
-processor cache to avoid repeated calls. Many external systems support ETags
+processor cache to avoid repeated calls. Many external systems support `ETag` headers
 to check for changes without counting against rate limits, and the
 `CatalogProcessorCache` gives you a place to store them between cycles.
 

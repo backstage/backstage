@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-/** @public */
+/**
+ * @public
+ * @deprecated The catalog no longer emits conflict events. Check the published
+ * entity's status for a catalog processing warning instead.
+ */
 export const CATALOG_CONFLICTS_TOPIC = 'experimental.catalog.conflict';
 /** @public */
 export const CATALOG_ERRORS_TOPIC = 'experimental.catalog.errors';

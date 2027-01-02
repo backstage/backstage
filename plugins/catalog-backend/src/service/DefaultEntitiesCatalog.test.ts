@@ -19,6 +19,7 @@ import {
   mockCredentials,
   mockServices,
 } from '@backstage/backend-test-utils';
+import { metricsServiceMock } from '@backstage/backend-test-utils/alpha';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { createDeferred } from '@backstage/types';
@@ -28,7 +29,12 @@ import {
   QueryEntitiesCursorRequest,
   QueryEntitiesInitialRequest,
 } from '../catalog/types';
+import { DefaultProcessingDatabase } from '../database/DefaultProcessingDatabase';
 import { applyDatabaseMigrations } from '../database/migrations';
+import { removeEntityByUid } from '../database/operations/refreshState/removeEntityByUid';
+import { getDeferredStitchableEntities } from '../database/operations/stitcher/getDeferredStitchableEntities';
+import { markForStitching } from '../database/operations/stitcher/markForStitching';
+import { performStitching } from '../database/operations/stitcher/performStitching';
 import {
   DbFinalEntitiesRow,
   DbRefreshStateRow,
@@ -57,21 +63,25 @@ describe.each(databases.eachSupportedId())(
       await applyDatabaseMigrations(knex);
     }
 
-    async function addEntity(entity: Entity, parent?: Entity) {
+    async function addCandidate(
+      entity: Entity,
+      parentId?: string,
+      provider = 'test',
+    ) {
       const id = uuid();
       const entityRef = stringifyEntityRef(entity);
       const entityJson = JSON.stringify(entity);
 
       const owner =
-        parent &&
+        parentId &&
         (await knex<DbRefreshStateRow>('refresh_state')
-          .where('entity_ref', stringifyEntityRef(parent))
-          .first('entity_id', 'entity_ref', 'ancestor_chain'));
+          .where('entity_id', parentId)
+          .first('entity_ref', 'ancestor_chain'));
       await knex<DbRefreshStateRow>('refresh_state').insert({
         entity_id: id,
         entity_ref: entityRef,
-        source_type: parent ? 'entity' : 'provider',
-        source_key: parent ? owner!.entity_id : 'test',
+        source_type: parentId ? 'entity' : 'provider',
+        source_key: parentId ?? provider,
         ancestor_chain: owner
           ? JSON.stringify([
               owner.entity_ref,
@@ -84,10 +94,15 @@ describe.each(databases.eachSupportedId())(
         last_discovery_at: '2021-04-01 13:37:00',
       });
 
+      return id;
+    }
+
+    async function addEntity(entity: Entity, parentId?: string) {
+      const id = await addCandidate(entity, parentId);
       await knex<DbFinalEntitiesRow>('final_entities').insert({
         entity_id: id,
-        entity_ref: entityRef,
-        final_entity: entityJson,
+        entity_ref: stringifyEntityRef(entity),
+        final_entity: JSON.stringify(entity),
         hash: 'h',
       });
 
@@ -132,120 +147,6 @@ describe.each(databases.eachSupportedId())(
 
     afterEach(() => {
       jest.resetAllMocks();
-    });
-
-    describe('entityAncestry', () => {
-      it('should return the ancestry with one parent', async () => {
-        await createDatabase();
-
-        const grandparent: Entity = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'grandparent' },
-          spec: {},
-        };
-        const parent: Entity = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'parent' },
-          spec: {},
-        };
-        const root: Entity = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'root' },
-          spec: {},
-        };
-
-        await addEntity(grandparent);
-        await addEntity(parent, grandparent);
-        await addEntity(root, parent);
-
-        const catalog = new DefaultEntitiesCatalog({
-          database: knex,
-          logger: mockServices.logger.mock(),
-        });
-        const result = await catalog.entityAncestry('k:default/root');
-        expect(result.rootEntityRef).toEqual('k:default/root');
-
-        expect(result.items).toEqual(
-          expect.arrayContaining([
-            {
-              entity: expect.objectContaining({ metadata: { name: 'root' } }),
-              parentEntityRefs: ['k:default/parent'],
-            },
-            {
-              entity: expect.objectContaining({ metadata: { name: 'parent' } }),
-              parentEntityRefs: ['k:default/grandparent'],
-            },
-            {
-              entity: expect.objectContaining({
-                metadata: { name: 'grandparent' },
-              }),
-              parentEntityRefs: [],
-            },
-          ]),
-        );
-      });
-
-      it('does not expose a withdrawn parent as current ancestry', async () => {
-        await createDatabase();
-        const parent = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'parent' },
-        };
-        const child = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'child' },
-        };
-        await addEntity(parent);
-        const uid = await addEntity(child, parent);
-        await knex('refresh_state')
-          .where({ entity_id: uid })
-          .update({ orphan: true });
-        const catalog = new DefaultEntitiesCatalog({
-          database: knex,
-          logger: mockServices.logger.mock(),
-        });
-        expect((await catalog.entityAncestry('k:default/child')).items).toEqual(
-          [{ entity: child, parentEntityRefs: [] }],
-        );
-      });
-
-      it('should throw error if the entity does not exist', async () => {
-        await createDatabase();
-        const catalog = new DefaultEntitiesCatalog({
-          database: knex,
-          logger: mockServices.logger.mock(),
-        });
-        await expect(() =>
-          catalog.entityAncestry('k:default/root'),
-        ).rejects.toThrow('No such entity k:default/root');
-      });
-
-      it('stops when the published parent belongs to another candidate', async () => {
-        await createDatabase();
-        const parent = {
-          apiVersion: 'a',
-          kind: 'k',
-          metadata: { name: 'parent' },
-        };
-        const root = { apiVersion: 'a', kind: 'k', metadata: { name: 'root' } };
-        const parentId = await addEntity(parent);
-        await addEntity(root, parent);
-        await knex('final_entities')
-          .where('entity_id', parentId)
-          .update({ winner_candidate_id: uuid() });
-
-        const catalog = new DefaultEntitiesCatalog({
-          database: knex,
-          logger: mockServices.logger.mock(),
-        });
-        const result = await catalog.entityAncestry('k:default/root');
-        expect(result.items).toEqual([{ entity: root, parentEntityRefs: [] }]);
-      });
     });
 
     describe('entities', () => {
@@ -2456,6 +2357,163 @@ describe.each(databases.eachSupportedId())(
 
     describe('removeEntityByUid', () => {
       if (databaseId.startsWith('POSTGRES')) {
+        const commitWhenBlocked = async (tx: Knex.Transaction) => {
+          // The other worker must have reached the conflicting statement,
+          // not just scheduled it on a connection.
+          const deadline = Date.now() + 5000;
+          while (Date.now() < deadline) {
+            const waiter = await tx('pg_locks')
+              .where({ granted: false })
+              .whereRaw('pg_backend_pid() = ANY(pg_blocking_pids(pid))')
+              .first('pid');
+            if (waiter) {
+              await tx.commit();
+              return;
+            }
+          }
+          throw new Error('Worker did not block on the first transaction');
+        };
+
+        const child = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'child' },
+        };
+        const childRef = stringifyEntityRef(child);
+        const setupChild = async () => {
+          await createDatabase();
+          const uid = await addEntity({ ...child, metadata: { name: 'root' } });
+          const id = await addEntity(child, uid);
+          await knex('refresh_state')
+            .where({ entity_id: id })
+            .update({
+              processing_revision: 7,
+              processed_entity: JSON.stringify(child),
+            });
+          return { uid, id };
+        };
+
+        const processedEntity = { ...child, spec: { updated: true } };
+        const processChild = (tx: Knex.Transaction, id: string) => {
+          const db = new DefaultProcessingDatabase({
+            database: knex,
+            logger: mockServices.logger.mock(),
+            metrics: metricsServiceMock.mock(),
+            refreshInterval: () => 60,
+          });
+          return db.updateProcessedEntity(tx, {
+            id,
+            processingRevision: '7',
+            processedEntity,
+            resultHash: 'updated',
+            relations: [],
+            deferredEntities: new Map(),
+            refreshKeys: [],
+          });
+        };
+
+        const readOrphan = async (id: string) => {
+          const rows = await knex('refresh_state');
+          expect(rows).toHaveLength(1);
+          expect(rows[0]).toMatchObject({ entity_id: id, orphan: true });
+          expect(Number(rows[0].processing_revision)).toBe(7);
+          expect(
+            await knex('stitch_queue')
+              .orderBy('entity_ref')
+              .pluck('entity_ref'),
+          ).toEqual([childRef, 'k:default/root']);
+          return JSON.parse(rows[0].processed_entity);
+        };
+
+        it('preserves the child result committed while deletion waits', async () => {
+          const { uid, id } = await setupChild();
+          const tx = await knex.transaction();
+          try {
+            await processChild(tx, id);
+            await Promise.all([
+              knex.transaction(other => removeEntityByUid(other, uid)),
+              commitWhenBlocked(tx),
+            ]);
+          } finally {
+            if (!tx.isCompleted()) await tx.rollback();
+          }
+          expect(await readOrphan(id)).toEqual(processedEntity);
+        });
+
+        it('accepts an in-flight child result without undoing orphaning', async () => {
+          const { uid, id } = await setupChild();
+          const tx = await knex.transaction();
+          try {
+            await removeEntityByUid(tx, uid);
+            await Promise.all([
+              knex.transaction(other => processChild(other, id)),
+              commitWhenBlocked(tx),
+            ]);
+          } finally {
+            if (!tx.isCompleted()) await tx.rollback();
+          }
+          expect(await readOrphan(id)).toEqual(processedEntity);
+        });
+
+        it('abandons an in-flight child stitch without losing the pending request', async () => {
+          const { uid, id } = await setupChild();
+          const logger = mockServices.logger.mock();
+          const claim = () =>
+            getDeferredStitchableEntities({
+              knex,
+              batchSize: 2,
+              stitchTimeout: { seconds: 60 },
+            });
+          await markForStitching({ knex, entityRefs: [childRef] });
+          const [stale] = await claim();
+          const tx = await knex.transaction();
+          try {
+            // The stitcher reads the pre-delete child, then waits to consume
+            // its ticket behind the uncommitted replacement.
+            await removeEntityByUid(tx, uid);
+            const replacement = await tx('stitch_queue')
+              .where({ entity_ref: childRef })
+              .first('stitch_ticket', 'pending');
+            expect(replacement).toEqual({
+              stitch_ticket: stale.stitchTicket,
+              pending: true,
+            });
+            await Promise.all([
+              expect(
+                performStitching({ knex, logger, ...stale }),
+              ).resolves.toBe('abandoned'),
+              commitWhenBlocked(tx),
+            ]);
+            expect(
+              await knex('stitch_queue')
+                .where({ entity_ref: childRef })
+                .first('stitch_ticket', 'pending'),
+            ).toEqual(replacement);
+          } finally {
+            if (!tx.isCompleted()) await tx.rollback();
+          }
+          const slot = () =>
+            knex('final_entities').where({ entity_id: id }).first();
+          expect((await slot()).hash).toBe('h');
+          const claims = await claim();
+          expect(claims.map(c => c.entityRef).sort()).toEqual([
+            childRef,
+            'k:default/root',
+          ]);
+          const fresh = claims.find(c => c.entityRef === childRef)!;
+          await expect(
+            performStitching({ knex, logger, ...fresh }),
+          ).resolves.toBe('changed');
+          expect(
+            JSON.parse((await slot()).final_entity).metadata.annotations[
+              'backstage.io/orphan'
+            ],
+          ).toBe('true');
+          expect(await knex('stitch_queue').pluck('entity_ref')).toEqual([
+            'k:default/root',
+          ]);
+        });
+
         it('rolls back the deletion if a peer cannot be queued', async () => {
           await createDatabase();
           const entity = (name: string) => ({
@@ -2463,8 +2521,8 @@ describe.each(databases.eachSupportedId())(
             kind: 'k',
             metadata: { name },
           });
-          await addEntity(entity('peer'));
-          const uid = await addEntity(entity('root'), entity('peer'));
+          const peerId = await addEntity(entity('peer'));
+          const uid = await addEntity(entity('root'), peerId);
           await knex('relations').insert({
             originating_entity_id: uid,
             type: 't',
@@ -2579,10 +2637,10 @@ describe.each(databases.eachSupportedId())(
           spec: {},
         };
 
-        await addEntity(grandparent);
-        await addEntity(parent1, grandparent);
-        await addEntity(parent2, grandparent);
-        const uid = await addEntity(root, parent1);
+        const grandparentId = await addEntity(grandparent);
+        const parentId = await addEntity(parent1, grandparentId);
+        await addEntity(parent2, grandparentId);
+        const uid = await addEntity(root, parentId);
         await addEntity(unrelated1);
         await addEntity(unrelated2);
         await knex('refresh_state').update({

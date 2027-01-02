@@ -2,8 +2,7 @@
 
 This is internal publication bookkeeping, not a change-feed API. Existing rows
 remain null until a changed publication. Deletions are tracked as tombstones
-(see below). On PostgreSQL, writes from older instances during a rolling upgrade
-get generations too; on MySQL and SQLite they are untracked. See [upgrade guidance](https://github.com/backstage/backstage/blob/master/plugins/catalog-backend/README.md#upgrading-large-installations).
+(see below). See [upgrade guidance](https://github.com/backstage/backstage/blob/master/plugins/catalog-backend/README.md#upgrading-large-installations).
 
 The existing hash check skips unchanged output in ordinary operation. Overlapping
 attempts may still publish identical content with distinct generations. Consumers
@@ -15,8 +14,8 @@ and intermediate publications or deleted rows are not retained as history.
 A final entity row is a slot for its entity ref. Its `entity_id` starts out
 equal to the first candidate's `refresh_state.entity_id`, but it is kept when
 the entity is deleted and created again. The published `metadata.uid` always
-comes from the current candidate. Never join `final_entities.entity_id` or
-`search.entity_id` to `refresh_state.entity_id`; join on `entity_ref` instead.
+comes from the current candidate. Join on `entity_ref` to find all candidates, not on the slot ID. To find
+only the published candidate, use the winner ID described below.
 
 An entity exists if and only if its final row exists and `final_entity` is not
 null. `deleted_at` is informational.
@@ -28,44 +27,43 @@ written by older code, which never reuses a slot, so its winner is the row's own
 live rows. There is no foreign key, so the value can briefly point at a deleted
 candidate until the deletion's stitch runs.
 
-The slot and the winner are separate columns because they mean different
-things. The slot is the ref's permanent identity. The winner is whichever
-candidate currently supplies the body. Today there is at most one candidate
-per ref. Precedence between candidates is decided when `refresh_state` is
-written, not by the stitcher: an entity with a location key takes over a ref
-whose candidate has none, and a conflicting location key is rejected. If
-several candidates per ref are allowed later, that rule has to move into the
-choice of winner in the stitcher, and `winner_candidate_id` records the result.
+The stitcher selects one winner from the candidates with accepted output.
+Writers don't reject competing sources or transfer ownership when the winner
+changes. See [Catalog ownership, processing, and publication](../../README.md)
+for the election rules and why the slot ID and candidate UID are separate.
 
 A permanent integrity sweep runs every 10 minutes as one anti-join over all
 final rows, and requests a stitch for each live row whose winner no longer
 exists and that has no pending stitch. The query has no limit on purpose: with
 one, the planner expects many matches and picks a nested loop that is far slower
 than the hash anti-join. A run is expected to find nothing; a finding is logged
-as a warning. During a rolling upgrade it repairs
-deletions whose stitch request an older stitcher consumed without clearing the
-row.
+as a warning. The sweep cannot detect every missing request, for example
+when a losing candidate is deleted and the winner's conflict count changes.
 
-Provider removal and orphan cleanup also request stitches for surviving
-sources of relations emitted by a deleted entity. The originator owns the
-relation and need not be either endpoint.
+All candidate deletions must go through `deleteCandidates`. In the same
+transaction it requests stitches for the deleted refs, any children it
+orphans, and surviving sources of relations the deleted candidates emitted.
+The originator owns the relation and need not be either endpoint. Collect
+these refs before deleting candidates, since their relation rows cascade
+away. No database trigger queues this work.
 
-A trigger on `refresh_state` deletions requests a stitch for every deleted ref,
-using the same ticket contract as application code. PostgreSQL uses one
-statement-level trigger per deletion; MySQL and SQLite only have row-level
-triggers, which cost more for wide deletions but also request a stitch. When the stitcher then finds no candidate for a live slot, it clears the
+When the stitcher finds no eligible candidate for a live slot, it clears the
 body, deletes the search rows and assigns a generation in one publication.
 Re-creation revives the same slot. The hash is the plain content hash while the
 slot and candidate IDs match; otherwise the candidate ID is folded in, so that
 identical content from a new candidate still publishes its new UID.
 
-## Retry delays
+## Claims and retry delays
+
+The deadline determines when a worker can claim a reference. A claim assigns
+a fresh ticket and lease and clears `pending`. A new request sets `pending`
+without replacing the ticket. Repeated requests coalesce. The worker can no
+longer publish, but it can still wake the pending work if its ticket and lease
+match. If it crashes, the deadline makes the work eligible again.
 
 On PostgreSQL, a new request or deletion makes a failed stitch eligible
-immediately without moving overdue work to the back of the queue. This can
-interrupt a running retry. Its old ticket can no longer publish, and the
-replacement starts with zero failures, so further requests preserve its lease.
-Other databases preserve the deadline even after a failure.
+immediately without postponing overdue work. Other databases preserve the
+deadline even after a failure. A new request resets the failure count.
 
 ## Transaction and lock order
 
@@ -76,11 +74,16 @@ preserve bigint precision in JavaScript.
 
 Publication checks the ticket early to skip obsolete work, but does not lock
 the candidate or queue while writing the final entity and synchronizing search.
-It then deletes the queue row only if the ref, ticket and captured lease still
-match. If a new request (including a candidate deletion) or reclaim won the
-race, the whole publication rolls back. Otherwise a concurrent request waits
-for commit and creates a new ticket. This also applies to tombstones. During
-a rolling upgrade, older publishers can still commit after losing their claim.
+It takes queue locks for the published ref and affected peers together in
+reference order. Locking each publisher's own row first could deadlock two
+publishers that request each other's refs. Producers must not skip locked
+rows: the transaction holding the lock might consume the request or roll back.
+
+Publication consumes the queue row only if the ref, ticket, and captured lease
+still match and `pending` is false. If a new request or reclaim won the race,
+the whole publication rolls back, including peer requests. Otherwise a
+concurrent request waits for commit and queues new work. This also applies to
+tombstones.
 
 On PostgreSQL, a deferred constraint trigger on `final_entities` then
 allocates the generation inside `COMMIT`: it runs after all other work in the
@@ -88,7 +91,7 @@ transaction, so the counter lock is taken last and held only for the commit
 itself, with no round trip to the client. PostgreSQL makes a transaction visible
 before releasing its locks, so a later allocation cannot commit first. The
 trigger fires whenever the entity body is written, including when a tombstone
-clears it and when older instances write during a rolling upgrade. SQLite and MySQL allocate in
+clears it. SQLite and MySQL allocate in
 application code as the last statements before commit. Never acquire queue or
 unrelated entity locks after the counter lock.
 Only attempts that did not publish settle separately. Publication requires a

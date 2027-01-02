@@ -14,35 +14,33 @@
  * limitations under the License.
  */
 
-import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
+import { stringifyEntityRef } from '@backstage/catalog-model';
 import { Knex } from 'knex';
 import { ProcessingIntervalFunction } from '../processing/refresh';
-import { rethrowError, timestampToDateTime } from './conversion';
+import { rethrowError } from './conversion';
 import { initDatabaseMetrics } from './metrics';
-import { DbRefreshKeysRow, DbRefreshStateRow, DbRelationsRow } from './tables';
+import { DbRefreshKeysRow, DbRelationsRow } from './tables';
 import {
   GetProcessableEntitiesResult,
-  ListParentsOptions,
-  ListParentsResult,
   ProcessingClaim,
   ProcessingDatabase,
-  RefreshStateItem,
-  StaleProcessingError,
   Transaction,
   UpdateEntityCacheOptions,
   UpdateProcessedEntityErrorsOptions,
   UpdateProcessedEntityOptions,
 } from './types';
+import { markForStitching } from './operations/stitcher/markForStitching';
 import { writeBucket } from './operations/refreshState/writeBucket';
-import { generateTargetKey, prepareDeferredEntity, whereInArray } from './util';
+import { getProcessableEntities } from './operations/refreshState/getProcessableEntities';
+import {
+  assertProcessingClaim,
+  updateProcessingState,
+} from './operations/refreshState/processingClaim';
+import { generateTargetKey, prepareDeferredEntity } from './util';
 import {
   syncRelations,
   SyncRelationsResult,
 } from './operations/relations/syncRelations';
-import { EventParams, EventsService } from '@backstage/plugin-events-node';
-import { DateTime } from 'luxon';
-import { CATALOG_CONFLICTS_TOPIC } from '../constants';
-import { CatalogConflictEventPayload } from '../catalog/types';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { MetricsService } from '@backstage/backend-plugin-api/alpha';
 
@@ -57,7 +55,6 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     database: Knex;
     logger: LoggerService;
     refreshInterval: ProcessingIntervalFunction;
-    events: EventsService;
     metrics: MetricsService;
   };
 
@@ -65,7 +62,6 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     database: Knex;
     logger: LoggerService;
     refreshInterval: ProcessingIntervalFunction;
-    events: EventsService;
     metrics: MetricsService;
   }) {
     this.options = options;
@@ -86,63 +82,42 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       deferredEntities,
       refreshKeys,
     } = options;
-    await this.updateProcessingState(tx, options, {
-      // MySQL evaluates assignments left to right. Inspect the old value
-      // before replacing it, preserving null for already-processed legacy rows.
-      ready_at: tx.raw(
-        'CASE WHEN processed_entity IS NULL THEN CURRENT_TIMESTAMP ELSE ready_at END',
-      ),
-      processed_entity: JSON.stringify(processedEntity),
-      result_hash: resultHash,
-      errors,
+    await updateProcessingState({
+      tx,
+      claim: options,
+      changes: {
+        // MySQL evaluates assignments left to right. Inspect the old value
+        // before replacing it, preserving null for already-processed legacy rows.
+        ready_at: tx.raw(
+          'CASE WHEN processed_entity IS NULL THEN CURRENT_TIMESTAMP ELSE ready_at END',
+        ),
+        processed_entity: JSON.stringify(processedEntity),
+        result_hash: resultHash,
+        errors,
+      },
     });
     const sourceEntityRef = stringifyEntityRef(processedEntity);
 
     const items = Array.from(deferredEntities, ([ref, item]) =>
       prepareDeferredEntity(ref, item),
     );
-    const conflicts = await writeBucket(
+    const entityRefs = new Set([sourceEntityRef]);
+    const rejected = await writeBucket(
       tx,
-      { type: 'entity', key: id, ref: sourceEntityRef },
+      { type: 'entity', key: id, ref: sourceEntityRef, stitchRefs: entityRefs },
       { type: 'full', items },
     );
     for (const {
-      item: { entity, entityRef, locationKey },
-      existingKey,
+      item: { entityRef },
       reason,
-    } of conflicts) {
-      if (reason) {
-        this.options.logger.warn(
-          `Parent ${sourceEntityRef} cannot emit ${entityRef}: ${
-            reason === 'cycle'
-              ? 'cycle detected'
-              : 'maximum ancestry depth exceeded'
-          }`,
-        );
-        continue;
-      }
-      if (existingKey === undefined) {
-        this.options.logger.warn(
-          `Parent ${sourceEntityRef} cannot replace retained orphan ${entityRef} owned by another source`,
-        );
-        continue;
-      }
+    } of rejected) {
       this.options.logger.warn(
-        `Detected conflicting entityRef ${entityRef} already referenced by ${existingKey} and now also ${locationKey}`,
+        `Parent ${sourceEntityRef} cannot emit ${entityRef}: ${
+          reason === 'cycle'
+            ? 'cycle detected'
+            : 'maximum ancestry depth exceeded'
+        }`,
       );
-      if (locationKey) {
-        const eventParams: EventParams<CatalogConflictEventPayload> = {
-          topic: CATALOG_CONFLICTS_TOPIC,
-          eventPayload: {
-            unprocessedEntity: entity,
-            entityRef,
-            newLocationKey: locationKey,
-            existingLocationKey: existingKey,
-            lastConflictAt: DateTime.now().toISO()!,
-          },
-        };
-        await this.options.events.publish(eventParams);
-      }
     }
 
     // Sync relations using a diff-based approach — only touches rows that
@@ -173,6 +148,15 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       BATCH_SIZE,
     );
 
+    // Take queue locks only after all candidate, relation and key writes.
+    for (const relation of relationsResult.deleted) {
+      entityRefs.add(relation.source_entity_ref);
+    }
+    for (const relation of relationsResult.inserted) {
+      entityRefs.add(relation.source_entity_ref);
+    }
+    await markForStitching({ knex: tx, entityRefs });
+
     return {
       relationsChange: relationsResult,
     };
@@ -182,9 +166,13 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     txOpaque: Transaction,
     options: UpdateProcessedEntityErrorsOptions,
   ): Promise<void> {
-    await this.updateProcessingState(txOpaque, options, {
-      errors: options.errors,
-      result_hash: options.resultHash,
+    await updateProcessingState({
+      tx: txOpaque as Knex.Transaction,
+      claim: options,
+      changes: {
+        errors: options.errors,
+        result_hash: options.resultHash,
+      },
     });
   }
 
@@ -192,179 +180,28 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     txOpaque: Transaction,
     options: UpdateEntityCacheOptions,
   ): Promise<void> {
-    await this.updateProcessingState(txOpaque, options, {
-      cache: JSON.stringify(options.state ?? {}),
+    await updateProcessingState({
+      tx: txOpaque as Knex.Transaction,
+      claim: options,
+      changes: {
+        cache: JSON.stringify(options.state ?? {}),
+      },
     });
-  }
-
-  private currentClaim(
-    db: Knex,
-    { id, locationKey, processingRevision }: ProcessingClaim,
-  ) {
-    const query = db<DbRefreshStateRow>('refresh_state').where({
-      entity_id: id,
-      processing_revision: processingRevision,
-    });
-    // Older writers may still change the key without advancing the revision
-    // during a rolling upgrade.
-    if (typeof locationKey !== 'string') {
-      query.whereNull('location_key');
-    } else if (db.client.config.client.includes('mysql')) {
-      // MySQL's default collation would accept a stale claim after a case-only move.
-      query.whereRaw('CAST(location_key AS BINARY) = CAST(? AS BINARY)', [
-        locationKey,
-      ]);
-    } else {
-      query.where('location_key', locationKey);
-    }
-    return query;
   }
 
   async assertProcessingClaim(claim: ProcessingClaim): Promise<void> {
-    const row = await this.currentClaim(this.options.database, claim).first(
-      'entity_id',
-    );
-    if (!row) {
-      throw new StaleProcessingError(`Stale processing result for ${claim.id}`);
-    }
-  }
-
-  private async updateProcessingState(
-    txOpaque: Transaction,
-    claim: ProcessingClaim,
-    changes: Knex.DbRecord<DbRefreshStateRow>,
-  ): Promise<void> {
-    const updated = await this.currentClaim(
-      txOpaque as Knex.Transaction,
-      claim,
-    ).update(changes);
-    if (updated === 0) {
-      throw new StaleProcessingError(
-        `Conflicting write of processing result for ${claim.id} with location key '${claim.locationKey}'`,
-      );
-    }
+    await assertProcessingClaim({ knex: this.options.database, claim });
   }
 
   async getProcessableEntities(
     maybeTx: Transaction | Knex,
     request: { processBatchSize: number },
   ): Promise<GetProcessableEntitiesResult> {
-    const knex = maybeTx as Knex.Transaction | Knex;
-    const useLocking = ['mysql', 'mysql2', 'pg'].includes(
-      knex.client.config.client,
-    );
-
-    const interval = this.options.refreshInterval();
-    const sqlite = knex.client.config.client.includes('sqlite3');
-    const mysql = knex.client.config.client.includes('mysql');
-    const nextUpdateAt = (tx: Knex) => {
-      if (sqlite) {
-        return tx.raw(`datetime('now', ?)`, [`${interval} seconds`]);
-      } else if (mysql) {
-        return tx.raw(`now() + interval ${interval} second`);
-      }
-      return tx.raw(`now() + interval '${interval} seconds'`);
-    };
-
-    // Periodic claims must not invalidate slower runs over the same input.
-    // Read the revision as text to preserve BIGINT precision across drivers.
-    const run = async (tx: Knex | Knex.Transaction) => {
-      const items: (DbRefreshStateRow & { claimed_revision: string })[] =
-        await tx('refresh_state')
-          .select([
-            'entity_id',
-            'entity_ref',
-            'unprocessed_entity',
-            'result_hash',
-            'cache',
-            'errors',
-            'location_key',
-            'next_update_at',
-            tx.raw(
-              `cast(processing_revision as ${
-                mysql ? 'char' : 'text'
-              }) as claimed_revision`,
-            ),
-          ])
-          .where('next_update_at', '<=', tx.fn.now())
-          .limit(request.processBatchSize)
-          .orderBy('next_update_at', 'asc')
-          .modify(qb => {
-            if (useLocking) {
-              qb.forUpdate().skipLocked();
-            }
-          });
-
-      if (items.length > 0) {
-        await tx('refresh_state')
-          .where(
-            whereInArray(
-              'entity_id',
-              items.map(i => i.entity_id),
-            ),
-          )
-          .update({ next_update_at: nextUpdateAt(tx) });
-      }
-
-      return items;
-    };
-
-    const items = knex.isTransaction
-      ? await run(knex)
-      : await knex.transaction(run);
-
-    return {
-      items: items.map(
-        i =>
-          ({
-            id: i.entity_id,
-            processingRevision: i.claimed_revision,
-            entityRef: i.entity_ref,
-            unprocessedEntity: JSON.parse(i.unprocessed_entity) as Entity,
-            resultHash: i.result_hash || '',
-            nextUpdateAt: timestampToDateTime(i.next_update_at),
-            state: i.cache ? JSON.parse(i.cache) : undefined,
-            errors: i.errors,
-            locationKey: i.location_key,
-          } satisfies RefreshStateItem),
-      ),
-    };
-  }
-
-  async listParents(options: ListParentsOptions): Promise<ListParentsResult> {
-    const rows = await this.options
-      .database('refresh_state as child')
-      .leftJoin('refresh_state as parent', function joinParent() {
-        this.on('parent.entity_id', 'child.source_key').andOnVal(
-          'child.source_type',
-          'entity',
-        );
-      })
-      .whereIn('child.entity_ref', options.entityRefs)
-      .where('child.orphan', false)
-      .select(
-        'child.entity_ref as target_entity_ref',
-        'parent.entity_ref as source_entity_ref',
-      );
-
-    const entityRefs: string[] = [];
-    const unreferencedRefs = new Set(options.entityRefs);
-    for (const row of rows) {
-      unreferencedRefs.delete(row.target_entity_ref);
-      if (row.source_entity_ref) {
-        entityRefs.push(row.source_entity_ref);
-      }
-    }
-
-    return { entityRefs, unreferencedRefs };
-  }
-
-  async hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean> {
-    const [row] = await this.options
-      .database<DbRefreshStateRow>('refresh_state')
-      .where(whereInArray('entity_ref', [...entityRefs]))
-      .count({ count: '*' });
-    return Number(row.count) < entityRefs.size;
+    return getProcessableEntities({
+      knex: maybeTx as Knex.Transaction | Knex,
+      processBatchSize: request.processBatchSize,
+      intervalSeconds: this.options.refreshInterval(),
+    });
   }
 
   async transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {

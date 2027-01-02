@@ -96,24 +96,6 @@ export type RefreshOptions = {
   entityRef: string;
 };
 
-export type ListAncestorsOptions = {
-  entityRef: string;
-};
-
-export type ListAncestorsResult = {
-  entityRefs: string[];
-};
-
-export type ListParentsOptions = {
-  entityRefs: string[];
-};
-
-export type ListParentsResult = {
-  entityRefs: string[];
-  /** Requested refs with no incoming reference from a provider or parent. */
-  unreferencedRefs: Set<string>;
-};
-
 /**
  * The database abstraction layer for Entity Processor interactions.
  */
@@ -153,11 +135,6 @@ export interface ProcessingDatabase {
     txOpaque: Transaction,
     options: UpdateProcessedEntityErrorsOptions,
   ): Promise<void>;
-
-  listParents(options: ListParentsOptions): Promise<ListParentsResult>;
-
-  /** Checks whether any of the given refs are absent from refresh state. */
-  hasMissingEntities(entityRefs: ReadonlySet<string>): Promise<boolean>;
 }
 
 /**
@@ -203,17 +180,7 @@ export interface CatalogDatabase {
   transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>;
 
   /**
-   * Lists all ancestors of a given entityRef.
-   *
-   * The returned list is ordered from the most immediate ancestor to the most distant one.
-   */
-  listAncestors(
-    txOpaque: Transaction,
-    options: ListAncestorsOptions,
-  ): Promise<ListAncestorsResult>;
-
-  /**
-   * Schedules a refresh of a given entityRef.
+   * Schedules all candidates for the ref and their exact active ancestors once.
    */
   refresh(txOpaque: Transaction, options: RefreshOptions): Promise<void>;
 }

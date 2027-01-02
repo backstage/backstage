@@ -16,7 +16,12 @@
 
 import { TestDatabases } from '@backstage/backend-test-utils';
 import { applyDatabaseMigrations } from '../../migrations';
-import { markForStitching } from './markForStitching';
+import {
+  applyStitchRequests,
+  markForStitching,
+  StitchPublicationSupersededError,
+} from './markForStitching';
+import { getDeferredStitchableEntities } from './getDeferredStitchableEntities';
 import { DbRefreshStateRow, DbStitchQueueRow } from '../../tables';
 import { retryOnDeadlock } from '../../util';
 
@@ -81,6 +86,7 @@ it.each(databases.eachSupportedId())(
       {
         entity_ref: 'k:ns/four',
         stitch_ticket: 'old',
+        pending: false,
         next_stitch_at: '1971-01-01T00:00:00.000',
       },
     ]);
@@ -155,10 +161,21 @@ it.each(databases.eachSupportedId())(
       },
     ]);
 
-    // Mark entities 3 and 4 by ID - entity 3 creates new row, entity 4 updates existing
+    // Both candidates for three must enqueue a single ref in this upsert.
+    await knex<DbRefreshStateRow>('refresh_state').insert({
+      entity_id: '5',
+      entity_ref: 'k:ns/three',
+      source_type: 'provider',
+      source_key: 'second',
+      unprocessed_entity: '{}',
+      errors: '[]',
+      next_update_at: knex.fn.now(),
+      last_discovery_at: knex.fn.now(),
+    });
     await markForStitching({
       knex,
-      entityIds: ['3', '4'],
+      entityIds: ['3', '4', '5'],
+      entityRefs: ['k:ns/three', 'k:ns/three'],
     });
     await expect(result()).resolves.toEqual([
       {
@@ -183,10 +200,11 @@ it.each(databases.eachSupportedId())(
       },
     ]);
 
-    // Entity 4's ticket should have been updated (was 'old', now something else)
-    const final = await result();
-    const entity4Final = final.find(r => r.entity_ref === 'k:ns/four');
-    expect(entity4Final?.stitch_ticket).not.toEqual('old');
+    const request = await knex('stitch_queue')
+      .where({ entity_ref: 'k:ns/four' })
+      .first();
+    expect(request.stitch_ticket).toBe('old');
+    expect(Boolean(request.pending)).toBe(true);
   },
 );
 
@@ -222,6 +240,7 @@ describe.each(databases.eachSupportedId())(
         entityRefs.map(ref => ({
           entity_ref: ref,
           stitch_ticket: 'old-ticket',
+          pending: false,
           next_stitch_at: knex.fn.now(),
         })),
       );
@@ -232,7 +251,6 @@ describe.each(databases.eachSupportedId())(
       });
       let arrivals = 0;
       const attempts = [0, 0];
-      const committedTickets: string[] = [];
       const run = (index: number) =>
         retryOnDeadlock(
           () =>
@@ -254,21 +272,13 @@ describe.each(databases.eachSupportedId())(
                 await firstAttemptsReady;
               }
 
-              // Save the first write's ticket so the final rows prove that the
-              // retried attempt persisted both of its enqueue requests.
-              const firstRow = await trx<DbStitchQueueRow>('stitch_queue')
-                .where({ entity_ref: entityRefs[index] })
-                .first();
               await markForStitching({
                 knex: trx,
                 entityRefs: [entityRefs[1 - index]],
               });
-              return firstRow!.stitch_ticket!;
             }),
           knex,
-        ).then(ticket => {
-          committedTickets[index] = ticket;
-        });
+        );
 
       const results = await Promise.allSettled([run(0), run(1)]);
       expect(results).toEqual([
@@ -278,22 +288,14 @@ describe.each(databases.eachSupportedId())(
       expect(attempts.slice().sort()).toEqual([1, 2]);
 
       const finalState = await knex<DbStitchQueueRow>('stitch_queue')
-        .select('entity_ref', 'next_stitch_at', 'stitch_ticket')
+        .select('entity_ref', 'next_stitch_at', 'stitch_ticket', 'pending')
         .orderBy('entity_ref');
 
       expect(finalState.map(row => row.entity_ref)).toEqual(entityRefs);
-      const retriedIndex = attempts.indexOf(2);
-      expect(finalState[retriedIndex].stitch_ticket).toBe(
-        committedTickets[retriedIndex],
-      );
-      finalState.forEach(row => {
-        expect(row.next_stitch_at).not.toBeNull();
-        expect(row.stitch_ticket).not.toBeNull();
-        expect(row.stitch_ticket).not.toBe('old-ticket');
-      });
-      expect(finalState[1 - retriedIndex].stitch_ticket).not.toBe(
-        committedTickets[1 - retriedIndex],
-      );
+      for (const row of finalState) {
+        expect(row.stitch_ticket).toBe('old-ticket');
+        expect(Boolean(row.pending)).toBe(true);
+      }
     });
   },
 );
@@ -310,6 +312,7 @@ describe.each(databases.eachSupportedId())(
       await knex<DbStitchQueueRow>('stitch_queue').insert({
         entity_ref: 'k:ns/target',
         stitch_ticket: 'in-progress-ticket',
+        pending: false,
         next_stitch_at: futureTimestamp,
       });
       const before = await knex<DbStitchQueueRow>('stitch_queue')
@@ -324,11 +327,93 @@ describe.each(databases.eachSupportedId())(
         'k:ns/target',
       );
 
-      // Ticket should be updated (new stitch requested)
-      expect(row.stitch_ticket).not.toBe('in-progress-ticket');
+      expect(row.stitch_ticket).toBe('in-progress-ticket');
+      expect(Boolean(row.pending)).toBe(true);
       // Timestamp should NOT be yanked back to now — the in-progress
       // worker's timeout must be respected
       expect(row.next_stitch_at).toEqual(before!.next_stitch_at);
+    });
+
+    if (databaseId.startsWith('POSTGRES')) {
+      it('waits for earlier peers before locking its own claim', async () => {
+        const knex = await databases.init(databaseId);
+        await applyDatabaseMigrations(knex);
+        await markForStitching({ knex, entityRefs: ['b'] });
+        const consume = await getDeferredStitchableEntities({
+          knex,
+          batchSize: 1,
+          stitchTimeout: { minutes: 1 },
+        });
+        await markForStitching({ knex, entityRefs: ['a', 'c'] });
+        const blocker = await knex.transaction();
+        await blocker('stitch_queue').where({ entity_ref: 'a' }).forUpdate();
+        const publication = knex.transaction(tx =>
+          applyStitchRequests({ tx, consume, request: ['c', 'a'] }),
+        );
+        try {
+          const deadline = Date.now() + 5000;
+          let waiter;
+          while (!waiter && Date.now() < deadline) {
+            waiter = await blocker('pg_locks')
+              .where({ granted: false })
+              .whereRaw('pg_backend_pid() = ANY(pg_blocking_pids(pid))')
+              .first('pid');
+          }
+          expect(waiter).toBeDefined();
+          // A competing processing transaction holding a can still request b.
+          expect(
+            await blocker('stitch_queue')
+              .whereIn('entity_ref', ['b', 'c'])
+              .orderBy('entity_ref')
+              .forUpdate()
+              .skipLocked()
+              .pluck('entity_ref'),
+          ).toEqual(['b', 'c']);
+          await markForStitching({ knex: blocker, entityRefs: ['a', 'b'] });
+          await blocker.commit();
+        } finally {
+          if (!blocker.isCompleted()) await blocker.rollback();
+          await expect(publication).rejects.toThrow(
+            StitchPublicationSupersededError,
+          );
+        }
+        expect(
+          await knex('stitch_queue')
+            .where({ pending: true })
+            .orderBy('entity_ref')
+            .pluck('entity_ref'),
+        ).toEqual(['a', 'b', 'c']);
+      });
+    }
+
+    it('retains an invalidation between members of the same publication batch', async () => {
+      const knex = await databases.init(databaseId);
+      await applyDatabaseMigrations(knex);
+      await markForStitching({ knex, entityRefs: ['a', 'b'] });
+      const consume = await getDeferredStitchableEntities({
+        knex,
+        batchSize: 2,
+        stitchTimeout: { minutes: 1 },
+      });
+      expect(consume).toHaveLength(2);
+      await knex.transaction(tx =>
+        applyStitchRequests({ tx, consume, request: ['b', 'c', 'c'] }),
+      );
+      const fresh = await getDeferredStitchableEntities({
+        knex,
+        batchSize: 3,
+        stitchTimeout: { minutes: 1 },
+      });
+      expect(fresh.map(c => c.entityRef).sort()).toEqual(['b', 'c']);
+      expect(fresh[0].stitchTicket).not.toBe(consume[0].stitchTicket);
+      await markForStitching({ knex, entityRefs: [fresh[1].entityRef] });
+      const before = await knex('stitch_queue').orderBy('entity_ref');
+      await expect(
+        knex.transaction(tx =>
+          applyStitchRequests({ tx, consume: fresh, request: ['a', 'd'] }),
+        ),
+      ).rejects.toThrow(StitchPublicationSupersededError);
+      expect(await knex('stitch_queue').orderBy('entity_ref')).toEqual(before);
     });
 
     it('sets next_stitch_at to now for new entries', async () => {

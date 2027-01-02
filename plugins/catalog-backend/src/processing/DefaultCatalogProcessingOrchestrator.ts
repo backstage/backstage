@@ -64,8 +64,33 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 
 const tracer = trace.getTracer(TRACER_ID);
 
-type Context = {
-  entityRef: string;
+function createStableEntityRefGuard(original: Entity) {
+  const entityRef = stringifyEntityRef(original);
+
+  function check(entity: Entity) {
+    if (stringifyEntityRef(entity) !== entityRef) {
+      throw new ConflictError(
+        'Fatal: The entity kind, namespace, or name changed during processing',
+      );
+    }
+  }
+
+  return {
+    entityRef,
+    checkEntityRef(input: Entity, output: Entity = input) {
+      // A processor can retain the original or mutate its input and return a copy.
+      check(original);
+      if (input !== original) {
+        check(input);
+      }
+      if (output !== input && output !== original) {
+        check(output);
+      }
+    },
+  };
+}
+
+type Context = ReturnType<typeof createStableEntityRefGuard> & {
   location: LocationSpec;
   originLocation: LocationSpec;
   collector: ProcessorOutputCollector;
@@ -149,7 +174,7 @@ export class DefaultCatalogProcessingOrchestrator
       // TODO: which one do we actually use for the location?
       // source-location? - maybe probably doesn't exist yet?
       const context: Context = {
-        entityRef: stringifyEntityRef(entity),
+        ...createStableEntityRefGuard(entity),
         location: parseLocationRef(getEntityLocationRef(entity)),
         originLocation: parseLocationRef(getEntityOriginLocationRef(entity)),
         cache,
@@ -158,7 +183,9 @@ export class DefaultCatalogProcessingOrchestrator
 
       // Run the steps
       entity = await this.runPreProcessStep(entity, context);
-      entity = await this.runPolicyStep(entity);
+      const policyEntity = await this.runPolicyStep(entity);
+      context.checkEntityRef(entity, policyEntity);
+      entity = policyEntity;
       await this.runValidateStep(entity, context);
       if (isLocationEntity(entity)) {
         await this.runSpecialLocationStep(entity, context);
@@ -187,6 +214,7 @@ export class DefaultCatalogProcessingOrchestrator
         }
       }
 
+      context.checkEntityRef(entity);
       return {
         ...collectorResults,
         completedEntity: entity,
@@ -215,13 +243,13 @@ export class DefaultCatalogProcessingOrchestrator
 
       for (const processor of this.options.processors) {
         if (processor.preProcessEntity) {
-          let innerRes = res;
+          const input = res;
           res = await withActiveSpan(tracer, 'ProcessingStep', async span => {
             addEntityAttributes(span, entity);
             addProcessorAttributes(span, 'preProcessEntity', processor);
             try {
-              innerRes = await processor.preProcessEntity!(
-                innerRes,
+              return await processor.preProcessEntity!(
+                input,
                 context.location,
                 context.collector.forProcessor(processor),
                 context.originLocation,
@@ -233,8 +261,8 @@ export class DefaultCatalogProcessingOrchestrator
                 e,
               );
             }
-            return innerRes;
           });
+          context.checkEntityRef(input, res);
         }
       }
 
@@ -285,13 +313,6 @@ export class DefaultCatalogProcessingOrchestrator
     return await withActiveSpan(tracer, 'ProcessingStage', async stageSpan => {
       addEntityAttributes(stageSpan, entity);
       stageSpan.setAttribute('backstage.catalog.processor.stage', 'validate');
-      // Double check that none of the previous steps tried to change something
-      // related to the entity ref, which would break downstream
-      if (stringifyEntityRef(entity) !== context.entityRef) {
-        throw new ConflictError(
-          'Fatal: The entity kind, namespace, or name changed during processing',
-        );
-      }
 
       // Validate that the end result is a valid Entity at all
       try {
@@ -328,6 +349,7 @@ export class DefaultCatalogProcessingOrchestrator
               e,
             );
           }
+          context.checkEntityRef(entity);
         }
       }
 
@@ -400,8 +422,9 @@ export class DefaultCatalogProcessingOrchestrator
         let didRead = false;
         for (const processor of this.options.processors) {
           if (processor.readLocation) {
+            let read: boolean;
             try {
-              const read = await withActiveSpan(
+              read = await withActiveSpan(
                 tracer,
                 'ProcessingStep',
                 async span => {
@@ -420,15 +443,16 @@ export class DefaultCatalogProcessingOrchestrator
                   );
                 },
               );
-              if (read) {
-                didRead = true;
-                break;
-              }
             } catch (e) {
               throw new InputError(
                 `Processor ${processor.getProcessorName()} threw an error while reading ${type}:${target}`,
                 e,
               );
+            }
+            context.checkEntityRef(entity);
+            if (read) {
+              didRead = true;
+              break;
             }
           }
         }
@@ -458,13 +482,13 @@ export class DefaultCatalogProcessingOrchestrator
 
       for (const processor of this.options.processors) {
         if (processor.postProcessEntity) {
-          let innerRes = res;
+          const input = res;
           res = await withActiveSpan(tracer, 'ProcessingStep', async span => {
             addEntityAttributes(span, entity);
             addProcessorAttributes(span, 'postProcessEntity', processor);
             try {
-              innerRes = await processor.postProcessEntity!(
-                innerRes,
+              return await processor.postProcessEntity!(
+                input,
                 context.location,
                 context.collector.forProcessor(processor),
                 context.cache.forProcessor(processor),
@@ -475,8 +499,8 @@ export class DefaultCatalogProcessingOrchestrator
                 e,
               );
             }
-            return innerRes;
           });
+          context.checkEntityRef(input, res);
         }
       }
 

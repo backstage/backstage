@@ -28,7 +28,8 @@ Scenarios 1-14 and 20 have `_nop` (as written) and `_perm` variants (the same
 request with the `<permission>` predicate from scenarios 15-19 combined with
 its filter using `$all`), except scenarios 8, 9 and 11, which only have a
 `_nop` variant. Scenarios 22-26 are background operations; use only the
-read-only SQL below, without permissions or claim lists.
+read-only SQL below, without permissions or claim lists. Scenario 27 also
+measures only target selection, without permissions or claim lists.
 
 **Use several claim lists.** Long `$in` lists are matched differently from
 short ones, so measure the `_perm` variants with at least 3, 10 and 40 claims,
@@ -373,25 +374,51 @@ root with a published parent to exercise all three lookups.
 
 ---
 
-## 9. Stitching: candidate and orphan status
+## 9. Stitching: candidate election and visible relations
 
-**Context**: Run on every stitch to determine orphan status. Not a
-user-facing action but critical for processing throughput.
-
-**Reference SQL**:
+Measure the two independent reads for a single-candidate ref and a ref
+claimed by several sources. Include a case where the live winner changes.
 
 ```sql
-SELECT entity_id, processed_entity, errors, orphan
+SELECT entity_id, processed_entity, location_key, errors, orphan
 FROM refresh_state
-WHERE entity_ref = 'component:default/my-service';
+WHERE entity_ref = :'ref'
+ORDER BY CASE WHEN ready_at IS NULL THEN 0 ELSE 1 END, ready_at, entity_id;
 ```
 
-**Healthy plan**: One index scan on `refresh_state_entity_ref_uniq` returns
-both the processed entity and its orphan status. Execution time <1ms.
+```sql
+SELECT entity_id, hash, CASE WHEN final_entity IS NULL THEN 0 ELSE 1 END AS live,
+       COALESCE(winner_candidate_id, entity_id) AS winner_id
+FROM final_entities
+WHERE entity_ref = :'ref';
+```
 
-**Anti-patterns**:
+If a processed candidate wins, bind `winner_id` below to the **newly elected**
+ID, not necessarily the previous winner returned above. Include relations
+from the outgoing winner and from other live slots, including legacy slots
+with a null `winner_candidate_id`. Only the new winner can contribute
+relations on its own behalf.
 
-- Seq Scan (missing index)
+```sql
+SELECT DISTINCT r.type, r.target_entity_ref
+FROM relations AS r
+LEFT JOIN final_entities AS explicit
+  ON explicit.winner_candidate_id = r.originating_entity_id
+ AND explicit.final_entity IS NOT NULL AND explicit.entity_ref <> r.source_entity_ref
+LEFT JOIN final_entities AS legacy
+  ON legacy.entity_id = r.originating_entity_id AND legacy.winner_candidate_id IS NULL
+ AND legacy.final_entity IS NOT NULL AND legacy.entity_ref <> r.source_entity_ref
+WHERE r.source_entity_ref = :'ref'
+  AND (r.originating_entity_id = :'winner_id'
+       OR explicit.entity_id IS NOT NULL OR legacy.entity_id IS NOT NULL);
+```
+
+**Healthy plan**: `refresh_state_entity_ref_idx` followed by a sort of only
+that ref's candidates, plus a unique slot lookup by ref. For a selective
+source ref, expect indexed relation access and probes of
+`final_entities_winner_candidate_id_uniq` and `final_entities_pkey`. Also
+check a high fan-out ref for spills during deduplication. Flag full table
+scans for a ref with few candidates and relations.
 
 ---
 
@@ -1225,7 +1252,8 @@ entities.
 | 24       | `repository.updated` | A repository prefix matching tens of candidates |
 
 The SCM update sets `next_update_at` and increments `processing_revision`
-atomically for each matching candidate. The target predicates are unchanged.
+atomically for each matching candidate. A refresh key identifies its own
+candidate, while a matching annotation identifies only the live slot's winner.
 To measure the write cost, time the event handler separately on a disposable
 writable database with the same three inputs. The [claim benchmark](../README.md)
 reads `processing_revision` without incrementing it.
@@ -1242,22 +1270,19 @@ introduce parallelism unavailable to the `UPDATE`.
 SELECT refresh_state.entity_id, refresh_state.ctid
 FROM refresh_state
 WHERE refresh_state.entity_id IN (
-  SELECT entity_id
-  FROM (
-    SELECT rk.entity_id
-    FROM refresh_keys AS rk
-    WHERE rk.key IN (:'url', :'url_variant')
-    UNION
-    SELECT candidate.entity_id
-    FROM search AS s
-    JOIN final_entities AS f ON f.entity_id = s.entity_id
-    JOIN refresh_state AS candidate ON candidate.entity_ref = f.entity_ref
-    WHERE s.key IN (
+  SELECT rk.entity_id
+  FROM refresh_keys AS rk
+  WHERE rk.key IN (:'url', :'url_variant')
+  UNION
+  SELECT COALESCE(f.winner_candidate_id, f.entity_id) AS entity_id
+  FROM search AS s
+  JOIN final_entities AS f ON f.entity_id = s.entity_id
+  WHERE f.final_entity IS NOT NULL
+    AND s.key IN (
       'metadata.annotations.backstage.io/managed-by-location',
       'metadata.annotations.backstage.io/managed-by-origin-location'
     )
-      AND s.value IN (:'url', :'url_variant')
-  ) AS matches
+    AND s.value IN (:'url', :'url_variant')
 );
 ```
 
@@ -1265,31 +1290,19 @@ For exact cases bind the `url:`-prefixed event URL and its `/blob/` to
 `/tree/` variant if different; otherwise use one value. For the prefix case,
 replace both `IN` predicates on `rk.key` and `s.value` with `LIKE :'prefix_pattern'`.
 Bind the `url:`-prefixed repository URL ending in `/` followed by `%`.
-Use the same inputs for all three query shapes, and redact URLs, prefixes,
-and any other private values from saved plans.
+Redact URLs, prefixes, and any other private values from saved plans.
 
-Compare the wrapped candidate-ID `UNION` with these two shapes, keeping the
-outer `SELECT` and both branches' match predicates unchanged:
-
-- **Base:** Use a single `entity_id IN` over the unwrapped `UNION` of
-  `rk.entity_id` and `s.entity_id`, with no joins in the search branch.
-- **OR:** Use `refresh_state.entity_id IN (<refresh key branch>) OR
-refresh_state.entity_ref IN (<search branch selecting f.entity_ref>)`.
-  Keep the `final_entities` join, but not the `candidate` join.
-
-The wrapped query translates the search row's stable slot ID to a ref and
-then to the current candidate ID. The derived `UNION` also prevents merging
-in MySQL, which avoids the restriction on reading the update target table
-in a subquery (error 1093). Compare returned candidate IDs across shapes,
-not just counts. If candidate IDs differ from slot IDs, use the OR shape
-rather than base as the correctness reference for search matches.
+Check IDs, not just counts. For an annotation-only match, choose a shared
+ref whose winner differs from its slot ID. A stale winner ID must not match
+a replacement by ref. A legacy live slot falls back to its own ID. The
+historical ref-based plans are not correctness references for shared refs.
 
 **Healthy plan**: Exact matches use the refresh key index and the search
-key/value index. The search branch joins by slot primary key and candidate
-ref. The outer query probes `refresh_state_pkey` only for matching candidate
-IDs; on an exact miss, the outer probe is never executed. A prefix can still
-filter a large annotation-key index range by `LIKE`; compare that work with
-base separately from target lookup.
+key/value index. The search branch probes the slot primary key without a
+candidate lookup by ref. The outer query probes `refresh_state_pkey` only
+for matching IDs; on an exact miss, the outer probe is never executed.
+A prefix can still filter a large annotation-key index range by `LIKE`;
+measure that work separately from target lookup.
 
 **Anti-patterns**:
 
@@ -1316,17 +1329,33 @@ ORDER BY entity_id;
 **Healthy plan**: The ownership index should support small buckets. A scan
 may be cheaper when a provider owns a large fraction of the catalog.
 
+`writeBucket` also checks incoming refs in batches of up to 500, including
+retained orphans. Test a mix of existing and new assertions, including a
+ref claimed by another provider. Only rows in this bucket should match.
+
+```sql
+SELECT entity_id, entity_ref, unprocessed_entity_hash, location_key, orphan
+FROM refresh_state
+WHERE source_type = 'provider' AND source_key = :'provider' AND bucket = ''
+  AND entity_ref = ANY(:'refs'::text[])
+ORDER BY entity_id;
+```
+
+For a large bucket and a selective batch, check whether
+`refresh_state_bucket_uniq` narrows the scan to the requested refs rather
+than reading the whole bucket for each batch.
+
 ## 26. Child discovery during subtree deletion
 
 `deleteCandidates` looks up one generation at a time, excluding withdrawn
-children. Bind `parent_id` to a candidate ID, not an entity ref. Check a
-leaf and a high fan-out parent. For a large deletion, also use a batch of
-up to 1,000 parent IDs in the `IN` list.
+children. Bind `parent_ids` to a PostgreSQL array of candidate IDs, not
+entity refs. Check a leaf, a high fan-out parent, and a wide generation
+with more than 1,000 parents.
 
 ```sql
 SELECT entity_id, entity_ref
 FROM refresh_state
-WHERE source_type = 'entity' AND source_key IN (:'parent_id') AND orphan = FALSE
+WHERE source_type = 'entity' AND source_key = ANY(:'parent_ids'::text[]) AND orphan = FALSE
 ORDER BY entity_id;
 ```
 
@@ -1335,6 +1364,34 @@ columns of `refresh_state_bucket_uniq`, not a scan per parent.
 
 Like scenario 11, scenarios 25 and 26 omit `FOR UPDATE` for read-only use.
 They do not measure lock contention or the cost of modifying rows.
+
+---
+
+## 27. Manual refresh target selection
+
+Unlike published ancestry (scenario 8), a manual refresh starts with every
+candidate for the requested ref. Choose a shared ref with distinct parents
+that themselves share a ref with unrelated candidates.
+
+```sql
+SELECT entity_id, source_type, source_key, orphan
+FROM refresh_state
+WHERE entity_ref = :'ref';
+```
+
+For each level, collect unseen parent IDs from `source_key` on non-orphan
+rows with `source_type = 'entity'`. Bind the entire level as a PostgreSQL
+array in `parent_ids`. Do not expand ancestor refs back into candidates.
+
+```sql
+SELECT entity_id, source_type, source_key, orphan
+FROM refresh_state
+WHERE entity_id = ANY(:'parent_ids'::text[]);
+```
+
+**Healthy plan**: `refresh_state_entity_ref_idx` for the initial fan-out,
+then `refresh_state_pkey` probes for selective parent batches. These reads
+exclude the scheduling update.
 
 ---
 

@@ -60,18 +60,17 @@ the `app-config.yaml` of a Backstage installation.
 
 This annotation is either absent, or present with the exact _string_ value
 `"true"`. It should never be added manually. Instead, the catalog itself injects
-the annotation as part of its processing loops, on entities that are found to
-have no registered locations or config locations that keep them "active" /
-"alive".
+the annotation when the [published candidate](life-of-an-entity.md#stitching)
+is orphaned, even if another source supplies the same entity reference.
 
 For example, suppose that the user first registers a location URL pointing to a
 `Location` kind entity, which in turn refers to two `Component` kind entities in
 two other files nearby. The end result is that the catalog contains those three
 entities. Now suppose that the user edits the original `Location` entity to only
-refer to the first of the `Component` kind entities. This will intentionally
-_not_ lead to the other `Component` entity to be removed from the catalog (for
-safety reasons). Instead, it gains this orphan marker annotation, to make it
-clear that user action is required to completely remove it, if desired.
+refer to the first of the `Component` kind entities. The second becomes
+[orphaned](life-of-an-entity.md#orphaning). The catalog removes it by default.
+With `catalog.orphanStrategy: keep`, it stays in the catalog and carries this
+annotation while it's the published candidate.
 
 ```yaml
 # Example:

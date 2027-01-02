@@ -15,26 +15,33 @@
  */
 
 import { Knex } from 'knex';
-import chunk from 'lodash/chunk';
-import { processingSchedule } from '../../util';
+import { whereInArray, whereInArrayBatches } from '../../util';
 import { markForStitching } from '../stitcher/markForStitching';
 
-/** Delete candidates by ID, orphaning their children unless cascading. */
+/**
+ * Delete candidates by ID and return the number removed. By default, orphan
+ * their direct children. Provider withdrawals and orphan cleanup use cascade
+ * mode to remove the entire attached subtree instead.
+ *
+ * Add affected refs to the caller's `entityRefs` and queue them together in
+ * this transaction. This lets a single mutation lock the queue in a consistent
+ * order, even when it deletes candidates across multiple batches.
+ */
 export async function deleteCandidates(
   tx: Knex.Transaction,
   ids: string[],
   cascade = false,
+  entityRefs = new Set<string>(),
 ): Promise<number> {
   const deleted = new Map<string, string>();
-  const stitch = new Set<string>();
   const candidates = () =>
     tx('refresh_state')
       .select('entity_id', 'entity_ref')
       .orderBy('entity_id')
       .forUpdate();
 
-  for (const batch of chunk([...new Set(ids)].sort(), 1000)) {
-    const roots = await candidates().whereIn('entity_id', batch);
+  for (const batch of whereInArrayBatches(tx, [...new Set(ids)].sort())) {
+    const roots = await candidates().where(whereInArray('entity_id', batch));
     for (const root of roots) {
       deleted.set(root.entity_id, root.entity_ref);
     }
@@ -47,11 +54,11 @@ export async function deleteCandidates(
   let parents = [...deleted.keys()];
   while (parents.length) {
     const next: string[] = [];
-    for (const batch of chunk(parents, 1000)) {
+    for (const batch of whereInArrayBatches(tx, parents)) {
       const children = await candidates()
         // A withdrawn child retains its source key only for reclamation.
         .where({ source_type: 'entity', orphan: false })
-        .whereIn('source_key', batch);
+        .where(whereInArray('source_key', batch));
       for (const child of children) {
         if (deleted.has(child.entity_id)) {
           continue;
@@ -60,29 +67,27 @@ export async function deleteCandidates(
         if (cascade) {
           deleted.set(child.entity_id, child.entity_ref);
         } else {
-          stitch.add(child.entity_ref);
+          entityRefs.add(child.entity_ref);
         }
       }
     }
     if (!cascade) {
-      for (const batch of chunk(next, 1000)) {
+      for (const batch of whereInArrayBatches(tx, next)) {
         await tx('refresh_state')
-          .whereIn('entity_id', batch)
-          .update({
-            orphan: true,
-            ...processingSchedule(tx),
-          });
+          .where(whereInArray('entity_id', batch))
+          .update({ orphan: true });
       }
       break;
     }
     parents = next;
   }
 
-  // Keep parent-first locking, but delete in reverse discovery order so the
-  // PostgreSQL delete trigger doesn't orphan children in later batches.
-  for (const batch of chunk([...deleted.keys()].reverse(), 1000)) {
+  // Capture relation peers before cascading deletes remove their assertions.
+  // Queue all affected refs together so batches can't reorder queue locks.
+  const batches = whereInArrayBatches(tx, [...deleted.keys()]);
+  for (const batch of batches) {
     const peers = await tx('relations')
-      .whereIn('originating_entity_id', batch)
+      .where(whereInArray('originating_entity_id', batch))
       .modify(qb => {
         // Use a current read even under MySQL repeatable read.
         if (tx.client.config.client.includes('mysql')) {
@@ -91,18 +96,17 @@ export async function deleteCandidates(
       })
       .distinct('source_entity_ref', 'target_entity_ref');
     for (const peer of peers) {
-      stitch.add(peer.source_entity_ref);
+      entityRefs.add(peer.source_entity_ref);
       if (!cascade) {
-        stitch.add(peer.target_entity_ref);
+        entityRefs.add(peer.target_entity_ref);
       }
     }
-    await tx('refresh_state').whereIn('entity_id', batch).delete();
   }
+  for (const ref of deleted.values()) entityRefs.add(ref);
+  await markForStitching({ knex: tx, entityRefs });
 
-  // The deletion trigger already enqueues the deleted refs.
-  for (const ref of deleted.values()) {
-    stitch.delete(ref);
+  for (const batch of batches) {
+    await tx('refresh_state').where(whereInArray('entity_id', batch)).delete();
   }
-  await markForStitching({ knex: tx, entityRefs: stitch });
   return deleted.size;
 }
