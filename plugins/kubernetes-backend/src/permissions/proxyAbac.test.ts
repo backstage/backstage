@@ -341,6 +341,7 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
       expect(response.status).not.toBe(403);
       expect(apply).toHaveBeenCalledWith(
         {
+          kind: 'request',
           cluster: 'production',
           verb: 'get',
           action: 'read',
@@ -377,6 +378,7 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
       expect(response.status).not.toBe(403);
       expect(apply).toHaveBeenCalledWith(
         expect.objectContaining({
+          kind: 'request',
           cluster: 'production',
           verb: 'list',
           action: 'read',
@@ -452,6 +454,7 @@ describe('Kubernetes Proxy ABAC enforcement', () => {
       expect(response.status).not.toBe(403);
       expect(apply).toHaveBeenCalledWith(
         expect.objectContaining({
+          kind: 'request',
           verb: 'get',
           action: 'exec',
           resourceType: 'pods',

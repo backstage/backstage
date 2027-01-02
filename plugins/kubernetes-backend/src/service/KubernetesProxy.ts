@@ -260,6 +260,7 @@ export class KubernetesProxy {
 
       const matchesConditions = (clusterName: string) =>
         conditionAuthorizer(decision, {
+          kind: 'request',
           cluster: clusterName,
           verb: parsed.verb,
           action: parsed.action,
