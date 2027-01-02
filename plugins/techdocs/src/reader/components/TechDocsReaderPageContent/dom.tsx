@@ -32,6 +32,7 @@ import { scmIntegrationsApiRef } from '@backstage/integration-react';
 import {
   techdocsStorageApiRef,
   useShadowDomStylesLoading,
+  useTechDocsReaderPage,
 } from '@backstage/plugin-techdocs-react';
 
 import { useTechDocsReader } from '../TechDocsReaderProvider';
@@ -109,6 +110,9 @@ export const useTechDocsReaderDom = (
   const configApi = useApi(configApiRef);
 
   const { state, path, content: rawPage } = useTechDocsReader();
+  const {
+    entityMetadata: { loading: entityMetadataLoading },
+  } = useTechDocsReaderPage();
   const { '*': currPath = '' } = useParams();
 
   const [dom, setDom] = useState<HTMLElement | null>(null);
@@ -191,7 +195,8 @@ export const useTechDocsReaderDom = (
     };
   }, [dom, updateFooterWidth]);
 
-  // an update to "state" might lead to an updated UI so we include it as a trigger
+  // an update to "state" might lead to an updated UI so we include it as a trigger,
+  // as well as the entity metadata, which elements above the content wait for
   useEffect(() => {
     if (!isStyleLoading) {
       updateFooterWidth();
@@ -201,6 +206,7 @@ export const useTechDocsReaderDom = (
   }, [
     state,
     isStyleLoading,
+    entityMetadataLoading,
     updateFooterWidth,
     updateSidebarPositionAndHeight,
   ]);
