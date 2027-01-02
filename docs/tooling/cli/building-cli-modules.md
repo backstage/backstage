@@ -73,27 +73,46 @@ CLI identifies the package as a module during dependency scanning.
 The module entry point uses `createCliModule` to register commands:
 
 ```ts title="src/index.ts"
+import { createRequire } from 'node:module';
 import { createCliModule } from '@backstage/cli-node';
-import packageJson from '../package.json';
 
 export default createCliModule({
-  packageJson,
+  packageJson: createRequire(import.meta.url)('../package.json') as {
+    name: string;
+  },
   init: async reg => {
     reg.addCommand({
       path: ['example'],
       description: 'An example command',
-      execute: { loader: () => import('./commands/example') },
+      execute: { loader: () => import('./commands/example.ts') },
     });
   },
 });
 ```
+
+The Backstage CLI loads the TypeScript source of CLI modules in your workspace
+directly with Node.js, which strips the types without any other processing. This
+means that the source must be valid ES modules as Node.js sees them:
+
+- Relative imports must include the file extension, such as `./commands/example.ts`,
+  and directory imports must point to the `index.ts` file.
+- JSON files can't be imported with a plain `import` statement. Read
+  `package.json` with `createRequire` as shown above.
+
+If you have a CLI module created before these requirements were added, and it
+fails with an error such as `ERR_IMPORT_ATTRIBUTE_MISSING`,
+`ERR_MODULE_NOT_FOUND` or `ERR_UNSUPPORTED_DIR_IMPORT`, apply the two changes
+above to your module source by hand. A
+[codemod](https://github.com/backstage/codemods) that applies them
+automatically is in progress, and its name will be added here once it is
+published.
 
 ## The `createCliModule` API
 
 The `createCliModule` function accepts an options object with two fields:
 
 - **`packageJson`** — An object with at least a `name` field, typically the
-  imported `package.json`. The name is used in error messages when command
+  contents of your `package.json`. The name is used in error messages when command
   conflicts occur.
 - **`init`** — An async callback that receives a registry object. Use the
   registry's `addCommand` method to register commands, and `addPackageCommand`
