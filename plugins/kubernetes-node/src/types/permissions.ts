@@ -15,15 +15,36 @@
  */
 
 /**
+ * Action categories for Kubernetes proxy operations.
+ * @public
+ */
+export type KubernetesAction = 'read' | 'write' | 'delete' | 'exec';
+
+/**
  * Resource object evaluated by Kubernetes proxy permission rules.
  *
- * Contains the target cluster name used by cluster-scoped conditions such as
- * `isCluster`. Frontend checks that pass a cluster-name `resourceRef` resolve
- * to this shape.
+ * Discriminated by `kind`:
+ * - `cluster` — frontend resourceRef resolution (cluster name only)
+ * - `request` — backend proxy authorization with parsed path attributes
  *
  * @public
  */
-export type KubernetesProxyPermissionResource = {
-  /** The target cluster name */
-  cluster: string;
-};
+export type KubernetesProxyPermissionResource =
+  | {
+      kind: 'cluster';
+      /** The target cluster name */
+      cluster: string;
+    }
+  | {
+      kind: 'request';
+      /** The target cluster name */
+      cluster: string;
+      /** The Kubernetes API verb (get, list, create, update, patch, delete, watch, deletecollection, proxy) */
+      verb: string;
+      /** The high-level action category (read, write, delete, exec) */
+      action: KubernetesAction;
+      /** The plural resource type (e.g., pods, secrets, deployments) */
+      resourceType?: string;
+      /** The namespace, if the request is namespace-scoped */
+      namespace?: string;
+    };

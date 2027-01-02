@@ -21,7 +21,7 @@ import { KubernetesProxyPermissionResource } from './types/permissions';
 /**
  * Permission resource ref for Kubernetes proxy requests.
  * Used by the permission integration to evaluate conditions against
- * proxy permission resources.
+ * proxy permission resources (cluster-only or parsed request).
  *
  * @public
  */
