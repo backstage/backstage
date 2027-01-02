@@ -73,6 +73,14 @@ describe('NotificationsEmailProcessor', () => {
     jest.resetAllMocks();
   });
 
+  const expectNoLoggedAddress = (address: string) => {
+    for (const level of ['debug', 'info', 'warn', 'error'] as const) {
+      for (const args of (logger[level] as jest.Mock).mock.calls) {
+        expect(JSON.stringify(args)).not.toContain(address);
+      }
+    }
+  };
+
   it('should create smtp transport', async () => {
     const processor = new NotificationsEmailProcessor(
       logger,
@@ -291,6 +299,111 @@ describe('NotificationsEmailProcessor', () => {
       text: 'https://example.org/notifications',
       to: 'mock@backstage.io',
     });
+    expect(logger.debug).toHaveBeenCalledWith(
+      'Sending notification email to 1 recipient(s) for notification 1234',
+    );
+    expectNoLoggedAddress('mock@backstage.io');
+  });
+
+  it('should leave the recipient out of the log when a send fails', async () => {
+    (createTransport as jest.Mock).mockReturnValue(mockTransport);
+    sendmailMock.mockRejectedValue(
+      Object.assign(
+        new Error(
+          "Can't send mail - all recipients were rejected: 550 5.1.1 <mock@backstage.io>: Recipient address rejected",
+        ),
+        { code: 'EENVELOPE', responseCode: 550 },
+      ),
+    );
+    const processor = new NotificationsEmailProcessor(
+      logger,
+      mockServices.rootConfig({ data: DEFAULT_SENDMAIL_CONFIG }),
+      catalogServiceMock({ entities: DEFAULT_ENTITIES_RESPONSE.items }),
+      auth,
+    );
+
+    await processor.postProcess(
+      {
+        origin: 'plugin',
+        id: '1234',
+        user: 'user:default/mock',
+        created: new Date(),
+        payload: { title: 'notification' },
+      },
+      {
+        recipients: { type: 'entity', entityRef: 'user:default/mock' },
+        payload: { title: 'notification' },
+      },
+    );
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to send notification email for notification 1234 to user:default/mock (name: Error, code: EENVELOPE, response code: 550)',
+    );
+    expectNoLoggedAddress('mock@backstage.io');
+  });
+
+  it('should log a failed send whose rejection is not an error', async () => {
+    (createTransport as jest.Mock).mockReturnValue(mockTransport);
+    sendmailMock.mockRejectedValue(undefined);
+    const processor = new NotificationsEmailProcessor(
+      logger,
+      mockServices.rootConfig({ data: DEFAULT_SENDMAIL_CONFIG }),
+      catalogServiceMock({ entities: DEFAULT_ENTITIES_RESPONSE.items }),
+      auth,
+    );
+
+    await processor.postProcess(
+      {
+        origin: 'plugin',
+        id: '1234',
+        user: 'user:default/mock',
+        created: new Date(),
+        payload: { title: 'notification' },
+      },
+      {
+        recipients: { type: 'entity', entityRef: 'user:default/mock' },
+        payload: { title: 'notification' },
+      },
+    );
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to send notification email for notification 1234 to user:default/mock (name: unknown, code: unknown, response code: none)',
+    );
+  });
+
+  it('should name the error when an SES send fails', async () => {
+    (createTransport as jest.Mock).mockReturnValue(mockTransport);
+    sendmailMock.mockRejectedValue(
+      Object.assign(
+        new Error('Email address is not verified: mock@backstage.io'),
+        { name: 'MessageRejected', code: 'ESES' },
+      ),
+    );
+    const processor = new NotificationsEmailProcessor(
+      logger,
+      mockServices.rootConfig({ data: DEFAULT_SENDMAIL_CONFIG }),
+      catalogServiceMock({ entities: DEFAULT_ENTITIES_RESPONSE.items }),
+      auth,
+    );
+
+    await processor.postProcess(
+      {
+        origin: 'plugin',
+        id: '1234',
+        user: 'user:default/mock',
+        created: new Date(),
+        payload: { title: 'notification' },
+      },
+      {
+        recipients: { type: 'entity', entityRef: 'user:default/mock' },
+        payload: { title: 'notification' },
+      },
+    );
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to send notification email for notification 1234 to user:default/mock (name: MessageRejected, code: ESES, response code: none)',
+    );
+    expectNoLoggedAddress('mock@backstage.io');
   });
 
   it('should send email to configured addresses', async () => {
@@ -604,10 +717,10 @@ describe('NotificationsEmailProcessor', () => {
       expect(sendmailMock).not.toHaveBeenCalledWith(
         expect.objectContaining({ to: email }),
       );
-      expect(logger.warn).toHaveBeenCalledWith(
-        `Skipping invalid notification email address for delivery: ${email}`,
-      );
     }
+    expect(logger.warn).toHaveBeenCalledWith(
+      `Skipped ${invalidEmails.length} invalid notification email address(es) for notification 1234`,
+    );
   });
 
   it('should skip invalid catalog user emails when broadcasting to users', async () => {
@@ -675,10 +788,7 @@ describe('NotificationsEmailProcessor', () => {
       expect.objectContaining({ to: validEmail }),
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      `Skipping invalid notification email address for delivery: ${quotedLocalPart}`,
-    );
-    expect(logger.warn).toHaveBeenCalledWith(
-      `Skipping invalid notification email address for delivery: ${multiAddress}`,
+      'Skipped 2 invalid notification email address(es) for notification 1234',
     );
   });
 
@@ -749,17 +859,11 @@ describe('NotificationsEmailProcessor', () => {
         'blocked-contractor@gmail.com',
       ]),
     );
-    expect(logger.debug).toHaveBeenCalledWith(
-      'Skipping notification email address outside allowedEmailDomains: bob@evil.com',
-    );
     expect(logger.info).toHaveBeenCalledWith(
-      'Skipped 3 notification email address(es) outside allowedEmailDomains',
-    );
-    expect(logger.warn).not.toHaveBeenCalledWith(
-      'Skipping notification email address outside allowedEmailDomains: bob@evil.com',
+      'Skipped 3 notification email address(es) outside allowedEmailDomains for notification 1234',
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      'Skipping denylisted notification email address: blocked-contractor@gmail.com',
+      'Skipped 1 denylisted notification email address(es) for notification 1234',
     );
   });
 

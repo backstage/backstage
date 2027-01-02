@@ -1191,8 +1191,11 @@ describe('SlackNotificationProcessor', () => {
 
       expect(logger.warn).toHaveBeenCalledWith(
         expect.stringContaining(
-          'Failed to lookup Slack user by email test@example.com',
+          'Failed to lookup Slack user by email for user:default/mock-without-slack-annotation',
         ),
+      );
+      expect(logger.warn).not.toHaveBeenCalledWith(
+        expect.stringContaining('test@example.com'),
       );
       expect(slack.chat.postMessage).not.toHaveBeenCalled();
     });

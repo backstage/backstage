@@ -451,11 +451,14 @@ export class SlackNotificationProcessor implements NotificationProcessor {
       throw new NotFoundError(`Entity not found: ${entityRef}`);
     }
 
-    const slackId = await this.resolveSlackId(entity);
+    const slackId = await this.resolveSlackId(entity, entityRef);
     return slackId;
   }
 
-  private async resolveSlackId(entity: Entity): Promise<string | undefined> {
+  private async resolveSlackId(
+    entity: Entity,
+    entityRef: string,
+  ): Promise<string | undefined> {
     // First try to get Slack ID from annotations
     const slackId = entity.metadata?.annotations?.[ANNOTATION_SLACK_BOT_NOTIFY];
     if (slackId) {
@@ -464,7 +467,7 @@ export class SlackNotificationProcessor implements NotificationProcessor {
 
     // If no Slack ID in annotations and entity is a User, try to find by email
     if (isUserEntity(entity)) {
-      return this.findSlackIdByEmail(entity);
+      return this.findSlackIdByEmail(entity, entityRef);
     }
 
     return undefined;
@@ -472,6 +475,7 @@ export class SlackNotificationProcessor implements NotificationProcessor {
 
   private async findSlackIdByEmail(
     entity: UserEntity,
+    entityRef: string,
   ): Promise<string | undefined> {
     const email = entity.spec?.profile?.email;
     if (!email) {
@@ -483,7 +487,7 @@ export class SlackNotificationProcessor implements NotificationProcessor {
       return user.user?.id;
     } catch (error) {
       this.logger.warn(
-        `Failed to lookup Slack user by email ${email}: ${error}`,
+        `Failed to lookup Slack user by email for ${entityRef}: ${error}`,
       );
       return undefined;
     }
