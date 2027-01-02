@@ -20,6 +20,7 @@ import {
 } from '@backstage/backend-plugin-api';
 import { createConfigSecretEnumerator } from '../rootConfig/createConfigSecretEnumerator';
 import { DefaultRootLoggerService } from './DefaultRootLoggerService';
+import { logSinksServiceRef } from './logSinks';
 import { getRootLoggerConfig } from './config';
 
 /**
@@ -35,8 +36,9 @@ export const rootLoggerServiceFactory = createServiceFactory({
   service: coreServices.rootLogger,
   deps: {
     config: coreServices.rootConfig,
+    sinks: logSinksServiceRef,
   },
-  async factory({ config }) {
+  async factory({ config, sinks }) {
     const rootLoggerConfig = getRootLoggerConfig(config);
 
     const logger = DefaultRootLoggerService.create({
@@ -45,6 +47,7 @@ export const rootLoggerServiceFactory = createServiceFactory({
         ...rootLoggerConfig.meta,
       },
       level: rootLoggerConfig.level,
+      sinks,
     });
 
     const secretEnumerator = await createConfigSecretEnumerator({ logger });

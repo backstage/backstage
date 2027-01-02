@@ -190,6 +190,50 @@ By default, these severity levels are mapped to the following log levels:
 
 As a result, medium, high, and critical events are logged as info-level events by default, while low-level events are treated as debug.
 
+## Audit sinks
+
+The auditor can send its events to additional destinations, called sinks,
+without replacing the default logger output. Sinks are registered as backend
+modules through the `auditSinksServiceRef` service reference. Every registered
+sink receives every audit event; a failing sink is reported without breaking
+the other sinks.
+
+```ts
+import {
+  createBackendModule,
+  createServiceFactory,
+} from '@backstage/backend-plugin-api';
+import {
+  auditSinksServiceRef,
+  type AuditSink,
+} from '@backstage/backend-defaults/auditor';
+
+export const myAuditSinkModule = createBackendModule({
+  pluginId: 'app',
+  register(reg) {
+    reg.registerService(
+      createServiceFactory({
+        service: auditSinksServiceRef,
+        deps: {},
+        async factory(): Promise<AuditSink> {
+          return {
+            async write(event) {
+              await persistEvent(event);
+            },
+          };
+        },
+      }),
+    );
+  },
+});
+```
+
+Install the module with `backend.add(myAuditSinkModule)`. The default sink
+still writes to the logger with the `isAuditEvent` marker, so audit events
+continue to appear in the log unless you supply a custom auditor factory.
+Sinks are awaited in parallel when an event is emitted, so a slow sink delays
+the audit call; offload slow work to a queue inside the sink.
+
 ## Separate audit log output
 
 By default, audit events use the backend logger. To configure a separate output,

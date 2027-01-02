@@ -17,6 +17,8 @@ import {
   mockServices,
   ServiceFactoryTester,
 } from '@backstage/backend-test-utils';
+import { createServiceFactory } from '@backstage/backend-plugin-api';
+import { LogSinkEntry, logSinksServiceRef } from './logSinks';
 import { rootLoggerServiceFactory } from './rootLoggerServiceFactory';
 
 import { DefaultRootLoggerService } from './DefaultRootLoggerService';
@@ -40,6 +42,7 @@ describe('rootLoggerServiceFactory', () => {
       meta: {
         service: 'backstage',
       },
+      sinks: [],
     });
 
     stdout.mockClear();
@@ -104,6 +107,7 @@ describe('rootLoggerServiceFactory', () => {
         service: 'backstage',
         env: 'test',
       },
+      sinks: [],
     });
 
     stdout.mockClear();
@@ -143,5 +147,49 @@ describe('rootLoggerServiceFactory', () => {
       expect.stringContaining('a *** message'),
       expect.stringContaining('a shown-value message'),
     ]);
+  });
+
+  it('should deliver log entries to registered sink services', async () => {
+    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const entries: LogSinkEntry[] = [];
+    const otherEntries: LogSinkEntry[] = [];
+
+    const logger = await ServiceFactoryTester.from(rootLoggerServiceFactory, {
+      dependencies: [
+        mockServices.rootConfig.factory({
+          data: {
+            backend: {
+              auth: { keys: [{ secret: 'hidden-value' }] },
+            },
+          },
+        }),
+        createServiceFactory({
+          service: logSinksServiceRef,
+          deps: {},
+          async factory() {
+            return { write: (entry: LogSinkEntry) => entries.push(entry) };
+          },
+        }),
+        createServiceFactory({
+          service: logSinksServiceRef,
+          deps: {},
+          async factory() {
+            return { write: (entry: LogSinkEntry) => otherEntries.push(entry) };
+          },
+        }),
+      ],
+    }).getSubject();
+
+    stdout.mockClear();
+    entries.length = 0;
+    otherEntries.length = 0;
+    logger.info('a hidden-value message');
+
+    expect(stdout).toHaveBeenCalledTimes(1);
+    for (const received of [entries, otherEntries]) {
+      expect(received).toHaveLength(1);
+      expect(received[0].message).toBe('a *** message');
+      expect(JSON.stringify(received[0])).not.toContain('hidden-value');
+    }
   });
 });

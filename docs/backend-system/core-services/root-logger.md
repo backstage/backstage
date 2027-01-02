@@ -152,6 +152,73 @@ const logger = DefaultRootLoggerService.create({
 When overriding the root logger, register configuration secrets for redaction as
 shown in the previous example. An empty `transports` array disables output.
 
+### Log sinks
+
+The default logger can send its entries to additional destinations, called
+sinks, without replacing the standard output. Sinks are registered as backend
+modules through the `logSinksServiceRef` service reference. Every registered
+sink receives every entry that is written to standard output, after the log
+level filter and the redaction of secrets. A sink that throws is reported
+without breaking the other sinks or the output.
+
+Entries are delivered as a `LogSinkEntry`: the log `level`, the redacted
+`message`, the `attributes` of the entry serialized and redacted as a whole,
+and the `timestamp` of the entry in epoch milliseconds when it carries one.
+An entry describing an error carries the standard `exception.type`,
+`exception.message` and `exception.stacktrace` attributes.
+
+Sinks must not depend on the root logger service, which would be circular.
+Custom `transports` replace the sinks, like they replace the standard output.
+
+Entries describing audit events are marked with `isAuditEvent: true` in their
+attributes, so a sink can route them separately if it needs to. This covers
+the auditor service, which writes its events through the root logger. The
+deprecated standalone `WinstonRootAuditorService` builds its own logger, so
+its events do not reach sinks. Sinks, like the standard output, also only see
+the entries that pass the log level filter. For a reliable and complete
+stream of audit events, use the auditor's own `auditSinksServiceRef` extension
+point.
+
+For example, a module that sends the entries to a destination of your own:
+
+```ts
+import {
+  createBackendModule,
+  createServiceFactory,
+} from '@backstage/backend-plugin-api';
+import {
+  logSinksServiceRef,
+  type LogSink,
+} from '@backstage/backend-defaults/rootLogger';
+
+export const myLogSinkModule = createBackendModule({
+  pluginId: 'app',
+  register(reg) {
+    reg.registerService(
+      createServiceFactory({
+        service: logSinksServiceRef,
+        deps: {},
+        async factory(): Promise<LogSink> {
+          return {
+            write(entry) {
+              // send the entry wherever you like, for example to a
+              // database or an HTTP endpoint
+            },
+          };
+        },
+      }),
+    );
+  },
+});
+```
+
+The backend sends its entries there once the module is installed:
+
+```ts
+const backend = createBackend();
+backend.add(myLogSinkModule);
+```
+
 `WinstonLogger` remains available as a deprecated alias for
 `DefaultRootLoggerService`. The deprecated `WinstonLoggerOptions` type retains
 Winston transport members for existing code that inspects or wraps transports.

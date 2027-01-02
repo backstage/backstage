@@ -18,9 +18,14 @@ import {
   ServiceFactoryTester,
   mockServices,
 } from '@backstage/backend-test-utils';
+import { createServiceFactory } from '@backstage/backend-plugin-api';
+import type { AuditorEvent } from './DefaultAuditorService';
+import { auditSinksServiceRef } from './auditSinks';
 import { auditorServiceFactory } from './auditorServiceFactory';
 
 describe('auditorServiceFactory', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('should log with the appropriate log level', async () => {
     const mockLogger = mockServices.logger.mock();
     mockLogger.child.mockReturnValue(mockLogger);
@@ -184,6 +189,62 @@ describe('auditorServiceFactory', () => {
       }).getSubject(),
     ).rejects.toThrow(
       "Failed to instantiate service 'core.auditor' for 'test' because the factory function threw an error, InputError: The configuration value for 'backend.auditor.severityLogLevelMappings.low' was given an invalid value: 'invalidloglevel'. Expected one of the following valid values: 'debug, info, warn, error'.",
+    );
+  });
+
+  it('should send events to every registered audit sink and keep logging when one fails', async () => {
+    const mockLogger = mockServices.logger.mock();
+    mockLogger.child.mockReturnValue(mockLogger);
+    const events: AuditorEvent[] = [];
+    const failing = {
+      write: jest.fn(async () => {
+        throw new Error('sink is broken');
+      }),
+    };
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const auditor = await ServiceFactoryTester.from(auditorServiceFactory, {
+      dependencies: [
+        mockLogger.factory,
+        createServiceFactory({
+          service: auditSinksServiceRef,
+          deps: {},
+          async factory() {
+            return {
+              write: async (event: AuditorEvent) => {
+                events.push(event);
+              },
+            };
+          },
+        }),
+        createServiceFactory({
+          service: auditSinksServiceRef,
+          deps: {},
+          async factory() {
+            return failing;
+          },
+        }),
+      ],
+    }).getSubject();
+
+    await auditor.createEvent({ eventId: 'test1', severityLevel: 'medium' });
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      eventId: 'test1',
+      plugin: 'test',
+      status: 'initiated',
+    });
+    // The default sink still logged the event through the root logger
+    expect(mockLogger.child).toHaveBeenCalledWith({ isAuditEvent: true });
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      'test.test1',
+      expect.objectContaining({ eventId: 'test1' }),
+    );
+    // The failing sink did not break the others or reject the audit call
+    expect(failing.write).toHaveBeenCalledTimes(1);
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('sink is broken'),
     );
   });
 });
