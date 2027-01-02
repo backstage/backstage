@@ -85,6 +85,12 @@
         background-color: var(--bui-bg-neutral-1-pressed);
       }
 
+      /* The secondary color has too low contrast on these backgrounds */
+      &:is([data-pressed], [data-selected]):not([data-disabled])
+        .bui-ListRowDescription {
+        color: var(--bui-fg-primary);
+      }
+
       &[data-on-bg='neutral-1'] {
         &[data-hovered],
         &[data-focus-visible] {
