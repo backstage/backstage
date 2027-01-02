@@ -10,6 +10,8 @@ The catalog no longer emits `experimental.catalog.conflict` events. Instead, che
 
 A retained orphan remains eligible and can continue to win. Only the original parent candidate can reclaim an orphaned child. Other sources supply independent candidates, even with the same location key.
 
+The catalog rejects a processing result if a processor changes the entity reference, including during post-processing. Custom processors must preserve the reference throughout processing.
+
 During processing, the catalog skips individual child emissions that would create a cycle or exceed the depth limit. It logs a warning and keeps the parent's valid output and other children.
 
 On PostgreSQL, the catalog serializes full and delta mutations from the same provider. Providers must still submit changes in order because the catalog cannot determine which snapshot is newer.
@@ -21,6 +23,8 @@ The migration preserves existing `metadata.uid` values. It rejects legacy entiti
 SQLite requires version 3.53 or later. Check `SELECT sqlite_version()` using the same driver as your backend. If necessary, update the driver to a release that bundles a compatible version, such as `better-sqlite3` 12.10.0 or 13.2.0.
 
 Schedule a maintenance window instead of a rolling upgrade. For large catalogs, rehearse the migration and restore on an isolated copy of the database to estimate downtime and peak disk usage. PostgreSQL rewrites every row in `refresh_state`. Allow space for both old and new row versions, indexes, and write-ahead logs.
+
+The upgrade makes all outstanding stitch requests eligible for immediate processing, including those waiting for a retry. Older writers cannot safely share the upgraded queue.
 
 **Deployment sequence**
 

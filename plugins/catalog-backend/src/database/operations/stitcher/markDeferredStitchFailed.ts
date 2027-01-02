@@ -17,6 +17,7 @@
 import { Knex } from 'knex';
 import { DbStitchQueueRow } from '../../tables';
 import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
+import { wakePendingStitch } from './markDeferredStitchCompleted';
 
 /**
  * Records a failed attempt only while its claim still owns the queued request.
@@ -34,13 +35,10 @@ export async function markDeferredStitchFailed(options: {
     .where('entity_ref', entityRef)
     .where('stitch_ticket', stitchTicket)
     .where('next_stitch_at', stitchLeaseExpiresAt)
+    .where('pending', false)
     .increment('failure_count', 1);
 
   if (!updated) {
-    await knex<DbStitchQueueRow>('stitch_queue')
-      .where('entity_ref', entityRef)
-      .whereNot('stitch_ticket', stitchTicket)
-      .where('next_stitch_at', stitchLeaseExpiresAt)
-      .update({ next_stitch_at: knex.fn.now() });
+    await wakePendingStitch(options);
   }
 }

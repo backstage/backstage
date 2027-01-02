@@ -28,7 +28,7 @@ import { markForStitching } from '../stitcher/markForStitching';
 
 type Source =
   | { type: 'provider'; key: string }
-  | { type: 'entity'; key: string; ref: string };
+  | { type: 'entity'; key: string; ref: string; stitchRefs: Set<string> };
 type Mutation = { items: PreparedDeferredEntity[] } & (
   | { type: 'full' }
   | { type: 'delta'; removed: string[] }
@@ -39,7 +39,8 @@ type Mutation = { items: PreparedDeferredEntity[] } & (
  * mutation withdraws missing refs; a delta only withdraws explicit removals.
  * Provider withdrawals prune the subtree, while child withdrawals mark the
  * child orphaned for the configured cleanup policy. The caller must hold the
- * emitting parent's processing claim and report any rejected assertions.
+ * emitting parent's processing claim, report any rejected assertions and
+ * enqueue stitchRefs together with the parent's own changes.
  */
 export async function writeBucket(
   tx: Knex.Transaction,
@@ -88,7 +89,9 @@ export async function writeBucket(
           }
           return true;
         });
-  const restitch = new Set<string>();
+  const restitch =
+    source.type === 'entity' ? source.stitchRefs : new Set<string>();
+  const withdrawals: string[] = [];
   const remove = async (refs?: string[]) => {
     const existing: { entity_id: string; entity_ref: string }[] = await tx(
       'refresh_state',
@@ -105,7 +108,7 @@ export async function writeBucket(
     if (!omitted.length) return;
     const ids = omitted.map(row => row.entity_id);
     if (source.type === 'provider') {
-      await deleteCandidates(tx, ids, true);
+      for (const id of ids) withdrawals.push(id);
     } else {
       for (const chunk of lodash.chunk(ids, 500)) {
         await tx('refresh_state')
@@ -115,7 +118,8 @@ export async function writeBucket(
       for (const row of omitted) restitch.add(row.entity_ref);
     }
   };
-  // Prune first: a child of a removed root may itself be reasserted as a root.
+  // A child promoted to a provider root has a different owner, so its new
+  // row can be written before pruning the old subtree.
   if (mutation.type === 'full') {
     await remove();
   } else {
@@ -200,7 +204,11 @@ export async function writeBucket(
       await upsertLockedInputs(tx, owner, changes, updates);
     }
   }
-  await markForStitching({ knex: tx, entityRefs: restitch });
+  if (withdrawals.length) {
+    await deleteCandidates(tx, withdrawals, true, restitch);
+  } else if (source.type === 'provider') {
+    await markForStitching({ knex: tx, entityRefs: restitch });
+  }
   return conflicts;
 }
 

@@ -34,19 +34,17 @@ import {
   DbStitchQueueRow,
 } from '../../tables';
 import { buildEntitySearch } from './buildEntitySearch';
+import { markDeferredStitchCompleted } from './markDeferredStitchCompleted';
 import {
-  consumeStitchTicket,
-  markDeferredStitchCompleted,
-} from './markDeferredStitchCompleted';
-import { markForStitching } from './markForStitching';
+  applyStitchRequests,
+  StitchPublicationSupersededError,
+} from './markForStitching';
 import { markDeferredStitchFailed } from './markDeferredStitchFailed';
 import { syncSearchRows } from './syncSearchRows';
 import { StitchLeaseExpiresAt } from './getDeferredStitchableEntities';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { retryOnDeadlock } from '../../util';
 import { assignGeneration } from './assignGeneration';
-
-class StitchPublicationSupersededError extends Error {}
 
 function generateStableHash(entity: Entity) {
   return createHash('sha1')
@@ -375,6 +373,7 @@ async function hasValidTicket(
   const row = await tx<DbStitchQueueRow>('stitch_queue')
     .where('entity_ref', entityRef)
     .where('stitch_ticket', stitchTicket)
+    .where('pending', false)
     .first();
   return Boolean(row);
 }
@@ -394,16 +393,7 @@ async function finishPublication(
   slotId: string,
 ) {
   const { tx, entityRef, stitchTicket, stitchLeaseExpiresAt } = options;
-  if (
-    !(await consumeStitchTicket({
-      knex: tx,
-      entityRef,
-      stitchTicket,
-      stitchLeaseExpiresAt,
-    }))
-  ) {
-    throw new StitchPublicationSupersededError();
-  }
+  const peers = new Set<string>();
 
   // Invalidate peers atomically with the selection, never just because
   // incoming relations or diagnostics changed this entity's body.
@@ -415,14 +405,17 @@ async function finishPublication(
     const claims = await tx<DbRelationsRow>('relations')
       .distinct('source_entity_ref', 'target_entity_ref')
       .whereIn('originating_entity_id', origins);
-    const peers = new Set<string>();
     for (const claim of claims) {
       peers.add(claim.source_entity_ref);
       peers.add(claim.target_entity_ref);
     }
     peers.delete(entityRef);
-    await markForStitching({ knex: tx, entityRefs: peers });
   }
+  await applyStitchRequests({
+    tx,
+    request: peers,
+    consume: [{ entityRef, stitchTicket, stitchLeaseExpiresAt }],
+  });
 
   // Always lock the global counter last. PostgreSQL does this at commit.
   if (tx.client.config.client !== 'pg') {
@@ -468,7 +461,7 @@ async function writeEntity(options: {
         : tx.raw(
             '(entity_id, entity_ref, final_entity, hash, last_updated_at, deleted_at, winner_candidate_id) ' +
               'select ?, ?, ?, ?, CURRENT_TIMESTAMP, NULL, ? ' +
-              'where exists (select 1 from stitch_queue where entity_ref = ? and stitch_ticket = ? and next_stitch_at = ?)',
+              'where exists (select 1 from stitch_queue where entity_ref = ? and stitch_ticket = ? and next_stitch_at = ? and not pending)',
             [
               options.slotId,
               entityRef,
@@ -542,7 +535,8 @@ async function writeTombstone(options: {
       tx<DbStitchQueueRow>('stitch_queue')
         .select(tx.raw('1'))
         .where('entity_ref', entityRef)
-        .where('stitch_ticket', stitchTicket),
+        .where('stitch_ticket', stitchTicket)
+        .where('pending', false),
     )
     .update({
       final_entity: null,

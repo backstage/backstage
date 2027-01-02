@@ -153,6 +153,18 @@ async function enqueueChunk(
   }
 
   const ticket = randomUUID();
+  if (knex.client.config.client === 'pg') {
+    // Use the same database ordering as publication, even on a repair sweep.
+    const { rows } = await knex
+      .raw<{ rows: { entity_ref: string }[] }>(
+        `INSERT INTO stitch_queue (entity_ref, stitch_ticket, next_stitch_at)
+       SELECT ref, ?, CURRENT_TIMESTAMP FROM unnest(?::text[]) AS refs(ref)
+       ORDER BY ref ON CONFLICT (entity_ref) DO NOTHING RETURNING entity_ref`,
+        [ticket, refs],
+      )
+      .timeout(30_000);
+    return { count: rows.length, refs: rows.map(row => row.entity_ref) };
+  }
   const insert = knex<DbStitchQueueRow>('stitch_queue')
     .insert(
       refs.map(entity_ref => ({

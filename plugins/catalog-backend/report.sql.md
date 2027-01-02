@@ -32,10 +32,10 @@ AS $function$
         SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
         FROM affected ORDER BY entity_ref
         ON CONFLICT (entity_ref) DO UPDATE SET
-          stitch_ticket = EXCLUDED.stitch_ticket, failure_count = 0,
+          pending = TRUE, failure_count = 0,
           next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
             THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
-            ELSE stitch_queue.next_stitch_at END;
+            ELSE stitch_queue.next_stitch_at END WHERE NOT stitch_queue.pending;
         RETURN NULL;
       END $function$
 ```
@@ -221,6 +221,7 @@ AS $function$
 | `entity_ref`     | `character varying`        | false    | 255        | -       |
 | `failure_count`  | `integer`                  | false    | -          | `0`     |
 | `next_stitch_at` | `timestamp with time zone` | false    | -          | -       |
+| `pending`        | `boolean`                  | false    | -          | `true`  |
 | `stitch_ticket`  | `character varying`        | false    | 255        | -       |
 
 ### Indices

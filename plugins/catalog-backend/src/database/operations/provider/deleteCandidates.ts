@@ -24,9 +24,9 @@ export async function deleteCandidates(
   tx: Knex.Transaction,
   ids: string[],
   cascade = false,
+  entityRefs = new Set<string>(),
 ): Promise<number> {
   const deleted = new Map<string, string>();
-  const stitch = new Set<string>();
   const candidates = () =>
     tx('refresh_state')
       .select('entity_id', 'entity_ref')
@@ -60,7 +60,7 @@ export async function deleteCandidates(
         if (cascade) {
           deleted.set(child.entity_id, child.entity_ref);
         } else {
-          stitch.add(child.entity_ref);
+          entityRefs.add(child.entity_ref);
         }
       }
     }
@@ -78,9 +78,9 @@ export async function deleteCandidates(
     parents = next;
   }
 
-  // Keep parent-first locking, but delete in reverse discovery order so the
-  // PostgreSQL delete trigger doesn't orphan children in later batches.
-  for (const batch of chunk([...deleted.keys()].reverse(), 1000)) {
+  // Collect the entire queue footprint before any delete fires the trigger.
+  const batches = chunk([...deleted.keys()].reverse(), 1000);
+  for (const batch of batches) {
     const peers = await tx('relations')
       .whereIn('originating_entity_id', batch)
       .modify(qb => {
@@ -91,18 +91,19 @@ export async function deleteCandidates(
       })
       .distinct('source_entity_ref', 'target_entity_ref');
     for (const peer of peers) {
-      stitch.add(peer.source_entity_ref);
+      entityRefs.add(peer.source_entity_ref);
       if (!cascade) {
-        stitch.add(peer.target_entity_ref);
+        entityRefs.add(peer.target_entity_ref);
       }
     }
+  }
+  for (const ref of deleted.values()) entityRefs.add(ref);
+  await markForStitching({ knex: tx, entityRefs });
+
+  // Delete in reverse discovery order so the PostgreSQL delete trigger
+  // doesn't orphan children in later batches.
+  for (const batch of batches) {
     await tx('refresh_state').whereIn('entity_id', batch).delete();
   }
-
-  // The deletion trigger already enqueues the deleted refs.
-  for (const ref of deleted.values()) {
-    stitch.delete(ref);
-  }
-  await markForStitching({ knex: tx, entityRefs: stitch });
   return deleted.size;
 }

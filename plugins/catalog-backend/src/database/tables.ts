@@ -205,46 +205,20 @@ export type DbFinalEntitiesRow = {
  *
  * @remarks
  *
- * Each row represents pending stitch work for an entity. A completed attempt
- * removes the row only if both its ticket and captured lease still match.
- * Failed attempts leave the row available for retry after the lease expires.
+ * A claim clears pending and replaces the ticket. Requests during the lease
+ * set pending again without changing the ticket, so completion can distinguish
+ * follow-up work from a newer claim.
  */
 export type DbStitchQueueRow = {
+  /** Whether a request is waiting to be claimed. SQLite and MySQL return numeric booleans. */
+  pending: boolean | 0 | 1;
   /** Failed attempts since the latest stitch request, used for claim backoff. */
   failure_count: number;
-  /**
-   * The entity ref that needs stitching (primary key).
-   */
+  /** The entity ref that needs stitching (primary key). */
   entity_ref: string;
-  /**
-   * A random value replaced by every new stitch request and every claim or
-   * reclaim. Used for request versioning and optimistic claim fencing: an
-   * updated worker's claim supersedes any previous attempt, even without a
-   * new request. Completion requires both this ticket and the captured lease
-   * to match before deleting the row.
-   */
+  /** Random claim token replaced on each claim or reclaim. */
   stitch_ticket: string;
-  /**
-   * The point in time when this entity should next be stitched.
-   *
-   * @remarks
-   *
-   * A new queue row starts at the current time. Requests for an existing row
-   * replace its ticket but preserve this timestamp, so they do not interrupt
-   * an active lease.
-   *
-   * When the stitch loop runs and picks up an entity, this timestamp is not
-   * immediately reset. It's instead moved forward in time by a certain amount,
-   * which means that if the stitcher for some reason fails (eg if the process
-   * crashes or gets shut down), the entity will be picked up again in the
-   * future.
-   *
-   * Completion deletes the row when both the ticket and captured lease match,
-   * including when an attempt is abandoned because the entity is missing or
-   * unprocessed. A changed ticket with the same lease makes the row immediately
-   * eligible for a follow-up; a changed lease is left untouched. The lease guard
-   * also protects reclaims by old workers that do not replace the ticket.
-   */
+  /** Next eligible claim time, including any active lease or retry backoff. */
   next_stitch_at: string | Date;
 };
 

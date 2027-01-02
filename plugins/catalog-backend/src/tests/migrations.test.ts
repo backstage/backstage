@@ -2308,6 +2308,71 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     );
   });
 
+  it('20270103000000_stitch_pending.js', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20270103000000_stitch_pending.js');
+    const ref = 'k:ns/a';
+    const queue = () => knex('stitch_queue').where({ entity_ref: ref });
+    const future = '2099-01-01 00:00:00';
+    const removeCandidate = async () => {
+      await knex('refresh_state').insert({
+        entity_id: 'a',
+        entity_ref: ref,
+        source_type: 'provider',
+        source_key: 'p',
+        unprocessed_entity: '{}',
+        errors: '[]',
+        next_update_at: knex.fn.now(),
+        last_discovery_at: knex.fn.now(),
+      });
+      await knex('refresh_state').where({ entity_id: 'a' }).del();
+    };
+    await knex('stitch_queue').insert(
+      [0, 3].map(failure_count => ({
+        entity_ref: failure_count ? ref : 'k:ns/b',
+        stitch_ticket: 'old',
+        failure_count,
+        next_stitch_at: future,
+      })),
+    );
+    await migrateUpOnce(knex);
+    expect(
+      await knex('stitch_queue')
+        .where({ pending: true, failure_count: 0 })
+        .where('next_stitch_at', '<=', knex.fn.now()),
+    ).toHaveLength(2);
+    await queue().del();
+    await removeCandidate();
+    const inserted = await queue().where({ pending: true }).first();
+    expect(inserted).toBeDefined();
+
+    await queue().update({ pending: false, next_stitch_at: future });
+    const claim = await queue().first();
+    await removeCandidate();
+    const pending = { ...claim, pending: inserted.pending };
+    expect(await queue().first()).toEqual(pending);
+    await removeCandidate();
+    expect(await queue().first()).toEqual(pending);
+
+    await queue().update({ pending: false, failure_count: 2 });
+    await removeCandidate();
+    expect(await queue().first()).toMatchObject({
+      pending: inserted.pending,
+      failure_count: 0,
+      stitch_ticket: claim.stitch_ticket,
+    });
+    expect(
+      Boolean(
+        await queue().where('next_stitch_at', '<=', knex.fn.now()).first(),
+      ),
+    ).toBe(databaseId.startsWith('POSTGRES'));
+
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasColumn('stitch_queue', 'pending')).toBe(false);
+    await removeCandidate();
+    expect((await queue().first()).stitch_ticket).not.toBe(claim.stitch_ticket);
+  });
+
   it('20261007000000_stitch_failure_count.js', async () => {
     const knex = await databases.init(databaseId);
     await migrateUntilBefore(knex, '20261007000000_stitch_failure_count.js');

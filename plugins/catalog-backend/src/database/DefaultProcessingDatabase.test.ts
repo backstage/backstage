@@ -750,22 +750,47 @@ describe.each(databases.eachSupportedId())(
           last_discovery_at: '2021-04-01 13:37:00',
         });
 
+        await knex('relations').insert({
+          originating_entity_id: id,
+          source_entity_ref: 'location:default/old',
+          target_entity_ref: 'location:default/fakelocation',
+          type: 'hasPart',
+        });
+        const queries: string[] = [];
         await db.transaction(async tx => {
+          (tx as Knex.Transaction).on('query', ({ sql }: { sql: string }) =>
+            queries.push(sql.toLowerCase()),
+          );
           await db.updateProcessedEntity(tx, {
             id,
             processingRevision: '0',
             processedEntity,
             resultHash: 'new-result-hash',
-            relations: [],
-            deferredEntities: new Map(),
+            relations: [
+              {
+                source: { kind: 'Location', namespace: 'default', name: 'new' },
+                target: {
+                  kind: 'Location',
+                  namespace: 'default',
+                  name: 'fakelocation',
+                },
+                type: 'hasPart',
+              },
+            ],
+            deferredEntities: byRef([
+              { entity: { ...processedEntity, metadata: { name: 'child' } } },
+            ]),
             refreshKeys: [],
           });
-          await markForStitching({
-            knex: tx as Knex.Transaction,
-            entityRefs: ['location:default/fakelocation'],
-          });
         });
-
+        expect(
+          queries.filter(sql => sql.includes('stitch_queue')),
+        ).toHaveLength(1);
+        expect(
+          queries.findIndex(sql => sql.includes('stitch_queue')),
+        ).toBeGreaterThan(
+          queries.findIndex(sql => sql.includes('refresh_keys')),
+        );
         await expect(
           knex<DbRefreshStateRow>('refresh_state')
             .where({ entity_id: id })
@@ -777,8 +802,15 @@ describe.each(databases.eachSupportedId())(
           }),
         );
         await expect(
-          knex<DbStitchQueueRow>('stitch_queue').select('entity_ref'),
-        ).resolves.toEqual([{ entity_ref: 'location:default/fakelocation' }]);
+          knex<DbStitchQueueRow>('stitch_queue')
+            .orderBy('entity_ref')
+            .pluck('entity_ref'),
+        ).resolves.toEqual([
+          'location:default/child',
+          'location:default/fakelocation',
+          'location:default/new',
+          'location:default/old',
+        ]);
       });
 
       it('rolls back processing and stitch scheduling together', async () => {
@@ -803,10 +835,6 @@ describe.each(databases.eachSupportedId())(
               relations: [],
               deferredEntities: new Map(),
               refreshKeys: [],
-            });
-            await markForStitching({
-              knex: tx as Knex.Transaction,
-              entityRefs: ['location:default/fakelocation'],
             });
             throw new Error('rollback');
           }),
@@ -845,6 +873,7 @@ describe.each(databases.eachSupportedId())(
             await knex('stitch_queue').insert({
               entity_ref: entityRef,
               stitch_ticket: 'previous-request',
+              pending: false,
               next_stitch_at: '1971-01-01T00:00:00.000',
             });
             let ready!: () => void;
@@ -864,10 +893,6 @@ describe.each(databases.eachSupportedId())(
                 relations: [],
                 deferredEntities: new Map(),
                 refreshKeys: [],
-              });
-              await markForStitching({
-                knex: tx as Knex.Transaction,
-                entityRefs: [entityRef],
               });
               ready();
               await released;
@@ -903,9 +928,8 @@ describe.each(databases.eachSupportedId())(
               outcome === 'commit' ? undefined : new Error('rollback'),
             );
             const request = await knex('stitch_queue').first();
-            expect(request.stitch_ticket === 'previous-request').toBe(
-              outcome === 'rollback',
-            );
+            expect(request.stitch_ticket).toBe('previous-request');
+            expect(request.pending).toBe(outcome === 'commit');
             const [claim] = await getDeferredStitchableEntities({
               knex,
               batchSize: 1,
@@ -957,6 +981,7 @@ describe.each(databases.eachSupportedId())(
           await knex<DbStitchQueueRow>('stitch_queue').insert({
             entity_ref: 'component:default/b',
             stitch_ticket: 'old-ticket',
+            pending: false,
             next_stitch_at: knex.fn.now(),
           });
 
@@ -980,8 +1005,8 @@ describe.each(databases.eachSupportedId())(
             provider.transaction(async tx => {
               attempts.provider++;
               try {
-                // A mixed provider mutation removes first, then upserts. Split
-                // those phases only to coordinate the real database operations.
+                // Force the inversion with two separate mutations. A single
+                // mixed mutation now finishes its upserts before enqueueing.
                 await provider.replaceUnprocessedEntities(
                   tx,
                   await provider.prepareUnprocessedEntities({
@@ -1013,48 +1038,37 @@ describe.each(databases.eachSupportedId())(
                 db.transaction(async tx => {
                   attempts.processing++;
                   try {
-                    const { relationsChange } = await db.updateProcessedEntity(
-                      tx,
-                      {
-                        id: c!.entity_id,
-                        processingRevision: String(c!.processing_revision),
-                        processedEntity: output,
-                        resultHash: 'new-result',
-                        errors: '[]',
-                        relations: [
-                          {
-                            source: {
-                              kind: 'Component',
-                              namespace: 'default',
-                              name: 'b',
-                            },
-                            target: {
-                              kind: 'Component',
-                              namespace: 'default',
-                              name: 'c',
-                            },
-                            type: 'dependsOn',
-                          },
-                        ],
-                        deferredEntities: new Map(),
-                        refreshKeys: [],
-                      },
-                    );
+                    await (tx as Knex.Transaction)('refresh_state')
+                      .where({ entity_id: c!.entity_id })
+                      .forUpdate()
+                      .first();
                     processingReady();
                     if (attempts.processing === 1) {
                       await providerLockedQueue;
                     }
-                    await markForStitching({
-                      knex: tx as Knex.Transaction,
-                      entityRefs: [
-                        'component:default/c',
-                        ...relationsChange.inserted.map(
-                          r => r.source_entity_ref,
-                        ),
-                        ...relationsChange.deleted.map(
-                          r => r.source_entity_ref,
-                        ),
+                    await db.updateProcessedEntity(tx, {
+                      id: c!.entity_id,
+                      processingRevision: String(c!.processing_revision),
+                      processedEntity: output,
+                      resultHash: 'new-result',
+                      errors: '[]',
+                      relations: [
+                        {
+                          source: {
+                            kind: 'Component',
+                            namespace: 'default',
+                            name: 'b',
+                          },
+                          target: {
+                            kind: 'Component',
+                            namespace: 'default',
+                            name: 'c',
+                          },
+                          type: 'dependsOn',
+                        },
                       ],
+                      deferredEntities: new Map(),
+                      refreshKeys: [],
                     });
                   } finally {
                     processingReady();
@@ -1107,9 +1121,8 @@ describe.each(databases.eachSupportedId())(
             ...(stale ? [] : ['component:default/c']),
           ]);
           expect(
-            queued.find(row => row.entity_ref === 'component:default/b')!
-              .stitch_ticket,
-          ).not.toBe('old-ticket');
+            queued.find(row => row.entity_ref === 'component:default/b'),
+          ).toMatchObject({ stitch_ticket: 'old-ticket', pending: true });
         });
       }
 
@@ -1257,6 +1270,7 @@ describe.each(databases.eachSupportedId())(
           ],
         });
 
+        await knex('stitch_queue').delete();
         updateResult = await db.transaction(tx =>
           db.updateProcessedEntity(tx, {
             id,
@@ -1269,6 +1283,9 @@ describe.each(databases.eachSupportedId())(
           }),
         );
 
+        expect(await knex('stitch_queue').pluck('entity_ref')).toEqual([
+          'location:default/fakelocation',
+        ]);
         savedRelations = await knex<DbRelationsRow>('relations')
           .where({ originating_entity_id: id })
           .select();
@@ -1279,11 +1296,28 @@ describe.each(databases.eachSupportedId())(
           type: 'memberOf',
           target_entity_ref: 'component:default/foo',
         });
-        // Same relations as before — no changes
         expect(updateResult.relationsChange).toEqual({
           deleted: [],
           inserted: [],
         });
+
+        // A target-only change affects the source, not the new target.
+        await knex('stitch_queue').delete();
+        relations[0].target.name = 'bar';
+        await db.transaction(tx =>
+          db.updateProcessedEntity(tx, {
+            id,
+            processingRevision: '0',
+            processedEntity,
+            resultHash: '',
+            relations,
+            deferredEntities: new Map(),
+            refreshKeys: [],
+          }),
+        );
+        expect(
+          await knex('stitch_queue').orderBy('entity_ref').pluck('entity_ref'),
+        ).toEqual(['component:default/foo', 'location:default/fakelocation']);
       });
 
       it('adds deferred entities to the refresh_state table to be picked up later', async () => {

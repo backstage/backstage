@@ -33,33 +33,31 @@ export async function consumeStitchTicket(
     .where('entity_ref', '=', entityRef)
     .andWhere('stitch_ticket', '=', stitchTicket)
     .andWhere('next_stitch_at', '=', stitchLeaseExpiresAt)
+    .andWhere('pending', false)
     .delete();
 }
 
+export async function wakePendingStitch(option: StitchClaim): Promise<void> {
+  const { knex, entityRef, stitchTicket, stitchLeaseExpiresAt } = option;
+  // A successor may have the same deadline. Only wake our own follow-up,
+  // and leave overdue work in its original position in the queue.
+  await knex<DbStitchQueueRow>('stitch_queue')
+    .where('entity_ref', entityRef)
+    .where('stitch_ticket', stitchTicket)
+    .where('next_stitch_at', stitchLeaseExpiresAt)
+    .where('pending', true)
+    .where('next_stitch_at', '>', knex.fn.now())
+    .update({ next_stitch_at: knex.fn.now() });
+}
+
 /**
- * Marks a single entity as having been stitched.
- *
- * @remarks
- *
- * If the ticket and captured lease still match, the stitch_queue entry is
- * deleted — no further stitching is needed. Both guards are needed during
- * mixed-version rollouts: old workers reclaim without replacing the ticket.
- *
- * A changed ticket with the same lease means a new request arrived during this
- * attempt. Make it immediately eligible, whether this attempt succeeded or was
- * abandoned. A changed lease belongs to a successor and must not be disturbed.
- * The captured lease is opaque and must be passed through unchanged from
- * getDeferredStitchableEntities, not reconstructed from a Date or ISO string.
+ * Consume an unchanged claim or wake input received during that claim.
+ * Pass the opaque lease from getDeferredStitchableEntities unchanged.
  */
 export async function markDeferredStitchCompleted(
   option: StitchClaim,
 ): Promise<void> {
-  const { knex, entityRef, stitchLeaseExpiresAt } = option;
-
   if (!(await consumeStitchTicket(option))) {
-    await knex<DbStitchQueueRow>('stitch_queue')
-      .where('entity_ref', '=', entityRef)
-      .where('next_stitch_at', '=', stitchLeaseExpiresAt)
-      .update({ next_stitch_at: knex.fn.now() });
+    await wakePendingStitch(option);
   }
 }

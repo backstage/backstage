@@ -14,11 +14,7 @@
  * limitations under the License.
  */
 
-import {
-  ANNOTATION_LOCATION,
-  Entity,
-  stringifyEntityRef,
-} from '@backstage/catalog-model';
+import { ANNOTATION_LOCATION, Entity } from '@backstage/catalog-model';
 import { serializeError, stringifyError, toError } from '@backstage/errors';
 import { Hash } from 'node:crypto';
 import stableStringify from 'fast-json-stable-stringify';
@@ -285,7 +281,7 @@ export class DefaultCatalogProcessingEngine {
                     );
                     await markForStitching({
                       knex: tx as Knex.Transaction,
-                      entityRefs: [stringifyEntityRef(unprocessedEntity)],
+                      entityRefs: [entityRef],
                     });
                   }),
                 this.knex,
@@ -316,33 +312,14 @@ export class DefaultCatalogProcessingEngine {
             await retryOnDeadlock(
               () =>
                 this.processingDatabase.transaction(async tx => {
-                  const { relationsChange } =
-                    await this.processingDatabase.updateProcessedEntity(tx, {
-                      ...claim,
-                      processedEntity: result.completedEntity,
-                      resultHash,
-                      errors: errorsString,
-                      relations: result.relations,
-                      deferredEntities: children,
-                      refreshKeys: result.refreshKeys,
-                    });
-
-                  // Only stitch entities whose relations actually changed.
-                  // In steady state (no relation changes), this is just the
-                  // entity itself — no unnecessary stitching of neighbors.
-                  const setOfThingsToStitch = new Set<string>([
-                    stringifyEntityRef(result.completedEntity),
-                  ]);
-                  for (const r of relationsChange.deleted) {
-                    setOfThingsToStitch.add(r.source_entity_ref);
-                  }
-                  for (const r of relationsChange.inserted) {
-                    setOfThingsToStitch.add(r.source_entity_ref);
-                  }
-
-                  await markForStitching({
-                    knex: tx as Knex.Transaction,
-                    entityRefs: setOfThingsToStitch,
+                  await this.processingDatabase.updateProcessedEntity(tx, {
+                    ...claim,
+                    processedEntity: result.completedEntity,
+                    resultHash,
+                    errors: errorsString,
+                    relations: result.relations,
+                    deferredEntities: children,
+                    refreshKeys: result.refreshKeys,
                   });
                 }),
               this.knex,

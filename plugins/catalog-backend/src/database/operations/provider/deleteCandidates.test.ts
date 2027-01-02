@@ -117,11 +117,32 @@ describe.each(databases.eachSupportedId())(
                 .where({ relname: 'refresh_state' })
                 .first('n_tup_upd')
             ).n_tup_upd;
+          await tx('relations').insert(
+            ['id-root', 'id-999'].map(originating_entity_id => ({
+              originating_entity_id,
+              source_entity_ref: `peer-${originating_entity_id}`,
+              target_entity_ref: 'root',
+              type: 'fake',
+            })),
+          );
           const before = await updates();
+          const queries: string[] = [];
+          tx.on('query', ({ sql }: { sql: string }) =>
+            queries.push(sql.toLowerCase()),
+          );
           expect(await deleteCandidates(tx, ['id-root'], true)).toBe(1003);
+          const enqueue = queries.findIndex(sql =>
+            sql.includes('stitch_queue'),
+          );
+          expect(
+            queries.slice(0, enqueue).filter(sql => sql.includes('relations')),
+          ).toHaveLength(2);
+          expect(
+            queries.findIndex(sql => sql.includes('delete from')),
+          ).toBeGreaterThan(enqueue);
           expect(await updates()).toBe(before);
           expect(await tx('stitch_queue').pluck('entity_ref')).toHaveLength(
-            1003,
+            1005,
           );
         });
       });

@@ -31,6 +31,7 @@ import {
   UpdateProcessedEntityErrorsOptions,
   UpdateProcessedEntityOptions,
 } from './types';
+import { markForStitching } from './operations/stitcher/markForStitching';
 import { writeBucket } from './operations/refreshState/writeBucket';
 import { generateTargetKey, prepareDeferredEntity, whereInArray } from './util';
 import {
@@ -93,9 +94,10 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     const items = Array.from(deferredEntities, ([ref, item]) =>
       prepareDeferredEntity(ref, item),
     );
+    const entityRefs = new Set([sourceEntityRef]);
     const rejected = await writeBucket(
       tx,
-      { type: 'entity', key: id, ref: sourceEntityRef },
+      { type: 'entity', key: id, ref: sourceEntityRef, stitchRefs: entityRefs },
       { type: 'full', items },
     );
     for (const {
@@ -138,6 +140,15 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
       })),
       BATCH_SIZE,
     );
+
+    // Take queue locks only after all candidate, relation and key writes.
+    for (const relation of relationsResult.deleted) {
+      entityRefs.add(relation.source_entity_ref);
+    }
+    for (const relation of relationsResult.inserted) {
+      entityRefs.add(relation.source_entity_ref);
+    }
+    await markForStitching({ knex: tx, entityRefs });
 
     return {
       relationsChange: relationsResult,

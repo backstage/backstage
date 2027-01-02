@@ -104,7 +104,10 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
   if (id.startsWith('POSTGRES')) {
     it('only restores global uniqueness when no candidates share a ref', async () => {
       const db = await databases.init(id);
-      await db.migrate.latest({ directory });
+      for (const file of readdirSync(directory).sort()) {
+        await db.migrate.up({ directory });
+        if (file === '20270102000000_multiple_candidates.js') break;
+      }
       const root = {
         ...candidate('a'),
         source_type: 'provider',

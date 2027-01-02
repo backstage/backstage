@@ -764,8 +764,11 @@ describe.each(databases.eachSupportedId())(
             expect((await knex('search')).length > 0).toBe(outcome === 'retry');
             const remaining = await knex('stitch_queue');
             expect(remaining).toHaveLength(outcome === 'retry' ? 0 : 1);
-            expect(remaining[0]?.stitch_ticket === claim.stitchTicket).toBe(
-              outcome === 'exhausted',
+            expect(remaining[0]?.stitch_ticket).toBe(
+              outcome === 'retry' ? undefined : claim.stitchTicket,
+            );
+            expect(Boolean(remaining[0]?.pending)).toBe(
+              outcome === 'superseded',
             );
             expect(remaining[0]?.next_stitch_at).toEqual(
               {

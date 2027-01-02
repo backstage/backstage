@@ -41,7 +41,8 @@ export type StitchLeaseExpiresAt = DbStitchQueueRow['next_stitch_at'] & {
  *
  * Each claim replaces stitch_ticket, fencing workers whose leases expired even
  * when no new stitch request was made. A ticket may be shared across a batch;
- * it is always checked together with entity_ref.
+ * it is always checked together with entity_ref. Claiming clears pending, but
+ * eligibility depends only on the deadline so crashed claims can be retried.
  *
  * All returned items have their next_stitch_at updated to be moved forward by
  * the configured timeout, extended by quadratic backoff and jitter after
@@ -113,6 +114,7 @@ export async function getDeferredStitchableEntities(options: {
           ]),
         ),
         stitch_ticket: stitchTicket,
+        pending: false,
       });
 
     // Preserve PostgreSQL's full timestamp precision for the completion guard;

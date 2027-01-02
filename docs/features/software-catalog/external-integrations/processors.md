@@ -28,6 +28,9 @@ Some defining traits of processors:
   orphaned, even if another parent emits the same reference.
 - Their input is an unprocessed entity, and their output is modifications to
   that same entity plus optional auxiliary data including child entities.
+  If a processor changes the entity reference (`kind`, `metadata.namespace`,
+  or `metadata.name`), the catalog rejects the processing result. To create an
+  entity with a different reference, emit it as a child instead.
 
 ## Processors and the processing loop
 

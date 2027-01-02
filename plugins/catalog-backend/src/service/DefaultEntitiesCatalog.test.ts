@@ -19,6 +19,7 @@ import {
   mockCredentials,
   mockServices,
 } from '@backstage/backend-test-utils';
+import { metricsServiceMock } from '@backstage/backend-test-utils/alpha';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { createDeferred } from '@backstage/types';
@@ -28,7 +29,13 @@ import {
   QueryEntitiesCursorRequest,
   QueryEntitiesInitialRequest,
 } from '../catalog/types';
+import { DefaultProcessingDatabase } from '../database/DefaultProcessingDatabase';
 import { applyDatabaseMigrations } from '../database/migrations';
+import { removeEntityByUid } from '../database/operations/refreshState/removeEntityByUid';
+import { getDeferredStitchableEntities } from '../database/operations/stitcher/getDeferredStitchableEntities';
+import { markForStitching } from '../database/operations/stitcher/markForStitching';
+import { performStitching } from '../database/operations/stitcher/performStitching';
+import { StaleProcessingError } from '../database/types';
 import {
   DbFinalEntitiesRow,
   DbRefreshStateRow,
@@ -2474,6 +2481,165 @@ describe.each(databases.eachSupportedId())(
 
     describe('removeEntityByUid', () => {
       if (databaseId.startsWith('POSTGRES')) {
+        const commitWhenBlocked = async (tx: Knex.Transaction) => {
+          // The other worker must have reached the conflicting statement,
+          // not just scheduled it on a connection.
+          const deadline = Date.now() + 5000;
+          while (Date.now() < deadline) {
+            const waiter = await tx('pg_locks')
+              .where({ granted: false })
+              .whereRaw('pg_backend_pid() = ANY(pg_blocking_pids(pid))')
+              .first('pid');
+            if (waiter) {
+              await tx.commit();
+              return;
+            }
+          }
+          throw new Error('Worker did not block on the first transaction');
+        };
+
+        const child = {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'child' },
+        };
+        const childRef = stringifyEntityRef(child);
+        const setupChild = async () => {
+          await createDatabase();
+          const uid = await addEntity({ ...child, metadata: { name: 'root' } });
+          const id = await addEntity(child, uid);
+          await knex('refresh_state')
+            .where({ entity_id: id })
+            .update({
+              processing_revision: 7,
+              processed_entity: JSON.stringify(child),
+            });
+          return { uid, id };
+        };
+
+        const processedEntity = { ...child, spec: { updated: true } };
+        const processChild = (tx: Knex.Transaction, id: string) => {
+          const db = new DefaultProcessingDatabase({
+            database: knex,
+            logger: mockServices.logger.mock(),
+            metrics: metricsServiceMock.mock(),
+            refreshInterval: () => 60,
+          });
+          return db.updateProcessedEntity(tx, {
+            id,
+            processingRevision: '7',
+            processedEntity,
+            resultHash: 'updated',
+            relations: [],
+            deferredEntities: new Map(),
+            refreshKeys: [],
+          });
+        };
+
+        const readOrphan = async (id: string) => {
+          const rows = await knex('refresh_state');
+          expect(rows).toHaveLength(1);
+          expect(rows[0]).toMatchObject({ entity_id: id, orphan: true });
+          expect(Number(rows[0].processing_revision)).toBe(8);
+          expect(
+            await knex('stitch_queue')
+              .orderBy('entity_ref')
+              .pluck('entity_ref'),
+          ).toEqual([childRef, 'k:default/root']);
+          return JSON.parse(rows[0].processed_entity);
+        };
+
+        it('preserves the child result committed while deletion waits', async () => {
+          const { uid, id } = await setupChild();
+          const tx = await knex.transaction();
+          try {
+            await processChild(tx, id);
+            await Promise.all([
+              knex.transaction(other => removeEntityByUid(other, uid)),
+              commitWhenBlocked(tx),
+            ]);
+          } finally {
+            if (!tx.isCompleted()) await tx.rollback();
+          }
+          expect(await readOrphan(id)).toEqual(processedEntity);
+        });
+
+        it('rejects a stale child result waiting on deletion', async () => {
+          const { uid, id } = await setupChild();
+          const tx = await knex.transaction();
+          try {
+            await removeEntityByUid(tx, uid);
+            await Promise.all([
+              expect(
+                knex.transaction(other => processChild(other, id)),
+              ).rejects.toThrow(StaleProcessingError),
+              commitWhenBlocked(tx),
+            ]);
+          } finally {
+            if (!tx.isCompleted()) await tx.rollback();
+          }
+          expect(await readOrphan(id)).toEqual(child);
+        });
+
+        it('abandons an in-flight child stitch without losing the pending request', async () => {
+          const { uid, id } = await setupChild();
+          const logger = mockServices.logger.mock();
+          const claim = () =>
+            getDeferredStitchableEntities({
+              knex,
+              batchSize: 2,
+              stitchTimeout: { seconds: 60 },
+            });
+          await markForStitching({ knex, entityRefs: [childRef] });
+          const [stale] = await claim();
+          const tx = await knex.transaction();
+          try {
+            // The stitcher reads the pre-delete child, then waits to consume
+            // its ticket behind the uncommitted replacement.
+            await removeEntityByUid(tx, uid);
+            const replacement = await tx('stitch_queue')
+              .where({ entity_ref: childRef })
+              .first('stitch_ticket', 'pending');
+            expect(replacement).toEqual({
+              stitch_ticket: stale.stitchTicket,
+              pending: true,
+            });
+            await Promise.all([
+              expect(
+                performStitching({ knex, logger, ...stale }),
+              ).resolves.toBe('abandoned'),
+              commitWhenBlocked(tx),
+            ]);
+            expect(
+              await knex('stitch_queue')
+                .where({ entity_ref: childRef })
+                .first('stitch_ticket', 'pending'),
+            ).toEqual(replacement);
+          } finally {
+            if (!tx.isCompleted()) await tx.rollback();
+          }
+          const slot = () =>
+            knex('final_entities').where({ entity_id: id }).first();
+          expect((await slot()).hash).toBe('h');
+          const claims = await claim();
+          expect(claims.map(c => c.entityRef).sort()).toEqual([
+            childRef,
+            'k:default/root',
+          ]);
+          const fresh = claims.find(c => c.entityRef === childRef)!;
+          await expect(
+            performStitching({ knex, logger, ...fresh }),
+          ).resolves.toBe('changed');
+          expect(
+            JSON.parse((await slot()).final_entity).metadata.annotations[
+              'backstage.io/orphan'
+            ],
+          ).toBe('true');
+          expect(await knex('stitch_queue').pluck('entity_ref')).toEqual([
+            'k:default/root',
+          ]);
+        });
+
         it('rolls back the deletion if a peer cannot be queued', async () => {
           await createDatabase();
           const entity = (name: string) => ({

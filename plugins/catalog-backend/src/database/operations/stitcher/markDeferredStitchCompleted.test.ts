@@ -43,6 +43,8 @@ describe.each(databases.eachSupportedId())(
         stitchTimeout: { minutes: 1 },
       });
       expect(successor.stitchTicket).not.toBe(expired.stitchTicket);
+      // Simulate two claims whose deadlines round to the same timestamp.
+      expired.stitchLeaseExpiresAt = successor.stitchLeaseExpiresAt;
       const before = await knex<DbStitchQueueRow>('stitch_queue');
       await markDeferredStitchCompleted({ knex, ...expired });
       await expect(knex<DbStitchQueueRow>('stitch_queue')).resolves.toEqual(
@@ -94,7 +96,7 @@ describe.each(databases.eachSupportedId())(
       // through the fallback update either.
       await markForStitching({ knex, entityRefs: [expired.entityRef] });
       const requested = await knex<DbStitchQueueRow>('stitch_queue');
-      expect(requested[0].stitch_ticket).not.toBe(expired.stitchTicket);
+      expect(requested[0].stitch_ticket).toBe(expired.stitchTicket);
       await markDeferredStitchCompleted({ knex, ...expired });
       await expect(knex<DbStitchQueueRow>('stitch_queue')).resolves.toEqual(
         requested,
@@ -119,7 +121,9 @@ describe.each(databases.eachSupportedId())(
       });
       await markForStitching({ knex, entityRefs: ['k:ns/n'] });
       await markForStitching({ knex, entityRefs: ['k:ns/n'] });
-      const requested = await knex('stitch_queue').first();
+      expect((await knex('stitch_queue').first()).stitch_ticket).toBe(
+        claim.stitchTicket,
+      );
       await markDeferredStitchCompleted({
         knex,
         ...claim,
@@ -131,7 +135,6 @@ describe.each(databases.eachSupportedId())(
       });
       expect(followUp).toBeDefined();
       expect(followUp.stitchTicket).not.toBe(claim.stitchTicket);
-      expect(followUp.stitchTicket).not.toBe(requested.stitch_ticket);
       await markDeferredStitchCompleted({ knex, ...followUp });
       await markDeferredStitchCompleted({ knex, ...followUp });
       await expect(knex('stitch_queue')).resolves.toEqual([]);

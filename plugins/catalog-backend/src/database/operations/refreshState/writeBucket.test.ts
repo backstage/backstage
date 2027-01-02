@@ -20,6 +20,7 @@ import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../migrations';
 import { PreparedDeferredEntity } from '../../types';
 import { prepareDeferredEntity } from '../../util';
+import { markForStitching } from '../stitcher/markForStitching';
 import { writeBucket } from './writeBucket';
 
 jest.setTimeout(60_000);
@@ -64,11 +65,14 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
       .where({ entity_ref: ref })
       .forUpdate()
       .first();
-    return writeBucket(
+    const stitchRefs = new Set<string>();
+    const conflicts = await writeBucket(
       tx,
-      { type: 'entity', key: parent.entity_id, ref },
+      { type: 'entity', key: parent.entity_id, ref, stitchRefs },
       { type: 'full', items: names.map(name => item(name)) },
     );
+    await markForStitching({ knex: tx, entityRefs: stitchRefs });
+    return conflicts;
   }
 
   function children(ref: string, ...names: string[]) {
@@ -138,6 +142,47 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
       }
     });
   }
+
+  it('writes replacements before locking the queue, including a promoted child', async () => {
+    await provider('p', [item('root')]);
+    await children('root', 'child');
+    await knex('stitch_queue').delete();
+    const queries: string[] = [];
+    await knex.transaction(async tx => {
+      tx.on('query', ({ sql }: { sql: string }) =>
+        queries.push(sql.toLowerCase()),
+      );
+      await writeBucket(
+        tx,
+        { type: 'provider', key: 'p' },
+        {
+          type: 'delta',
+          items: [item('child'), item('new')],
+          removed: ['root'],
+        },
+      );
+    });
+    const queue = queries.findIndex(sql => sql.includes('stitch_queue'));
+    expect(queries.filter(sql => sql.includes('stitch_queue'))).toHaveLength(1);
+    expect(
+      queries
+        .slice(0, queue)
+        .some(
+          sql => sql.includes('insert into') && sql.includes('refresh_state'),
+        ),
+    ).toBe(true);
+    expect(
+      queries
+        .slice(queue)
+        .some(
+          sql => sql.includes('delete from') && sql.includes('refresh_state'),
+        ),
+    ).toBe(true);
+    expect((await row('child')).source_type).toBe('provider');
+    expect(
+      await knex('stitch_queue').orderBy('entity_ref').pluck('entity_ref'),
+    ).toEqual(['child', 'new', 'root']);
+  });
 
   it('leaves a withdrawn subtree alone when the former parent is removed', async () => {
     await provider('p', [item('parent')]);
@@ -266,6 +311,7 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     expect(await row('child')).toEqual(orphan);
     expect(await knex('stitch_queue')).toEqual(queue);
 
+    await knex('stitch_queue').update({ pending: false });
     await children('parent', 'child');
     const reclaimed = await row('child');
     expect(reclaimed.entity_id).toBe(initial.entity_id);
@@ -273,9 +319,9 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     expect(Number(reclaimed.processing_revision)).toBe(
       Number(orphan.processing_revision) + 1,
     );
-    expect((await knex('stitch_queue').first()).stitch_ticket).not.toBe(
-      queue[0].stitch_ticket,
-    );
+    const request = await knex('stitch_queue').first();
+    expect(Boolean(request.pending)).toBe(true);
+    expect(request.stitch_ticket).toBe(queue[0].stitch_ticket);
   });
 
   it('keeps ancestry and descendants local to each parent, even after withdrawal', async () => {
