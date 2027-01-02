@@ -7,7 +7,7 @@ description: The Backstage Software Catalog
 
 ## What is a Software Catalog?
 
-The Backstage Software Catalog is a centralized system that keeps track of
+The [Backstage Software Catalog](../../references/glossary.md#software-catalog) is a centralized system that keeps track of
 ownership and metadata for all the software in your ecosystem (services,
 websites, libraries, data pipelines, etc). The catalog is built around the
 concept of [metadata YAML files](descriptor-format.md) stored together with the
@@ -39,7 +39,7 @@ browse the catalog at `http://localhost:3000`.
 
 ## Adding components to the catalog
 
-The source of truth for the components in your software catalog are [metadata YAML files](descriptor-format.md) stored in source control (GitHub, GitHub
+The source of truth for the [components](../../references/glossary.md#component-catalog-plugin) in your software catalog are [metadata YAML files](descriptor-format.md) stored in source control (GitHub, GitHub
 Enterprise, GitLab, ...). Repositories can include one or multiple metadata
 files. Usually the metadata file is located in the repository root. This is not
 a formal requirement & metadata files can be placed anywhere in the repository.
@@ -124,10 +124,10 @@ _starring_ of components:
 ## Integrated tooling through plugins
 
 The software catalog is a great way to organize the infrastructure tools you use
-to manage the software. This is how Backstage creates one developer portal for
+to manage the software. This is how Backstage creates one [developer portal](../../references/glossary.md#developer-portal) for
 all your tools. Rather than asking teams to jump between different
 infrastructure user interfaces (and incurring additional cognitive overhead each time they
-make a context switch), most of these tools can be organized around the entities
+make a context switch), most of these tools can be organized around the [entities](../../references/glossary.md#entity)
 in the catalog.
 
 ![screenshot of tools](https://backstage.io/assets/images/tabs-abfdf72185d3ceb1d92c4237f7f78809.png)
@@ -138,7 +138,7 @@ or by [building your own](../../plugins/index.md).
 
 ## Unprocessed Entities
 
-Sometimes entities fail to process correctly. The **Unprocessed Entities** feature helps Backstage admins find and diagnose these entities to understand the state of the catalog.
+Sometimes entities fail to process correctly. The **Unprocessed Entities** feature helps Backstage [admins](../../references/glossary.md#administrator) find and diagnose these entities to understand the state of the catalog.
 
 To use this feature, see the [Unprocessed Entities documentation](./unprocessed-entities.md).
 

@@ -4,13 +4,13 @@ title: Custom processors
 description: How to create custom catalog processors for the Backstage Software Catalog
 ---
 
-Processors sit in the middle of the catalog's processing loops. They are
-responsible for updating and finalizing unprocessed entities on their way to
+Processors sit in the middle of the [catalog](../../../references/glossary.md#software-catalog)'s processing loops. They are
+responsible for updating and finalizing unprocessed [entities](../../../references/glossary.md#entity) on their way to
 becoming stitched entities. They can also emit new entities while doing so,
 which form branches of the entity tree.
 
 The most common uses for processors are enriching entities with annotations
-and validating entities of a custom kind. If you need to ingest entities
+and validating entities of a custom [kind](../../../references/glossary.md#kind). If you need to ingest entities
 from an external system, an
 [entity provider](entity-providers.md) is a better fit.
 
@@ -56,7 +56,7 @@ yarn new --select catalog-processor-module
 ```
 
 The CLI prompts for a module ID (for example, `team-name`). This generates a
-backend module package in the `plugins` folder:
+backend module [package](../../../references/glossary.md#package) in the `plugins` folder:
 
 ```text
 plugins/catalog-backend-module-team-name-processor/
@@ -175,7 +175,7 @@ information already present on the entity to fill in missing fields.
 
 :::caution
 Processors run on every entity during every processing cycle. Avoid making
-external API calls in a processor — a slow response delays the entire
+external [API](../../../references/glossary.md#api) calls in a processor — a slow response delays the entire
 processing loop. If you need to fetch data from an external system, use an
 [entity provider](entity-providers.md) instead, where you control the
 schedule and can handle errors independently.

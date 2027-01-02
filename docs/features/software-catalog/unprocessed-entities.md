@@ -4,9 +4,9 @@ title: Unprocessed Entities
 description: View and diagnose unprocessed entities in the Software Catalog
 ---
 
-The Unprocessed Entities plugin provides an interface to view and inspect entities that fail processing or remain in a pending state during catalog ingestion.
+The Unprocessed Entities [plugin](../../references/glossary.md#plugin) provides an interface to view and inspect entities that fail processing or remain in a pending state during [catalog](../../references/glossary.md#software-catalog) ingestion.
 
-An unprocessed entity is an entity that does not appear in the catalog. The plugin distinguishes between two entity states:
+An unprocessed [entity](../../references/glossary.md#entity) is an entity that does not appear in the catalog. The plugin distinguishes between two entity states:
 
 - **Failed**: The entity has validation or parsing errors that prevent processing.
 - **Pending**: The entity is queued or discovered but has not yet finished processing.
@@ -61,7 +61,7 @@ yarn --cwd packages/app add @backstage/plugin-catalog-unprocessed-entities
 
 Feature discovery installs the plugin automatically. If you register features
 manually, import the default plugin from `@backstage/plugin-catalog-unprocessed-entities`
-and add it to your app's `features`:
+and add it to your [app](../../references/glossary.md#app)'s `features`:
 
 ```tsx
 import { createApp } from '@backstage/frontend-defaults';
@@ -109,7 +109,7 @@ import { useApi } from '@backstage/core-plugin-api';
 const catalogUnprocessedEntitiesApi = useApi(catalogUnprocessedEntitiesApiRef);
 ```
 
-If you use the API without rendering `CatalogUnprocessedEntitiesPage` in the React tree, export the plugin from `packages/app/src/plugins.ts` to ensure the API factory is registered:
+If you use the [API](../../references/glossary.md#api) without rendering `CatalogUnprocessedEntitiesPage` in the React tree, export the plugin from `packages/app/src/plugins.ts` to ensure the API factory is registered:
 
 ```ts title="packages/app/src/plugins.ts"
 export { catalogUnprocessedEntitiesPlugin } from '@backstage/plugin-catalog-unprocessed-entities';

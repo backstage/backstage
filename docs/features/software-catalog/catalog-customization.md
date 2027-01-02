@@ -6,12 +6,12 @@ description: How to add custom filters or interface elements to the Backstage so
 
 ::::info
 This documentation is written for the new frontend system, which is the default
-in new Backstage apps. If your Backstage app still uses the old frontend system,
+in new Backstage [apps](../../references/glossary.md#app). If your Backstage app still uses the old frontend system,
 read the [old frontend system version of this guide](./catalog-customization--old.md)
 instead.
 ::::
 
-The Backstage software catalog comes with a default catalog index page and entity pages that are highly configurable through `app-config.yaml`. This guide covers how to customize the catalog in the new frontend system.
+The [Backstage software catalog](../../references/glossary.md#software-catalog) comes with a default catalog index page and [entity](../../references/glossary.md#entity) pages that are highly configurable through `app-config.yaml`. This guide covers how to customize the catalog in the new frontend system.
 
 ## Catalog index page
 
@@ -64,7 +64,7 @@ This will display an "Export selection" button on the catalog index page that al
 
 For custom export formats or columns, install the export configuration
 extension in a frontend module with `pluginId: 'catalog'`. The Catalog page
-only accepts export configuration from its own plugin and modules.
+only accepts export configuration from its own [plugin](../../references/glossary.md#plugin) and modules.
 
 ```tsx title="src/catalogExportExtension.tsx"
 import { createFrontendModule } from '@backstage/frontend-plugin-api';
@@ -140,7 +140,7 @@ The `CatalogExportConfigBlueprint` supports the following properties:
 
 ### Catalog filters
 
-The catalog index page includes a set of default filters (kind, type, owner, lifecycle, tag, namespace, processing status). These filters can be configured through extensions. For example, to set the initial kind filter:
+The catalog index page includes a set of default filters ([kind](../../references/glossary.md#kind), type, owner, lifecycle, tag, [namespace](../../references/glossary.md#namespace-catalog-plugin), processing status). These filters can be configured through extensions. For example, to set the initial kind filter:
 
 ```yaml title="app-config.yaml"
 app:

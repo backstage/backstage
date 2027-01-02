@@ -4,9 +4,9 @@ title: Custom entity providers
 description: How to create custom entity providers for the Backstage Software Catalog
 ---
 
-Entity providers sit at the very edge of the catalog. They are the original
+[Entity](../../../references/glossary.md#entity) providers sit at the very edge of the [catalog](../../../references/glossary.md#software-catalog). They are the original
 sources of entities that form roots of the processing tree. The dynamic
-location store API and the static locations you specify in `app-config.yaml`
+location store [API](../../../references/glossary.md#api) and the static locations you specify in `app-config.yaml`
 are two examples of built-in providers.
 
 Some defining traits of entity providers:
@@ -35,7 +35,7 @@ yarn new --select catalog-provider-module
 ```
 
 The CLI prompts for a module ID (for example, `frobs`). This generates a
-backend module package in the `plugins` folder with the following structure:
+backend module [package](../../../references/glossary.md#package) in the `plugins` folder with the following structure:
 
 ```text
 plugins/catalog-backend-module-frobs-provider/
@@ -312,7 +312,7 @@ conflict resolution key — an opaque string that should be unique for each
 location where an entity could originate. Set it to a string that distinctly
 identifies the provider and its instance properties.
 
-Emit each entity reference (kind, namespace, and name) only once in a full
+Emit each [entity reference](../../../references/glossary.md#kind-namespace-name-triplet) ([kind](../../../references/glossary.md#kind), [namespace](../../../references/glossary.md#namespace-catalog-plugin), and name) only once in a full
 mutation or in the `added` list of a delta. If you emit duplicates, the catalog
 uses the **first non-empty location key and the last definition with that key**.
 If no definition has a key, the last definition wins. Once the catalog sees a

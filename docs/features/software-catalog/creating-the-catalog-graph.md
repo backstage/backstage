@@ -2,9 +2,9 @@
 
 ## Overview
 
-The Software Catalog in Backstage is intended to capture human mental models using entities and their relationships rather than an exhaustive inventory of all possible things. The focus is on attaching functionality and views centered around these entities. Determining the "edge" where the catalog ends and the external world begins is crucial to ensure that the catalog's scope is appropriate.
-The Backstage software catalog serves as a centralized hub for organizing and discovering software components and services. While it excels at providing a high-level overview of these concepts, it may not be the ideal solution for tracking dynamic relationships between components and services in real-time. You can achieve real time views by attaching appropriate tooling to the nodes in the graph through [annotations](https://backstage.io/docs/features/software-catalog/well-known-annotations) and developing custom front-end [plugins](https://backstage.io/docs/plugins/create-a-plugin) that display deployment information and other real-time data.
-It is worth noting that the Backstage Software Catalog should not be considered the ultimate source of truth, instead, it is advisable to use the Backstage Catalog as a caching mechanism that utilizes a REST API to convey information to the catalog UI and other Backstage plugins. Adopting a GitOps approach is recommended to modify YAML files in Backstage, treating YAML files in repositories as the primary source of truth and using Scaffolder to make changes via the UI and generate a pull request in the repository with the updated changes.
+The [Software Catalog](../../references/glossary.md#software-catalog) in Backstage is intended to capture human mental models using [entities](../../references/glossary.md#entity) and their relationships rather than an exhaustive inventory of all possible things. The focus is on attaching functionality and views centered around these entities. Determining the "edge" where the catalog ends and the external world begins is crucial to ensure that the catalog's scope is appropriate.
+The Backstage software catalog serves as a centralized hub for organizing and discovering software [components](../../references/glossary.md#component-catalog-plugin) and services. While it excels at providing a high-level overview of these concepts, it may not be the ideal solution for tracking dynamic relationships between components and services in real-time. You can achieve real time views by attaching appropriate tooling to the nodes in the graph through [annotations](https://backstage.io/docs/features/software-catalog/well-known-annotations) and developing custom front-end [plugins](https://backstage.io/docs/plugins/create-a-plugin) that display deployment information and other real-time data.
+It is worth noting that the Backstage Software Catalog should not be considered the ultimate source of truth, instead, it is advisable to use the Backstage Catalog as a caching mechanism that utilizes a REST [API](../../references/glossary.md#api) to convey information to the catalog UI and other Backstage [plugins](../../references/glossary.md#plugin). Adopting a GitOps approach is recommended to modify YAML files in Backstage, treating YAML files in repositories as the primary source of truth and using [Scaffolder](../../references/glossary.md#scaffolder) to make changes via the UI and generate a pull request in the repository with the updated changes.
 
 ### Descriptor Components used to build the Catalog Graph
 
@@ -12,7 +12,7 @@ It is worth noting that the Backstage Software Catalog should not be considered 
 
 ![Diagram of an entity envelope and its apiVersion, kind, metadata and spec fields](../../assets/software-catalog/entity.drawio.svg)
 
-[**Kinds:**](https://backstage.io/docs/features/software-catalog/descriptor-format#contents) These are broad categories used to group related entities. Kinds are used to provide a high-level categorization of entities, such as "service", "database", or "team". Kinds are often used to provide a way to filter entities in the catalog and to provide a high-level overview of the types of entities that are being managed.
+[**Kinds:**](https://backstage.io/docs/features/software-catalog/descriptor-format#contents) These are broad categories used to group related entities. [Kinds](../../references/glossary.md#kind) are used to provide a high-level categorization of entities, such as "service", "database", or "team". Kinds are often used to provide a way to filter entities in the catalog and to provide a high-level overview of the types of entities that are being managed.
 
 [**Relations:**](https://backstage.io/docs/features/software-catalog/descriptor-format#common-to-all-kinds-relations) These are links between different entities in the catalog. Relations express the relationships between different entities, such as dependencies or ownership. Adopters can use relations to help users navigate the catalog and understand the relationships between different entities.
 
@@ -51,7 +51,7 @@ The recommended approach would be to represent information in catalog-info files
 - Jira installation
 - Pagerduty
 
-**Resources**
+**[Resources](../../references/glossary.md#resource-catalog-plugin)**
 
 - Physical resources: This is probably more useful for longer-lived ones (For example servers).
 - Cloud Infrastructure services

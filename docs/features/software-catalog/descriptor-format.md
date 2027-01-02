@@ -5,10 +5,10 @@ sidebar_label: YAML File Format
 description: Documentation on Descriptor Format of Catalog Entities which describes the default data shape and semantics of catalog entities
 ---
 
-This section describes the default data shape and semantics of catalog entities.
+This section describes the default data shape and semantics of [catalog](../../references/glossary.md#software-catalog) [entities](../../references/glossary.md#entity).
 
 This both applies to objects given to and returned from the software catalog
-API, as well as to the descriptor files that the software catalog can ingest
+[API](../../references/glossary.md#api), as well as to the descriptor files that the software catalog can ingest
 natively. In the API request/response cycle, a JSON representation is used,
 while the descriptor files are on YAML format to be more easily maintainable by
 humans. However, the structure and semantics are the same in both cases.
@@ -35,7 +35,7 @@ we recommend that you name them `catalog-info.yaml`.
 
 ## Overall Shape Of An Entity
 
-The following is an example of a descriptor file for a Component entity:
+The following is an example of a descriptor file for a [Component](../../references/glossary.md#component-catalog-plugin) entity:
 
 ```yaml
 apiVersion: backstage.io/v1alpha1
@@ -101,7 +101,7 @@ This is the same entity as returned in JSON from the software catalog API:
 ```
 
 The root fields `apiVersion`, `kind`, `metadata`, and `spec` are part of the
-_envelope_, defining the overall structure of all kinds of entity. Likewise,
+_envelope_, defining the overall structure of all [kinds](../../references/glossary.md#kind) of entity. Likewise,
 some metadata fields like `name`, `labels`, and `annotations` are of special
 significance and have reserved purposes and distinct shapes.
 
@@ -168,7 +168,7 @@ The root envelope object has the following structure.
 
 The `kind` is the high level entity type being described.
 [ADR005](../../architecture-decisions/adr005-catalog-core-entities.md) describes
-a number of core kinds that plugins can know of and understand, but an
+a number of core kinds that [plugins](../../references/glossary.md#plugin) can know of and understand, but an
 organization using Backstage is free to also add entities of other kinds to the
 catalog.
 
@@ -184,7 +184,7 @@ data.
 Backstage specific entities have an `apiVersion` that is prefixed with
 `backstage.io/`, to distinguish them from other types of object that share the
 same type of structure. This may be relevant when co-hosting these
-specifications with e.g. Kubernetes object manifests, or when an organization
+specifications with e.g. [Kubernetes](../../references/glossary.md#kubernetes-cncf-project) object manifests, or when an organization
 adds their own specific kinds of entity to the catalog.
 
 Early versions of the catalog will be using alpha/beta versions, e.g.
@@ -221,7 +221,7 @@ The name of the entity. This name is both meant for human eyes to recognize the
 entity, and for machines and other components to reference the entity (e.g. in
 URLs or from other entity specification files).
 
-Names must be unique per kind, within a given namespace (if specified), at any
+Names must be unique per kind, within a given [namespace](../../references/glossary.md#namespace-catalog-plugin) (if specified), at any
 point in time. This uniqueness constraint is case insensitive. Names may be
 reused at a later time, after an entity is deleted from the registry.
 
@@ -601,7 +601,7 @@ capability to develop and maintain it. They will be the point of contact if
 something goes wrong, or if features are to be requested. The main purpose of
 this field is for display purposes in Backstage, so that people looking at
 catalog items can get an understanding of to whom this component belongs. It is
-not to be used by automated processes to for example assign authorization in
+not to be used by automated processes to for example assign [authorization](../../references/glossary.md#authorization) in
 runtime systems. There may be others that also develop or otherwise touch the
 component, but there will always be one ultimate owner.
 
@@ -611,7 +611,7 @@ component, but there will always be one ultimate owner.
 
 ### `spec.system` [optional]
 
-An [entity reference](references.md#string-references) to the system that the
+An [entity reference](references.md#string-references) to the [system](../../references/glossary.md#system-catalog-plugin) that the
 component belongs to, e.g. `artist-engagement-portal`. This field is optional.
 
 | [`kind`](#apiversion-and-kind-required) | Default [`namespace`](#namespace-optional) | Generated [relation](well-known-relations.md) type                            |
@@ -648,7 +648,7 @@ that are consumed by the component, e.g. `artist-api`. This field is optional.
 ### `spec.dependsOn` [optional]
 
 An array of [entity references](references.md#string-references) to the
-components and resources that the component depends on, e.g. `artists-db`. This
+components and [resources](../../references/glossary.md#resource-catalog-plugin) that the component depends on, e.g. `artists-db`. This
 field is optional.
 
 | [`kind`](#apiversion-and-kind-required) | Default [`namespace`](#namespace-optional) | Generated [relation](well-known-relations.md) type                                            |
@@ -776,7 +776,7 @@ mean "15 minutes saved").
 
 Can be used in combination with the `backstage.io/source-template` annotation,
 or analytics data, to calculate how much time has been saved through the use
-of the Scaffolder plugin.
+of the [Scaffolder](../../references/glossary.md#scaffolder) plugin.
 
 ### `spec.type` [required]
 
@@ -1064,7 +1064,7 @@ A user describes a person, such as an employee, a contractor, or similar. Users
 belong to [`Group`](#kind-group) entities in the catalog. See
 [Organization and Profiles](org.md) for configuring user profile cards in the UI.
 
-These catalog user entries are connected to the way that authentication within
+These catalog user entries are connected to the way that [authentication](../../references/glossary.md#authentication) within
 the Backstage ecosystem works. See the [auth](https://backstage.io/docs/auth)
 section of the docs for a discussion of these concepts.
 
@@ -1274,7 +1274,7 @@ but there will always be one ultimate owner.
 
 ### `spec.domain` [optional]
 
-An [entity reference](references.md#string-references) to the domain that the
+An [entity reference](references.md#string-references) to the [domain](../../references/glossary.md#domain) that the
 system belongs to, e.g. `artists`. This field is optional.
 
 | [`kind`](#apiversion-and-kind-required) | Default [`namespace`](#namespace-optional) | Generated [relation](well-known-relations.md) type                            |

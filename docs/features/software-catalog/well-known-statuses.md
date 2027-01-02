@@ -7,8 +7,8 @@ description: Lists a number of well known entity statuses, that have defined sem
 
 This section lists well known
 [entity statuses](descriptor-format.md#common-to-all-kinds-status), that have
-defined semantics. They can be attached to catalog entities and consumed by
-plugins as needed.
+defined semantics. They can be attached to [catalog](../../references/glossary.md#software-catalog) [entities](../../references/glossary.md#entity) and consumed by
+[plugins](../../references/glossary.md#plugin) as needed.
 
 If you are looking to extend the statuses, see
 [Extending the model](extending-the-model.md).
