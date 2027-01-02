@@ -156,7 +156,9 @@ export function registerActions(registry: ActionsRegistryService) {
     description: 'Convert a duration in days to hours.',
     attributes: { readOnly: true },
     schema: {
-      input: z.object({ days: z.string().pipe(z.coerce.number()) }),
+      input: z.object({
+        days: z.string().trim().min(1).pipe(z.coerce.number()),
+      }),
       output: z.object({ hours: z.number() }),
     },
     action: async ({ input }) => ({ output: { hours: input.days * 24 } }),
@@ -165,6 +167,8 @@ export function registerActions(registry: ActionsRegistryService) {
 ```
 
 The registry awaits validation before it passes input and secrets to the handler. It also validates the handler's output before it returns the result to the caller. If a schema transforms a value, action discovery and examples describe the values the caller sends and receives.
+
+Input validation errors include the validator’s messages and field paths so callers can correct their requests. Errors for secrets and output omit these details. If a validator throws an exception, the request fails with a server error.
 
 Keep transforms free of side effects. Some schema libraries can run an asynchronous transform more than once. Report invalid data through the library's validation issues and keep secret values out of error messages.
 
