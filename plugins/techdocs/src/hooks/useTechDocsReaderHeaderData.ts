@@ -16,13 +16,12 @@
 
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { stringifyEntityRef } from '@backstage/catalog-model';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
 import {
   useTechDocsAddons,
   useTechDocsReaderPage,
 } from '@backstage/plugin-techdocs-react';
-import { entityPresentationApiRef } from '@backstage/plugin-catalog-react';
+import { useEntityPresentation } from '@backstage/plugin-catalog-react';
 import capitalize from 'lodash/capitalize';
 
 /**
@@ -33,7 +32,6 @@ import capitalize from 'lodash/capitalize';
 export function useTechDocsReaderHeaderData() {
   const addons = useTechDocsAddons();
   const configApi = useApi(configApiRef);
-  const entityPresentationApi = useApi(entityPresentationApiRef);
   const { '*': path = '' } = useParams();
 
   const {
@@ -46,9 +44,13 @@ export function useTechDocsReaderHeaderData() {
     entityMetadata: { value: entityMetadata, loading: entityMetadataLoading },
   } = useTechDocsReaderPage();
 
+  const { primaryTitle: entityDisplayName } = useEntityPresentation(entityRef);
+
   useEffect(() => {
     if (!metadata) return;
-    setTitle(metadata.site_name);
+    // Sites built without site_name (e.g. older Zensical builds) fall back to
+    // the entity title, so the header doesn't show a loading placeholder.
+    setTitle(metadata.site_name || entityDisplayName);
     setSubtitle(() => {
       let { site_description } = metadata;
       if (!site_description || site_description === 'None') {
@@ -56,7 +58,7 @@ export function useTechDocsReaderHeaderData() {
       }
       return site_description;
     });
-  }, [metadata, setTitle, setSubtitle]);
+  }, [metadata, entityDisplayName, setTitle, setSubtitle]);
 
   const appTitle = configApi.getOptionalString('app.title') || 'Backstage';
   const locationMetadata = entityMetadata?.locationMetadata;
@@ -75,10 +77,6 @@ export function useTechDocsReaderHeaderData() {
 
   let tabTitle = appTitle;
   if (!hidden) {
-    const stringEntityRef = stringifyEntityRef(entityRef);
-    const entityDisplayName =
-      entityPresentationApi.forEntity(stringEntityRef).snapshot.primaryTitle;
-
     let techdocsTabTitleItems: string[] = [];
     if (path !== '')
       techdocsTabTitleItems = removeTrailingSlash(path)

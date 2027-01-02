@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { ReactNode, useState, useEffect } from 'react';
-import { waitFor, screen } from '@testing-library/react';
+import { act, waitFor, screen } from '@testing-library/react';
 
 import { CompoundEntityRef } from '@backstage/catalog-model';
 import { entityPresentationApiRef } from '@backstage/plugin-catalog-react';
@@ -134,6 +134,58 @@ describe('useTechDocsReaderHeaderData', () => {
     expect(screen.getByTestId('sourceLink')).toHaveTextContent(
       'https://example.com/',
     );
+  });
+
+  it('should fall back to the entity title when site_name is missing', async () => {
+    getEntityMetadata.mockResolvedValue(mockEntityMetadata);
+    getTechDocsMetadata.mockResolvedValue({
+      site_description: 'test-site-desc',
+    });
+
+    await renderInTestApp(
+      <Wrapper>
+        <HookRenderer />
+      </Wrapper>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('title')).toHaveTextContent('Test Entity');
+    });
+  });
+
+  it('should update the titles when the entity presentation resolves', async () => {
+    getEntityMetadata.mockResolvedValue(mockEntityMetadata);
+    getTechDocsMetadata.mockResolvedValue({
+      site_description: 'test-site-desc',
+    });
+
+    const observers = new Set<{ next: (value: unknown) => void }>();
+    forEntity.mockReturnValue({
+      snapshot: { primaryTitle: 'test-name' },
+      update$: {
+        subscribe: (observer: { next: (value: unknown) => void }) => {
+          observers.add(observer);
+          return { unsubscribe: () => observers.delete(observer) };
+        },
+      },
+    });
+
+    await renderInTestApp(
+      <Wrapper>
+        <HookRenderer />
+      </Wrapper>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('title')).toHaveTextContent('test-name');
+    });
+
+    act(() => {
+      observers.forEach(o => o.next({ primaryTitle: 'Test Entity' }));
+    });
+
+    expect(screen.getByTestId('title')).toHaveTextContent('Test Entity');
+    expect(screen.getByTestId('tabTitle')).toHaveTextContent('Test Entity');
   });
 
   it('should be hidden when entity metadata is missing', async () => {
