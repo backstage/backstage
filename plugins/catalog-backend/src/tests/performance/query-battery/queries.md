@@ -452,8 +452,9 @@ compare it with the locking query in a transaction that you roll back.
 Row locks can prevent parallel scans and require heap access. Never run
 the locking variant against a live catalog or a read replica.
 
-**Healthy plan**: Check rows scanned, sort size, and heap reads when orphans
-are rare. There is currently no index on the orphan flag. Target <500ms.
+**Healthy plan**: When orphans are rare, expect `refresh_state_orphan_idx`
+with an index scan or a bitmap scan and a small sort. Check rows scanned and
+heap reads. Target <500ms.
 
 **Anti-patterns**:
 

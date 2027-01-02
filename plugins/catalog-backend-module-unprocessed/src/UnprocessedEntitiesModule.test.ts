@@ -266,6 +266,36 @@ describe('UnprocessedEntitiesModule', () => {
     },
   );
 
+  it('reuses positive schema detection across reads and deletes', async () => {
+    mockPermissions.authorize.mockResolvedValue([
+      { result: AuthorizeResult.ALLOW },
+    ]);
+    await migrateCandidates();
+    const probes: string[] = [];
+    db.on('query', ({ sql }) => {
+      if (/pragma table_info/i.test(sql)) {
+        probes.push(sql);
+      }
+    });
+
+    await request(app)
+      .get('/entities/unprocessed/pending')
+      .auth(mockCredentials.user.token(), { type: 'bearer' })
+      .expect(200);
+    expect(probes).toContainEqual(expect.stringContaining('refresh_state'));
+    probes.length = 0;
+
+    await request(app)
+      .get('/entities/unprocessed/failed')
+      .auth(mockCredentials.user.token(), { type: 'bearer' })
+      .expect(200);
+    await request(app)
+      .delete('/entities/unprocessed/delete/failed-entity')
+      .auth(mockCredentials.user.token(), { type: 'bearer' })
+      .expect(403);
+    expect(probes).toEqual([]);
+  });
+
   it('does not report a sibling of a published candidate as pending', async () => {
     mockPermissions.authorize.mockResolvedValue([
       { result: AuthorizeResult.ALLOW },

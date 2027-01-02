@@ -109,7 +109,18 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     for (const {
       item: { entity, entityRef, locationKey },
       existingKey,
+      reason,
     } of conflicts) {
+      if (reason) {
+        this.options.logger.warn(
+          `Parent ${sourceEntityRef} cannot emit ${entityRef}: ${
+            reason === 'cycle'
+              ? 'cycle detected'
+              : 'maximum ancestry depth exceeded'
+          }`,
+        );
+        continue;
+      }
       if (existingKey === undefined) {
         this.options.logger.warn(
           `Parent ${sourceEntityRef} cannot replace retained orphan ${entityRef} owned by another source`,

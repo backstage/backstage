@@ -173,6 +173,7 @@ AS $function$
 - `refresh_state_bucket_uniq` (`source_type`, `source_key`, `bucket`, `entity_ref`) unique
 - `refresh_state_entity_ref_uniq` (`entity_ref`) unique
 - `refresh_state_next_update_at_idx` (`next_update_at`)
+- `refresh_state_orphan_idx` (`entity_id`)
 - `refresh_state_pkey` (`entity_id`) unique primary
 
 ### Triggers

@@ -27,7 +27,7 @@ export async function deleteOrphanedEntities(options: {
   async function run(tx: Knex.Transaction) {
     // Lock while checking the flag so a reattached candidate is spared.
     const ids = await tx('refresh_state')
-      .where('orphan', true)
+      .whereRaw('orphan = TRUE')
       .orderBy('entity_id')
       .forUpdate()
       .pluck('entity_id');

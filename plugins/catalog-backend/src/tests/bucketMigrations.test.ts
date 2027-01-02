@@ -102,6 +102,14 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
         'source_key',
         'source_type',
       ]);
+      const index = await db('pg_indexes')
+        .whereRaw('schemaname = current_schema()')
+        .where({
+          tablename: 'refresh_state',
+          indexname: 'refresh_state_orphan_idx',
+        })
+        .first('indexdef');
+      expect(index?.indexdef).toMatch(/\(entity_id\) WHERE \(orphan = true\)/i);
       expect(await db('refresh_state').del()).toBe(4);
     });
   }
@@ -168,7 +176,9 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
         target_entity_ref: row.entity_ref,
       })),
     );
-    await expect(db.migrate.up({ directory })).rejects.toThrow(/depth/i);
+    await expect(db.migrate.up({ directory })).rejects.toThrow(
+      /depth of 32.*k:ns\/depth-33/i,
+    );
     expect(await db.schema.hasTable('catalog_bucket_conversion')).toBe(false);
     await db('refresh_state_references')
       .where({ target_entity_ref: chain[33].entity_ref })
@@ -180,6 +190,25 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
     expect(JSON.parse(deepest.ancestor_chain)).toHaveLength(32);
   });
 
+  it('identifies duplicate winners before maintenance and allows retry', async () => {
+    const db = await legacyDatabase();
+    await db('final_entities').insert(
+      ['a', 'b'].map(name => ({
+        entity_id: `id-${name}`,
+        entity_ref: `k:ns/${name}`,
+        winner_candidate_id: 'id-c',
+        hash: 'h',
+        final_entity: '{}',
+      })),
+    );
+    await expect(db.migrate.up({ directory })).rejects.toThrow(
+      /duplicate winner_candidate_id.*id-c.*k:ns\/a.*k:ns\/b/i,
+    );
+    expect(await db.schema.hasTable('catalog_bucket_conversion')).toBe(false);
+    await db('final_entities').update({ winner_candidate_id: null });
+    await db.migrate.up({ directory });
+  });
+
   it('rejects unsupported edges, multiple owners and cycles before maintenance', async () => {
     const db = await legacyDatabase();
     const edges = 'refresh_state_references';
@@ -188,9 +217,16 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
       target_entity_ref: 'k:ns/b',
     });
     for (const [source, error] of [
-      [{ source_key: 'p', source_entity_ref: 'k:ns/b' }, /unsupported/i],
-      [{ source_key: 'p', target_entity_ref: 'k:ns/b' }, /multiple owners/i],
-      [{ source_entity_ref: 'k:ns/b' }, /cycle/i],
+      [
+        { source_key: 'p', source_entity_ref: 'k:ns/b' },
+        /conflicting sources.*k:ns\/b.*k:ns\/a/i,
+      ],
+      [{ source_key: '' }, /empty source key.*k:ns\/a/i],
+      [
+        { source_key: 'p', target_entity_ref: 'k:ns/b' },
+        /multiple owners.*k:ns\/b/i,
+      ],
+      [{ source_entity_ref: 'k:ns/b' }, /ownership cycle:.*k:ns\/[ab]/i],
     ] as const) {
       await db(edges).insert({ target_entity_ref: 'k:ns/a', ...source });
       await expect(db.migrate.up({ directory })).rejects.toThrow(error);

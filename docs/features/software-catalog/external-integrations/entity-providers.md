@@ -306,9 +306,9 @@ land in the database, the registered processors transform them into final,
 processed and stitched entities.
 
 Wait for each `applyMutation` call to finish before starting another for the
-same provider, including across replicas. For example, if two full snapshots
-run concurrently, the catalog can retain entities from both rather than just
-the latest snapshot.
+same provider, including across replicas. PostgreSQL serializes writes from
+one provider, but an older snapshot can still arrive last and replace newer
+data. Other databases can also retain a mixture of concurrent snapshots.
 
 ### Location keys
 

@@ -748,6 +748,7 @@ describe('Catalog Backend Integration', () => {
             break;
           case 'd':
             emit(processingResult.entity(location, mkEntity('b')));
+            emit(processingResult.entity(location, mkEntity('sibling')));
             break;
           default:
         }
@@ -756,12 +757,11 @@ describe('Catalog Backend Integration', () => {
     });
 
     await harness.setInputEntities([mkEntity('a')]);
-    const cycleError = {
-      'component:default/d': [
-        new Error('Invalid candidate ancestry for component:default/b'),
-      ],
-    };
-    await expect(harness.process()).resolves.toEqual(cycleError);
+    await expect(harness.process()).resolves.toEqual({});
+    expect(await harness.getOutputEntities()).toMatchObject({
+      'component:default/d': expect.anything(),
+      'component:default/sibling': expect.anything(),
+    });
 
     const state = await harness.getRefreshState();
     for (const [parent, child] of [
@@ -779,7 +779,7 @@ describe('Catalog Backend Integration', () => {
     await harness.setInputEntities([
       { ...mkEntity('a'), spec: { noEmit: true } },
     ]);
-    await expect(harness.process()).resolves.toEqual(cycleError);
+    await expect(harness.process()).resolves.toEqual({});
     const output = await harness.getOutputEntities();
     expect(
       output['component:default/b'].metadata.annotations?.[

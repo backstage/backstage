@@ -51,6 +51,7 @@ export class UnprocessedEntitiesModule {
 
   private readonly database: Knex;
   private knownColumns?: { deletedAt: boolean; winner: boolean };
+  private candidateOwnershipDetected = false;
   private readonly router: Pick<HttpRouterService, 'use'>;
   private readonly permissions: PermissionsService;
 
@@ -134,12 +135,22 @@ export class UnprocessedEntitiesModule {
     return columns;
   }
 
+  private async hasCandidateOwnership(): Promise<boolean> {
+    // Only cache positive results since the catalog may migrate at runtime.
+    if (
+      !this.candidateOwnershipDetected &&
+      (await this.database.schema.hasColumn(
+        'refresh_state',
+        'unprocessed_entity_hash',
+      ))
+    ) {
+      this.candidateOwnershipDetected = true;
+    }
+    return this.candidateOwnershipDetected;
+  }
+
   private async candidateFields() {
-    // The catalog may migrate while this module is running.
-    const hasCandidateOwnership = await this.database.schema.hasColumn(
-      'refresh_state',
-      'unprocessed_entity_hash',
-    );
+    const hasCandidateOwnership = await this.hasCandidateOwnership();
     return [
       'refresh_state.entity_id',
       'refresh_state.entity_ref',
@@ -285,12 +296,7 @@ export class UnprocessedEntitiesModule {
             throw new NotAllowedError('Unauthorized');
           }
 
-          if (
-            await this.database.schema.hasColumn(
-              'refresh_state',
-              'unprocessed_entity_hash',
-            )
-          ) {
+          if (await this.hasCandidateOwnership()) {
             throw new NotAllowedError(
               'Direct deletion of unprocessed entities is disabled for this catalog schema. Remove the entity at its source instead.',
             );

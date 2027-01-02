@@ -77,6 +77,30 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
   }
 
   if (databaseId.startsWith('POSTGRES')) {
+    it('serializes full and delta writes even when the provider has no visible rows', async () => {
+      const source = { type: 'provider', key: 'p' } as const;
+      await knex.transaction(async first => {
+        await writeBucket(first, source, { type: 'full', items: [item('a')] });
+        // Disjoint refs cannot rely on row locks to protect the snapshot.
+        for (const mutation of [
+          { type: 'full' as const, items: [item('b')] },
+          { type: 'delta' as const, items: [item('b')], removed: ['a'] },
+        ]) {
+          await expect(
+            knex.transaction(async second => {
+              await second.raw("SET LOCAL lock_timeout = '200ms'");
+              await writeBucket(second, source, mutation);
+            }),
+          ).rejects.toMatchObject({ code: '55P03' });
+        }
+        await provider('other', [item('independent')]);
+      });
+      await provider('p', [item('b')]);
+      expect(
+        await knex('refresh_state').orderBy('entity_ref').pluck('entity_ref'),
+      ).toEqual(['b', 'independent']);
+    });
+
     it('rechecks ownership and discovers new children after waiting for a subtree lock', async () => {
       await provider('p', [item('root'), item('new'), item('other')]);
       await children('root', 'stay', 'leave');
@@ -349,16 +373,21 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     await provider('p', [item('a'), item('b')]);
     await children('a', 'c');
     await children('c', 'd');
+    await knex('refresh_state').update({ result_hash: 'previous' });
     const before = await row('d');
     await children('b', 'c');
     const d = await row('d');
+    expect((await row('c')).result_hash).toBeNull();
+    expect(d.result_hash).toBeNull();
     expect(JSON.parse(d.ancestor_chain)).toEqual(['c', 'b']);
     expect(Number(d.processing_revision)).toBe(
       Number(before.processing_revision) + 1,
     );
-    await expect(children('d', 'b')).rejects.toThrow(
-      'Invalid candidate ancestry for b',
-    );
+    await expect(children('d', 'b', 'valid')).resolves.toMatchObject([
+      { item: { entityRef: 'b' }, reason: 'cycle' },
+    ]);
+    expect((await row('valid')).source_key).toBe(d.entity_id);
+    expect((await row('b')).source_type).toBe('provider');
   });
 
   it('allows 32 ancestors but rolls back a move that would push a descendant past the limit', async () => {
@@ -373,9 +402,10 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     await children('parent', 'child');
     const child = await row('child');
     expect(JSON.parse(child.ancestor_chain)).toEqual(['parent', ...ancestors]);
-    await expect(children('child', 'too-deep')).rejects.toThrow(
-      'Invalid candidate ancestry for too-deep',
-    );
+    await expect(children('child', 'too-deep')).resolves.toMatchObject([
+      { item: { entityRef: 'too-deep' }, reason: 'depth' },
+    ]);
+    expect(await row('too-deep')).toBeUndefined();
 
     const root = await row('root');
     await expect(children('parent', 'root')).rejects.toThrow(

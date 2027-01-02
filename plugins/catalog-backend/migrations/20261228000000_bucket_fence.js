@@ -45,10 +45,23 @@ exports.up = async knex => {
       OR c.entity_id IS NULL OR (e.source_entity_ref IS NOT NULL AND p.entity_id IS NULL)
       OR e.source_key = '' OR e.source_entity_ref = '' OR e.target_entity_ref = ''`,
     )
-    .first('e.id');
+    .first(
+      'e.id',
+      'e.source_entity_ref',
+      'e.target_entity_ref',
+      knex.raw(`CASE
+      WHEN e.source_key IS NULL AND e.source_entity_ref IS NULL THEN 'missing source'
+      WHEN e.source_key IS NOT NULL AND e.source_entity_ref IS NOT NULL THEN 'conflicting sources'
+      WHEN e.source_key = '' THEN 'empty source key'
+      WHEN e.source_entity_ref = '' THEN 'empty source ref'
+      WHEN e.target_entity_ref = '' THEN 'empty target ref'
+      WHEN c.entity_id IS NULL THEN 'missing target entity'
+      ELSE 'missing source entity' END AS reason`),
+    );
   if (invalid) {
     throw new Error(
-      'Unsupported catalog reference: missing, empty or conflicting source or missing target',
+      `Unsupported catalog reference ${invalid.id}: ${invalid.reason} ` +
+        `(source_entity_ref=${invalid.source_entity_ref}, target_entity_ref=${invalid.target_entity_ref})`,
     );
   }
 
@@ -62,7 +75,9 @@ exports.up = async knex => {
     .havingRaw('COUNT(*) > 1')
     .first('target_entity_ref');
   if (ambiguous) {
-    throw new Error('Cannot migrate catalog candidates with multiple owners');
+    throw new Error(
+      `Cannot migrate catalog candidates with multiple owners: ${ambiguous.target_entity_ref}`,
+    );
   }
 
   // After rejecting fan-in, a cycle cannot be reached from a root. Walk
@@ -104,9 +119,29 @@ exports.up = async knex => {
     visited: knex('catalog_bucket_conversion').count('*'),
   });
   if (Number(counts.visited) !== Number(counts.expected)) {
+    // An unvisited child of a visited parent is just beyond the depth limit.
+    // Otherwise every unvisited component contains a cycle.
+    const missing = knex('refresh_state as r').whereNotIn(
+      'r.entity_id',
+      knex('catalog_bucket_conversion').select('entity_id'),
+    );
+    const deep = await missing
+      .clone()
+      .join(
+        'refresh_state_references as e',
+        'e.target_entity_ref',
+        'r.entity_ref',
+      )
+      .join('refresh_state as p', 'p.entity_ref', 'e.source_entity_ref')
+      .join('catalog_bucket_conversion as b', 'b.entity_id', 'p.entity_id')
+      .first('r.entity_ref');
+    const sample = deep ?? (await missing.first('r.entity_ref'));
     if (mysql) await knex.schema.dropTable('catalog_bucket_conversion');
+    const reason = deep
+      ? 'ancestry exceeding the maximum depth of 32'
+      : 'ownership cycle';
     throw new Error(
-      'Cannot migrate catalog ownership cycle or ancestry exceeding the maximum depth of 32',
+      `Cannot migrate catalog ${reason}: affected entity ${sample.entity_ref}`,
     );
   }
   if (mysql) {
@@ -116,9 +151,12 @@ exports.up = async knex => {
       )
       .first('entity_id');
     if (oversized) {
+      const row = await knex('refresh_state')
+        .where({ entity_id: oversized.entity_id })
+        .first('entity_ref');
       await knex.schema.dropTable('catalog_bucket_conversion');
       throw new Error(
-        'Unsupported catalog ancestry exceeding MySQL TEXT capacity',
+        `Unsupported catalog ancestry exceeding MySQL TEXT capacity: ${row.entity_ref}`,
       );
     }
   }
@@ -129,14 +167,45 @@ exports.up = async knex => {
       .whereRaw(
         'octet_length(b.source_key) + octet_length(r.entity_ref) > 2600',
       )
-      .first('r.entity_id');
-    if (oversized) throw new Error('Unsupported catalog bucket index key size');
+      .first('r.entity_ref');
+    if (oversized) {
+      throw new Error(
+        `Unsupported catalog bucket index key size: ${oversized.entity_ref}`,
+      );
+    }
   }
 
-  await knex.raw(`CREATE UNIQUE INDEX final_entities_winner_candidate_id_uniq
+  const indexSql = `CREATE UNIQUE INDEX final_entities_winner_candidate_id_uniq
     ON final_entities (winner_candidate_id) ${
       mysql ? '' : 'WHERE winner_candidate_id IS NOT NULL'
-    }`);
+    }`;
+  try {
+    // A PostgreSQL savepoint keeps the transaction usable for diagnostics.
+    if (pg) await knex.transaction(trx => trx.raw(indexSql));
+    else await knex.raw(indexSql);
+  } catch (error) {
+    if (mysql) await knex.schema.dropTable('catalog_bucket_conversion');
+    if (
+      !['23505', 'ER_DUP_ENTRY', 'SQLITE_CONSTRAINT_UNIQUE'].includes(
+        error.code,
+      )
+    ) {
+      throw error;
+    }
+    const duplicate = await knex('final_entities')
+      .whereNotNull('winner_candidate_id')
+      .groupBy('winner_candidate_id')
+      .havingRaw('COUNT(*) > 1')
+      .first(
+        'winner_candidate_id',
+        knex.raw('MIN(entity_ref) AS first_ref, MAX(entity_ref) AS last_ref'),
+      );
+    if (!duplicate) throw error;
+    throw new Error(
+      `Cannot migrate final_entities: duplicate winner_candidate_id ${duplicate.winner_candidate_id} ` +
+        `for ${duplicate.first_ref} and ${duplicate.last_ref}`,
+    );
+  }
   await knex.schema.renameTable(
     'refresh_state_references',
     'refresh_state_references_legacy',

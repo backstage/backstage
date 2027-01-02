@@ -78,7 +78,9 @@ export async function deleteCandidates(
     parents = next;
   }
 
-  for (const batch of chunk([...deleted.keys()], 1000)) {
+  // Keep parent-first locking, but delete in reverse discovery order so the
+  // PostgreSQL delete trigger doesn't orphan children in later batches.
+  for (const batch of chunk([...deleted.keys()].reverse(), 1000)) {
     const peers = await tx('relations')
       .whereIn('originating_entity_id', batch)
       .modify(qb => {

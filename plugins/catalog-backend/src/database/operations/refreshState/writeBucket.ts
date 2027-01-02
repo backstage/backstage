@@ -54,6 +54,8 @@ async function moveDescendants(
         .select('entity_id', 'source_key', 'entity_ref');
       for (const child of children) {
         const chain = parents.get(child.source_key)!;
+        // Unlike a new emission, this edge already exists. Until candidates
+        // have immutable parents, stopping mid-move would leave stale chains.
         if (
           chain.length > MAX_ANCESTOR_DEPTH ||
           chain.includes(child.entity_ref)
@@ -64,6 +66,8 @@ async function moveDescendants(
           .where({ entity_id: child.entity_id })
           .update({
             ancestor_chain: JSON.stringify(chain),
+            // An unchanged emission rejected under the old ancestry may now fit.
+            result_hash: null,
             ...processingSchedule(tx),
           });
         next.set(child.entity_id, [child.entity_ref, ...chain]);
@@ -78,7 +82,7 @@ async function moveDescendants(
  * mutation withdraws missing refs; a delta only withdraws explicit removals.
  * Provider withdrawals prune the subtree, while child withdrawals mark the
  * child orphaned for the configured cleanup policy. The caller must hold the
- * emitting parent's processing claim and report any returned key conflicts.
+ * emitting parent's processing claim and report any rejected assertions.
  */
 export async function writeBucket(
   tx: Knex.Transaction,
@@ -90,8 +94,19 @@ export async function writeBucket(
     source_key: source.key,
     bucket: '',
   };
-  const conflicts: { item: PreparedDeferredEntity; existingKey?: string }[] =
-    [];
+  if (source.type === 'provider' && tx.client.config.client === 'pg') {
+    // Row locks can't protect an empty bucket. Take the provider lock in a
+    // separate statement so reconciliation sees the preceding commit.
+    await tx.raw(
+      "SELECT pg_advisory_xact_lock(hashtext('backstage.catalog.provider'), hashtext(?))",
+      [source.key],
+    );
+  }
+  const conflicts: {
+    item: PreparedDeferredEntity;
+    existingKey?: string;
+    reason?: 'cycle' | 'depth';
+  }[] = [];
   const ancestors: string[] = [];
   if (source.type === 'entity' && mutation.items.length) {
     // The guarded processing update already locked this parent.
@@ -100,12 +115,23 @@ export async function writeBucket(
       .first('ancestor_chain');
     ancestors.push(source.ref, ...JSON.parse(parent.ancestor_chain));
   }
+  // Rejection is not a withdrawal. Reconcile omissions against the complete
+  // input, but only write the children that pass the ancestry check.
   const items = new Set(mutation.items.map(item => item.entityRef));
-  for (const ref of items) {
-    if (ancestors.length > MAX_ANCESTOR_DEPTH || ancestors.includes(ref)) {
-      throw new Error(`Invalid candidate ancestry for ${ref}`);
-    }
-  }
+  const accepted =
+    source.type === 'provider'
+      ? mutation.items
+      : mutation.items.filter(item => {
+          if (ancestors.length > MAX_ANCESTOR_DEPTH) {
+            conflicts.push({ item, reason: 'depth' });
+            return false;
+          }
+          if (ancestors.includes(item.entityRef)) {
+            conflicts.push({ item, reason: 'cycle' });
+            return false;
+          }
+          return true;
+        });
   const restitch = new Set<string>();
   const remove = async (refs?: string[]) => {
     const existing: { entity_id: string; entity_ref: string }[] = await tx(
@@ -144,7 +170,7 @@ export async function writeBucket(
 
   const moved = new Map<string, string[]>();
   const ancestorChain = JSON.stringify(ancestors);
-  for (const chunk of lodash.chunk(mutation.items, 500)) {
+  for (const chunk of lodash.chunk(accepted, 500)) {
     const current = await insertMissingAndLockExisting(
       tx,
       owner,
@@ -196,6 +222,12 @@ export async function writeBucket(
     if (!updates.length) continue;
     const changes = {
       ...owner,
+      // Recheck prior emissions after a move, even if processing produces
+      // the same output. MySQL evaluates this before assigning the new chain.
+      result_hash: tx.raw(
+        'CASE WHEN ancestor_chain = ? THEN result_hash ELSE NULL END',
+        [ancestorChain],
+      ),
       ancestor_chain: ancestorChain,
       orphan: false,
       last_discovery_at: tx.fn.now(),

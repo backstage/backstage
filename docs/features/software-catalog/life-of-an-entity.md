@@ -171,6 +171,10 @@ Only the selected definition goes through the ownership check. The same rule
 applies within a [provider mutation](./external-integrations/entity-providers.md#location-keys).
 Location dry runs still report duplicate nested entities as errors.
 
+The catalog skips a child emission if it repeats the parent's own reference,
+repeats an ancestor's reference, or would give the child more than 32 ancestors.
+It logs a warning and continues processing the parent and its other children.
+
 > Optional low level detail note: When entities are emitted, the catalog keeps
 > track of the edges between the emitting entity and the ones emitted. This
 > happens behind the scenes, hidden from the outside, and is used to form a

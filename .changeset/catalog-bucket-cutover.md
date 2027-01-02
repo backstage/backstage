@@ -6,6 +6,10 @@
 
 A retained orphan keeps its original claim. Another source can replace it only if the orphan has no location key and the new source supplies a non-empty key. Matching the original key is not enough. This also applies to orphans without a recorded source.
 
+During processing, the catalog skips individual child emissions that would create a cycle or exceed the depth limit. It logs a warning and keeps the parent's valid output and other children.
+
+On PostgreSQL, the catalog serializes full and delta mutations from the same provider. Providers must still submit changes in order because the catalog cannot determine which snapshot is newer.
+
 **Before upgrading**
 
 SQLite requires version 3.53 or later. Check `SELECT sqlite_version()` using the same driver as your backend. If necessary, update the driver to a release that bundles a compatible version, such as `better-sqlite3` 12.10.0 or 13.2.0.

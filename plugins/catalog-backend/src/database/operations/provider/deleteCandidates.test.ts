@@ -104,6 +104,28 @@ describe.each(databases.eachSupportedId())(
     });
 
     if (databaseId.startsWith('POSTGRES')) {
+      it('does not orphan children awaiting deletion in a later batch', async () => {
+        await knex.raw(`INSERT INTO refresh_state
+          (entity_id, entity_ref, source_type, source_key, unprocessed_entity, errors, next_update_at, last_discovery_at)
+          SELECT 'id-' || i, 'ref-' || i, 'entity', 'id-child', '{}', '[]', now(), now()
+          FROM generate_series(1, 1000) i`);
+        await knex.transaction(async tx => {
+          const updates = async () =>
+            (
+              await tx('pg_stat_xact_user_tables')
+                .whereRaw('schemaname = current_schema()')
+                .where({ relname: 'refresh_state' })
+                .first('n_tup_upd')
+            ).n_tup_upd;
+          const before = await updates();
+          expect(await deleteCandidates(tx, ['id-root'], true)).toBe(1003);
+          expect(await updates()).toBe(before);
+          expect(await tx('stitch_queue').pluck('entity_ref')).toHaveLength(
+            1003,
+          );
+        });
+      });
+
       it('includes a new descendant committed while waiting for its parent lock', async () => {
         const processor = await knex.transaction();
         try {

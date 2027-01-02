@@ -29,6 +29,12 @@ exports.up = async knex => {
     ON refresh_state (source_type, ${
       mysql ? 'source_key(255)' : 'source_key'
     }, bucket, entity_ref)`);
+  // Cleanup locks candidates in ID order. MySQL has no partial indexes.
+  await knex.raw(
+    mysql
+      ? 'CREATE INDEX refresh_state_orphan_idx ON refresh_state (orphan, entity_id)'
+      : 'CREATE INDEX refresh_state_orphan_idx ON refresh_state (entity_id) WHERE orphan = TRUE',
+  );
   if (pg) {
     await knex.raw(`ALTER TABLE refresh_state ALTER COLUMN source_type SET NOT NULL,
       ALTER COLUMN source_key SET NOT NULL`);
@@ -103,6 +109,7 @@ exports.down = async knex => {
     CREATE INDEX refresh_state_references_source_entity_ref_idx ON refresh_state_references(source_entity_ref);
     CREATE INDEX refresh_state_references_target_entity_ref_idx ON refresh_state_references(target_entity_ref);
     ALTER TABLE refresh_state_references RENAME TO refresh_state_references_legacy;
+    DROP INDEX refresh_state_orphan_idx;
     DROP INDEX refresh_state_bucket_uniq;
     ALTER TABLE refresh_state ALTER COLUMN source_type DROP NOT NULL,
       ALTER COLUMN source_key DROP NOT NULL,
