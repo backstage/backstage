@@ -685,7 +685,7 @@ export const sanitizeMkdocsYml = async (
             removedPlugins,
           ).join(
             ', ',
-          )}. To allow additional plugins, configure 'techdocs.generator.mkdocs.dangerouslyAllowAdditionalPlugins' in your Backstage app-config. When using the TechDocs CLI, use '--defaultPlugin' instead.`,
+          )}. To allow additional plugins, configure 'techdocs.generator.mkdocs.dangerouslyAllowAdditionalPlugins' in your Backstage app-config. When using the TechDocs CLI, use '--dangerouslyAllowAdditionalPlugins' instead.`,
         );
       }
     }

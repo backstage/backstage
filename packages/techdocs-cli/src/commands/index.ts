@@ -86,6 +86,11 @@ export function registerCommands(program: Command) {
       [],
     )
     .option(
+      '--dangerouslyAllowAdditionalPlugins [additionalPlugins...]',
+      'MkDocs plugins to allow when declared in mkdocs.yml, without enabling them by default. Only allow plugins you trust to run during the build.',
+      [],
+    )
+    .option(
       '--dangerouslyAllowAdditionalExtensions [additionalExtensions...]',
       'Markdown extensions to allow in mkdocs.yml beyond the built-in permitted set, without stripping them. Same as the techdocs.generator.mkdocs.dangerouslyAllowAdditionalExtensions backend config option, which techdocs-cli generate does not currently read from a config file.',
       [],
