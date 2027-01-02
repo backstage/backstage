@@ -14,8 +14,14 @@
  * limitations under the License.
  */
 
+import type { Request, Response } from 'express';
 import type { RequestHandler } from 'http-proxy-middleware';
 import type { ClusterDetails } from '@backstage/plugin-kubernetes-node';
+
+/**
+ * @internal
+ */
+export type ProxyMiddleware = RequestHandler<Request, Response>;
 
 export const DEFAULT_PROXY_MIDDLEWARE_CACHE_TTL_MS = 60_000;
 export const DEFAULT_PROXY_MIDDLEWARE_CACHE_MAX_SIZE = 100;
@@ -40,7 +46,7 @@ export function resolveProxyMiddlewareCacheOptions(options?: {
 }
 
 type CacheEntry = {
-  middleware: RequestHandler;
+  middleware: ProxyMiddleware;
   fingerprint: string;
   createdAtMs: number;
 };
@@ -80,7 +86,7 @@ export class ProxyMiddlewareCache {
     this.#now = options.now ?? (() => Date.now());
   }
 
-  get(cluster: ClusterDetails): RequestHandler | undefined {
+  get(cluster: ClusterDetails): ProxyMiddleware | undefined {
     const entry = this.#entries.get(cluster.name);
     if (!entry) {
       return undefined;
@@ -98,7 +104,7 @@ export class ProxyMiddlewareCache {
     return entry.middleware;
   }
 
-  set(cluster: ClusterDetails, middleware: RequestHandler): void {
+  set(cluster: ClusterDetails, middleware: ProxyMiddleware): void {
     this.#entries.delete(cluster.name);
 
     while (this.#entries.size >= this.#maxSize) {

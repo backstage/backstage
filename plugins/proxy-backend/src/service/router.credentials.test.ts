@@ -26,6 +26,8 @@ import { JsonObject } from '@backstage/types';
 import { HttpResponse, http, passthrough } from 'msw';
 import { setupServer } from 'msw/node';
 import * as nodeHttp from 'node:http';
+import { AddressInfo } from 'node:net';
+import { text } from 'node:stream/consumers';
 
 // this test is stored in its own file to work around the mocked
 // http-proxy-middleware module used in the main test file
@@ -531,6 +533,109 @@ describe('credentials', () => {
 });
 
 describe('request path handling', () => {
+  it('forwards requests to the target like earlier versions', async () => {
+    const targetRequests: Array<{ url?: string; connection?: string }> = [];
+    const target = nodeHttp.createServer((req, res) => {
+      if (req.url === '/svc/reset') {
+        res.write('partial', () => req.socket.resetAndDestroy());
+        return;
+      }
+      targetRequests.push({ url: req.url, connection: req.headers.connection });
+      res.end('ok');
+    });
+    await new Promise<void>(resolve => target.listen(0, 'localhost', resolve));
+    const targetUrl = `http://localhost:${
+      (target.address() as AddressInfo).port
+    }`;
+
+    const logger = mockServices.logger.mock();
+    const backend = await startTestBackend({
+      features: [
+        import('..'),
+        logger.factory,
+        mockServices.rootConfig.factory({
+          data: {
+            proxy: {
+              endpoints: {
+                '/default': {
+                  target: `${targetUrl}/svc`,
+                  credentials: 'dangerously-allow-unauthenticated',
+                },
+                '/rewrite': {
+                  target: `${targetUrl}/svc/`,
+                  credentials: 'dangerously-allow-unauthenticated',
+                  pathRewrite: { '^/api/proxy/rewrite/': '/other/' },
+                },
+                '/unreachable': {
+                  target: 'http://localhost:1/target-path',
+                  allowedHeaders: ['Expect'],
+                  credentials: 'dangerously-allow-unauthenticated',
+                },
+              },
+            },
+          },
+        }),
+      ],
+    });
+
+    try {
+      const baseUrl = `http://localhost:${backend.server.port()}`;
+      for (const path of [
+        '/api/proxy/default',
+        '/api/proxy/default/a//b?c=//d',
+        '/api/proxy/default/http://example.com/a',
+        '/api/proxy/rewrite/a',
+      ]) {
+        const response = await fetch(`${baseUrl}${path}`);
+        expect(response.status).toBe(200);
+        await expect(response.text()).resolves.toBe('ok');
+      }
+
+      // The full request path is matched by the path rewrites, repeated
+      // slashes are collapsed, and connections to the target are not kept
+      // alive
+      expect(targetRequests).toEqual([
+        { url: '/svc/', connection: 'close' },
+        { url: '/svc/a/b?c=//d', connection: 'close' },
+        { url: '/svc/http://example.com/a', connection: 'close' },
+        { url: '/svc/other/a', connection: 'close' },
+      ]);
+
+      const response = await new Promise<nodeHttp.IncomingMessage>(
+        (resolve, reject) =>
+          nodeHttp
+            .get(
+              `${baseUrl}/api/proxy/unreachable/a?token=secret`,
+              { headers: { expect: '100-continue' }, agent: false },
+              resolve,
+            )
+            .on('error', reject),
+      );
+      expect(response.statusCode).toBe(504);
+      await expect(text(response)).resolves.toBe(
+        `Error occurred while trying to proxy: localhost:${backend.server.port()}/a?token=secret`,
+      );
+
+      // Query strings are left out of the logs
+      expect(logger.debug).toHaveBeenCalledWith(
+        `[HPM] GET /api/proxy/default/a//b -> ${targetUrl}/svc/a/b [200]`,
+      );
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `request localhost:${backend.server.port()}/a to http://localhost:1/ [`,
+        ),
+      );
+
+      // A response that breaks off must not look complete
+      await expect(
+        fetch(`${baseUrl}/api/proxy/default/reset`).then(r => r.text()),
+      ).rejects.toThrow();
+    } finally {
+      await backend.stop();
+      await new Promise(resolve => target.close(resolve));
+    }
+  });
+
   it.each(['/api/proxy/test/../../other', '/api/proxy/test/%2e%2e/other'])(
     'returns 400 for %s',
     async requestPath => {
@@ -556,10 +661,13 @@ describe('request path handling', () => {
         const port = backend.server.port();
         const status = await new Promise<number>((resolve, reject) => {
           nodeHttp
-            .get({ hostname: 'localhost', port, path: requestPath }, res => {
-              res.resume();
-              resolve(res.statusCode!);
-            })
+            .get(
+              { hostname: 'localhost', port, path: requestPath, agent: false },
+              res => {
+                res.resume();
+                resolve(res.statusCode!);
+              },
+            )
             .on('error', reject);
         });
         expect(status).toBe(400);

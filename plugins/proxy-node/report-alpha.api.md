@@ -4,11 +4,27 @@
 
 ```ts
 // @alpha
-export interface ProxyConfig extends import('http-proxy-middleware').Options {
+export interface ProxyConfig {
+  target: string;
+  headers?: Record<string, string>;
+  changeOrigin?: boolean;
+  pathRewrite?: Record<string, string>;
   allowedMethods?: string[];
   allowedHeaders?: string[];
-  reviveRequestBody?: boolean;
   credentials?: 'require' | 'forward' | 'dangerously-allow-unauthenticated';
+  /** @deprecated */
+  reviveRequestBody?: boolean;
+  secure?: boolean;
+  ws?: boolean;
+  xfwd?: boolean;
+  followRedirects?: boolean;
+  timeout?: number;
+  proxyTimeout?: number;
+  hostRewrite?: string;
+  autoRewrite?: boolean;
+  protocolRewrite?: string;
+  cookieDomainRewrite?: string | false | Record<string, string>;
+  cookiePathRewrite?: string | false | Record<string, string>;
 }
 
 // @alpha

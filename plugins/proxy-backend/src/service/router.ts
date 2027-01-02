@@ -19,9 +19,10 @@ import Router from 'express-promise-router';
 import {
   createProxyMiddleware,
   fixRequestBody,
-  RequestHandler,
+  Options,
 } from 'http-proxy-middleware';
 import http from 'node:http';
+import { format } from 'node:util';
 import { JsonObject } from '@backstage/types';
 import {
   DiscoveryService,
@@ -31,6 +32,11 @@ import {
   RootConfigService,
 } from '@backstage/backend-plugin-api';
 import { ProxyConfig } from '@backstage/plugin-proxy-node/alpha';
+import {
+  createRedirectHandler,
+  MAX_REDIRECTS,
+  skippedLocations,
+} from './redirects';
 
 // A list of headers that are always forwarded to the proxy targets.
 const safeForwardHeaders = [
@@ -62,7 +68,7 @@ export interface RouterOptions {
   discovery: DiscoveryService;
   httpAuthService: HttpAuthService;
   httpRouterService: HttpRouterService;
-  additionalEndpoints?: ProxyConfig;
+  additionalEndpoints?: Record<string, string | ProxyConfig>;
 }
 
 type CredentialsPolicy =
@@ -70,25 +76,9 @@ type CredentialsPolicy =
   | 'forward'
   | 'dangerously-allow-unauthenticated';
 
-function cutWordAtQueryString(word: string): string {
-  const questionMarkIndex = word.indexOf('?');
-  if (questionMarkIndex < 0) {
-    return word;
-  }
-
-  const rest = word.slice(questionMarkIndex + 1);
-  if (rest === '' || rest === '"') {
-    return word;
-  }
-
-  return word.slice(0, questionMarkIndex) + (word.endsWith('"') ? '"' : '');
-}
-
-function redactQueryStrings(message: string): string {
-  return message
-    .split(/([ \t\n\r\f\v]+)/)
-    .map((part, index) => (index % 2 ? part : cutWordAtQueryString(part)))
-    .join('');
+// Query strings can contain secrets, so they are left out of the logs
+function formatLogMessage(...args: unknown[]): string {
+  return format(...args).replace(/\?\S+/g, '');
 }
 
 function readCredentialsPolicy(
@@ -113,6 +103,24 @@ function readCredentialsPolicy(
   return credentialsPolicy;
 }
 
+// Joins the target path and the request path the way http-proxy-middleware did
+// before version 4: repeated slashes are collapsed, except after the first
+// "http:" and "https:", and a trailing slash of the request path is kept, also
+// when the request path is just "/".
+function joinPaths(targetPath: string, requestPath: string): string {
+  const [path, ...query] = requestPath.split('?');
+  const joinedPath = [targetPath, path]
+    .filter(Boolean)
+    .join('/')
+    .replace(/\/+/g, '/')
+    .replace('http:/', 'http://')
+    .replace('https:/', 'https://');
+  return [joinedPath, ...query].join('?');
+}
+
+/** The responses with a location that options such as autoRewrite apply to */
+const REWRITTEN_STATUSES = [201, 301, 302, 303, 307, 308];
+
 // Creates a proxy middleware, possibly with defaults added on top of the
 // given config.
 export function buildMiddleware(
@@ -123,7 +131,7 @@ export function buildMiddleware(
   httpAuthService: HttpAuthService,
   disableDefaultAuthPolicy: boolean,
   reviveConsumedRequestBodies?: boolean,
-): RequestHandler {
+): express.RequestHandler {
   let fullConfig: ProxyConfig;
   if (typeof config === 'string') {
     fullConfig = { target: config };
@@ -181,19 +189,24 @@ export function buildMiddleware(
     fullConfig.changeOrigin = true;
   }
 
-  // Attach the logger to the proxy config
-  fullConfig.logProvider = () => ({
-    log: (message: string) => logger.info(redactQueryStrings(message)),
-    debug: (message: string) => logger.debug(redactQueryStrings(message)),
-    info: (message: string) => logger.info(redactQueryStrings(message)),
-    warn: (message: string) => logger.warn(redactQueryStrings(message)),
-    error: (message: string) => logger.error(redactQueryStrings(message)),
-  });
-  // http-proxy-middleware uses this log level to check if it should log the
-  // requests that it proxies. Setting this to the most verbose log level
-  // ensures that it always logs these requests. Our logger ends up deciding
-  // if the logs are displayed or not.
-  fullConfig.logLevel = 'debug';
+  const pathRewriteRules = Object.entries(fullConfig.pathRewrite).map(
+    ([pattern, replacement]) => ({ regex: new RegExp(pattern), replacement }),
+  );
+
+  // Join the target path and the rewritten request path here rather than in
+  // http-proxy-middleware, to keep sending the same paths to the target as
+  // earlier versions did. Skip this for the options outside of the config
+  // schema that change how the target path is used.
+  const { router, ignorePath, toProxy, prependPath, forward } =
+    fullConfig as Options;
+  const target = new URL(fullConfig.target);
+  let targetPath = '';
+  if (!router && !ignorePath && !toProxy && !forward) {
+    targetPath =
+      prependPath === false ? '' : `${target.pathname}${target.search}`;
+    target.pathname = '/';
+    target.search = '';
+  }
 
   // Only return the allowed HTTP headers to not forward unwanted secret headers
   const requestHeaderAllowList = new Set<string>(
@@ -212,6 +225,10 @@ export function buildMiddleware(
   if (credentialsPolicy === 'forward') {
     requestHeaderAllowList.add('authorization');
   }
+
+  // Node.js has already responded to this header, and http-proxy-middleware
+  // doesn't call `onProxyReq` for requests that have it
+  requestHeaderAllowList.delete('expect');
 
   const isMethodAllowed = (method: string | undefined) =>
     fullConfig.allowedMethods?.includes(method ?? '') ?? true;
@@ -234,8 +251,6 @@ export function buildMiddleware(
 
     return isMethodAllowed(req.method);
   };
-  // Makes http-proxy-middleware logs look nicer and include the mount path
-  filter.toString = () => route;
 
   // Only forward the allowed HTTP headers to not forward unwanted secret headers
   const responseHeaderAllowList = new Set<string>(
@@ -248,11 +263,37 @@ export function buildMiddleware(
     ].map(h => h.toLowerCase()),
   );
 
-  fullConfig.onProxyRes = (
+  const { hostRewrite, autoRewrite, protocolRewrite } = fullConfig;
+  const rewritesLocations = hostRewrite || autoRewrite || protocolRewrite;
+  const rewriteLocation = (location: string, requestHost?: string) => {
+    if (!URL.canParse(location)) {
+      return location;
+    }
+    const url = new URL(location);
+    if (url.host !== target.host) {
+      return location;
+    }
+    const host = hostRewrite || (autoRewrite && requestHost);
+    if (host) {
+      url.port = '';
+      url.host = host;
+    }
+    if (protocolRewrite) {
+      url.protocol = protocolRewrite;
+    }
+    return url.href;
+  };
+
+  const onProxyRes = (
     proxyRes: http.IncomingMessage,
-    _,
+    req: http.IncomingMessage,
     res: express.Response,
   ) => {
+    const skippedLocation = skippedLocations.get(proxyRes);
+    if (skippedLocation !== undefined) {
+      proxyRes.headers.location = skippedLocation;
+    }
+
     // only forward the allowed headers in backend->client
     const headerNames = Object.keys(proxyRes.headers);
 
@@ -261,6 +302,19 @@ export function buildMiddleware(
         delete proxyRes.headers[h];
       }
     });
+
+    // http-proxy-middleware would make relative locations absolute, fail for
+    // invalid ones, and keep the port of the target if the new host has none
+    const { location } = proxyRes.headers;
+    if (location && rewritesLocations) {
+      delete proxyRes.headers.location;
+      res.setHeader(
+        'location',
+        REWRITTEN_STATUSES.includes(proxyRes.statusCode!)
+          ? rewriteLocation(location, req.headers.host)
+          : location,
+      );
+    }
 
     // handle SSE connections closed by the backend
     // https://github.com/chimurai/http-proxy-middleware/discussions/765
@@ -271,37 +325,121 @@ export function buildMiddleware(
     });
   };
 
-  if (reviveConsumedRequestBodies) {
-    fullConfig.onProxyReq = fixRequestBody;
-  }
+  const rewrittenPaths = new WeakMap<http.IncomingMessage, string>();
+  const handleRedirects = createRedirectHandler();
 
-  const proxyMiddleware = createProxyMiddleware(filter, fullConfig);
+  // This is called for the request to the target, and then for each redirect
+  // that is followed
+  const onProxyReq = (
+    proxyReq: http.ClientRequest,
+    req: express.Request,
+    res: express.Response,
+    options: { target?: unknown; headers?: Options['headers'] },
+  ) => {
+    // The default error handler ends the response, which would then look
+    // complete if the connection breaks in the middle of it
+    proxyReq.prependListener('error', () => {
+      if (res.headersSent) {
+        res.destroy();
+      }
+    });
+
+    const rewrittenPath = rewrittenPaths.get(req);
+    if (rewrittenPath !== undefined) {
+      // Error responses include the URL, and shouldn't reveal the target path
+      req.url = rewrittenPath;
+    }
+    // Locations can't be resolved against IPv6 targets, as they aren't URLs
+    const currentTarget =
+      options.target instanceof URL ? options.target : target;
+    options.target = currentTarget;
+    if (fullConfig.followRedirects) {
+      handleRedirects(proxyReq, req, currentTarget, options);
+    }
+    if (reviveConsumedRequestBodies) {
+      fixRequestBody(proxyReq, req);
+    }
+    // The request is otherwise ended when all of the body has been read, which
+    // has already happened if another middleware consumed it
+    if (
+      fullConfig.followRedirects &&
+      rewrittenPath !== undefined &&
+      req.readableEnded
+    ) {
+      proxyReq.end();
+    }
+    rewrittenPaths.delete(req);
+  };
+
+  const proxyMiddleware = createProxyMiddleware<
+    express.Request,
+    express.Response
+  >({
+    // Do not keep connections to the target alive, like earlier versions of
+    // http-proxy-middleware, unless an agent is passed in.
+    agent: false,
+    ...fullConfig,
+    ...(fullConfig.followRedirects && { followRedirects: MAX_REDIRECTS }),
+    target: target.toString(),
+    pathFilter: filter,
+    pathRewrite: (path, req) => {
+      const rule = pathRewriteRules.find(r => r.regex.test(path));
+      const rewrittenPath = rule
+        ? path.replace(rule.regex, rule.replacement)
+        : path;
+      rewrittenPaths.set(req, rewrittenPath);
+      return joinPaths(targetPath, rewrittenPath);
+    },
+    // http-proxy-middleware logs each proxied request at the info level
+    logger: {
+      info: (...args: unknown[]) => logger.debug(formatLogMessage(...args)),
+      warn: (...args: unknown[]) => logger.warn(formatLogMessage(...args)),
+      error: (...args: unknown[]) => logger.error(formatLogMessage(...args)),
+    },
+    on: {
+      proxyRes: onProxyRes,
+      proxyReq: onProxyReq,
+    },
+  });
+
+  // The path rewrites apply to the full request path, so hand the full path to
+  // http-proxy-middleware, and restore the routed path if it passes the request
+  // on.
+  const proxy: express.RequestHandler = (req, res, next) => {
+    const url = req.url;
+    req.url = req.originalUrl;
+    proxyMiddleware(req, res, err => {
+      req.url = url;
+      next(err);
+    });
+  };
+
   if (
     credentialsPolicy === 'dangerously-allow-unauthenticated' ||
     disableDefaultAuthPolicy
   ) {
-    return proxyMiddleware;
+    return proxy;
   }
 
   return (req, res, next) => {
     if (!isMethodAllowed(req.method)) {
-      proxyMiddleware(req, res, next);
+      proxy(req, res, next);
       return;
     }
 
     httpAuthService
       .credentials(req, { allow: ['user', 'service'] })
-      .then(() => proxyMiddleware(req, res, next), next);
+      .then(() => proxy(req, res, next), next);
   };
 }
 
 function readProxyConfig(
   config: RootConfigService,
   logger: LoggerService,
-): JsonObject {
+): Record<string, string | ProxyConfig> {
   const endpoints = config
     .getOptionalConfig('proxy.endpoints')
-    ?.get<JsonObject>();
+    ?.get<Record<string, string | ProxyConfig>>();
   if (endpoints) {
     return endpoints;
   }
@@ -313,7 +451,7 @@ function readProxyConfig(
 
   const rootEndpoints = Object.fromEntries(
     Object.entries(root).filter(([key]) => key.startsWith('/')),
-  );
+  ) as Record<string, string | ProxyConfig>;
   if (Object.keys(rootEndpoints).length === 0) {
     return {};
   }
@@ -349,7 +487,7 @@ export async function createRouter(
 
   const pathPrefix = '/api/proxy';
 
-  const proxyConfig: ProxyConfig = {
+  const proxyConfig: Record<string, string | ProxyConfig> = {
     ...(options.additionalEndpoints ?? {}),
     ...readProxyConfig(options.config, options.logger),
   };
@@ -399,7 +537,7 @@ function configureMiddlewares(
   },
   router: express.Router,
   pathPrefix: string,
-  proxyConfig: ProxyConfig,
+  proxyConfig: Record<string, string | ProxyConfig>,
   httpAuthService: HttpAuthService,
   httpRouterService: HttpRouterService,
 ) {

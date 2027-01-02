@@ -22,6 +22,9 @@ import {
 } from '@backstage/backend-plugin-api';
 import { Router } from 'express';
 import { EventSource } from 'eventsource';
+import * as http from 'node:http';
+import { AddressInfo } from 'node:net';
+import { text } from 'node:stream/consumers';
 import waitForExpect from 'wait-for-expect';
 
 describe('gateway', () => {
@@ -47,10 +50,35 @@ describe('gateway', () => {
     },
   });
 
+  const targetRequests: Array<{
+    url?: string;
+    connection?: string;
+    hops?: string | string[];
+  }> = [];
+  const targetServer = http.createServer((req, res) => {
+    if (req.url?.endsWith('/reset')) {
+      res.write('partial', () => req.socket.resetAndDestroy());
+      return;
+    }
+    targetRequests.push({
+      url: req.url,
+      connection: req.headers.connection,
+      hops: req.headers['backstage-gateway-hops'],
+    });
+    res.end('ok');
+  });
+
   const discovery = mockServices.discovery.mock({
     async getBaseUrl(pluginId) {
       if (pluginId === 'external-plugin') {
         return 'http://localhost:7778/api/external-plugin';
+      }
+      if (pluginId === 'target-plugin') {
+        const { port } = targetServer.address() as AddressInfo;
+        return `http://localhost:${port}/api/target-plugin`;
+      }
+      if (pluginId === 'unreachable-plugin') {
+        return 'http://localhost:1/internal/unreachable-plugin';
       }
       return `http://localhost:7777/api/${pluginId}`;
     },
@@ -129,12 +157,19 @@ describe('gateway', () => {
         },
       }),
     );
-    await Promise.all([backend.start(), anotherBackend.start()]);
+    await Promise.all([
+      backend.start(),
+      anotherBackend.start(),
+      new Promise<void>(resolve =>
+        targetServer.listen(0, 'localhost', resolve),
+      ),
+    ]);
   }, 30_000);
 
   afterAll(async () => {
     await backend.stop();
     await anotherBackend.stop();
+    await new Promise(resolve => targetServer.close(resolve));
   });
 
   it('should invoke the endpoint of an installed plugin', async () => {
@@ -153,6 +188,65 @@ describe('gateway', () => {
 
     const data = await response.json();
     expect(data).toEqual({ bar: true });
+  });
+
+  it('should forward requests to the plugin backend like earlier versions', async () => {
+    for (const [path, headers] of [
+      ['/api/target-plugin', {}],
+      ['/api/target-plugin/', {}],
+      ['/api/target-plugin/a//b/?c=//d', {}],
+      ['/api/target-plugin/x/http://example.com/a', {}],
+      ['/api/target-plugin/hops', { 'backstage-gateway-hops': '1' }],
+    ] as const) {
+      const response = await fetch(`http://localhost:7777${path}`, {
+        headers,
+      });
+      expect(response.status).toBe(200);
+      await expect(response.text()).resolves.toBe('ok');
+    }
+
+    // The base path of the plugin and the request path are joined with
+    // repeated slashes collapsed and the trailing slash and query kept, the
+    // hop count is increased, and connections are not kept alive
+    expect(targetRequests).toEqual([
+      { url: '/api/target-plugin/', connection: 'close', hops: '1' },
+      { url: '/api/target-plugin/', connection: 'close', hops: '1' },
+      { url: '/api/target-plugin/a/b/?c=//d', connection: 'close', hops: '1' },
+      {
+        url: '/api/target-plugin/x/http://example.com/a',
+        connection: 'close',
+        hops: '1',
+      },
+      { url: '/api/target-plugin/hops', connection: 'close', hops: '2' },
+    ]);
+  });
+
+  it('should not reveal the base path of an unreachable plugin backend', async () => {
+    for (const headers of [{}, { expect: '100-continue' }]) {
+      const response = await new Promise<http.IncomingMessage>(
+        (resolve, reject) =>
+          http
+            .get(
+              'http://localhost:7777/api/unreachable-plugin/a?b=c',
+              // The global agent can be shared with other test files
+              { headers, agent: false },
+              resolve,
+            )
+            .on('error', reject),
+      );
+      expect(response.statusCode).toBe(504);
+      await expect(text(response)).resolves.toBe(
+        'Error occurred while trying to proxy: localhost:7777/a?b=c',
+      );
+    }
+  });
+
+  it('should not complete a response that breaks off', async () => {
+    await expect(
+      fetch('http://localhost:7777/api/target-plugin/reset').then(r =>
+        r.text(),
+      ),
+    ).rejects.toThrow();
   });
 
   it('should detect looped requests', async () => {

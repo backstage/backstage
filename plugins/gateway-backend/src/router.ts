@@ -26,6 +26,21 @@ import { getRPCMetadata } from '@opentelemetry/core';
 const MAX_HOPS = 3;
 const HOPS_HEADER = 'backstage-gateway-hops';
 
+// Joins the base path of the plugin and the request path the way
+// http-proxy-middleware did before version 4: repeated slashes are collapsed,
+// except after the first "http:" and "https:", and a trailing slash of the
+// request path is kept, also when the request path is just "/".
+function joinPaths(basePath: string, requestPath: string): string {
+  const [path, ...query] = requestPath.split('?');
+  const joinedPath = [basePath, path]
+    .filter(Boolean)
+    .join('/')
+    .replace(/\/+/g, '/')
+    .replace('http:/', 'http://')
+    .replace('https:/', 'https://');
+  return [joinedPath, ...query].join('?');
+}
+
 export async function createRouter({
   discovery,
   instanceMeta,
@@ -40,12 +55,35 @@ export async function createRouter({
 
   const proxy = createProxyMiddleware({
     changeOrigin: true,
+    // Do not keep connections to the plugin backends alive, like earlier
+    // versions of http-proxy-middleware
+    agent: false,
+    // Proxy to the origin of the plugin backend, with its base path and the
+    // request path joined here rather than in http-proxy-middleware, to keep
+    // sending the same paths as earlier versions did
     router: async (req: Request<{ pluginId: string }>) => {
       const pluginId = req.params.pluginId;
-      return discovery.getBaseUrl(pluginId);
+      const baseUrl = new URL(await discovery.getBaseUrl(pluginId));
+      req.url = joinPaths(baseUrl.pathname, req.url);
+      // Node.js has already responded to this header, and proxyReq below isn't
+      // called for requests that have it
+      delete req.headers.expect;
+      return baseUrl.origin;
     },
     on: {
-      proxyReq(proxyReq, req: Request<{ pluginId: string }>) {
+      proxyReq(proxyReq, req: Request<{ pluginId: string }>, res) {
+        // The default error handler ends the response, which would then look
+        // complete if the connection breaks in the middle of it
+        proxyReq.prependListener('error', () => {
+          if (res.headersSent) {
+            res.destroy();
+          }
+        });
+
+        // Error responses include the URL, and shouldn't reveal the base path of
+        // the plugin backend
+        req.url = req.originalUrl.slice(req.baseUrl.length) || '/';
+
         const currentHops =
           Math.max(parseInt(req.headers[HOPS_HEADER] as string, 10), 0) || 0;
 

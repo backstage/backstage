@@ -15,9 +15,9 @@
  */
 
 import type { ClusterDetails } from '@backstage/plugin-kubernetes-node';
-import type { RequestHandler } from 'http-proxy-middleware';
 import {
   buildProxyMiddlewareFingerprint,
+  ProxyMiddleware,
   ProxyMiddlewareCache,
   resolveProxyMiddlewareCacheOptions,
 } from './ProxyMiddlewareCache';
@@ -29,8 +29,8 @@ const cluster = (overrides: Partial<ClusterDetails> = {}): ClusterDetails => ({
   ...overrides,
 });
 
-const stubMiddleware = (): RequestHandler =>
-  jest.fn() as unknown as RequestHandler;
+const stubMiddleware = (): ProxyMiddleware =>
+  jest.fn() as unknown as ProxyMiddleware;
 
 describe('resolveProxyMiddlewareCacheOptions', () => {
   it('falls back to defaults for invalid ttl and maxSize', () => {

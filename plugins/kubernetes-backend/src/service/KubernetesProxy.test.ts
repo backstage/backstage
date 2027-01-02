@@ -31,9 +31,9 @@ import {
 } from '@backstage/plugin-kubernetes-common';
 import { getMockReq, getMockRes } from '@jest-mock/express';
 import express from 'express';
-import * as httpProxyMiddleware from 'http-proxy-middleware';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import Router from 'express-promise-router';
-import { Server } from 'node:http';
+import { createServer, Server } from 'node:http';
 import https from 'node:https';
 import { http, HttpResponse, passthrough } from 'msw';
 import { setupServer } from 'msw/node';
@@ -58,6 +58,14 @@ import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { MiddlewareFactory } from '@backstage/backend-defaults/rootHttpRouter';
 import { AnonymousStrategy } from '../auth';
 import { generate } from 'selfsigned';
+
+jest.mock('http-proxy-middleware', () => {
+  const actual = jest.requireActual('http-proxy-middleware');
+  return {
+    ...actual,
+    createProxyMiddleware: jest.fn(actual.createProxyMiddleware),
+  };
+});
 
 const middleware = MiddlewareFactory.create({
   logger: mockServices.logger.mock(),
@@ -444,6 +452,53 @@ describe('KubernetesProxy', () => {
       }
     });
 
+    it('ends the response when the cluster disconnects halfway', async () => {
+      const brokenServer = createServer((_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.write('first line');
+        setTimeout(() => res.destroy(), 50);
+      });
+      await new Promise<void>(resolve =>
+        brokenServer.listen(0, '127.0.0.1', resolve),
+      );
+      const { port } = brokenServer.address() as AddressInfo;
+
+      clusterSupplier.getClusters.mockResolvedValue([
+        {
+          name: 'cluster1',
+          url: `http://127.0.0.1:${port}`,
+          authMetadata: {},
+        },
+      ]);
+
+      worker.use(http.all('*', () => passthrough()));
+
+      const app = express().use(
+        '/mountpath',
+        proxy.createRequestHandler({ permissionApi }),
+      );
+      const proxyServer = await new Promise<Server>(resolve => {
+        const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
+      });
+      const proxyPort = (proxyServer.address() as AddressInfo).port;
+
+      try {
+        const response = await fetch(
+          `http://127.0.0.1:${proxyPort}/mountpath/api`,
+          { headers: { [HEADER_KUBERNETES_CLUSTER]: 'cluster1' } },
+        );
+
+        expect(response.status).toBe(200);
+        await expect(response.text()).rejects.toThrow();
+        // An exception in the proxy's error handler is not caught by Express,
+        // and fails the test
+        await new Promise(r => setTimeout(r, 100));
+      } finally {
+        proxyServer.close();
+        brokenServer.close();
+      }
+    });
+
     it('emits failed audit events on pre-proxy cluster resolution errors', async () => {
       clusterSupplier.getClusters.mockResolvedValue([]);
 
@@ -458,7 +513,9 @@ describe('KubernetesProxy', () => {
       expect(auditEvent.success).not.toHaveBeenCalled();
     });
 
-    it('strips query parameters from the request URL in audit events', async () => {
+    it('strips query parameters from the request URL in audit events and logs', async () => {
+      const clusterLogger = mockServices.logger.mock();
+      logger.child.mockReturnValueOnce(clusterLogger);
       clusterSupplier.getClusters.mockResolvedValue([
         {
           name: 'cluster1',
@@ -496,6 +553,10 @@ describe('KubernetesProxy', () => {
       const serialized = JSON.stringify(createEventCall);
       expect(serialized).not.toContain('secret');
       expect(serialized).not.toContain('sensitive');
+
+      expect(clusterLogger.debug).toHaveBeenCalledWith(
+        '[HPM] GET /mountpath/api -> https://localhost:9999/api [200]',
+      );
     });
 
     it('redaction holds when exercised through the default auditor', async () => {
@@ -1425,6 +1486,60 @@ describe('KubernetesProxy', () => {
     const response = await requestPromise;
 
     expect(response.status).toEqual(200);
+
+    // A trailing slash in the cluster url does not end up in the path
+    clusterSupplier.getClusters.mockResolvedValue([
+      {
+        name: 'cluster1',
+        url: 'http://localhost:9999/subpath/',
+        authMetadata: {},
+      },
+    ]);
+
+    const trailingSlashResponse = await setupProxyPromise({
+      proxyPath: '/mountpath',
+      requestPath: '/api/v1/namespaces',
+      headers: {
+        [HEADER_KUBERNETES_CLUSTER]: 'cluster1',
+      },
+    });
+
+    expect(trailingSlashResponse.status).toEqual(200);
+  });
+
+  it('keeps the double slash of URLs in the request path', async () => {
+    const forwardedPaths: string[] = [];
+    worker.use(
+      http.get('http://localhost:9999/*', ({ request: mswRequest }) => {
+        forwardedPaths.push(new URL(mswRequest.url).pathname);
+        return HttpResponse.json({});
+      }),
+    );
+
+    clusterSupplier.getClusters.mockResolvedValue([
+      {
+        name: 'cluster1',
+        url: 'http://localhost:9999/subpath/',
+        authMetadata: {},
+      },
+    ]);
+
+    for (const target of ['http://example.com/x', 'https://example.com/x']) {
+      const response = await setupProxyPromise({
+        proxyPath: '/mountpath',
+        requestPath: `/api/v1/namespaces/default/services/web/proxy/${target}`,
+        headers: {
+          [HEADER_KUBERNETES_CLUSTER]: 'cluster1',
+        },
+      });
+
+      expect(response.status).toEqual(200);
+    }
+
+    expect(forwardedPaths).toEqual([
+      '/subpath/api/v1/namespaces/default/services/web/proxy/http://example.com/x',
+      '/subpath/api/v1/namespaces/default/services/web/proxy/https://example.com/x',
+    ]);
   });
 
   describe('when server uses TLS', () => {
@@ -1807,14 +1922,11 @@ describe('KubernetesProxy', () => {
   });
 
   describe('middleware cache', () => {
-    let createProxyMiddlewareSpy: jest.SpiedFunction<
-      typeof httpProxyMiddleware.createProxyMiddleware
-    >;
+    const createProxyMiddlewareMock = jest.mocked(createProxyMiddleware);
 
     beforeEach(() => {
-      createProxyMiddlewareSpy = jest
-        .spyOn(httpProxyMiddleware, 'createProxyMiddleware')
-        .mockImplementation((() => jest.fn()) as any);
+      createProxyMiddlewareMock.mockClear();
+      createProxyMiddlewareMock.mockImplementation((() => jest.fn()) as any);
       proxy = new KubernetesProxy({
         logger,
         clusterSupplier,
@@ -1827,7 +1939,9 @@ describe('KubernetesProxy', () => {
     });
 
     afterEach(() => {
-      createProxyMiddlewareSpy.mockRestore();
+      createProxyMiddlewareMock.mockImplementation(
+        jest.requireActual('http-proxy-middleware').createProxyMiddleware,
+      );
     });
 
     it('recreates middleware when skipTLSVerify changes', async () => {
@@ -1852,11 +1966,11 @@ describe('KubernetesProxy', () => {
       const { res: res2, next: next2 } = getMockRes();
       await handler(req2, res2, next2);
 
-      expect(createProxyMiddlewareSpy).toHaveBeenCalledTimes(2);
-      expect(createProxyMiddlewareSpy.mock.calls[0][0]).toMatchObject({
+      expect(createProxyMiddlewareMock).toHaveBeenCalledTimes(2);
+      expect(createProxyMiddlewareMock.mock.calls[0][0]).toMatchObject({
         secure: false,
       });
-      expect(createProxyMiddlewareSpy.mock.calls[1][0]).toMatchObject({
+      expect(createProxyMiddlewareMock.mock.calls[1][0]).toMatchObject({
         secure: true,
       });
     });
