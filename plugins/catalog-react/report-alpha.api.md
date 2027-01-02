@@ -177,7 +177,7 @@ export const defaultEntityContentGroups: Record<
   string
 >;
 
-// @alpha
+// @public
 export const EntityCardBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'entity-card';
   params: {
@@ -249,7 +249,7 @@ export const EntityCardBlueprint: import('@backstage/frontend-plugin-api').Exten
   };
 }>;
 
-// @alpha
+// @public
 export type EntityCardType = 'info' | 'content';
 
 // @public
@@ -278,7 +278,7 @@ export const entityColumnPresets: {
   };
 };
 
-// @alpha
+// @public
 export const EntityContentBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'entity-content';
   params: {
@@ -292,7 +292,7 @@ export const EntityContentBlueprint: import('@backstage/frontend-plugin-api').Ex
       | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
     /** @deprecated */
     defaultGroup?: [Error: `Use the 'group' param instead`];
-    group?: keyof typeof defaultEntityContentGroups | (string & {});
+    group?: string;
     icon?: string | import('react').ReactElement;
     loader: () => Promise<import('react').JSX.Element>;
     routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
@@ -435,7 +435,7 @@ export type EntityContentGroupDefinitions = Record<
   }
 >;
 
-// @alpha
+// @public
 export const EntityContentLayoutBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'entity-content-layout';
   params: {
@@ -501,7 +501,7 @@ export const EntityContentLayoutBlueprint: import('@backstage/frontend-plugin-ap
   };
 }>;
 
-// @alpha
+// @public
 export interface EntityContentLayoutProps {
   cards: Array<{
     type?: EntityCardType;
@@ -667,7 +667,7 @@ export const EntityHeaderBlueprint: import('@backstage/frontend-plugin-api').Ext
   };
 }>;
 
-// @alpha
+// @public
 export const EntityHeaderLayoutBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'entity-header-layout';
   params: {
@@ -712,7 +712,7 @@ export const EntityHeaderLayoutBlueprint: import('@backstage/frontend-plugin-api
   };
 }>;
 
-// @alpha
+// @public
 export interface EntityHeaderLayoutProps {
   tabs: Array<
     | {

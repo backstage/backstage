@@ -115,7 +115,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
             }
           >
         | import('@backstage/frontend-plugin-api').ExtensionDataRef<
-            import('@backstage/plugin-catalog-react/alpha').EntityCardType,
+            import('@backstage/plugin-catalog-react').EntityCardType,
             'catalog.entity-card-type',
             {
               optional: true;
@@ -128,7 +128,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/filter-predicates').FilterPredicate
           | ((entity: import('@backstage/catalog-model').Entity) => boolean);
-        type?: import('@backstage/plugin-catalog-react/alpha').EntityCardType;
+        type?: import('@backstage/plugin-catalog-react').EntityCardType;
       };
     }>;
     'entity-card:api-docs/consuming-components': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -169,7 +169,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
             }
           >
         | import('@backstage/frontend-plugin-api').ExtensionDataRef<
-            import('@backstage/plugin-catalog-react/alpha').EntityCardType,
+            import('@backstage/plugin-catalog-react').EntityCardType,
             'catalog.entity-card-type',
             {
               optional: true;
@@ -182,7 +182,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/filter-predicates').FilterPredicate
           | ((entity: import('@backstage/catalog-model').Entity) => boolean);
-        type?: import('@backstage/plugin-catalog-react/alpha').EntityCardType;
+        type?: import('@backstage/plugin-catalog-react').EntityCardType;
       };
     }>;
     'entity-card:api-docs/definition': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -223,7 +223,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
             }
           >
         | import('@backstage/frontend-plugin-api').ExtensionDataRef<
-            import('@backstage/plugin-catalog-react/alpha').EntityCardType,
+            import('@backstage/plugin-catalog-react').EntityCardType,
             'catalog.entity-card-type',
             {
               optional: true;
@@ -236,7 +236,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/filter-predicates').FilterPredicate
           | ((entity: import('@backstage/catalog-model').Entity) => boolean);
-        type?: import('@backstage/plugin-catalog-react/alpha').EntityCardType;
+        type?: import('@backstage/plugin-catalog-react').EntityCardType;
       };
     }>;
     'entity-card:api-docs/has-apis': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -277,7 +277,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
             }
           >
         | import('@backstage/frontend-plugin-api').ExtensionDataRef<
-            import('@backstage/plugin-catalog-react/alpha').EntityCardType,
+            import('@backstage/plugin-catalog-react').EntityCardType,
             'catalog.entity-card-type',
             {
               optional: true;
@@ -290,7 +290,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/filter-predicates').FilterPredicate
           | ((entity: import('@backstage/catalog-model').Entity) => boolean);
-        type?: import('@backstage/plugin-catalog-react/alpha').EntityCardType;
+        type?: import('@backstage/plugin-catalog-react').EntityCardType;
       };
     }>;
     'entity-card:api-docs/provided-apis': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -331,7 +331,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
             }
           >
         | import('@backstage/frontend-plugin-api').ExtensionDataRef<
-            import('@backstage/plugin-catalog-react/alpha').EntityCardType,
+            import('@backstage/plugin-catalog-react').EntityCardType,
             'catalog.entity-card-type',
             {
               optional: true;
@@ -344,7 +344,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/filter-predicates').FilterPredicate
           | ((entity: import('@backstage/catalog-model').Entity) => boolean);
-        type?: import('@backstage/plugin-catalog-react/alpha').EntityCardType;
+        type?: import('@backstage/plugin-catalog-react').EntityCardType;
       };
     }>;
     'entity-card:api-docs/providing-components': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -385,7 +385,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
             }
           >
         | import('@backstage/frontend-plugin-api').ExtensionDataRef<
-            import('@backstage/plugin-catalog-react/alpha').EntityCardType,
+            import('@backstage/plugin-catalog-react').EntityCardType,
             'catalog.entity-card-type',
             {
               optional: true;
@@ -398,7 +398,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/filter-predicates').FilterPredicate
           | ((entity: import('@backstage/catalog-model').Entity) => boolean);
-        type?: import('@backstage/plugin-catalog-react/alpha').EntityCardType;
+        type?: import('@backstage/plugin-catalog-react').EntityCardType;
       };
     }>;
     'entity-content:api-docs/apis': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
@@ -497,9 +497,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         defaultGroup?: [Error: `Use the 'group' param instead`];
-        group?:
-          | keyof typeof import('@backstage/plugin-catalog-react/alpha').defaultEntityContentGroups
-          | (string & {});
+        group?: string;
         icon?: string | import('react').ReactElement;
         loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
@@ -605,9 +603,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         defaultGroup?: [Error: `Use the 'group' param instead`];
-        group?:
-          | keyof typeof import('@backstage/plugin-catalog-react/alpha').defaultEntityContentGroups
-          | (string & {});
+        group?: string;
         icon?: string | import('react').ReactElement;
         loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;

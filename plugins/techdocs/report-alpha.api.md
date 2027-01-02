@@ -253,9 +253,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | string
           | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
         defaultGroup?: [Error: `Use the 'group' param instead`];
-        group?:
-          | keyof typeof import('@backstage/plugin-catalog-react/alpha').defaultEntityContentGroups
-          | (string & {});
+        group?: string;
         icon?: string | import('react').ReactElement;
         loader: () => Promise<import('react').JSX.Element>;
         routeRef?: import('@backstage/frontend-plugin-api').RouteRef;

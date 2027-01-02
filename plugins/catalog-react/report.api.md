@@ -354,6 +354,301 @@ export type EntityAutocompletePickerProps<
 };
 
 // @public
+export const EntityCardBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
+  kind: 'entity-card';
+  params: {
+    loader: () => Promise<import('react').JSX.Element>;
+    filter?:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | ((entity: import('@backstage/catalog-model').Entity) => boolean);
+    type?: EntityCardType;
+  };
+  output:
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        string,
+        'catalog.entity-filter-expression',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        import('react').JSX.Element,
+        'core.reactElement',
+        {}
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        (entity: import('@backstage/catalog-model').Entity) => boolean,
+        'catalog.entity-filter-function',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        EntityCardType,
+        'catalog.entity-card-type',
+        {
+          optional: true;
+        }
+      >;
+  inputs: {};
+  config: {
+    filter:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | undefined;
+    type: 'content' | 'info' | undefined;
+  };
+  configInput: {
+    filter?:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | undefined;
+    type?: 'content' | 'info' | undefined;
+  };
+  dataRefs: {
+    filterFunction: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      (entity: import('@backstage/catalog-model').Entity) => boolean,
+      'catalog.entity-filter-function',
+      {}
+    >;
+    filterExpression: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      string,
+      'catalog.entity-filter-expression',
+      {}
+    >;
+    type: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      EntityCardType,
+      'catalog.entity-card-type',
+      {}
+    >;
+  };
+}>;
+
+// @public
+export type EntityCardType = 'info' | 'content';
+
+// @public
+export const EntityContentBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
+  kind: 'entity-content';
+  params: {
+    /** @deprecated */
+    defaultPath?: [Error: `Use the 'path' param instead`];
+    path: string;
+    /** @deprecated */
+    defaultTitle?: [Error: `Use the 'title' param instead`];
+    title:
+      | string
+      | import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>;
+    /** @deprecated */
+    defaultGroup?: [Error: `Use the 'group' param instead`];
+    group?: string;
+    icon?: string | import('react').ReactElement;
+    loader: () => Promise<import('react').JSX.Element>;
+    routeRef?: import('@backstage/frontend-plugin-api').RouteRef;
+    filter?:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | ((entity: import('@backstage/catalog-model').Entity) => boolean);
+  };
+  output:
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        string,
+        'catalog.entity-content-group',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        string,
+        'catalog.entity-content-title',
+        {}
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        string,
+        'catalog.entity-filter-expression',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        string,
+        'core.routing.path',
+        {}
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        import('react').JSX.Element,
+        'core.reactElement',
+        {}
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        import('@backstage/frontend-plugin-api').RouteRef<
+          import('@backstage/frontend-plugin-api').AnyRouteRefParams
+        >,
+        'core.routing.ref',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>,
+        'core.titleTranslation',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        (entity: import('@backstage/catalog-model').Entity) => boolean,
+        'catalog.entity-filter-function',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        | string
+        | import('react').ReactElement<
+            any,
+            string | import('react').JSXElementConstructor<any>
+          >,
+        'catalog.entity-content-icon',
+        {
+          optional: true;
+        }
+      >;
+  inputs: {};
+  config: {
+    path: string | undefined;
+    title: string | undefined;
+    filter:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | undefined;
+    group: string | false | undefined;
+    icon: string | undefined;
+  };
+  configInput: {
+    path?: string | undefined;
+    title?: string | undefined;
+    filter?:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | undefined;
+    group?: string | false | undefined;
+    icon?: string | undefined;
+  };
+  dataRefs: {
+    title: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      string,
+      'catalog.entity-content-title',
+      {}
+    >;
+    titleTranslation: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      import('@backstage/frontend-plugin-api').TranslationRefTuple<undefined>,
+      'core.titleTranslation',
+      {}
+    >;
+    filterFunction: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      (entity: import('@backstage/catalog-model').Entity) => boolean,
+      'catalog.entity-filter-function',
+      {}
+    >;
+    filterExpression: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      string,
+      'catalog.entity-filter-expression',
+      {}
+    >;
+    group: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      string,
+      'catalog.entity-content-group',
+      {}
+    >;
+    icon: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      | string
+      | import('react').ReactElement<
+          any,
+          string | import('react').JSXElementConstructor<any>
+        >,
+      'catalog.entity-content-icon',
+      {}
+    >;
+  };
+}>;
+
+// @public
+export const EntityContentLayoutBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
+  kind: 'entity-content-layout';
+  params: {
+    filter?:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | ((entity: import('@backstage/catalog-model').Entity) => boolean);
+    loader: () => Promise<
+      (props: EntityContentLayoutProps) => import('react').JSX.Element
+    >;
+  };
+  output:
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        string,
+        'catalog.entity-filter-expression',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        (entity: import('@backstage/catalog-model').Entity) => boolean,
+        'catalog.entity-filter-function',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        (props: EntityContentLayoutProps) => React.JSX.Element,
+        'catalog.entity-content-layout.component',
+        {}
+      >;
+  inputs: {};
+  config: {
+    type: string | undefined;
+    filter:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | undefined;
+  };
+  configInput: {
+    type?: string | undefined;
+    filter?:
+      | string
+      | import('@backstage/filter-predicates').FilterPredicate
+      | undefined;
+  };
+  dataRefs: {
+    filterFunction: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      (entity: import('@backstage/catalog-model').Entity) => boolean,
+      'catalog.entity-filter-function',
+      {}
+    >;
+    filterExpression: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      string,
+      'catalog.entity-filter-expression',
+      {}
+    >;
+    component: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      (props: EntityContentLayoutProps) => React.JSX.Element,
+      'catalog.entity-content-layout.component',
+      {}
+    >;
+  };
+}>;
+
+// @public
+export interface EntityContentLayoutProps {
+  cards: Array<{
+    type?: EntityCardType;
+    element: import('react').JSX.Element;
+  }>;
+}
+
+// @public
 export const EntityContextMenuItemBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
   kind: 'entity-context-menu-item';
   params: EntityContextMenuItemParams;
@@ -457,6 +752,72 @@ export type EntityFilter = {
   filterEntity?: (entity: import('@backstage/catalog-model').Entity) => boolean;
   toQueryValue?: () => string | string[];
 };
+
+// @public
+export const EntityHeaderLayoutBlueprint: import('@backstage/frontend-plugin-api').ExtensionBlueprint<{
+  kind: 'entity-header-layout';
+  params: {
+    filter?:
+      | import('@backstage/filter-predicates').FilterPredicate
+      | ((entity: import('@backstage/catalog-model').Entity) => boolean);
+    loader: () => Promise<
+      (props: EntityHeaderLayoutProps) => import('react').JSX.Element
+    >;
+  };
+  output:
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        (entity: import('@backstage/catalog-model').Entity) => boolean,
+        'catalog.entity-filter-function',
+        {
+          optional: true;
+        }
+      >
+    | import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        (props: EntityHeaderLayoutProps) => import('react').JSX.Element,
+        'catalog.entity-header-layout.component',
+        {}
+      >;
+  inputs: {};
+  config: {
+    filter: import('@backstage/filter-predicates').FilterPredicate | undefined;
+  };
+  configInput: {
+    filter?: import('@backstage/filter-predicates').FilterPredicate | undefined;
+  };
+  dataRefs: {
+    filterFunction: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      (entity: import('@backstage/catalog-model').Entity) => boolean,
+      'catalog.entity-filter-function',
+      {}
+    >;
+    component: import('@backstage/frontend-plugin-api').ConfigurableExtensionDataRef<
+      (props: EntityHeaderLayoutProps) => import('react').JSX.Element,
+      'catalog.entity-header-layout.component',
+      {}
+    >;
+  };
+}>;
+
+// @public
+export interface EntityHeaderLayoutProps {
+  tabs: Array<
+    | {
+        id: string;
+        label: string;
+        href: string;
+      }
+    | {
+        id: string;
+        label: string;
+        items: Array<{
+          id: string;
+          label: string;
+          href: string;
+        }>;
+      }
+  >;
+  activeTabId?: string;
+}
 
 // @public
 export function EntityInfoCard(
