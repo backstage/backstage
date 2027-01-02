@@ -357,6 +357,14 @@ export type SearchResultGroupLayoutProps<FilterOption> = ListProps & {
 export function SearchResultGroupLayout<FilterOption>(
   props: SearchResultGroupLayoutProps<FilterOption>,
 ) {
+  return <SearchResultGroupLayoutContent {...props} />;
+}
+
+function SearchResultGroupLayoutContent<FilterOption>(
+  props: SearchResultGroupLayoutProps<FilterOption> & {
+    showHeaderWithoutResults?: boolean;
+  },
+) {
   const classes = useStyles();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const { t } = useTranslationRef(searchReactTranslationRef);
@@ -390,6 +398,7 @@ export function SearchResultGroupLayout<FilterOption>(
       />
     ),
     disableRenderingWithNoResults,
+    showHeaderWithoutResults,
     noResultsComponent = disableRenderingWithNoResults ? null : (
       <EmptyState missing="data" title={t('noResultsDescription')} />
     ),
@@ -417,7 +426,7 @@ export function SearchResultGroupLayout<FilterOption>(
     );
   }
 
-  if (!resultItems?.length) {
+  if (!showHeaderWithoutResults && !resultItems?.length) {
     return <>{noResultsComponent}</>;
   }
 
@@ -463,7 +472,7 @@ export function SearchResultGroupLayout<FilterOption>(
           {link}
         </Link>
       </ListSubheader>
-      {resultItems.map(renderResultItem)}
+      {resultItems?.map(renderResultItem)}
     </List>
   );
 }
@@ -511,13 +520,16 @@ export function SearchResultGroup<FilterOption>(
           )}`;
 
           return (
-            <SearchResultGroupLayout
+            <SearchResultGroupLayoutContent
               {...rest}
               error={error}
               loading={loading}
               linkProps={{ to, ...linkProps }}
               filterFields={Object.keys(filters)}
               resultItems={value?.results}
+              showHeaderWithoutResults={
+                value === undefined && !rest.disableRenderingWithNoResults
+              }
               renderResultItem={renderResultItem ?? defaultRenderResultItem}
             />
           );
