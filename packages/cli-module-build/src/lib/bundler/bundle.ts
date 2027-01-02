@@ -128,7 +128,11 @@ export async function buildBundle(options: BuildOptions) {
   }
 
   if (webpack) {
-    console.log(chalk.yellow(`⚠️  WARNING: Using legacy WebPack bundler`));
+    console.log(
+      chalk.yellow(
+        `⚠️  WARNING: Using the legacy WebPack bundler, which is deprecated and will be removed in a future release. Unset LEGACY_WEBPACK_BUILD to use Rspack instead.`,
+      ),
+    );
   }
 
   const { stats } = await build(configs, isCi, webpack);
