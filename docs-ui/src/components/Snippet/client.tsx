@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Collapsible } from '@base-ui-components/react/collapsible';
+import { Collapsible } from '@base-ui/react/collapsible';
 import styles from './styles.module.css';
 
 interface SnippetProps {
