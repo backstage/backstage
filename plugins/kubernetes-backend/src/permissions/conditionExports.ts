@@ -34,7 +34,10 @@ const { conditions, createConditionalDecision } = createConditionExports({
  * if (isResourcePermission(request.permission, RESOURCE_TYPE_KUBERNETES_PROXY)) {
  *   return createKubernetesProxyConditionalDecision(
  *     request.permission,
- *     kubernetesConditions.isCluster({ clusters: ['production'] }),
+ *     { allOf: [
+ *       kubernetesConditions.isAction({ actions: ['read'] }),
+ *       kubernetesConditions.isCluster({ clusters: ['production'] }),
+ *     ]},
  *   );
  * }
  * ```
@@ -46,7 +49,7 @@ export const kubernetesConditions = conditions;
 /**
  * Creates a conditional decision for Kubernetes proxy requests.
  *
- * Use this in your PermissionPolicy implementation to create cluster-scoped
+ * Use this in your PermissionPolicy implementation to create attribute-based
  * access control decisions for the Kubernetes proxy endpoint.
  *
  * @public

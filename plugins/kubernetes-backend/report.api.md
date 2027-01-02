@@ -145,6 +145,38 @@ export const kubernetesConditions: import('@backstage/plugin-permission-node').C
       clusters: string[];
     }
   >;
+  isNamespace: import('@backstage/plugin-permission-node').PermissionRule<
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyPermissionResource,
+    {},
+    'kubernetes-proxy-request',
+    {
+      namespaces: string[];
+    }
+  >;
+  isResourceType: import('@backstage/plugin-permission-node').PermissionRule<
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyPermissionResource,
+    {},
+    'kubernetes-proxy-request',
+    {
+      resourceTypes: string[];
+    }
+  >;
+  isAction: import('@backstage/plugin-permission-node').PermissionRule<
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyPermissionResource,
+    {},
+    'kubernetes-proxy-request',
+    {
+      actions: ('delete' | 'exec' | 'read' | 'write')[];
+    }
+  >;
+  isVerb: import('@backstage/plugin-permission-node').PermissionRule<
+    import('@backstage/plugin-kubernetes-node').KubernetesProxyPermissionResource,
+    {},
+    'kubernetes-proxy-request',
+    {
+      verbs: string[];
+    }
+  >;
 }>;
 
 // @public
