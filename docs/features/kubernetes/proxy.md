@@ -160,10 +160,9 @@ cluster.
 ### Frontend checks
 
 Frontend code that gates UI on `kubernetes.proxy` (for example pod logs) must
-pass a `resourceRef`. The resource ref is the **target cluster name** — the same
-value used in the `Backstage-Kubernetes-Cluster` header. The kubernetes backend
-resolves that ref to `{ cluster }` through `getResources`, so conditional
-policies such as `isCluster` work with `RequirePermission` / `usePermission`.
+pass a `resourceRef` set to the **target cluster name** — the same value used in
+the `Backstage-Kubernetes-Cluster` header. That lets conditional policies such
+as `isCluster` apply to `RequirePermission` / `usePermission` checks.
 
 ```tsx
 import { RequirePermission } from '@backstage/plugin-permission-react';

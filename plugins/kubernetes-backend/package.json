@@ -70,7 +70,7 @@
     "luxon": "^3.0.0",
     "node-fetch": "^2.7.0",
     "split2": "^4.2.0",
-    "zod": "^3.25.76 || ^4.0.0"
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@backstage/backend-defaults": "workspace:^",

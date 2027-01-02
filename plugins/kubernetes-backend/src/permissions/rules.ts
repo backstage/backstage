@@ -16,7 +16,7 @@
 
 import { createPermissionRule } from '@backstage/plugin-permission-node';
 import { kubernetesProxyPermissionResourceRef } from '@backstage/plugin-kubernetes-node';
-import { z } from 'zod/v3';
+import { z } from 'zod/v4';
 
 /**
  * Permission rule that checks if the request targets a specific cluster.
