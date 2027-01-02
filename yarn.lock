@@ -5774,13 +5774,11 @@ __metadata:
     "@types/luxon": "npm:^3.0.0"
     "@types/react": "npm:^18.0.0"
     "@types/react-dom": "npm:^18.0.0"
-    "@types/react-grid-layout": "npm:^1.3.2"
     lodash: "npm:^4.17.21"
     luxon: "npm:^3.4.3"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
-    react-grid-layout: "npm:1.3.4"
-    react-resizable: "npm:^3.0.4"
+    react-grid-layout: "npm:^3.1.0"
     react-router-dom: "npm:^6.30.2"
     react-use: "npm:^17.2.4"
     zod: "npm:^3.25.76 || ^4.0.0"
@@ -24768,7 +24766,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"clsx@npm:^1.0.2, clsx@npm:^1.0.4, clsx@npm:^1.1.0, clsx@npm:^1.1.1, clsx@npm:^1.2.1":
+"clsx@npm:^1.0.2, clsx@npm:^1.0.4, clsx@npm:^1.1.0, clsx@npm:^1.2.1":
   version: 1.2.1
   resolution: "clsx@npm:1.2.1"
   checksum: 10/5ded6f61f15f1fa0350e691ccec43a28b12fb8e64c8e94715f2a937bc3722d4c3ed41d6e945c971fc4dcc2a7213a43323beaf2e1c28654af63ba70c9968a8643
@@ -34056,7 +34054,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lodash.isequal@npm:^4.0.0, lodash.isequal@npm:^4.5.0":
+"lodash.isequal@npm:^4.5.0":
   version: 4.5.0
   resolution: "lodash.isequal@npm:4.5.0"
   checksum: 10/82fc58a83a1555f8df34ca9a2cd300995ff94018ac12cc47c349655f0ae1d4d92ba346db4c19bbfc90510764e0c00ddcc985a358bdcd4b3b965abf8f2a48a214
@@ -39706,7 +39704,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-draggable@npm:^4.0.0, react-draggable@npm:^4.5.0":
+"react-draggable@npm:^4.5.0":
   version: 4.5.0
   resolution: "react-draggable@npm:4.5.0"
   dependencies:
@@ -39716,6 +39714,20 @@ __metadata:
     react: ">= 16.3.0"
     react-dom: ">= 16.3.0"
   checksum: 10/fd4080a082fad199103c6978c8a78c80154a0205dbd14ca2c7bb75634132a6afd83a3e4669f2d8fe54efe68569ef24a992439183289d83e71030b0a1791d3476
+  languageName: node
+  linkType: hard
+
+"react-draggable@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "react-draggable@npm:5.0.0"
+  peerDependencies:
+    "@types/react": ">= 16.3.0"
+    react: ">= 16.3.0"
+    react-dom: ">= 16.3.0"
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10/558a84ce73e11aad9e1654e6c4b3137622f6886092013eade9e67d11834d145ca0aaba49d1c453980a4a6f3c4e6d97c86c910d96ea55df3e4eab70ac49a53b21
   languageName: node
   linkType: hard
 
@@ -39766,19 +39778,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-grid-layout@npm:1.3.4":
-  version: 1.3.4
-  resolution: "react-grid-layout@npm:1.3.4"
+"react-grid-layout@npm:^3.1.0":
+  version: 3.1.0
+  resolution: "react-grid-layout@npm:3.1.0"
   dependencies:
-    clsx: "npm:^1.1.1"
-    lodash.isequal: "npm:^4.0.0"
-    prop-types: "npm:^15.8.1"
-    react-draggable: "npm:^4.0.0"
-    react-resizable: "npm:^3.0.4"
+    react-draggable: "npm:^5.0.0"
+    react-resizable: "npm:^5.0.0"
   peerDependencies:
     react: ">= 16.3.0"
     react-dom: ">= 16.3.0"
-  checksum: 10/944ab133e59bfaa5633625f57be9f69133b5cec2de0232d9581e2c988e257ebafe010ee9bbbff6c2754f9d7d8bb0053072bac103f20fc232be2a58e15d14fc64
+  checksum: 10/3716d4e68d1ca5f966e3d3d3f94420010222e777f626c1178ad93b0c0c2891978e4cbe9ffcd8b96427c997f17c2472ce94c16cb073908a836d4b6c20e9bcafed
   languageName: node
   linkType: hard
 
@@ -40037,7 +40046,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-resizable@npm:^3.0.4, react-resizable@npm:^3.0.5":
+"react-resizable@npm:^3.0.5":
   version: 3.2.0
   resolution: "react-resizable@npm:3.2.0"
   dependencies:
@@ -40047,6 +40056,18 @@ __metadata:
     react: ">= 16.3"
     react-dom: ">= 16.3"
   checksum: 10/fb0a7de795107f2d0e854c7ceb53a666ff85bf98cc75735a21f931aa52684740aabf55cf30085ac000f816173d076c69d611858e4d4577d001a56796ec0e7e32
+  languageName: node
+  linkType: hard
+
+"react-resizable@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "react-resizable@npm:5.0.0"
+  dependencies:
+    react-draggable: "npm:^5.0.0"
+  peerDependencies:
+    react: ">= 16.3"
+    react-dom: ">= 16.3"
+  checksum: 10/9e2d8e19da9c051f99d221c6fdaa5443ac0551604b41c413d7b8f451d9d83b9c362d46371c63c23deeb21127b17e0d76c573cb56d7ae491b6848e0f45fd8d6b1
   languageName: node
   linkType: hard
 
