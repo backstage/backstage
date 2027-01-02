@@ -28,6 +28,7 @@ import { readEntryPoints, SCRIPT_EXTS } from '../entryPoints';
 import { getEntryPointDefaultFeatureType } from '../typeDistProject';
 import { Project } from 'ts-morph';
 import { targetPaths } from '@backstage/cli-common';
+import { resolveYarnCatalogRanges, YarnCatalogs } from './yarnCatalogs';
 
 const PKG_PATH = 'package.json';
 const PKG_BACKUP_PATH = 'package.json-prepack';
@@ -43,6 +44,10 @@ interface ProductionPackOptions {
    * Enables package feature detection using this TS-morph project.
    */
   featureDetectionProject?: Project;
+  /**
+   * Loads the Yarn catalogs to resolve `catalog:` dependency ranges with.
+   */
+  loadYarnCatalogs?: (pkg: object) => Promise<YarnCatalogs | undefined>;
 }
 
 type ConfigSchemaValue = Record<string, unknown>;
@@ -210,6 +215,11 @@ export async function productionPack(options: ProductionPackOptions) {
     delete pkg.devDependencies;
     delete pkg.peerDependencies;
     delete pkg.optionalDependencies;
+  }
+
+  const yarnCatalogs = await options.loadYarnCatalogs?.(pkg);
+  if (yarnCatalogs) {
+    resolveYarnCatalogRanges(pkg, yarnCatalogs);
   }
 
   const sourceConfigSchemaPath = getTypeScriptConfigSchemaPath(pkg);
