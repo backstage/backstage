@@ -43,6 +43,8 @@ Modules that are not found in these places are resolved from the host backend, t
 
 This lets a plugin require the packages it shares with the host when the package manager does not link them into the root `node_modules`, as with the pnpm `isolated` node linker. After these, the `node_modules/.pnpm/node_modules` directory is searched, into which pnpm hoists the dependencies of installed packages with the default `hoist: true`. This covers the packages that the backend only gets indirectly, also under the global virtual store of pnpm, where installed packages are outside of the Backstage root. With `hoist: false`, only the direct dependencies of the backend package and of this package are found, and under the global virtual store only those of the backend package.
 
+With Yarn's `nodeLinker: pnp`, a plugin also uses its own `node_modules` first. Modules that it shares with the host have to be dependencies of the backend package or of this package. This applies to `require`. A dynamic `import()` can't load shared modules, and only finds the plugin's own `node_modules` when the plugin is outside of the Backstage root.
+
 ## Usage
 
 ### Basic Setup

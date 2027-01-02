@@ -15,7 +15,9 @@
  */
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import fs from 'node:fs/promises';
 import {
+  createRuntimeSharedDependenciesEntryPoint,
   prepareRuntimeSharedDependenciesScript,
   resolveSharedDependencyVersions,
 } from './moduleFederation';
@@ -185,6 +187,51 @@ describe('resolveSharedDependencyVersions', () => {
     ).toEqual({ react: { ...sharedDep, version: '18.3.1' } });
     expect(log).toHaveBeenCalledWith(
       "Skipping module federation shared dependency '@emotion/react' because it is not installed where the app can import it.",
+    );
+    log.mockRestore();
+  });
+
+  it("shares packages that the resolver finds outside of node_modules under Yarn Plug'n'Play", () => {
+    // Jest also resolves packages that are directly in the given directory,
+    // which stands in for the Plug'n'Play resolver
+    mockDir.setContent({
+      'package.json': '{}',
+      'shared-lib/package.json': JSON.stringify({ version: '1.2.3' }),
+    });
+    const sharedDep = { singleton: true, requiredVersion: '*', eager: false };
+    Object.defineProperty(process.versions, 'pnp', {
+      value: '3',
+      configurable: true,
+    });
+
+    try {
+      expect(
+        resolveSharedDependencyVersions(mockDir.path, {
+          'shared-lib': sharedDep,
+        }),
+      ).toEqual({ 'shared-lib': { ...sharedDep, version: '1.2.3' } });
+    } finally {
+      delete (process.versions as { pnp?: string }).pnp;
+    }
+  });
+});
+
+describe('createRuntimeSharedDependenciesEntryPoint', () => {
+  const mockDir = createMockDirectory();
+
+  it('returns the path of the module that it writes', async () => {
+    mockDir.setContent({
+      'node_modules/react/package.json': JSON.stringify({ version: '18.3.1' }),
+      'package.json': '{}',
+    });
+    const log = jest.spyOn(console, 'log').mockImplementation();
+
+    const [entryPoint] = await createRuntimeSharedDependenciesEntryPoint({
+      targetPath: mockDir.path,
+    });
+
+    await expect(fs.readFile(entryPoint, 'utf8')).resolves.toContain(
+      'import("react")',
     );
     log.mockRestore();
   });

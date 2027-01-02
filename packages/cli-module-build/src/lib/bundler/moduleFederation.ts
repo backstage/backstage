@@ -132,7 +132,7 @@ const RUNTIME_SHARED_DEPENDENCIES_MODULE_NAME =
 const writeQueue = new PQueue({ concurrency: 1 });
 
 async function writeRuntimeSharedDependenciesModule(
-  targetPath: string,
+  path: string,
   runtimeSharedDependencies: HostSharedDependencies,
 ) {
   const script = prepareRuntimeSharedDependenciesScript(
@@ -140,12 +140,6 @@ async function writeRuntimeSharedDependenciesModule(
   );
 
   await writeQueue.add(async () => {
-    const path = joinPath(
-      targetPath,
-      'node_modules',
-      `${RUNTIME_SHARED_DEPENDENCIES_MODULE_NAME}.js`,
-    );
-
     await fs.ensureDir(dirname(path));
     await fs.writeFile(path, script);
   });
@@ -158,6 +152,11 @@ async function writeRuntimeSharedDependenciesModule(
  * folders.
  */
 function isInstalledFrom(dir: string, packageName: string): boolean {
+  // There is no node_modules with Plug'n'Play, and `require.resolve` only finds
+  // what the app can import
+  if (process.versions.pnp) {
+    return true;
+  }
   for (let current = resolvePath(dir); ; current = dirname(current)) {
     if (
       basename(current) !== 'node_modules' &&
@@ -220,10 +219,16 @@ export async function createRuntimeSharedDependenciesEntryPoint(options: {
 }): Promise<string[]> {
   const { targetPath, watch } = options;
 
+  const modulePath = joinPath(
+    targetPath,
+    'node_modules',
+    `${RUNTIME_SHARED_DEPENDENCIES_MODULE_NAME}.js`,
+  );
+
   const doWriteSharedDependenciesModule = async () => {
     const sharedDependencies = defaultHostSharedDependencies();
     await writeRuntimeSharedDependenciesModule(
-      targetPath,
+      modulePath,
       resolveSharedDependencyVersions(targetPath, sharedDependencies),
     );
   };
@@ -237,5 +242,6 @@ export async function createRuntimeSharedDependenciesEntryPoint(options: {
   }
   await doWriteSharedDependenciesModule();
 
-  return [RUNTIME_SHARED_DEPENDENCIES_MODULE_NAME];
+  // An absolute path, since Plug'n'Play doesn't look in `node_modules`
+  return [modulePath];
 }

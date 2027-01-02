@@ -287,6 +287,28 @@ Please add '${mockDir.resolve(
       }
       expect(pluginScanner.rootDirectory).toEqual(tc.expectedRootDirectory);
     });
+
+    it("does not need NODE_PATH for plugins outside the backstage root under Yarn Plug'n'Play", () => {
+      mockDir.setContent({ backstageRoot: {}, 'dist-dynamic': {} });
+      Object.defineProperty(process.versions, 'pnp', {
+        value: '3',
+        configurable: true,
+      });
+      try {
+        const pluginScanner = PluginScanner.create({
+          config: new ConfigReader({
+            dynamicPlugins: { rootDirectory: mockDir.resolve('dist-dynamic') },
+          }),
+          logger: new MockedLogger(),
+          backstageRoot: mockDir.resolve('backstageRoot'),
+        });
+        expect(pluginScanner.rootDirectory).toBe(
+          mockDir.resolve('dist-dynamic'),
+        );
+      } finally {
+        delete (process.versions as { pnp?: string }).pnp;
+      }
+    });
   });
   describe('scanRoot', () => {
     type TestCase = {

@@ -302,4 +302,167 @@ describe('CommonJSModuleLoader', () => {
       realNodeModule.globalPaths = realGlobalPaths;
     }
   });
+
+  it("resolves the modules of dynamic plugins under Yarn Plug'n'Play", async () => {
+    const mockDir = createMockDirectory({
+      content: {
+        'project/dynamic-plugins-root/plugin/index.js':
+          'exports.resolve = (...args) => require.resolve(...args);',
+        'project/dynamic-plugins-root/plugin/lib.js': '',
+        'project/dynamic-plugins-root/plugin/package.json': JSON.stringify({
+          imports: { '#private': 'test-missing' },
+        }),
+        'project/dynamic-plugins-root/plugin/node_modules/test-bundled/index.js':
+          '',
+        'project/dynamic-plugins-root/plugin/node_modules/test-bundled/package.json':
+          JSON.stringify({ exports: './index.js' }),
+        'project/dynamic-plugins-root/test-plugin-dynamic/node_modules/@backstage/backend-plugin-api/index.js':
+          'exports.resolvePackageJson = name => require.resolve(`${name}/package.json`);',
+      },
+    });
+    const backstageRoot = path.join(fs.realpathSync(mockDir.path), 'project');
+    const pluginDir = path.join(backstageRoot, 'dynamic-plugins-root/plugin');
+    const testPluginDir = path.join(
+      backstageRoot,
+      'dynamic-plugins-root/test-plugin-dynamic',
+    );
+
+    const loader = new CommonJSModuleLoader({
+      logger: mockServices.logger.mock(),
+    });
+    const realNodeModule = await loader.load('node:module');
+    const realNodeModulePaths = realNodeModule._nodeModulePaths;
+    const realResolveFilename = realNodeModule._resolveFilename;
+    (loader as any).module = realNodeModule;
+    Object.defineProperty(process.versions, 'pnp', {
+      value: '3',
+      configurable: true,
+    });
+    try {
+      // Like the resolver of Plug'n'Play, this needs to know where a request
+      // comes from, and only finds the dependencies of the host
+      realNodeModule._resolveFilename = (
+        request: string,
+        mod: NodeModule,
+        isMain: boolean,
+        options?: {
+          paths?: string[];
+          conditions?: Set<string>;
+          plugnplay?: boolean;
+        },
+      ) => {
+        if (options?.plugnplay === false) {
+          return realResolveFilename(request, mod, isMain);
+        }
+        if (options?.paths?.includes(__dirname) && request === 'test-shared') {
+          return '/pnp/test-shared/index.js';
+        }
+        if (
+          options?.paths?.includes(__dirname) &&
+          options.conditions?.has('module-sync') &&
+          request === 'test-conditions'
+        ) {
+          return '/pnp/test-conditions/module-sync.js';
+        }
+        // Files of the host can be in archives that only this resolver reads
+        if (
+          options?.paths?.includes(__dirname) &&
+          request.startsWith('/pnp/')
+        ) {
+          return request;
+        }
+        if (
+          options?.paths?.includes(__dirname) &&
+          request.endsWith('/package.json')
+        ) {
+          return `/pnp/${request}`;
+        }
+        if (request === '#private') {
+          return '/pnp/backend/private.js';
+        }
+        if (request === 'test-bundled/internal') {
+          return '/pnp/test-bundled/internal.js';
+        }
+        if (options?.paths?.includes('/other') && request === 'test-other') {
+          return '/pnp/test-other/index.js';
+        }
+        if (!options?.paths && mod.paths.length && path.isAbsolute(request)) {
+          return realResolveFilename(request, mod, isMain);
+        }
+        throw Object.assign(new Error(`Not a dependency: ${request}`), {
+          code:
+            request === 'test-shared/internal'
+              ? 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+              : 'MODULE_NOT_FOUND',
+        });
+      };
+      await loader.bootstrap(
+        backstageRoot,
+        [pluginDir, testPluginDir],
+        new Map([[testPluginDir, { name: 'test-plugin-dynamic' } as any]]),
+      );
+      const plugin = await loader.load(pluginDir);
+      const bundledBackendPluginApi = await loader.load(
+        path.join(testPluginDir, 'node_modules/@backstage/backend-plugin-api'),
+      );
+
+      expect(plugin.resolve('./lib')).toBe(path.join(pluginDir, 'lib.js'));
+      expect(plugin.resolve('test-bundled')).toBe(
+        path.join(pluginDir, 'node_modules/test-bundled/index.js'),
+      );
+      expect(plugin.resolve('test-shared')).toBe('/pnp/test-shared/index.js');
+      expect(plugin.resolve('/pnp/test-shared/index.js')).toBe(
+        '/pnp/test-shared/index.js',
+      );
+      // The dynamic plugin package comes before the same package in the host
+      expect(bundledBackendPluginApi.resolvePackageJson('test-plugin')).toBe(
+        path.join(testPluginDir, 'package.json'),
+      );
+      expect(bundledBackendPluginApi.resolvePackageJson('test-host')).toBe(
+        '/pnp/test-host/package.json',
+      );
+      expect(plugin.resolve('test-shared', { paths: [pluginDir] })).toBe(
+        '/pnp/test-shared/index.js',
+      );
+      // The host's version isn't mixed into a package that the plugin bundles
+      for (const internal of [
+        'test-bundled/internal',
+        'test-shared/internal',
+      ]) {
+        expect(() => plugin.resolve(internal)).toThrow(
+          expect.objectContaining({ code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' }),
+        );
+      }
+      expect(plugin.resolve('test-other', { paths: ['/other'] })).toBe(
+        '/pnp/test-other/index.js',
+      );
+      // The host and the plugin have to get the same file of a shared module
+      const conditions = new Set(['require', 'module-sync']);
+      expect(
+        realNodeModule._resolveFilename(
+          'test-conditions',
+          {
+            filename: path.join(pluginDir, 'index.js'),
+            paths: realNodeModule._nodeModulePaths(pluginDir),
+          },
+          false,
+          { conditions },
+        ),
+      ).toBe('/pnp/test-conditions/module-sync.js');
+      for (const missing of [
+        './missing',
+        '#private',
+        'test-missing',
+        path.join(pluginDir, 'missing'),
+      ]) {
+        expect(() => plugin.resolve(missing)).toThrow(
+          expect.objectContaining({ code: 'MODULE_NOT_FOUND' }),
+        );
+      }
+    } finally {
+      delete (process.versions as { pnp?: string }).pnp;
+      realNodeModule._nodeModulePaths = realNodeModulePaths;
+      realNodeModule._resolveFilename = realResolveFilename;
+    }
+  });
 });
