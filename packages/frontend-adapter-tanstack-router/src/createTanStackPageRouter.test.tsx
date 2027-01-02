@@ -160,15 +160,17 @@ describe('createTanStackPageRouter', () => {
     expect(screen.getByRole('button', { name: 'Count 1' })).toBeInTheDocument();
   });
   it.each([
-    ['/', '/deep'],
-    ['/tools/:id?', '/tools/alpha/details'],
-    ['/tools/:item-id?', '/tools/alpha/details'],
-    ['/tools/optional?', '/tools/optional/details'],
-    ['/tools/optional?', '/tools/details'],
-    ['/touché/a b', '/touch%C3%A9/a%20b/details'],
+    ['/', '/deep', '/deep'],
+    ['/tools/:id?', '/tools/alpha/details', '/tools/alpha/details'],
+    ['/tools/:item-id?', '/tools/alpha/details', '/tools/alpha/details'],
+    ['/tools/optional?', '/tools/optional/details', '/tools/optional/details'],
+    ['/tools/optional?', '/tools/details', '/tools/details'],
+    // Current TanStack Router decodes the parsed location's pathname, so the
+    // page sees the decoded form of the encoded app URL.
+    ['/touché/a b', '/touch%C3%A9/a%20b/details', '/touché/a b/details'],
   ])(
-    'keeps app-absolute locations for mount %s at %s',
-    async (mountPath, initialRoute) => {
+    'keeps app-absolute locations for mount %s at %s (shown as %s)',
+    async (mountPath, initialRoute, expectedPath) => {
       function Probe() {
         const location = useLocation();
         return <p>Path: {location.pathname}</p>;
@@ -183,7 +185,7 @@ describe('createTanStackPageRouter', () => {
         },
       );
       expect(
-        await screen.findByText(`Path: ${initialRoute}`),
+        await screen.findByText(`Path: ${expectedPath}`),
       ).toBeInTheDocument();
     },
   );

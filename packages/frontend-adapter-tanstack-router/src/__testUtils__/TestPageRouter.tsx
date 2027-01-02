@@ -27,14 +27,25 @@ const TestContent = createContext<ReactNode>(null);
 const Router = createTanStackPageRouter({
   createRouter: ({ history, routePaths }) => {
     const rootRoute = createRootRoute();
+    function Content() {
+      return <>{useContext(TestContent)}</>;
+    }
     const routeTree = rootRoute.addChildren(
       routePaths.map(path => {
+        if (path === '/') {
+          // A `/` mount attaches its routes directly to the root route: a
+          // route with the literal path '/' does not match deeper paths in
+          // current TanStack Router releases.
+          return createRoute({
+            getParentRoute: () => rootRoute,
+            path: '$',
+            component: Content,
+          });
+        }
         const page = createRoute({
           getParentRoute: () => rootRoute,
           path,
-          component: function Content() {
-            return <>{useContext(TestContent)}</>;
-          },
+          component: Content,
         });
         return page.addChildren([
           createRoute({ getParentRoute: () => page, path: '$' }),

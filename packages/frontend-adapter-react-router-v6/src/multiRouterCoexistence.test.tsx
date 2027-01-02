@@ -670,9 +670,12 @@ describe('TanStack + RR v6 coexistence', () => {
       expect(screen.getByTestId('tanstack-pathname').textContent).toBe(
         '/catalog-mix/overview/edit',
       );
+      // Relative targets resolve against the current active location, so
+      // once the link has been followed the same authoring points one level
+      // deeper.
       expect(screen.getByTestId('tanstack-below')).toHaveAttribute(
         'href',
-        '/catalog-mix/overview/edit',
+        '/catalog-mix/overview/edit/edit',
       );
     });
 
