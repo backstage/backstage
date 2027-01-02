@@ -24,6 +24,12 @@ import { Writable } from 'node:stream';
  */
 export type BatchSearchEngineOptions = {
   batchSize: number;
+  /**
+   * Optional delay in milliseconds to wait after indexing each full batch
+   * before accepting the next batch, allowing CPU-constrained deployments to
+   * pace search indexing. Defaults to 0 (no delay).
+   */
+  batchDelayMs?: number;
 };
 
 /**
@@ -33,11 +39,13 @@ export type BatchSearchEngineOptions = {
  */
 export abstract class BatchSearchEngineIndexer extends Writable {
   private batchSize: number;
+  private batchDelayMs: number;
   private currentBatch: IndexableDocument[] = [];
 
   constructor(options: BatchSearchEngineOptions) {
     super({ objectMode: true });
     this.batchSize = options.batchSize;
+    this.batchDelayMs = options.batchDelayMs ?? 0;
   }
 
   /**
@@ -88,6 +96,9 @@ export abstract class BatchSearchEngineIndexer extends Writable {
     try {
       await this.index(this.currentBatch);
       this.currentBatch = [];
+      if (this.batchDelayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, this.batchDelayMs));
+      }
       done();
     } catch (e) {
       done(toError(e));
