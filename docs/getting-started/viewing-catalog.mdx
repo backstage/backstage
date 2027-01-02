@@ -7,6 +7,12 @@ description: Viewing the Catalog
 
 Audience: All
 
+import EmbeddedBackstageApp from '@site/src/components/EmbeddedBackstageApp';
+import {
+  catalog,
+  demoCatalog,
+} from '@backstage-microsite/embedded-backstage/features';
+
 ## Overview
 
 Initially, when you log into your standalone Backstage App, `Home` is selected in the sidebar, which displays the Catalog in the main panel.
@@ -32,6 +38,13 @@ Initially, the Catalog displays registered entities matching the following filte
 - `Namespace` - The ID of a [namespace](../features/software-catalog/descriptor-format.md#namespace-optional) to which the entity belongs
 
 You can change the initial setting for the [Owner](../features/software-catalog/catalog-customization.md#catalog-filters) and [Kind](../features/software-catalog/catalog-customization.md#catalog-filters) filters.
+
+The catalog below is a live demo with a few example entities. Try browsing and filtering it.
+
+<EmbeddedBackstageApp
+  features={[catalog, demoCatalog]}
+  initialPath="/catalog"
+/>
 
 ## Informational columns for each entity
 
@@ -82,4 +95,9 @@ Selecting an entity in the main panel displays details of the entity. The type o
 
 Selecting a System, such as `examples`, displays `About`, `Relations`, and `Links` similar to a Component, but it also includes `Has components`, `APIs` and `Has Resources`.
 
-![Details of system entity.](../assets/uiguide/details-system-entity.png)
+Try it with the `examples` system below. Select the links to explore its components, and use the back button to return.
+
+<EmbeddedBackstageApp
+  features={[catalog, demoCatalog]}
+  initialPath="/catalog/default/system/examples"
+/>

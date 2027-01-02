@@ -3,3 +3,6 @@
 build
 i18n
 .docusaurus
+
+# Built bundle of the embedded Backstage apps
+static/embedded-backstage

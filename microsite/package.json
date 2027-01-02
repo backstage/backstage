@@ -3,8 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "docusaurus build && node scripts/post-build-llms.mts",
+    "build": "yarn build:embeds && docusaurus build && node scripts/post-build-llms.mts",
+    "build:embeds": "yarn workspace @backstage-microsite/embedded-backstage build",
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "docusaurus": "docusaurus",
@@ -14,7 +18,7 @@
     "publish-gh-pages": "docusaurus-publish",
     "rename-version": "docusaurus-rename-version",
     "serve": "docusaurus serve",
-    "start": "docusaurus start",
+    "start": "yarn build:embeds && docusaurus start",
     "swizzle": "docusaurus swizzle",
     "typecheck": "tsc",
     "verify:sidebars": "node ./scripts/verify-sidebars",
@@ -24,11 +28,13 @@
   },
   "prettier": "../packages/cli/config/prettier.json",
   "resolutions": {
+    "@backstage/catalog-client@npm:^1.16.5": "patch:@backstage/catalog-client@npm%3A1.16.5#~/.yarn/patches/@backstage-catalog-client-npm-1.16.5-164cabb849.patch",
     "@swc/core": "1.16.31",
     "@swc/html": "1.16.31",
     "node-polyfill-webpack-plugin": "^4.1.0"
   },
   "dependencies": {
+    "@backstage-microsite/embedded-backstage": "workspace:^",
     "@docusaurus/core": "^3.10.0",
     "@docusaurus/faster": "^3.10.0",
     "@docusaurus/plugin-client-redirects": "^3.10.0",
