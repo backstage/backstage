@@ -117,7 +117,7 @@ Options:
 
 ## package bundle
 
-:::caution[Experimental]
+:::warning[Experimental]
 This command is experimental and may receive breaking changes in future releases
 without a deprecation period. It is hidden from the main `--help` output.
 :::

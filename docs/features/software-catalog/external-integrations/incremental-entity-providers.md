@@ -354,7 +354,7 @@ in a [permission policy](../../../permissions/overview.md). The catalog backend
 registers these permissions automatically. Backstage permits basic permissions
 by default, so you must configure a policy to restrict these operations.
 
-:::caution
+:::warning
 The cleanup endpoint removes records for all providers. Use it with care —
 it can cause orphan entities if providers do not re-ingest promptly.
 :::

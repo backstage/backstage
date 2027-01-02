@@ -11,7 +11,7 @@ external system. A type defines the connection fields,
 [lookup query](./01-concepts.md#lookup-queries), validation, and authentication
 selection behavior.
 
-:::caution[Framework contribution path]
+:::warning[Framework contribution path]
 Adopter-defined connection type registration is not exposed as a public API.
 `createConnectionType` and the registry are internal to the Backstage
 framework. This guide describes how to contribute a canonical built-in type to

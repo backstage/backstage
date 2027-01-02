@@ -9,7 +9,7 @@ at the root of `app-config.yaml`. The default service loads the array at
 backend startup, validates every entry, and assigns display titles where they
 are omitted.
 
-:::caution[Experimental configuration]
+:::warning[Experimental configuration]
 The `connections` configuration format is experimental and can change while
 the connections framework is developed.
 :::

@@ -352,7 +352,7 @@ kubernetes:
                 - k8s.example.com
 ```
 
-:::caution
+:::warning
 The `*.azmk8s.io` pattern matches any AKS cluster, including clusters outside
 your subscriptions. Prefer exact hostnames, or a narrow suffix such as
 `*.privatelink.<region>.azmk8s.io`.

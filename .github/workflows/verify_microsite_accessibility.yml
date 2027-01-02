@@ -26,7 +26,7 @@ jobs:
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version-file: .node-version-next
 
       - name: yarn install
         run: yarn install --immutable

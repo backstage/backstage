@@ -45,7 +45,7 @@ If you've already installed PostgreSQL and created a schema and user, you can sk
 
 Let's install PostgreSQL and get it set up for our Backstage app. First, we'll need to actually install the SQL server.
 
-:::caution
+:::warning
 
 The command below is for Linux. If you're not on Linux or having issues with package managers, check out [how to install PostgreSQL](https://www.postgresql.org/download/) to help you get sorted.
 

@@ -12,7 +12,7 @@ Please leave feedback on these features in the [Backstage Discord](https://disco
 
 ## Retries and Recovery
 
-:::note Note
+:::note
 
 Task recovery has been promoted from experimental to a stable feature. See the [Task Recovery configuration docs](./configuration.md#task-recovery) for the current setup guide.
 

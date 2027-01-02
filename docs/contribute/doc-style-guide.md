@@ -138,7 +138,7 @@ the block simply loses its syntax highlighting, which is easy to miss.
 
 Backstage documentation uses
 [Docusaurus admonitions](https://docusaurus.io/docs/markdown-features/admonitions)
-for callouts. Use `:::note`, `:::tip`, `:::caution`, and `:::danger` as
+for callouts. Use `:::note`, `:::tip`, `:::warning`, and `:::danger` as
 appropriate.
 
 ```markdown
@@ -152,7 +152,7 @@ You can use _Markdown_ inside admonitions.
 :::
 
 Use `:::note` for supplementary information, `:::tip` for helpful suggestions,
-`:::caution` for potential pitfalls, and `:::danger` for actions that could
+`:::warning` for potential pitfalls, and `:::danger` for actions that could
 cause data loss or security issues.
 
 To give an admonition a custom title, put the title in square brackets. Writing

@@ -801,7 +801,6 @@ const config: Config = {
       apiKey: '60d2643a9c6306463f15f8c3556e7f2e', // Owned by @Rugvip
       indexName: 'crawler_Backstage Docusaurus 2',
       appId: 'JCMFNHCHI8',
-      searchParameters: {},
     },
     prism: {
       theme: backstageTheme,

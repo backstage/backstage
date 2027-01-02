@@ -5,7 +5,7 @@ sidebar_label: Catalog model layers (alpha)
 description: Declare and extend catalog entity kinds, relations, and metadata using catalog model layers
 ---
 
-:::caution[Alpha feature]
+:::warning[Alpha feature]
 
 Catalog model layers are an **alpha** feature. The APIs on this page come from the `/alpha` entry points of their packages and can change in breaking ways between releases. If you don't register any model sources, the catalog behaves as it always has.
 
