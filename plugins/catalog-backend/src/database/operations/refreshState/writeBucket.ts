@@ -113,7 +113,7 @@ export async function writeBucket(
       for (const chunk of lodash.chunk(ids, 500)) {
         await tx('refresh_state')
           .where(whereInArray('entity_id', chunk))
-          .update({ orphan: true, ...processingSchedule(tx) });
+          .update({ orphan: true });
       }
       for (const row of omitted) restitch.add(row.entity_ref);
     }
@@ -152,6 +152,7 @@ export async function writeBucket(
     const current = new Map(rows.map(row => [row.entity_ref, row]));
     const inserts = [];
     const updates: InputUpdate[] = [];
+    const reattachments: string[] = [];
     for (const item of chunk) {
       const row = current.get(item.entityRef);
       const key = item.locationKey ?? null;
@@ -174,7 +175,12 @@ export async function writeBucket(
       }
       if (row.orphan || row.location_key !== key) {
         restitch.add(item.entityRef);
-      } else if (row.unprocessed_entity_hash === item.hash) {
+      }
+      if (
+        row.location_key === key &&
+        row.unprocessed_entity_hash === item.hash
+      ) {
+        if (row.orphan) reattachments.push(row.entity_id);
         continue;
       }
       updates.push({
@@ -191,6 +197,12 @@ export async function writeBucket(
       } else {
         await tx.batchInsert('refresh_state', inserts, 50);
       }
+    }
+    // Attachment affects publication, not the input of an in-flight processor.
+    if (reattachments.length) {
+      await tx('refresh_state')
+        .where(whereInArray('entity_id', reattachments))
+        .update({ orphan: false, last_discovery_at: tx.fn.now() });
     }
     if (!updates.length) continue;
     const changes = {

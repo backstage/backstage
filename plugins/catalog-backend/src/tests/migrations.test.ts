@@ -391,6 +391,9 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       })
       .into('relations');
 
+    const before = await knex('refresh_state')
+      .where({ entity_id: 'i2' })
+      .first();
     await knex.delete().from('refresh_state').where({ entity_id: 'i1' });
 
     // Only the PostgreSQL trigger withdraws children on legacy direct deletes.
@@ -399,7 +402,8 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     expect(remaining).toMatchObject([{ entity_id: 'i2', source_key: 'i1' }]);
     const [child] = remaining;
     expect(Boolean(child.orphan)).toBe(withdrawsChildren);
-    expect(Number(child.processing_revision)).toBe(withdrawsChildren ? 1 : 0);
+    expect(child.processing_revision).toEqual(before.processing_revision);
+    expect(child.next_update_at).toEqual(before.next_update_at);
     await expect(knex('relations')).resolves.toEqual([]);
     // The final row and its search rows stay until the stitcher turns them
     // into a tombstone, which the trigger asks it to do.
@@ -2308,7 +2312,11 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     );
   });
 
-  it('20270103000000_stitch_pending.js', async () => {
+  const pendingCases = ['clean upgrade'];
+  if (databaseId.startsWith('MYSQL')) {
+    pendingCases.push('interrupted upgrade');
+  }
+  it.each(pendingCases)('20270103000000_stitch_pending.js: %s', async mode => {
     const knex = await databases.init(databaseId);
     await migrateUntilBefore(knex, '20270103000000_stitch_pending.js');
     const ref = 'k:ns/a';
@@ -2335,6 +2343,14 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
         next_stitch_at: future,
       })),
     );
+    if (mode === 'interrupted upgrade') {
+      // MySQL commits both DDL statements even if CREATE TRIGGER then fails.
+      await knex.schema.alterTable('stitch_queue', table => {
+        table.boolean('pending').notNullable().defaultTo(true);
+      });
+      await knex.raw('DROP TRIGGER refresh_state_stitch_enqueue');
+      await queue().update({ pending: false });
+    }
     await migrateUpOnce(knex);
     expect(
       await knex('stitch_queue')

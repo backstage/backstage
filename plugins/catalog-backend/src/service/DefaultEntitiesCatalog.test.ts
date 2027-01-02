@@ -35,7 +35,6 @@ import { removeEntityByUid } from '../database/operations/refreshState/removeEnt
 import { getDeferredStitchableEntities } from '../database/operations/stitcher/getDeferredStitchableEntities';
 import { markForStitching } from '../database/operations/stitcher/markForStitching';
 import { performStitching } from '../database/operations/stitcher/performStitching';
-import { StaleProcessingError } from '../database/types';
 import {
   DbFinalEntitiesRow,
   DbRefreshStateRow,
@@ -2540,7 +2539,7 @@ describe.each(databases.eachSupportedId())(
           const rows = await knex('refresh_state');
           expect(rows).toHaveLength(1);
           expect(rows[0]).toMatchObject({ entity_id: id, orphan: true });
-          expect(Number(rows[0].processing_revision)).toBe(8);
+          expect(Number(rows[0].processing_revision)).toBe(7);
           expect(
             await knex('stitch_queue')
               .orderBy('entity_ref')
@@ -2564,21 +2563,19 @@ describe.each(databases.eachSupportedId())(
           expect(await readOrphan(id)).toEqual(processedEntity);
         });
 
-        it('rejects a stale child result waiting on deletion', async () => {
+        it('accepts an in-flight child result without undoing orphaning', async () => {
           const { uid, id } = await setupChild();
           const tx = await knex.transaction();
           try {
             await removeEntityByUid(tx, uid);
             await Promise.all([
-              expect(
-                knex.transaction(other => processChild(other, id)),
-              ).rejects.toThrow(StaleProcessingError),
+              knex.transaction(other => processChild(other, id)),
               commitWhenBlocked(tx),
             ]);
           } finally {
             if (!tx.isCompleted()) await tx.rollback();
           }
-          expect(await readOrphan(id)).toEqual(child);
+          expect(await readOrphan(id)).toEqual(processedEntity);
         });
 
         it('abandons an in-flight child stitch without losing the pending request', async () => {

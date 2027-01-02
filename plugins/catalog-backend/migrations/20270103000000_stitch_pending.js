@@ -62,8 +62,7 @@ async function replaceTrigger(knex, pending) {
       BEGIN
         WITH withdrawn AS (
           UPDATE refresh_state AS child
-          SET orphan = true, next_update_at = CURRENT_TIMESTAMP,
-              processing_revision = child.processing_revision + 1
+          SET orphan = true
           FROM deleted_rows AS parent
           WHERE child.source_type = 'entity' AND child.source_key = parent.entity_id
             AND NOT child.orphan

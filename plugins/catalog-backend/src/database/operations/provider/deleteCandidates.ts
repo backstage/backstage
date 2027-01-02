@@ -16,7 +16,6 @@
 
 import { Knex } from 'knex';
 import chunk from 'lodash/chunk';
-import { processingSchedule } from '../../util';
 import { markForStitching } from '../stitcher/markForStitching';
 
 /** Delete candidates by ID, orphaning their children unless cascading. */
@@ -68,10 +67,7 @@ export async function deleteCandidates(
       for (const batch of chunk(next, 1000)) {
         await tx('refresh_state')
           .whereIn('entity_id', batch)
-          .update({
-            orphan: true,
-            ...processingSchedule(tx),
-          });
+          .update({ orphan: true });
       }
       break;
     }

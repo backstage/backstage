@@ -15,7 +15,12 @@
  */
 
 import { readdirSync } from 'node:fs';
-import { TestDatabases } from '@backstage/backend-test-utils';
+import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
+import { metricsServiceMock } from '@backstage/backend-test-utils/alpha';
+import { DefaultProcessingDatabase } from '../database/DefaultProcessingDatabase';
+import { applyDatabaseMigrations } from '../database/migrations';
+import { getDeferredStitchableEntities } from '../database/operations/stitcher/getDeferredStitchableEntities';
+import { performStitching } from '../database/operations/stitcher/performStitching';
 import { writeBucket } from '../database/operations/refreshState/writeBucket';
 import { prepareDeferredEntity } from '../database/util';
 
@@ -45,6 +50,194 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
     await db('refresh_state').insert(['a', 'b', 'c', 'd'].map(candidate));
     return db;
   }
+
+  it('keeps the migrated winner until withdrawal and publishes its replacement in the same slot', async () => {
+    const knex = await legacyDatabase();
+    const logger = mockServices.logger.mock();
+    const ref = 'k:ns/c';
+    const entity = {
+      apiVersion: 'v1',
+      kind: 'K',
+      metadata: { namespace: 'ns', name: 'c' },
+    };
+    const published = {
+      ...entity,
+      metadata: { ...entity.metadata, uid: 'id-c' },
+    };
+    await knex('refresh_state_references').insert([
+      { source_key: 'original', target_entity_ref: 'k:ns/a' },
+      { source_entity_ref: 'k:ns/a', target_entity_ref: 'k:ns/b' },
+      { source_entity_ref: 'k:ns/b', target_entity_ref: ref },
+    ]);
+    await knex('refresh_state')
+      .where({ entity_id: 'id-c' })
+      .update({
+        processed_entity: JSON.stringify(entity),
+        errors: JSON.stringify([{ name: 'Error', message: 'offline' }]),
+      });
+    await knex('final_entities').insert([
+      {
+        entity_id: 'slot',
+        entity_ref: ref,
+        winner_candidate_id: 'id-c',
+        final_entity: JSON.stringify(published),
+        hash: 'old',
+      },
+      {
+        entity_id: 'gone',
+        entity_ref: 'k:ns/gone',
+        final_entity: null,
+        deleted_at: knex.fn.now(),
+        hash: 'deleted',
+      },
+    ]);
+    await knex('search').insert({
+      entity_id: 'slot',
+      key: 'metadata.uid',
+      value: 'id-c',
+    });
+    await knex('relations').insert({
+      originating_entity_id: 'id-c',
+      source_entity_ref: ref,
+      type: 'uses',
+      target_entity_ref: 'k:ns/d',
+    });
+    await knex('refresh_keys').insert({ entity_id: 'id-c', key: 'keep' });
+    await knex('stitch_queue').insert({
+      entity_ref: ref,
+      stitch_ticket: 'old',
+      next_stitch_at: '2037-01-01 00:00:00',
+    });
+    const slot = () =>
+      knex('final_entities').where({ entity_ref: ref }).first();
+    const indexedUid = () =>
+      knex('search')
+        .where({ entity_id: 'slot', key: 'metadata.uid' })
+        .pluck('value');
+    const stitch = async () => {
+      const claims = await getDeferredStitchableEntities({
+        knex,
+        batchSize: 10,
+        stitchTimeout: { seconds: 0 },
+      });
+      const claim = claims.find(c => c.entityRef === ref)!;
+      await performStitching({ knex, logger, ...claim });
+      const row = await slot();
+      expect(row.entity_id).toBe('slot');
+      return JSON.parse(row.final_entity);
+    };
+    await applyDatabaseMigrations(knex);
+    expect(JSON.parse((await slot()).final_entity)).toEqual(published);
+    expect(await indexedUid()).toEqual(['id-c']);
+    expect(await knex('refresh_keys').pluck('key')).toEqual(['keep']);
+    expect(await stitch()).toMatchObject({
+      metadata: { uid: 'id-c' },
+      relations: [{ type: 'uses', targetRef: 'k:ns/d' }],
+      status: { items: [{ level: 'error' }] },
+    });
+
+    const input = prepareDeferredEntity(ref, { entity });
+    const supplyStandby = () =>
+      knex.transaction(tx =>
+        writeBucket(
+          tx,
+          { type: 'provider', key: 'standby' },
+          { type: 'full', items: [input] },
+        ),
+      );
+    await supplyStandby();
+    const standby = await knex('refresh_state')
+      .where({ source_key: 'standby' })
+      .first();
+    const processing = new DefaultProcessingDatabase({
+      database: knex,
+      logger,
+      metrics: metricsServiceMock.mock(),
+      refreshInterval: () => 60,
+    });
+    await processing.transaction(tx =>
+      processing.updateProcessedEntity(tx, {
+        id: standby.entity_id,
+        processingRevision: '0',
+        processedEntity: entity,
+        resultHash: 'ready',
+        errors: '[]',
+        relations: [],
+        refreshKeys: [],
+        deferredEntities: new Map(),
+      }),
+    );
+    await supplyStandby();
+    expect((await stitch()).metadata.uid).toBe('id-c');
+    await knex.transaction(tx =>
+      writeBucket(
+        tx,
+        { type: 'provider', key: 'original' },
+        { type: 'full', items: [] },
+      ),
+    );
+    expect(await stitch()).toMatchObject({
+      metadata: { uid: standby.entity_id },
+      relations: [],
+    });
+    expect(await indexedUid()).toEqual([standby.entity_id]);
+    expect(
+      await knex('final_entities').where({ entity_id: 'gone' }).first(),
+    ).toMatchObject({ final_entity: null, hash: 'deleted' });
+  });
+
+  it.each([false, true])(
+    'restitches a retained orphan without reprocessing (already queued: %s)',
+    async queued => {
+      const knex = await legacyDatabase();
+      const entity = {
+        apiVersion: 'v1',
+        kind: 'K',
+        metadata: { namespace: 'ns', name: 'd', uid: 'id-d' },
+      };
+      await knex('refresh_state')
+        .where({ entity_id: 'id-d' })
+        .update({
+          processed_entity: JSON.stringify(entity),
+          errors: JSON.stringify([{ name: 'Error', message: 'offline' }]),
+          result_hash: 'failed',
+        });
+      await knex('final_entities').insert({
+        entity_id: 'id-d',
+        entity_ref: 'k:ns/d',
+        final_entity: JSON.stringify(entity),
+        hash: 'stale',
+      });
+      if (queued) {
+        await knex('stitch_queue').insert({
+          entity_ref: 'k:ns/d',
+          stitch_ticket: 'old',
+          next_stitch_at: '2037-01-01 00:00:00',
+        });
+      }
+      await applyDatabaseMigrations(knex);
+      const claims = await getDeferredStitchableEntities({
+        knex,
+        batchSize: 10,
+        stitchTimeout: { seconds: 60 },
+      });
+      expect(claims.map(c => c.entityRef)).toEqual(['k:ns/d']);
+      await performStitching({
+        knex,
+        logger: mockServices.logger.mock(),
+        ...claims[0],
+      });
+      expect(
+        JSON.parse((await knex('final_entities').first()).final_entity),
+      ).toMatchObject({
+        metadata: {
+          uid: 'id-d',
+          annotations: { 'backstage.io/orphan': 'true' },
+        },
+        status: { items: [{ level: 'error' }] },
+      });
+    },
+  );
 
   it('upgrades existing candidates to require uniqueness only within an owner bucket', async () => {
     const db = await databases.init(id);
@@ -104,6 +297,92 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
   });
 
   if (id.startsWith('POSTGRES')) {
+    const backfill = '20261228000001_bucket_backfill.js';
+    const handoff = '20261228000002_bucket_handoff.js';
+
+    it.each([backfill, handoff])(
+      'resumes from the last committed checkpoint when recording %s fails',
+      async file => {
+        const db = await legacyDatabase();
+        await db('refresh_state_references').insert({
+          source_key: 'p',
+          target_entity_ref: 'k:ns/a',
+        });
+        const provider = { source_type: 'provider', source_key: 'p' };
+        const owner = () =>
+          db('refresh_state')
+            .where({ entity_id: 'id-a' })
+            .first('source_type', 'source_key');
+        const checkpoints = () =>
+          db('knex_migrations')
+            .whereIn('name', [fence, backfill, handoff])
+            .orderBy('id')
+            .pluck('name');
+
+        // Fail after the migration body, when Knex records its completion.
+        await db.raw(`ALTER TABLE knex_migrations ADD CONSTRAINT fail_checkpoint
+          CHECK (name <> '${file}')`);
+        await expect(applyDatabaseMigrations(db)).rejects.toThrow(
+          /fail_checkpoint/,
+        );
+        expect(await checkpoints()).toEqual(
+          file === backfill ? [fence] : [fence, backfill],
+        );
+        expect(await db.schema.hasTable('catalog_bucket_conversion')).toBe(
+          file === backfill,
+        );
+        expect(await owner()).toEqual(
+          file === backfill
+            ? { source_type: null, source_key: null }
+            : provider,
+        );
+        expect(await db.schema.hasTable('locations_migrating')).toBe(true);
+        await expect(db('refresh_state').del()).rejects.toThrow(/maintenance/);
+
+        await db.raw(
+          'ALTER TABLE knex_migrations DROP CONSTRAINT fail_checkpoint',
+        );
+        await applyDatabaseMigrations(db);
+        expect(await checkpoints()).toEqual([fence, backfill, handoff]);
+        expect(await db.schema.hasTable('locations')).toBe(true);
+        expect(await owner()).toEqual(provider);
+        expect(await db('refresh_state').del()).toBe(4);
+      },
+    );
+
+    it('rejects an oversized ownership index key before maintenance and allows retry', async () => {
+      const db = await legacyDatabase();
+      const refs = () => db('refresh_state_references');
+      // Repeated text fits the legacy PostgreSQL index through compression.
+      await refs().insert({
+        source_key: 'p'.repeat(2600),
+        target_entity_ref: 'k:ns/a',
+      });
+      await expect(db.migrate.up({ directory })).rejects.toThrow(
+        /bucket index key size: k:ns\/a/,
+      );
+      expect(await db.schema.hasTable('catalog_bucket_conversion')).toBe(false);
+      await refs().update({ source_key: 'short' });
+      await applyDatabaseMigrations(db);
+      expect(
+        await db('refresh_state')
+          .where({ entity_id: 'id-a' })
+          .first('source_key'),
+      ).toEqual({ source_key: 'short' });
+    });
+
+    it('refuses to undo handoff while the catalog is populated', async () => {
+      const db = await legacyDatabase();
+      for (const name of [fence, backfill, handoff]) {
+        await db.migrate.up({ directory, name });
+      }
+      await expect(db.migrate.down({ directory })).rejects.toThrow(
+        /cannot reconstruct legacy ownership.*restore a consistent backup/i,
+      );
+      expect(await db.schema.hasTable('locations')).toBe(true);
+      expect(await db('refresh_state').del()).toBe(4);
+    });
+
     it('only restores global uniqueness when no candidates share a ref', async () => {
       const db = await databases.init(id);
       for (const file of readdirSync(directory).sort()) {
@@ -165,6 +444,33 @@ describe.each(databases.eachSupportedId())('bucket migration %s', id => {
   }
 
   if (id === 'MYSQL_8') {
+    it('preserves a full-depth chain of long references through JSON escaping', async () => {
+      const db = await legacyDatabase();
+      // A control character takes six bytes in JSON. Even the widest legacy
+      // references at the depth limit should fit the new TEXT column.
+      const chain = Array.from({ length: 33 }, (_, i) => ({
+        ...candidate(`long-${i}`),
+        entity_ref: `k:ns/${String(i).padStart(2, '0')}${'\u0001'.repeat(248)}`,
+      }));
+      await db('refresh_state').insert(chain);
+      await db('refresh_state_references').insert(
+        chain.slice(1).map((row, i) => ({
+          source_entity_ref: chain[i].entity_ref,
+          target_entity_ref: row.entity_ref,
+        })),
+      );
+      await applyDatabaseMigrations(db);
+      const leaf = await db('refresh_state')
+        .where({ entity_id: chain[32].entity_id })
+        .first();
+      expect(JSON.parse(leaf.ancestor_chain)).toEqual(
+        chain
+          .slice(0, 32)
+          .reverse()
+          .map(row => row.entity_ref),
+      );
+    });
+
     it('compares ownership keys exactly from creation through handoff', async () => {
       const db = await legacyDatabase();
       const columns = () =>

@@ -294,17 +294,20 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     expect(await candidates()).toMatchObject([child, { bucket: 'other' }]);
   });
 
-  it('orphans an omitted child only once and restitches it on reassertion', async () => {
+  it('restitches attachment changes without interrupting unchanged processing', async () => {
     await provider('p', [item('parent')]);
     await children('parent', 'child');
+    await knex('refresh_state').where({ entity_ref: 'child' }).update({
+      next_update_at: '2037-01-01 00:00:00',
+      processing_revision: 7,
+    });
     const initial = await row('child');
     await knex('stitch_queue').delete();
     await children('parent');
     const orphan = await row('child');
     expect(Boolean(orphan.orphan)).toBe(true);
-    expect(Number(orphan.processing_revision)).toBe(
-      Number(initial.processing_revision) + 1,
-    );
+    expect(orphan.processing_revision).toEqual(initial.processing_revision);
+    expect(orphan.next_update_at).toEqual(initial.next_update_at);
     const queue = await knex('stitch_queue');
     expect(queue).toMatchObject([{ entity_ref: 'child' }]);
     await children('parent');
@@ -316,12 +319,30 @@ describe.each(databases.eachSupportedId())('writeBucket, %p', databaseId => {
     const reclaimed = await row('child');
     expect(reclaimed.entity_id).toBe(initial.entity_id);
     expect(Boolean(reclaimed.orphan)).toBe(false);
-    expect(Number(reclaimed.processing_revision)).toBe(
-      Number(orphan.processing_revision) + 1,
-    );
+    expect(reclaimed.processing_revision).toEqual(initial.processing_revision);
+    expect(reclaimed.next_update_at).toEqual(initial.next_update_at);
     const request = await knex('stitch_queue').first();
     expect(Boolean(request.pending)).toBe(true);
     expect(request.stitch_ticket).toBe(queue[0].stitch_ticket);
+
+    await children('parent');
+    const parent = await row('parent');
+    await knex.transaction(tx =>
+      writeBucket(
+        tx,
+        {
+          type: 'entity',
+          key: parent.entity_id,
+          ref: 'parent',
+          stitchRefs: new Set(),
+        },
+        { type: 'full', items: [item('child', 'changed')] },
+      ),
+    );
+    const changed = await row('child');
+    expect(Boolean(changed.orphan)).toBe(false);
+    expect(Number(changed.processing_revision)).toBe(8);
+    expect(changed.next_update_at).not.toEqual(initial.next_update_at);
   });
 
   it('keeps ancestry and descendants local to each parent, even after withdrawal', async () => {

@@ -52,8 +52,7 @@ exports.up = async knex => {
       BEGIN
         WITH withdrawn AS (
           UPDATE refresh_state AS child
-          SET orphan = true, next_update_at = CURRENT_TIMESTAMP,
-              processing_revision = child.processing_revision + 1
+          SET orphan = true
           FROM deleted_rows AS parent
           WHERE child.source_type = 'entity' AND child.source_key = parent.entity_id
             AND NOT child.orphan
@@ -77,6 +76,13 @@ exports.up = async knex => {
   if (mysql) ticket = 'UUID()';
   await knex.raw(`UPDATE stitch_queue SET stitch_ticket = ${ticket},
     next_stitch_at = CURRENT_TIMESTAMP`);
+  // A retained orphan can keep its last good publication through repeated
+  // processing failures. Reconcile its annotation even without a queued stitch.
+  await knex.raw(`INSERT INTO stitch_queue (entity_ref, stitch_ticket, next_stitch_at)
+    SELECT r.entity_ref, ${ticket}, CURRENT_TIMESTAMP
+    FROM refresh_state r JOIN final_entities f ON f.entity_ref = r.entity_ref
+    LEFT JOIN stitch_queue q ON q.entity_ref = r.entity_ref
+    WHERE r.orphan = TRUE AND f.final_entity IS NOT NULL AND q.entity_ref IS NULL`);
   await knex.schema.dropTable('refresh_state_references_legacy');
   if (pg) {
     await knex.raw('DROP TRIGGER catalog_bucket_guard ON refresh_state');

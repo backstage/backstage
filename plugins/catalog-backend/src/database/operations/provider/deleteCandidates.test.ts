@@ -58,7 +58,10 @@ describe.each(databases.eachSupportedId())(
       await insert('other', 'entity', 'root');
     });
 
-    it('reschedules and stitches only direct children by default', async () => {
+    it('orphans and restitches direct children without rescheduling processing', async () => {
+      const before = await knex('refresh_state')
+        .where({ entity_ref: 'child' })
+        .first();
       await expect(
         knex.transaction(tx => deleteCandidates(tx, ['id-root', 'id-root'])),
       ).resolves.toBe(1);
@@ -67,10 +70,8 @@ describe.each(databases.eachSupportedId())(
         .where({ entity_ref: 'child' })
         .first();
       expect(Boolean(child.orphan)).toBe(true);
-      expect(Number(child.processing_revision)).toBe(8);
-      expect(new Date(child.next_update_at).getTime()).toBeLessThan(
-        Date.parse('2037-01-01'),
-      );
+      expect(child.processing_revision).toEqual(before.processing_revision);
+      expect(child.next_update_at).toEqual(before.next_update_at);
       await expect(
         knex('refresh_state')
           .where({ orphan: false, processing_revision: 7 })

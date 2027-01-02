@@ -118,9 +118,9 @@ refresh requests, for example from a burst of source control events, can
 delay updates until a run finishes without interruption. The last published
 version remains available in the meantime.
 
-When a parent emits a child again with unchanged content and location key,
-that child candidate keeps its processing schedule. Reclaiming an orphan
-schedules it for immediate processing.
+A child keeps its processing schedule when it becomes an orphan or when its
+parent emits it again with unchanged content and location key. Stitching updates
+the orphan annotation without interrupting processing.
 
 Each catalog deployment has a number of _processors_ installed. They are
 responsible for receiving unprocessed entities that the catalog decided are due

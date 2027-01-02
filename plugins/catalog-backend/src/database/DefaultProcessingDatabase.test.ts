@@ -540,18 +540,20 @@ describe.each(databases.eachSupportedId())(
           expect(own.ancestor_chain).toBe(JSON.stringify([parentRef]));
           const reclaimed = scenario === 'orphan';
           expect(own.entity_id === claim.id).toBe(reclaimed);
-          expect(Number(own.processing_revision)).toBe(reclaimed ? 1 : 0);
+          expect(Number(own.processing_revision)).toBe(0);
           const previous = await knex('refresh_state')
             .where({ entity_id: claim.id })
             .first();
           expect(previous.source_key).toBe(
             fromProvider ? 'provider' : previousParent.id,
           );
-          expect(Number(previous.processing_revision)).toBe(reclaimed ? 1 : 0);
+          await db.assertProcessingClaim(claim);
           const { items } = await db.transaction(tx =>
             db.getProcessableEntities(tx, { processBatchSize: 2 }),
           );
-          expect(items.map(item => item.id)).toEqual([own.entity_id]);
+          expect(items.map(item => item.id)).toEqual(
+            reclaimed ? [] : [own.entity_id],
+          );
         },
       );
 
