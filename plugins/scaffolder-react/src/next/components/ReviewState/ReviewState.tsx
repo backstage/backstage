@@ -18,7 +18,12 @@ import { MetadataView } from '@backstage/ui-devx';
 import { JsonObject, JsonValue } from '@backstage/types';
 import { Draft07 as JSONSchema, JsonSchema } from 'json-schema-library';
 import { ParsedTemplateSchema } from '../../hooks/useTemplateSchema';
-import { isJsonObject, formatKey, findSchemaForKey } from './util';
+import {
+  isJsonObject,
+  formatKey,
+  findSchemaForKey,
+  escapeJsonPointerSegment,
+} from './util';
 
 /**
  * The props for the {@link ReviewState} component.
@@ -103,6 +108,9 @@ function findOverride(
 /**
  * Applies review masks and `show: false` to the items and fields nested in
  * an array or unexploded object, as these are rendered as a single value.
+ *
+ * `key` is a JSON Pointer path whose segments are already escaped per
+ * RFC 6901 by {@link escapeJsonPointerSegment}.
  */
 function maskNestedValue(
   key: string,
@@ -141,7 +149,10 @@ function maskNestedValue(
     if (nestedValue === undefined) {
       continue;
     }
-    const masked = maskChild(`${key}/${nestedKey}`, nestedValue);
+    const masked = maskChild(
+      `${key}/${escapeJsonPointerSegment(nestedKey)}`,
+      nestedValue,
+    );
     if (masked !== undefined) {
       result[nestedKey] = masked;
     }
@@ -149,6 +160,9 @@ function maskNestedValue(
   return result;
 }
 
+// `key` is a JSON Pointer path whose segments are already escaped per
+// RFC 6901 by escapeJsonPointerSegment, so names containing '/' or '~'
+// still resolve to their own schema definition.
 function processSchema(
   key: string,
   value: JsonValue | undefined,
@@ -192,7 +206,7 @@ function processSchema(
       // Recurse nested objects
       return Object.entries(value).flatMap(([nestedKey, nestedValue]) =>
         processSchema(
-          `${key}/${nestedKey}`,
+          `${key}/${escapeJsonPointerSegment(nestedKey)}`,
           nestedValue,
           ownStep,
           steps,
@@ -228,23 +242,41 @@ export const ReviewState = (props: ReviewStateProps) => {
     Object.entries(props.formState)
       .flatMap(([key, value]): [string, JsonValue | undefined][] => {
         const schema = findSchemaForKey(key, props.schemas, schemaFormState);
+        const pointerSegment = escapeJsonPointerSegment(key);
         if (schema) {
           const ownStep = steps.find(step => step.source === schema) ?? {
             source: schema,
             parsed: new JSONSchema(schema.mergedSchema),
           };
-          return processSchema(key, value, ownStep, steps, schemaFormState);
+          return processSchema(
+            pointerSegment,
+            value,
+            ownStep,
+            steps,
+            schemaFormState,
+          );
         }
-        const override = findOverride(key, undefined, steps, schemaFormState);
+        const override = findOverride(
+          pointerSegment,
+          undefined,
+          steps,
+          schemaFormState,
+        );
         if (override?.kind === 'mask') {
-          return [[formatKey(key), override.value]];
+          return [[formatKey(pointerSegment), override.value]];
         }
         return [
           [
-            formatKey(key),
+            formatKey(pointerSegment),
             value === undefined
               ? value
-              : maskNestedValue(key, value, undefined, steps, schemaFormState),
+              : maskNestedValue(
+                  pointerSegment,
+                  value,
+                  undefined,
+                  steps,
+                  schemaFormState,
+                ),
           ],
         ];
       })

@@ -836,4 +836,144 @@ describe('ReviewState', () => {
     expect(getByText('bob')).toBeInTheDocument();
     expect(getByText('github')).toBeInTheDocument();
   });
+
+  it('should mask, hide and label fields whose names contain "/" or "~"', () => {
+    const formState = {
+      'api/token': 's3cret',
+      'a~1b': 'pw',
+      'a%20b': 'pw2',
+      nest: {
+        'aws/key': 'AKIA...',
+        'gcp/secret': 'hidden-value',
+      },
+      keep: 'visible',
+    };
+
+    const schemas: ParsedTemplateSchema[] = [
+      {
+        mergedSchema: {
+          type: 'object',
+          properties: {
+            'api/token': {
+              type: 'string',
+              title: 'Slash token',
+              'ui:widget': 'password',
+            },
+            'a~1b': {
+              type: 'string',
+              'ui:backstage': {
+                review: {
+                  mask: 'masked!',
+                },
+              },
+            },
+            'a%20b': {
+              type: 'string',
+              'ui:widget': 'password',
+            },
+            nest: {
+              type: 'object',
+              properties: {
+                'aws/key': {
+                  type: 'string',
+                  'ui:widget': 'password',
+                },
+                'gcp/secret': {
+                  type: 'string',
+                  'ui:backstage': {
+                    review: {
+                      show: false,
+                    },
+                  },
+                },
+              },
+            },
+            keep: {
+              type: 'string',
+            },
+          },
+        },
+        schema: {},
+        title: 'test',
+        uiSchema: {},
+      },
+    ];
+
+    const { queryByText } = render(
+      <ReviewState formState={formState} schemas={schemas} />,
+    );
+
+    // secrets are never rendered in plain text
+    expect(queryByText(/s3cret|AKIA|hidden-value|pw/)).not.toBeInTheDocument();
+
+    // each field resolves its own schema's mask, title and review options
+    expect(reviewValue('Slash token')).toBe('******');
+    expect(reviewValue('A 1 B')).toBe('masked!');
+    expect(reviewValue('A 20 B')).toBe('******');
+    expect(reviewValue('Nest > Aws Key')).toBe('******');
+
+    // show: false hides the field entirely
+    expect(reviewValue('Nest > Gcp Secret')).toBeUndefined();
+    expect(queryByText('hidden-value')).not.toBeInTheDocument();
+
+    // ordinary fields are unaffected
+    expect(reviewValue('Keep')).toBe('visible');
+  });
+
+  it('should mask secrets behind special-character keys in unexploded objects and arrays', () => {
+    const formState = {
+      config: {
+        'aws/key': 'secret-slash',
+        'gcp~secret': 'secret-tilde',
+        plain: 'visible',
+      },
+      creds: [{ 'api/token': 'secret-token', user: 'bob' }],
+    };
+
+    const schemas: ParsedTemplateSchema[] = [
+      {
+        mergedSchema: {
+          type: 'object',
+          properties: {
+            config: {
+              type: 'object',
+              'ui:backstage': { review: { explode: false } },
+              properties: {
+                'aws/key': { type: 'string', 'ui:widget': 'password' },
+                'gcp~secret': {
+                  type: 'string',
+                  'ui:backstage': { review: { mask: '<masked>' } },
+                },
+                plain: { type: 'string' },
+              },
+            },
+            creds: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  'api/token': { type: 'string', 'ui:widget': 'password' },
+                  user: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        schema: {},
+        title: 'test',
+        uiSchema: {},
+      },
+    ];
+
+    const { queryByText, getAllByText, getByText } = render(
+      <ReviewState formState={formState} schemas={schemas} />,
+    );
+
+    // secrets nested behind escaped keys are never rendered in plain text
+    expect(queryByText(/secret-/)).not.toBeInTheDocument();
+    expect(getAllByText('******')).toHaveLength(2);
+    expect(getByText('<masked>')).toBeInTheDocument();
+    expect(getByText('visible')).toBeInTheDocument();
+    expect(getByText('bob')).toBeInTheDocument();
+  });
 });
