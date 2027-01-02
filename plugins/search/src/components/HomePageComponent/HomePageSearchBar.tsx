@@ -15,22 +15,12 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
-import { makeStyles } from '@material-ui/core/styles';
 import {
   SearchBarBase,
   SearchBarBaseProps,
 } from '@backstage/plugin-search-react';
 import { useNavigateToQuery } from '../util';
-
-const useStyles = makeStyles({
-  searchBarRoot: {
-    fontSize: '1.5em',
-  },
-  searchBarOutline: {
-    border: '1px solid #555',
-    borderRadius: '6px',
-  },
-});
+import styles from './HomePageSearchBar.module.css';
 
 /**
  * Props for {@link HomePageSearchBar}.
@@ -45,7 +35,6 @@ export type HomePageSearchBarProps = Partial<
  * The search bar created specifically for the composable home page.
  */
 export const HomePageSearchBar = (props: HomePageSearchBarProps) => {
-  const classes = useStyles(props);
   const [query, setQuery] = useState('');
   const ref = useRef<HTMLInputElement | null>(null);
 
@@ -66,8 +55,8 @@ export const HomePageSearchBar = (props: HomePageSearchBarProps) => {
       InputProps={{
         ...props.InputProps,
         classes: {
-          root: classes.searchBarRoot,
-          notchedOutline: classes.searchBarOutline,
+          root: styles.searchBarRoot,
+          notchedOutline: styles.searchBarOutline,
           ...props.InputProps?.classes,
         },
       }}
