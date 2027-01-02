@@ -182,6 +182,7 @@ export function makeFieldSchemaFromZod<
 export const MultiEntityPickerFieldExtension: import('@backstage/plugin-scaffolder-react').FieldExtensionComponent<
   string[],
   {
+    autoSelect?: boolean | undefined;
     defaultKind?: string | undefined;
     allowArbitraryValues?: boolean | undefined;
     defaultNamespace?: string | false | undefined;
