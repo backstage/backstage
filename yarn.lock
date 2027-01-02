@@ -3630,7 +3630,7 @@ __metadata:
   dependencies:
     "@backstage/cli": "workspace:^"
     "@monorepolint/config": "npm:0.6.0-alpha.7"
-    "@monorepolint/rules": "npm:0.6.0-alpha.6"
+    "@monorepolint/rules": "npm:0.6.0-alpha.7"
   languageName: unknown
   linkType: soft
 
@@ -12101,24 +12101,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@monorepolint/cli@npm:0.6.0-alpha.6":
-  version: 0.6.0-alpha.6
-  resolution: "@monorepolint/cli@npm:0.6.0-alpha.6"
+"@monorepolint/cli@npm:0.6.0-alpha.7":
+  version: 0.6.0-alpha.7
+  resolution: "@monorepolint/cli@npm:0.6.0-alpha.7"
   dependencies:
-    "@monorepolint/config": "npm:^0.6.0-alpha.6"
-    "@monorepolint/core": "npm:^0.6.0-alpha.6"
-    "@monorepolint/utils": "npm:^0.6.0-alpha.6"
-    chalk: "npm:^5.6.2"
-    tslib: "npm:^2.8.1"
-    yargs: "npm:^18.0.0"
+    "@monorepolint/config": "npm:^0.6.0-alpha.7"
+    "@monorepolint/core": "npm:^0.6.0-alpha.7"
+    "@monorepolint/utils": "npm:^0.6.0-alpha.7"
+    chalk: "npm:^6.0.1"
+    tslib: "npm:^2.9.1"
+    yargs: "npm:^18.2.0"
   bin:
-    monorepolint: bin/monorepolint.mjs
-    mrl: bin/mrl.mjs
-  checksum: 10/e29addd2156e0e98e32e6566499cb73568a9a78da82b82751387dc9d38bb0b3993a1a2fb069fe09d2bae01cbf28f6f9e84aa07eff902be6bec9fe0001a328b46
+    monorepolint: ./bin/monorepolint.mjs
+    mrl: ./bin/mrl.mjs
+  checksum: 10/f4649744250cf34639f82fe85d1abd1d9349af7b7bfd856708745cf50d2dd02235531df847d4a93982e58dfde29cf6ad60ebef2f4d1cc8eb29322627bd95b0cf
   languageName: node
   linkType: hard
 
-"@monorepolint/config@npm:0.6.0-alpha.7, @monorepolint/config@npm:^0.6.0-alpha.6, @monorepolint/config@npm:^0.6.0-alpha.7":
+"@monorepolint/config@npm:0.6.0-alpha.7, @monorepolint/config@npm:^0.6.0-alpha.7":
   version: 0.6.0-alpha.7
   resolution: "@monorepolint/config@npm:0.6.0-alpha.7"
   dependencies:
@@ -12128,7 +12128,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@monorepolint/core@npm:0.6.0-alpha.7, @monorepolint/core@npm:^0.6.0-alpha.6":
+"@monorepolint/core@npm:0.6.0-alpha.7, @monorepolint/core@npm:^0.6.0-alpha.7":
   version: 0.6.0-alpha.7
   resolution: "@monorepolint/core@npm:0.6.0-alpha.7"
   dependencies:
@@ -12140,24 +12140,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@monorepolint/rules@npm:0.6.0-alpha.6":
-  version: 0.6.0-alpha.6
-  resolution: "@monorepolint/rules@npm:0.6.0-alpha.6"
+"@monorepolint/rules@npm:0.6.0-alpha.7":
+  version: 0.6.0-alpha.7
+  resolution: "@monorepolint/rules@npm:0.6.0-alpha.7"
   dependencies:
-    "@monorepolint/config": "npm:^0.6.0-alpha.6"
-    "@monorepolint/core": "npm:^0.6.0-alpha.6"
-    "@monorepolint/utils": "npm:^0.6.0-alpha.6"
-    globby: "npm:^14.1.0"
-    jest-diff: "npm:^30.1.2"
+    "@monorepolint/config": "npm:^0.6.0-alpha.7"
+    "@monorepolint/core": "npm:^0.6.0-alpha.7"
+    "@monorepolint/utils": "npm:^0.6.0-alpha.7"
+    globby: "npm:^16.2.4"
+    jest-diff: "npm:^30.5.2"
     resolve-package-path: "npm:^4.0.3"
-    semver: "npm:^7.7.2"
-    tslib: "npm:^2.8.1"
-    zod: "npm:^4.1.5"
-  checksum: 10/ae4f40ee4f214b23fa2da7a5bf615fc279912a67859df188c133102091436d30997b784ded4c7cd50a04ce4ec86576577d080793bf897c307973dadb0431ea19
+    semver: "npm:^7.8.6"
+    tslib: "npm:^2.9.1"
+    zod: "npm:^4.6.7"
+  checksum: 10/2f47341525a33e2dd83c76b57487684d6283736092ef9b749a48e81339a42a133e1425e8ff65172f9c9cf7c0de66e178a83a314ee4dd3671e862a1a1dc40a0e5
   languageName: node
   linkType: hard
 
-"@monorepolint/utils@npm:0.6.0-alpha.7, @monorepolint/utils@npm:^0.6.0-alpha.6, @monorepolint/utils@npm:^0.6.0-alpha.7":
+"@monorepolint/utils@npm:0.6.0-alpha.7, @monorepolint/utils@npm:^0.6.0-alpha.7":
   version: 0.6.0-alpha.7
   resolution: "@monorepolint/utils@npm:0.6.0-alpha.7"
   dependencies:
@@ -17003,13 +17003,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@sindresorhus/merge-streams@npm:^2.1.0":
-  version: 2.3.0
-  resolution: "@sindresorhus/merge-streams@npm:2.3.0"
-  checksum: 10/798bcb53cd1ace9df84fcdd1ba86afdc9e0cd84f5758d26ae9b1eefd8e8887e5fc30051132b9e74daf01bb41fa5a2faf1369361f83d76a3b3d7ee938058fd71c
-  languageName: node
-  linkType: hard
-
 "@sindresorhus/merge-streams@npm:^4.0.0":
   version: 4.0.0
   resolution: "@sindresorhus/merge-streams@npm:4.0.0"
@@ -17967,7 +17960,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@swagger-api/apidom-ast@npm:^1.14.0":
+"@swagger-api/apidom-ast@npm:^1.14.0, @swagger-api/apidom-ast@npm:^1.16.0":
   version: 1.16.0
   resolution: "@swagger-api/apidom-ast@npm:1.16.0"
   dependencies:
@@ -17982,19 +17975,19 @@ __metadata:
   linkType: hard
 
 "@swagger-api/apidom-core@npm:^1.14.0":
-  version: 1.14.0
-  resolution: "@swagger-api/apidom-core@npm:1.14.0"
+  version: 1.16.0
+  resolution: "@swagger-api/apidom-core@npm:1.16.0"
   dependencies:
     "@babel/runtime-corejs3": "npm:^7.26.10"
-    "@swagger-api/apidom-ast": "npm:^1.14.0"
-    "@swagger-api/apidom-error": "npm:^1.14.0"
+    "@swagger-api/apidom-ast": "npm:^1.16.0"
+    "@swagger-api/apidom-error": "npm:^1.16.0"
     "@types/ramda": "npm:~0.30.0"
     minim: "npm:~0.23.8"
     ramda: "npm:~0.30.0"
     ramda-adjunct: "npm:^5.0.0"
     short-unique-id: "npm:^5.3.2"
     ts-mixer: "npm:^6.0.3"
-  checksum: 10/dd23324c882d727e368510e6c426c3ec09ec03b778952cd2f0e910b03aecc610a5837021910af28a2928915630f7d3174402e82b1f985c8817add23eea11445f
+  checksum: 10/874d4e6512315768fb050ec11c3b70186fd1a5e5c3a9cfb8a90507865dabbfcba2f77b5eeca24be85ad44d7ec8e96788ca6ff874b0baa018f009ce85411b30eb
   languageName: node
   linkType: hard
 
@@ -30113,20 +30106,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"globby@npm:^14.1.0":
-  version: 14.1.0
-  resolution: "globby@npm:14.1.0"
-  dependencies:
-    "@sindresorhus/merge-streams": "npm:^2.1.0"
-    fast-glob: "npm:^3.3.3"
-    ignore: "npm:^7.0.3"
-    path-type: "npm:^6.0.0"
-    slash: "npm:^5.1.0"
-    unicorn-magic: "npm:^0.3.0"
-  checksum: 10/e527ff54f0dddf60abfabd0d9e799768619d957feecd8b13ef60481f270bfdce0d28f6b09267c60f8064798fb3003b8ec991375f7fe0233fbce5304e1741368c
-  languageName: node
-  linkType: hard
-
 "globby@npm:^16.2.4":
   version: 16.2.4
   resolution: "globby@npm:16.2.4"
@@ -31346,7 +31325,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ignore@npm:^7.0.3, ignore@npm:^7.0.5":
+"ignore@npm:^7.0.5":
   version: 7.0.18
   resolution: "ignore@npm:7.0.18"
   checksum: 10/35022d570b1e2c6300224711c05294c4a892d77fd7b7fa9e2ed53799a26f4ae40ac739a1842456b48082e42565478c4c0ea52cb22280a92e4647f6f12bf1e740
@@ -32757,7 +32736,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jest-diff@npm:30.5.2, jest-diff@npm:^30.1.2":
+"jest-diff@npm:30.5.2, jest-diff@npm:^30.5.2":
   version: 30.5.2
   resolution: "jest-diff@npm:30.5.2"
   dependencies:
@@ -38423,13 +38402,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-type@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "path-type@npm:6.0.0"
-  checksum: 10/b9f6eaf7795c48d5c9bc4c6bc3ac61315b8d36975a73497ab2e02b764c0836b71fb267ea541863153f633a069a1c2ed3c247cb781633842fc571c655ac57c00e
-  languageName: node
-  linkType: hard
-
 "path@npm:^0.12.7":
   version: 0.12.7
   resolution: "path@npm:0.12.7"
@@ -41530,7 +41502,7 @@ __metadata:
     "@internal/techdocs-zensical": "workspace:*"
     "@jest/environment-jsdom-abstract": "npm:^30.5.0"
     "@manypkg/get-packages": "npm:^1.1.3"
-    "@monorepolint/cli": "npm:0.6.0-alpha.6"
+    "@monorepolint/cli": "npm:0.6.0-alpha.7"
     "@octokit/rest": "npm:^20.1.2"
     "@playwright/test": "npm:^1.32.3"
     "@storybook/addon-a11y": "npm:^10.4.0"
@@ -46807,7 +46779,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yargs@npm:^18.0.0, yargs@npm:^18.2.0":
+"yargs@npm:^18.2.0":
   version: 18.2.1
   resolution: "yargs@npm:18.2.1"
   dependencies:
@@ -46996,7 +46968,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zod@npm:^3.25 || ^4.0, zod@npm:^3.25.0 || ^4.0.0, zod@npm:^3.25.76 || ^4.0.0, zod@npm:^4.0.0, zod@npm:^4.1.11, zod@npm:^4.1.5, zod@npm:^4.2.0":
+"zod@npm:^3.25 || ^4.0, zod@npm:^3.25.0 || ^4.0.0, zod@npm:^3.25.76 || ^4.0.0, zod@npm:^4.0.0, zod@npm:^4.1.11, zod@npm:^4.2.0, zod@npm:^4.6.7":
   version: 4.6.7
   resolution: "zod@npm:4.6.7"
   checksum: 10/3ca8b8d6bb401538e59504c543db629ea7beaa775e504c3f22269b406fdffbf1431c856d59a597bf66d8487e4d2be12b03a55d76fc2c63d9f046eae1ca173bca

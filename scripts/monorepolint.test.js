@@ -21,9 +21,10 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { pathToFileURL } = require('node:url');
 
-test('fix links workspace plugins and updates package files only in fix mode', t => {
+test('lint:repo checks workspace metadata and fix updates it', t => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-fix-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const { scripts } = require('../package.json');
   const config = pathToFileURL(
     path.resolve(__dirname, '../.monorepolint.config.mjs'),
   );
@@ -37,6 +38,7 @@ test('fix links workspace plugins and updates package files only in fix mode', t
       name: 'root',
       private: true,
       workspaces: ['plugins/*'],
+      scripts: { fix: scripts.fix, 'lint:repo': scripts['lint:repo'] },
       repository: 'https://example.com/repo',
     }),
   );
@@ -65,20 +67,24 @@ test('fix links workspace plugins and updates package files only in fix mode', t
   fs.writeFileSync(eslint, "require('@backstage/cli/config/eslint-factory')");
   const snapshot = () =>
     [...manifests, eslint].map(file => fs.readFileSync(file, 'utf8'));
-  const run = (...args) => {
-    const result = spawnSync(
-      process.execPath,
-      [path.join(__dirname, 'fix.mjs'), ...args],
-      { cwd, encoding: 'utf8' },
-    );
+  const run = script => {
+    const bin = path.resolve(__dirname, '../node_modules/.bin');
+    const result = spawnSync(process.execPath, ['--run', script], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      },
+    });
     return { status: result.status, output: result.stdout + result.stderr };
   };
   const initial = snapshot();
-  const check = run('--check');
+  const check = run('lint:repo');
   assert.match(check.output, /pluginPackages/);
   assert.notEqual(check.status, 0);
   assert.deepEqual(snapshot(), initial);
-  const fix = run();
+  const fix = run('fix');
   assert.equal(fix.status, 0, fix.output);
   const fixed = snapshot();
   const [mod, plugin, lib] = fixed.slice(0, 3).map(text => JSON.parse(text));
@@ -95,7 +101,7 @@ test('fix links workspace plugins and updates package files only in fix mode', t
     '*': { 'package.json': ['package.json'] },
   });
   assert.match(fixed[3], /cli-module-eslint\/config\/factory/);
-  const clean = run('--check');
+  const clean = run('lint:repo');
   assert.equal(clean.status, 0, clean.output);
   // A workspace without a repository still gets plugin metadata.
   const rootFile = path.join(cwd, 'package.json');
@@ -105,7 +111,7 @@ test('fix links workspace plugins and updates package files only in fix mode', t
   delete plugin.repository;
   delete plugin.backstage.pluginId;
   fs.writeFileSync(manifests[1], JSON.stringify(plugin));
-  const local = run();
+  const local = run('fix');
   assert.equal(local.status, 0, local.output);
   const updated = JSON.parse(fs.readFileSync(manifests[1], 'utf8'));
   assert.equal(updated.repository, undefined);
@@ -113,7 +119,7 @@ test('fix links workspace plugins and updates package files only in fix mode', t
 
   lib.backstage.peerModules = ['invalid'];
   fs.writeFileSync(manifests[2], JSON.stringify(lib));
-  const invalid = run('--check');
+  const invalid = run('lint:repo');
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.output, /peerModules/);
 
@@ -124,7 +130,7 @@ test('fix links workspace plugins and updates package files only in fix mode', t
   [mod, plugin, lib].forEach((pkg, i) => {
     fs.writeFileSync(manifests[i], JSON.stringify(pkg));
   });
-  const roles = run('--check');
+  const roles = run('lint:repo');
   assert.notEqual(roles.status, 0);
   assert.match(roles.output, /Set backstage.role/);
   assert.match(roles.output, /Unknown backstage.role 'unknown'/);

@@ -129,8 +129,8 @@ jobs:
       - name: verify no circular dependencies
         run: node --run lint:circular-deps
 
-      - name: check for missing repo fixes
-        run: node --run fix -- --check
+      - name: check workspace metadata
+        run: node --run lint:repo
 
       - name: validate config
         run: node --run backstage-cli -- config:check --lax
