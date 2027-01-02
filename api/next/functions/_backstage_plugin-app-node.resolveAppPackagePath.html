@@ -33,16 +33,14 @@
 <div class="tsd-tag-remarks">
 <h4 class="tsd-anchor-link" id="remarks">Remarks<a href="#remarks" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>The app package is first resolved with
 @backstage/backend-plugin-api#resolvePackagePath, which starts from
-the location of <code>@backstage/backend-plugin-api</code>. When that package is
-installed outside of the project, as with the global virtual store of pnpm,
-that lookup can't reach the <code>node_modules</code> directories of the project. The
-app package is then looked up in the <code>node_modules</code> directory of the
-Backstage installation root and of the workspace root, which are found from
-the working directory. A dependency of the root <code>package.json</code> on the app
-package links it there.</p>
+the location of <code>@backstage/backend-plugin-api</code>. That package doesn't depend
+on the app package, so the lookup only works when the package manager hoists
+the app package. Otherwise, the app package is resolved from the backend
+package, which depends on it. The backend package is found through the entry
+point of the process and the working directory.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/96507c646fa1808429a501ab64afc93672e303fa/plugins/app-node/src/resolveAppPackagePath.ts#L42">plugins/app-node/src/resolveAppPackagePath.ts:42</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/5777db4b72843519d3fe301e06805bc2b7c242c2/plugins/app-node/src/resolveAppPackagePath.ts#L38">plugins/app-node/src/resolveAppPackagePath.ts:38</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
