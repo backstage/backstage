@@ -81,6 +81,7 @@ export function resolveRouteBindings(
   config: Config,
   routesById: RouteRefsById,
   collector: ErrorCollector,
+  options?: { ignoreMissingRouteBindings?: boolean },
 ): Map<ExternalRouteRef, RouteRef | SubRouteRef | undefined> {
   const result = new Map<
     ExternalRouteRef,
@@ -131,11 +132,13 @@ export function resolveRouteBindings(
 
       const externalRef = routesById.externalRoutes.get(externalRefId);
       if (!externalRef) {
-        collector.report({
-          code: 'ROUTE_NOT_FOUND',
-          message: `Invalid config at app.routes.bindings, '${externalRefId}' is not a valid external route`,
-          context: { routeId: externalRefId },
-        });
+        if (!options?.ignoreMissingRouteBindings) {
+          collector.report({
+            code: 'ROUTE_NOT_FOUND',
+            message: `Invalid config at app.routes.bindings, '${externalRefId}' is not a valid external route`,
+            context: { routeId: externalRefId },
+          });
+        }
         continue;
       }
 
@@ -149,13 +152,15 @@ export function resolveRouteBindings(
       } else {
         const targetRef = routesById.routes.get(targetRefId);
         if (!targetRef) {
-          collector.report({
-            code: 'ROUTE_NOT_FOUND',
-            message: `Invalid config at app.routes.bindings['${externalRefId}'], '${String(
-              targetRefId,
-            )}' is not a valid route`,
-            context: { routeId: String(targetRefId) },
-          });
+          if (!options?.ignoreMissingRouteBindings) {
+            collector.report({
+              code: 'ROUTE_NOT_FOUND',
+              message: `Invalid config at app.routes.bindings['${externalRefId}'], '${String(
+                targetRefId,
+              )}' is not a valid route`,
+              context: { routeId: String(targetRefId) },
+            });
+          }
           continue;
         }
 
