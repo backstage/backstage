@@ -17,9 +17,9 @@
 /**
  * Resource object evaluated by Kubernetes proxy permission rules.
  *
- * This PR introduces the cluster-only variant (`kind: 'cluster'`) used for
- * frontend `resourceRef` resolution. A later change adds a `request` variant
- * with parsed path attributes for path-based rules.
+ * The cluster-only variant (`kind: 'cluster'`) is produced by frontend
+ * `resourceRef` resolution so cluster-scoped conditions such as `isCluster`
+ * can run in the UI.
  *
  * @public
  */

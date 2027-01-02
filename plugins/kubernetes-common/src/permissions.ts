@@ -28,8 +28,8 @@ export const RESOURCE_TYPE_KUBERNETES_PROXY = 'kubernetes-proxy-request';
  * @remarks
  *
  * This is a resource permission that supports cluster-scoped conditional
- * policies. The permission resource currently includes the target cluster
- * name.
+ * policies. Frontend checks that pass a cluster-name `resourceRef` resolve a
+ * cluster-only permission resource for conditions such as `isCluster`.
  *
  * @public
  */
