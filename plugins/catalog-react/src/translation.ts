@@ -43,6 +43,25 @@ export const catalogReactTranslationRef = createTranslationRef({
     entityTagPicker: {
       title: 'Tags',
     },
+    entitySelectionPicker: {
+      searchAriaLabel: 'Search {{label}}',
+      searchPlaceholder: 'Filter by name or entity reference',
+      removeAriaLabel: 'Remove {{name}}',
+      loadingResults: 'Loading catalog results…',
+      loadingMore: 'Loading…',
+      currentSelectionAriaLabel: 'Current {{label}}',
+      noResults: 'No matching entities',
+      loadError: "Couldn't load results",
+      loadErrorRetry: "Couldn't load results. Retry",
+      missingReferenceHint:
+        'Enter a valid name and a kind, for example user:default/jane.',
+      clearSelection: 'Clear selection',
+      done: 'Done',
+      noneSelected: 'None selected',
+      rowNotFound: 'Not found in catalog',
+      rowReferenceOnly: 'Not found in catalog — reference only',
+      rowNotMatching: "Exists, but doesn't match this field",
+    },
     entityPeekAheadPopover: {
       title: 'Drill into the entity to see all of the tags.',
       emailCardAction: {
