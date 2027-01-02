@@ -24,10 +24,12 @@ import { Config } from '@backstage/config';
 import type { JsonObject } from '@backstage/types';
 import {
   DefaultRootLoggerService,
+  DefaultRootLoggerServiceOptions,
   LoggerFormat,
   LoggerTransport,
 } from '@backstage/backend-defaults/rootLogger';
 import { MESSAGE, stringifyLogValue } from '../rootLogger/formats';
+import { openTelemetryLoggerName } from '../rootLogger/openTelemetryOutput';
 import { DefaultAuditorService } from './DefaultAuditorService';
 import { getSeverityLogLevelMappings } from './utils';
 
@@ -117,7 +119,8 @@ export class DefaultRootAuditorService {
         },
       },
       transports: options?.transports,
-    });
+      [openTelemetryLoggerName]: 'backstage-service-root-auditor',
+    } as DefaultRootLoggerServiceOptions);
 
     return new DefaultRootAuditorService(logger);
   }
