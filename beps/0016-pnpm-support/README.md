@@ -342,7 +342,7 @@ Layouts where a package can only see its own dependencies are not supported yet:
 Some pnpm defaults conflict with how Backstage apps are used. The template handles them.
 
 - The template sets `minimumReleaseAge: 4320`, three days in minutes. This matches `npmMinimalAgeGate: 3d` in the Yarn template. A `versions:bump` right after a Backstage release would then fail, so `minimumReleaseAgeExclude` lists `@backstage/*`. This mirrors `npmPreapprovedPackages` in the Yarn template.
-- Build scripts of dependencies are blocked by default since pnpm 10. When a dependency with a build script is not listed in `allowBuilds`, `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS`, whether or not `package.json` pins pnpm. The template lists the dependencies of a default app that have one and sets all of them to `false`, like `enableScripts: false` in the Yarn template, since a new app works without them. `msw` is on the list because the frontend plugin template adds it.
+- Build scripts of dependencies are blocked by default since pnpm 10. When a dependency with a build script is not listed in `allowBuilds`, `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS`, whether or not `package.json` pins pnpm. The template lists the dependencies of a default app that have one and sets all of them to `false`, like `enableScripts: false` in the Yarn template, since a new app works without them.
 - pnpm 12 fails on unknown keys in `pnpm-workspace.yaml` when `package.json` pins a pnpm version. The template pins one, so the template may only use keys that exist in the lowest supported versions.
 - pnpm turns on `--frozen-lockfile` when the `CI` environment variable is set and a lockfile exists. The API passes `--no-frozen-lockfile` when a mutable install is requested.
 
