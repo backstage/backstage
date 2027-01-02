@@ -1,0 +1,11 @@
+import{r as s,j as r}from"./iframe-BNlXRYEK.js";import{L as c}from"./List-Be_IZXOy.js";import{L as p}from"./ListItemIcon-BtyByexz.js";import{L as u}from"./ListItemText-DY2TuBK-.js";import{m}from"./makeStyles-BQH-pR7l.js";import{L as d}from"./Link-uS5oDYLC.js";import"./preload-helper-PPVm8Dsz.js";import"./ListContext-DJycb_06.js";import"./index-BCOPZXyV.js";import"./lodash-D6VhpK7m.js";import"./useApp-CdUwYFA7.js";import"./index-BV-7PmTv.js";import"./useAnalytics-BPj4m5rb.js";const a=s.createContext(void 0),g=e=>{const{children:t,tools:i}=e,[n,o]=s.useState(i),l={tools:n};return r.jsx(a.Provider,{value:l,children:t})},y=()=>s.useContext(a);g.__docgenInfo={description:"",methods:[],displayName:"ContextProvider",props:{children:{required:!0,tsType:{name:"JSX.Element"},description:""},tools:{required:!0,tsType:{name:"Array",elements:[{name:"signature",type:"object",raw:`{
+  label: string;
+  url: string;
+  icon: ReactNode;
+}`,signature:{properties:[{key:"label",value:{name:"string",required:!0}},{key:"url",value:{name:"string",required:!0}},{key:"icon",value:{name:"ReactNode",required:!0}}]}}],raw:"Tool[]"},description:""}}};const x=m(e=>({toolkit:{display:"flex",flexWrap:"wrap",textAlign:"center"},tool:{margin:e.spacing(.5,1)},label:{marginTop:e.spacing(1),width:"72px",fontSize:"0.9em",lineHeight:"1.25",overflowWrap:"break-word",color:e.palette.text.secondary},icon:{width:"64px",height:"64px",borderRadius:"50px",justifyContent:"center",alignItems:"center",boxShadow:e.shadows[1],backgroundColor:e.palette.background.default,"& svg":{fontSize:"2rem"}}})),f=e=>{const t=x(),n=y()?.tools??e.tools;return r.jsx(c,{className:t.toolkit,children:n.map(o=>r.jsxs(d,{to:o.url,className:t.tool,children:[r.jsx(p,{className:t.icon,children:o.icon}),r.jsx(u,{secondaryTypographyProps:{className:t.label},secondary:o.label})]},o.url))})};f.__docgenInfo={description:`A component to display a list of tools for the user.
+
+@public`,methods:[],displayName:"Content",props:{tools:{required:!0,tsType:{name:"Array",elements:[{name:"signature",type:"object",raw:`{
+  label: string;
+  url: string;
+  icon: ReactNode;
+}`,signature:{properties:[{key:"label",value:{name:"string",required:!0}},{key:"url",value:{name:"string",required:!0}},{key:"icon",value:{name:"ReactNode",required:!0}}]}}],raw:"Tool[]"},description:""}}};export{f as Content,g as ContextProvider};
