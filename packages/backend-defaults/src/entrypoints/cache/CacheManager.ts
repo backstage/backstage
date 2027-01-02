@@ -302,6 +302,10 @@ export class CacheManager {
         rootNodes: clusterConfig.get('rootNodes'),
         options: {
           redisOptions: clusterConfig.getOptional('defaults'),
+          enableReadyCheck:
+            clusterConfig.getOptionalBoolean('enableReadyCheck'),
+          enableOfflineQueue:
+            clusterConfig.getOptionalBoolean('enableOfflineQueue'),
           scaleReads: clusterConfig.getOptionalBoolean('useReplicas')
             ? 'slave'
             : undefined,

@@ -411,6 +411,8 @@ describe('CacheManager store options', () => {
       ],
       {
         redisOptions: undefined,
+        enableReadyCheck: undefined,
+        enableOfflineQueue: undefined,
         scaleReads: undefined,
         maxRedirections: undefined,
         lazyConnect: undefined,
@@ -449,6 +451,8 @@ describe('CacheManager store options', () => {
       [{ host: 'localhost', port: 6379 }],
       {
         redisOptions: undefined,
+        enableReadyCheck: undefined,
+        enableOfflineQueue: undefined,
         scaleReads: 'slave',
         maxRedirections: 5,
         lazyConnect: undefined,
@@ -458,6 +462,44 @@ describe('CacheManager store options', () => {
       keyPrefix: 'my-app:',
       useRedisSets: false,
     });
+  });
+
+  it('passes cluster-level valkey client options through to the cluster client', () => {
+    const manager = CacheManager.fromConfig(
+      mockServices.rootConfig({
+        data: {
+          backend: {
+            cache: {
+              store: 'valkey',
+              connection: 'redis://localhost:6379',
+              valkey: {
+                cluster: {
+                  rootNodes: [
+                    'redis://user:pass@localhost:6379',
+                    'redis://user:pass@localhost:6380',
+                  ],
+                  enableReadyCheck: false,
+                  enableOfflineQueue: false,
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    manager.forPlugin('p1');
+
+    expect(ValkeyCluster).toHaveBeenCalledWith(
+      ['redis://user:pass@localhost:6379', 'redis://user:pass@localhost:6380'],
+      {
+        redisOptions: undefined,
+        enableReadyCheck: false,
+        enableOfflineQueue: false,
+        scaleReads: undefined,
+        maxRedirections: undefined,
+        lazyConnect: undefined,
+      },
+    );
   });
 
   it('defaults to non-clustered valkey when cluster config is missing root nodes', () => {
