@@ -101,15 +101,33 @@ export default ({ theme, sidebar }: RuleOptions) => `
 .md-content {
   max-width: calc(100% - ${TECHDOCS_SIDEBAR_WIDTH} * 2);
   margin-left: ${TECHDOCS_SIDEBAR_WIDTH};
-  margin-bottom: 50px;
 }
 
 .md-content > .md-sidebar {
   left: ${TECHDOCS_SIDEBAR_WIDTH};
 }
 
+/* Give short pages a minimum height of the window, so the sticky footer
+   stays at the bottom instead of sitting under the content and
+   shrinking the sidebar, whose height is derived from the footer position */
+.md-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.md-main {
+  flex-grow: 1;
+}
+
+/* overflow-x: hidden on the shadow-root html would create a scroll
+   container and prevent the sticky footer from sticking */
+:host > html {
+  overflow-x: clip;
+}
+
 .md-footer {
-  position: fixed;
+  position: sticky;
   bottom: 0px;
   pointer-events: none;
 }
