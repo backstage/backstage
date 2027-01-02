@@ -22,7 +22,7 @@ const { basename, join, resolve } = require('node:path');
 /**
  * This script checks that the create-app templates follow this repository,
  * which Renovate can't do for them: Renovate doesn't update Yarn here, and it
- * doesn't read the `.hbs` templates.
+ * doesn't read the `package.json.hbs` templates.
  *
  * - The templates bundle the Yarn release of this repository, and their
  *   `yarnPath` and `packageManager` point at it. Run it with `--fix` to copy
@@ -47,6 +47,19 @@ const yarnPathPattern = /^yarnPath: (.+)$/m;
 
 function readJson(path) {
   return JSON.parse(fs.readFileSync(path, 'utf8'));
+}
+
+// The templates have parts that are only for one of the package managers
+function readTemplateJson(path, packageManager) {
+  const pnpm = packageManager === 'pnpm';
+  const text = fs
+    .readFileSync(path, 'utf8')
+    .replace(
+      /\{\{#(if|unless) pnpm\}\}\n(.*?)(?:\{\{else\}\}\n(.*?))?\{\{\/\1\}\}\n/gs,
+      (_, helper, first, second = '') =>
+        (helper === 'if') === pnpm ? first : second,
+    );
+  return JSON.parse(text);
 }
 
 function hashFile(path) {
@@ -75,7 +88,10 @@ function checkYarn(templateDir, shouldFix, errors) {
   const releases = fs.readdirSync(releasesDir);
   const packagePath = join(templatePath, 'package.json.hbs');
   const packageText = fs.readFileSync(packagePath, 'utf8');
-  const templatePackageManager = JSON.parse(packageText).packageManager;
+  const templatePackageManager = readTemplateJson(
+    packagePath,
+    'yarn',
+  ).packageManager;
 
   const releaseMatches =
     releases.length === 1 &&
@@ -130,9 +146,20 @@ function checkMajors(templateDir, errors) {
   };
 
   for (const templatePackage of templatePackages) {
-    const pkg = readJson(join(rootDir, templateDir, templatePackage));
-    const ranges = { ...pkg.dependencies, ...pkg.devDependencies };
-    for (const [name, range] of Object.entries(ranges)) {
+    // Keyed by name and range, so that both package managers are checked
+    const ranges = new Map(
+      ['yarn', 'pnpm'].flatMap(packageManager => {
+        const pkg = readTemplateJson(
+          join(rootDir, templateDir, templatePackage),
+          packageManager,
+        );
+        return Object.entries({
+          ...pkg.dependencies,
+          ...pkg.devDependencies,
+        }).map(entry => [entry.join('@'), entry]);
+      }),
+    );
+    for (const [name, range] of ranges.values()) {
       const rootMajor = majorOf(rootRanges[name]);
       if (name.startsWith('@backstage/') || !rootMajor) {
         continue;
