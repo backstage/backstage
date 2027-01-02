@@ -195,3 +195,19 @@ it.each(['en', 'pl'])(
     expect(await screen.findByText('2 wyniki')).toBeInTheDocument();
   },
 );
+
+it('accepts raw JSON containing only the exported English keys', () => {
+  // The CLI exports only the keys whose defaults are string literals.
+  type Messages = typeof buiTranslationRef.T;
+  type ExportedMessages = {
+    [Key in keyof Messages as string extends Messages[Key]
+      ? never
+      : Key]: string;
+  };
+  const load = jest.fn<Promise<{ default: ExportedMessages }>, []>();
+  const resource = createTranslationResource({
+    ref: buiTranslationRef,
+    translations: { en: load },
+  });
+  expect(resource.id).toBe('bui');
+});

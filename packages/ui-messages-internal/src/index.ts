@@ -21,18 +21,11 @@ export {
   BUIMessagesProvider,
 } from './useBUIMessages';
 
-type Plural = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
-
-// Only English forms have literal defaults for the translation exporter.
-// Other locales can still supply all of their plural forms.
 type MessageEntry<Key extends string, Value> = Value extends string
   ? [Key, Value]
   : {
-      [Form in Plural]: [
-        `${Key}_${Form}`,
-        Form extends keyof Value ? Value[Form] : string,
-      ];
-    }[Plural];
+      [Form in keyof Value & string]: [`${Key}_${Form}`, Value[Form]];
+    }[keyof Value & string];
 
 type MessageEntries<Group> = Group extends {
   id: infer Id extends string;
@@ -48,10 +41,21 @@ type MessageEntries<Group> = Group extends {
 
 type Catalog = typeof import('./messages');
 
-/**
- * Built-in Backstage UI messages keyed by component and message name.
- * @public
- */
-export type BUIMessages = {
+type EnglishMessages = {
   [Entry in MessageEntries<Catalog[keyof Catalog]> as Entry[0]]: Entry[1];
 };
+
+// Other languages can supply additional plural forms, but a raw JSON
+// translation file only needs the keys exported from the English catalog.
+type AdditionalPluralForms = {
+  [Key in keyof EnglishMessages as Key extends `${infer Base}_one`
+    ? `${Base}_${'zero' | 'two' | 'few' | 'many'}`
+    : never]?: string;
+};
+
+/**
+ * Built-in Backstage UI messages keyed by component and message name.
+ * Plural forms beyond the English `one` and `other` are optional.
+ * @public
+ */
+export type BUIMessages = EnglishMessages & AdditionalPluralForms;

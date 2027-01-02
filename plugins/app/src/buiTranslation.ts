@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BUIMessages } from '@backstage/ui';
 import {
   createTranslationRef,
+  type TranslationRef,
   coreApis,
   useApi,
 } from '@backstage/frontend-plugin-api';
@@ -30,8 +31,8 @@ import {
  */
 export const buiTranslationRef = createTranslationRef({
   id: 'bui',
-  messages: {} as BUIMessages,
-});
+  messages: {},
+}) as TranslationRef<'bui', BUIMessages>;
 
 export function useBuiTranslation() {
   const translationApi = useApi(coreApis.translation);
