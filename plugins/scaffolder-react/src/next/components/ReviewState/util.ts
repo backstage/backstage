@@ -23,6 +23,14 @@ export function isJsonObject(value?: JsonValue): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Escapes a single object key for use as a JSON Pointer reference token
+ * (RFC 6901).
+ */
+export function escapeJsonPointerSegment(segment: string): string {
+  return segment.replace(/~/g, '~0').replace(/\//g, '~1');
+}
+
 // Helper function to format a key into a human-readable string
 export function formatKey(key: string): string {
   const parts = key.split('/');
@@ -63,7 +71,7 @@ export function findSchemaForKey(
 
     const draft = new JSONSchema(schema);
     const res = draft.getSchema({
-      pointer: `#/${key}`,
+      pointer: `#/${escapeJsonPointerSegment(key)}`,
       data,
     });
 

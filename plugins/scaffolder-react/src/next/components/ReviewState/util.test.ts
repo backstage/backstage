@@ -170,4 +170,30 @@ describe('findSchemaForKey', () => {
     const result = findSchemaForKey('hello', schemas, formState);
     expect(result).toBe(schemas[1]);
   });
+
+  it('should escape slashes and tildes in keys when resolving schemas', () => {
+    const escapedSchemas: ParsedTemplateSchema[] = [
+      {
+        mergedSchema: {
+          type: 'object',
+          properties: {
+            'api/token': { type: 'string' },
+            'a~b': { type: 'string' },
+            'a~1b': { type: 'string' },
+          },
+        },
+        schema: {},
+        title: 'Schema 4',
+        uiSchema: {},
+      },
+    ];
+
+    expect(findSchemaForKey('api/token', escapedSchemas, {})).toBe(
+      escapedSchemas[0],
+    );
+    expect(findSchemaForKey('a~b', escapedSchemas, {})).toBe(escapedSchemas[0]);
+    expect(findSchemaForKey('a~1b', escapedSchemas, {})).toBe(
+      escapedSchemas[0],
+    );
+  });
 });

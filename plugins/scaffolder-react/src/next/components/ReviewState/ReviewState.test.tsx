@@ -836,4 +836,79 @@ describe('ReviewState', () => {
     expect(getByText('bob')).toBeInTheDocument();
     expect(getByText('github')).toBeInTheDocument();
   });
+
+  it('should escape slashes and tildes in field names when resolving review options', () => {
+    const formState = {
+      'api/token': 'top-secret',
+      'a~b': 'tilde-secret',
+      'api/config': {
+        token: 'exploded-secret',
+        visible: 'ok',
+      },
+      credentials: {
+        'user/name': 'bob',
+        'api~1key': 'nested-secret',
+        'hidden/field': 'should-not-show',
+      },
+    };
+
+    const schemas: ParsedTemplateSchema[] = [
+      {
+        mergedSchema: {
+          type: 'object',
+          properties: {
+            'api/token': {
+              type: 'string',
+              title: 'Slash token',
+              'ui:widget': 'password',
+            },
+            'a~b': {
+              type: 'string',
+              'ui:field': 'Secret',
+            },
+            'api/config': {
+              type: 'object',
+              properties: {
+                token: { type: 'string', 'ui:widget': 'password' },
+                visible: { type: 'string' },
+              },
+            },
+            credentials: {
+              type: 'object',
+              'ui:backstage': { review: { explode: false } },
+              properties: {
+                'user/name': { type: 'string' },
+                'api~1key': {
+                  type: 'string',
+                  'ui:backstage': { review: { mask: '<hidden>' } },
+                },
+                'hidden/field': {
+                  type: 'string',
+                  'ui:backstage': { review: { show: false } },
+                },
+              },
+            },
+          },
+        },
+        schema: {},
+        title: 'test',
+        uiSchema: {},
+      },
+    ];
+
+    const { getByRole, getByText, getAllByText, queryByText } = render(
+      <ReviewState formState={formState} schemas={schemas} />,
+    );
+
+    expect(
+      getByRole('row', { name: 'Slash token ******' }),
+    ).toBeInTheDocument();
+    expect(
+      getByRole('row', { name: 'Api > Config > Visible ok' }),
+    ).toBeInTheDocument();
+    expect(getAllByText('******')).toHaveLength(3);
+    expect(getByText('<hidden>')).toBeInTheDocument();
+    expect(getByText('bob')).toBeInTheDocument();
+    expect(queryByText(/secret|should-not-show/)).not.toBeInTheDocument();
+  });
 });
