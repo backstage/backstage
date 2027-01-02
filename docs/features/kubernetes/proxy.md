@@ -156,6 +156,26 @@ A policy that returns `ALLOW` for `kubernetes.proxy` grants proxy access for
 every cluster. Return a conditional decision when access depends on the target
 cluster.
 
+### Frontend checks
+
+Frontend code that gates UI on `kubernetes.proxy` (for example pod logs) must
+pass a `resourceRef`. The resource ref is the **target cluster name** — the same
+value used in the `Backstage-Kubernetes-Cluster` header. The kubernetes backend
+resolves that ref to `{ cluster }` through `getResources`, so conditional
+policies such as `isCluster` work with `RequirePermission` / `usePermission`.
+
+```tsx
+import { RequirePermission } from '@backstage/plugin-permission-react';
+import { kubernetesProxyPermission } from '@backstage/plugin-kubernetes-common';
+
+<RequirePermission
+  permission={kubernetesProxyPermission}
+  resourceRef={clusterName}
+>
+  {/* e.g. pod logs UI */}
+</RequirePermission>;
+```
+
 For more background on conditional policies, see
 [Writing a policy](../../permissions/writing-a-policy.md).
 
