@@ -37,11 +37,8 @@ export const isCluster = createPermissionRule({
       .describe('List of cluster names to match at least one of'),
   }),
   apply(resource, { clusters }) {
-    return clusters.some(
-      c =>
-        c.toLocaleLowerCase('en-US') ===
-        resource.cluster.toLocaleLowerCase('en-US'),
-    );
+    // Exact match — same identity rules as KubernetesProxy.getClusterForRequest.
+    return clusters.some(c => c === resource.cluster);
   },
   toQuery({ clusters }) {
     return { key: 'cluster', values: clusters };

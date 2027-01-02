@@ -29,9 +29,9 @@ describe('permission rules', () => {
       );
     });
 
-    it('allows case-insensitive match', () => {
+    it('denies case-mismatched cluster names', () => {
       expect(isCluster.apply(baseRequest, { clusters: ['Production'] })).toBe(
-        true,
+        false,
       );
     });
 

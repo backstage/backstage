@@ -150,7 +150,8 @@ class KubernetesProductionClusterProxyPolicy implements PermissionPolicy {
 ```
 
 `kubernetesConditions.isCluster` matches when the target cluster name is one of
-the names in `clusters`. The comparison ignores letter case.
+the names in `clusters`. The comparison is exact and case-sensitive, matching
+how the proxy resolves clusters from the `Backstage-Kubernetes-Cluster` header.
 
 A policy that returns `ALLOW` for `kubernetes.proxy` grants proxy access for
 every cluster. Return a conditional decision when access depends on the target
