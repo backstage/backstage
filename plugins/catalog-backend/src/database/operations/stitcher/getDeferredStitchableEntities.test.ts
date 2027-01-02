@@ -17,6 +17,7 @@
 import { TestDatabases } from '@backstage/backend-test-utils';
 import { applyDatabaseMigrations } from '../../migrations';
 import { DbStitchQueueRow } from '../../tables';
+import { removeEntityByUid } from '../refreshState/removeEntityByUid';
 import { getDeferredStitchableEntities } from './getDeferredStitchableEntities';
 import { timestampToDateTime } from '../../conversion';
 import { markForStitching } from './markForStitching';
@@ -101,7 +102,7 @@ describe.each(databases.eachSupportedId())(
           entityIds: ['updated'],
           entityRefs: ['overdue'],
         });
-        await knex('refresh_state').where('entity_id', 'deleted').delete();
+        await knex.transaction(tx => removeEntityByUid(tx, 'deleted'));
         const ready = await knex('stitch_queue')
           .where('next_stitch_at', '<=', knex.fn.now())
           .orderBy('next_stitch_at');

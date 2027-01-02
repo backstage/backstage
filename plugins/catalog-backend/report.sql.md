@@ -8,37 +8,6 @@
 
 ## Functions
 
-### `catalog_enqueue_stitch_for_deleted_refresh_state()`
-
-```sql
-CREATE OR REPLACE FUNCTION public.catalog_enqueue_stitch_for_deleted_refresh_state()
- RETURNS trigger
- LANGUAGE plpgsql
- SET search_path TO 'public'
-AS $function$
-      BEGIN
-        WITH withdrawn AS (
-          UPDATE refresh_state AS child
-          SET orphan = true
-          FROM deleted_rows AS parent
-          WHERE child.source_type = 'entity' AND child.source_key = parent.entity_id
-            AND NOT child.orphan
-          RETURNING child.entity_ref
-        ), affected AS (
-          SELECT entity_ref FROM deleted_rows UNION SELECT entity_ref FROM withdrawn
-        )
-        INSERT INTO stitch_queue (entity_ref, stitch_ticket, failure_count, next_stitch_at)
-        SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
-        FROM affected ORDER BY entity_ref
-        ON CONFLICT (entity_ref) DO UPDATE SET
-          pending = TRUE, failure_count = 0,
-          next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
-            THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
-            ELSE stitch_queue.next_stitch_at END WHERE NOT stitch_queue.pending;
-        RETURN NULL;
-      END $function$
-```
-
 ### `final_entities_assign_generation_at_commit()`
 
 ```sql
@@ -174,14 +143,6 @@ AS $function$
 - `refresh_state_next_update_at_idx` (`next_update_at`)
 - `refresh_state_orphan_idx` (`entity_id`)
 - `refresh_state_pkey` (`entity_id`) unique primary
-
-### Triggers
-
-- `refresh_state_stitch_enqueue`
-
-  ```sql
-  CREATE TRIGGER refresh_state_stitch_enqueue AFTER DELETE ON public.refresh_state REFERENCING OLD TABLE AS deleted_rows FOR EACH STATEMENT EXECUTE FUNCTION catalog_enqueue_stitch_for_deleted_refresh_state()
-  ```
 
 ## Table `relations`
 

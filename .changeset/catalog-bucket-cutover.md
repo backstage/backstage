@@ -6,7 +6,7 @@
 
 Custom processors must preserve the entity reference throughout processing. Replace subscriptions to `experimental.catalog.conflict` with checks for conflict warnings in the published entity's `status.items`.
 
-**Upgrade during a maintenance window. Rolling upgrades are not supported.** SQLite requires 3.53 or later. Rehearse migration and restore to estimate downtime and disk space. Invalid source references, cycles, or more than 32 ancestors can block migration. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`.
+**Upgrade during a maintenance window. Rolling upgrades are not supported.** If you use `@backstage/plugin-catalog-backend-module-unprocessed`, upgrade it alongside the catalog backend. Direct database deletions no longer trigger catalog updates. SQLite requires 3.53 or later. Rehearse migration and restore to estimate downtime and disk space. Invalid source references, cycles, or more than 32 ancestors can block migration. Entities without a recorded source become orphans and follow `catalog.orphanStrategy`.
 
 1. Stop all catalog writers and jobs. `catalog.readonly` alone is insufficient. Take a restorable database backup.
 2. Start one upgraded writer with migrations enabled. Verify catalog health before restarting the remaining writers on the new version.

@@ -34,9 +34,8 @@ const loggedRefLimit = 20;
  * picks a winner itself.
  *
  * Candidate deletion and its stitch request commit together, so a run is
- * expected to find nothing. A finding means that something consumed the
- * request without reconciling the row: an older stitcher during a rolling
- * upgrade, a missing trigger, or manual changes to the database.
+ * expected to find nothing. A missing request can indicate a bug or a
+ * manual database change that bypassed the catalog writer.
  *
  * Each run is one anti-join over all final rows, which databases execute as
  * a single hash join or as one primary key probe per row. Do not add a limit
@@ -63,7 +62,7 @@ export function createMissingStitchRepair(options: {
     if (enqueued.count) {
       logger.warn(
         'Found published catalog entities whose candidate is gone without a pending stitch; ' +
-          'enqueued them for reconciliation. Outside of a rolling upgrade this indicates ' +
+          'enqueued them for reconciliation. This can indicate ' +
           'a bug or manual database changes.',
         {
           count: enqueued.count,

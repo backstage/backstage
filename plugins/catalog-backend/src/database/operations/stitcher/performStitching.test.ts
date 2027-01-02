@@ -17,6 +17,7 @@
 import { TestDatabases, mockServices } from '@backstage/backend-test-utils';
 import { Entity } from '@backstage/catalog-model';
 import { applyDatabaseMigrations } from '../../migrations';
+import { removeEntityByUid } from '../refreshState/removeEntityByUid';
 import {
   DbFinalEntitiesRow,
   DbRefreshStateRow,
@@ -864,7 +865,7 @@ describe.each(databases.eachSupportedId())(
                 if (databaseId.startsWith('POSTGRES')) {
                   await tx.raw("SET LOCAL lock_timeout = '2s'");
                 }
-                await tx('refresh_state').where('entity_id', 'my-id').delete();
+                await removeEntityByUid(tx, 'my-id');
               });
             } else {
               // A → B → A: the successor still sees committed A and settles
@@ -1217,9 +1218,8 @@ describe.each(databases.eachSupportedId())(
         generation: expect.any(Number),
       });
 
-      // The trigger requests reconciliation; the stitcher writes the
-      // tombstone and gives it its own generation.
-      await knex('refresh_state').where('entity_id', 'first').delete();
+      // Deletion queues reconciliation; stitching publishes the tombstone.
+      await knex.transaction(tx => removeEntityByUid(tx, 'first'));
       expect(await knex('stitch_queue').pluck('entity_ref')).toEqual([
         'k:ns/n',
       ]);
@@ -1262,7 +1262,7 @@ describe.each(databases.eachSupportedId())(
 
       // Deleting and re-creating before any stitch runs still publishes the
       // newest UID, and the result is stable afterwards.
-      await knex('refresh_state').where('entity_id', 'second').delete();
+      await knex.transaction(tx => removeEntityByUid(tx, 'second'));
       await insertCandidate('third');
       await expect(stitch()).resolves.toBe('changed');
       expect(await readFinal()).toEqual(
@@ -1280,7 +1280,7 @@ describe.each(databases.eachSupportedId())(
 
       // A re-created candidate that is not yet processed must not leave its
       // predecessor's body published in the meantime.
-      await knex('refresh_state').where('entity_id', 'third').delete();
+      await knex.transaction(tx => removeEntityByUid(tx, 'third'));
       await insertCandidate('fourth', false);
       await expect(stitch()).resolves.toBe('changed');
       expect(await readFinal()).toEqual(
@@ -1370,7 +1370,7 @@ describe.each(databases.eachSupportedId())(
         ...(await getStitchClaim(knex, 'k:ns/n')),
       });
 
-      await knex('refresh_state').where('entity_id', 'my-id').delete();
+      await knex.transaction(tx => removeEntityByUid(tx, 'my-id'));
       const staleClaim = await getStitchClaim(knex, 'k:ns/n');
       // A newer request, such as from the entity being created again.
       await markForStitching({ knex, entityRefs: ['k:ns/n'] });

@@ -2,8 +2,7 @@
 
 This is internal publication bookkeeping, not a change-feed API. Existing rows
 remain null until a changed publication. Deletions are tracked as tombstones
-(see below). On PostgreSQL, writes from older instances during a rolling upgrade
-get generations too; on MySQL and SQLite they are untracked. See [upgrade guidance](https://github.com/backstage/backstage/blob/master/plugins/catalog-backend/README.md#upgrading-large-installations).
+(see below). See [upgrade guidance](https://github.com/backstage/backstage/blob/master/plugins/catalog-backend/README.md#upgrading-large-installations).
 
 The existing hash check skips unchanged output in ordinary operation. Overlapping
 attempts may still publish identical content with distinct generations. Consumers
@@ -38,18 +37,17 @@ final rows, and requests a stitch for each live row whose winner no longer
 exists and that has no pending stitch. The query has no limit on purpose: with
 one, the planner expects many matches and picks a nested loop that is far slower
 than the hash anti-join. A run is expected to find nothing; a finding is logged
-as a warning. During a rolling upgrade it repairs
-deletions whose stitch request an older stitcher consumed without clearing the
-row.
+as a warning. The sweep cannot detect every missing request, for example
+when a losing candidate is deleted and the winner's conflict count changes.
 
-Provider removal and orphan cleanup also request stitches for surviving
-sources of relations emitted by a deleted entity. The originator owns the
-relation and need not be either endpoint.
+All candidate deletions must go through `deleteCandidates`. In the same
+transaction it requests stitches for the deleted refs, any children it
+orphans, and surviving sources of relations the deleted candidates emitted.
+The originator owns the relation and need not be either endpoint. Collect
+these refs before deleting candidates, since their relation rows cascade
+away. No database trigger queues this work.
 
-A trigger on `refresh_state` deletions requests a stitch for every deleted ref,
-using the same ticket contract as application code. PostgreSQL uses one
-statement-level trigger per deletion; MySQL and SQLite only have row-level
-triggers, which cost more for wide deletions but also request a stitch. When the stitcher finds no eligible candidate for a live slot, it clears the
+When the stitcher finds no eligible candidate for a live slot, it clears the
 body, deletes the search rows and assigns a generation in one publication.
 Re-creation revives the same slot. The hash is the plain content hash while the
 slot and candidate IDs match; otherwise the candidate ID is folded in, so that
@@ -93,7 +91,7 @@ transaction, so the counter lock is taken last and held only for the commit
 itself, with no round trip to the client. PostgreSQL makes a transaction visible
 before releasing its locks, so a later allocation cannot commit first. The
 trigger fires whenever the entity body is written, including when a tombstone
-clears it and when older instances write during a rolling upgrade. SQLite and MySQL allocate in
+clears it. SQLite and MySQL allocate in
 application code as the last statements before commit. Never acquire queue or
 unrelated entity locks after the counter lock.
 Only attempts that did not publish settle separately. Publication requires a

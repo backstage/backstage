@@ -74,8 +74,9 @@ export async function deleteCandidates(
     parents = next;
   }
 
-  // Collect the entire queue footprint before any delete fires the trigger.
-  const batches = chunk([...deleted.keys()].reverse(), 1000);
+  // Capture relation peers before cascading deletes remove their assertions.
+  // Queue all affected refs together so batches can't reorder queue locks.
+  const batches = chunk([...deleted.keys()], 1000);
   for (const batch of batches) {
     const peers = await tx('relations')
       .whereIn('originating_entity_id', batch)
@@ -96,8 +97,6 @@ export async function deleteCandidates(
   for (const ref of deleted.values()) entityRefs.add(ref);
   await markForStitching({ knex: tx, entityRefs });
 
-  // Delete in reverse discovery order so the PostgreSQL delete trigger
-  // doesn't orphan children in later batches.
   for (const batch of batches) {
     await tx('refresh_state').whereIn('entity_id', batch).delete();
   }

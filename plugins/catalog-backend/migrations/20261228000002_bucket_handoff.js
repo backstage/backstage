@@ -35,6 +35,8 @@ exports.up = async knex => {
       ? 'CREATE INDEX refresh_state_orphan_idx ON refresh_state (orphan, entity_id)'
       : 'CREATE INDEX refresh_state_orphan_idx ON refresh_state (entity_id) WHERE orphan = TRUE',
   );
+  // All writers are stopped at cutover. The new writer queues the entire
+  // mutation in reference order, which a per-statement trigger cannot do.
   if (pg) {
     await knex.raw(`ALTER TABLE refresh_state ALTER COLUMN source_type SET NOT NULL,
       ALTER COLUMN source_key SET NOT NULL`);
@@ -42,34 +44,14 @@ exports.up = async knex => {
       'ALTER TABLE refresh_state DROP CONSTRAINT bucket_owner_present',
     );
     await knex.raw('LOCK TABLE stitch_queue IN EXCLUSIVE MODE');
-    // Older unprocessed-entities modules delete directly by ID. They do not
-    // withdraw the deleted candidate's assertions through the catalog writer.
-    await knex.raw(`
-      CREATE OR REPLACE FUNCTION catalog_enqueue_stitch_for_deleted_refresh_state()
-      RETURNS trigger LANGUAGE plpgsql
-      SET search_path FROM CURRENT
-      AS $$
-      BEGIN
-        WITH withdrawn AS (
-          UPDATE refresh_state AS child
-          SET orphan = true
-          FROM deleted_rows AS parent
-          WHERE child.source_type = 'entity' AND child.source_key = parent.entity_id
-            AND NOT child.orphan
-          RETURNING child.entity_ref
-        ), affected AS (
-          SELECT entity_ref FROM deleted_rows UNION SELECT entity_ref FROM withdrawn
-        )
-        INSERT INTO stitch_queue (entity_ref, stitch_ticket, failure_count, next_stitch_at)
-        SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
-        FROM affected ORDER BY entity_ref
-        ON CONFLICT (entity_ref) DO UPDATE SET
-          stitch_ticket = EXCLUDED.stitch_ticket, failure_count = 0,
-          next_stitch_at = CASE WHEN stitch_queue.failure_count > 0
-            THEN LEAST(stitch_queue.next_stitch_at, EXCLUDED.next_stitch_at)
-            ELSE stitch_queue.next_stitch_at END;
-        RETURN NULL;
-      END $$`);
+    await knex.raw(
+      'DROP TRIGGER refresh_state_stitch_enqueue ON refresh_state',
+    );
+    await knex.raw(
+      'DROP FUNCTION catalog_enqueue_stitch_for_deleted_refresh_state()',
+    );
+  } else {
+    await knex.raw('DROP TRIGGER refresh_state_stitch_enqueue');
   }
   let ticket = 'lower(hex(randomblob(16)))';
   if (pg) ticket = 'gen_random_uuid()::text';
@@ -122,5 +104,8 @@ exports.down = async knex => {
       ADD CONSTRAINT bucket_owner_present CHECK (source_type IS NOT NULL AND source_key IS NOT NULL);
   `);
   await require('./20261226000000_wake_stitch_retries').up(knex);
+  await knex.raw(`CREATE TRIGGER refresh_state_stitch_enqueue
+    AFTER DELETE ON refresh_state REFERENCING OLD TABLE AS deleted_rows
+    FOR EACH STATEMENT EXECUTE FUNCTION catalog_enqueue_stitch_for_deleted_refresh_state()`);
   await require('./20261228000000_bucket_fence').installGuard(knex);
 };

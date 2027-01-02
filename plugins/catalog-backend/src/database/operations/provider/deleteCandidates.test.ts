@@ -83,6 +83,44 @@ describe.each(databases.eachSupportedId())(
       ).resolves.toEqual(['child', 'root']);
     });
 
+    it('invalidates claims and resets retries atomically with deletion', async () => {
+      await knex('stitch_queue').insert(
+        ['root', 'child'].map(entity_ref => ({
+          entity_ref,
+          stitch_ticket: `claim-${entity_ref}`,
+          pending: false,
+          failure_count: entity_ref === 'root' ? 0 : 3,
+          next_stitch_at: '2099-01-01 00:00:00',
+        })),
+      );
+      const before = await knex('stitch_queue').orderBy('entity_ref');
+      await expect(
+        knex.transaction(async tx => {
+          await deleteCandidates(tx, ['id-root']);
+          const queue = tx('stitch_queue').where({
+            pending: true,
+            failure_count: 0,
+          });
+          const [child, root] = await queue.clone().orderBy('entity_ref');
+          expect(root).toMatchObject({
+            stitch_ticket: 'claim-root',
+            next_stitch_at: before[1].next_stitch_at,
+          });
+          expect(child.stitch_ticket).toBe('claim-child');
+          expect(
+            await queue
+              .where('next_stitch_at', '<=', tx.fn.now())
+              .pluck('entity_ref'),
+          ).toEqual(databaseId.startsWith('POSTGRES') ? ['child'] : []);
+          throw new Error('abort deletion');
+        }),
+      ).rejects.toThrow('abort deletion');
+      expect(await knex('stitch_queue').orderBy('entity_ref')).toEqual(before);
+      expect(await knex('refresh_state').where({ orphan: false })).toHaveLength(
+        5,
+      );
+    });
+
     it('deletes overlapping subtrees once and restitches surviving relation sources', async () => {
       await insert('twig', 'entity', 'id-leaf');
       await knex('relations').insert({

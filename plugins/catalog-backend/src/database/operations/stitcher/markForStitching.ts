@@ -73,7 +73,6 @@ export async function applyStitchRequests(options: {
       // ON CONFLICT locks even the rows excluded by WHERE. Lock our own
       // claims in the same pass as peers, without invalidating them. A
       // missing claim inserts a pending row, which fails consumption below.
-      // Keep the wake-up policy in sync with the refresh_state delete trigger.
       await tx.raw(
         `
         INSERT INTO stitch_queue (entity_ref, stitch_ticket, pending, failure_count, next_stitch_at)
