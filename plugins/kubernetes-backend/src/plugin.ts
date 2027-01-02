@@ -19,7 +19,12 @@ import {
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
-import { kubernetesPermissions } from '@backstage/plugin-kubernetes-common';
+import {
+  kubernetesClustersReadPermission,
+  kubernetesPermissions,
+  kubernetesProxyPermission,
+  kubernetesResourcesReadPermission,
+} from '@backstage/plugin-kubernetes-common';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 
 import {
@@ -45,9 +50,11 @@ import {
   kubernetesServiceLocatorExtensionPoint,
   type KubernetesServiceLocatorExtensionPoint,
   KubernetesServiceLocatorFactory,
+  kubernetesProxyPermissionResourceRef,
 } from '@backstage/plugin-kubernetes-node';
 import { KubernetesRouter } from './service/KubernetesRouter';
 import { KubernetesInitializer } from './service/KubernetesInitializer';
+import { kubernetesProxyPermissionRules } from './permissions/rules';
 import { createKubernetesActions } from './actions';
 
 class ObjectsProvider implements KubernetesObjectsProviderExtensionPoint {
@@ -244,6 +251,15 @@ export const kubernetesPlugin = createBackendPlugin({
         auditor,
         actionsRegistry,
       }) {
+        permissionsRegistry.addResourceType({
+          resourceRef: kubernetesProxyPermissionResourceRef,
+          rules: kubernetesProxyPermissionRules,
+          permissions: [kubernetesProxyPermission],
+        });
+        permissionsRegistry.addPermissions([
+          kubernetesResourcesReadPermission,
+          kubernetesClustersReadPermission,
+        ]);
         // TODO: this could do with a cleanup and push some of this initialization somewhere else
         if (config.has('kubernetes')) {
           const initializer = KubernetesInitializer.create({
