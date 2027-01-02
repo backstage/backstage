@@ -33,6 +33,7 @@ export const searchReactTranslationRef = createTranslationRef({
     searchPagination: {
       limitLabel: 'Results per page:',
       limitText: 'of {{num}}',
+      limitTextWithRange: '{{from}}-{{to}} of {{num}}',
     },
     noResultsDescription: 'Sorry, no results were found',
     searchResultGroup: {

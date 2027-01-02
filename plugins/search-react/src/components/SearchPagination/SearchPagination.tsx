@@ -131,7 +131,11 @@ export const SearchPaginationBase = (props: SearchPaginationBaseProps) => {
     limitLabel: labelRowsPerPage = t('searchPagination.limitLabel'),
     limitText: labelDisplayedRows = ({ from, to }) =>
       count > 0
-        ? t('searchPagination.limitText', { num: `${count}` })
+        ? t('searchPagination.limitTextWithRange', {
+            from: `${from}`,
+            to: `${to}`,
+            num: `${count}`,
+          })
         : `${from}-${to}`,
     limitOptions: rowsPerPageOptions,
     onLimitChange: onPageLimitChange,
@@ -193,8 +197,14 @@ export type SearchPaginationProps = Omit<
  * @public
  */
 export const SearchPagination = (props: SearchPaginationProps) => {
-  const { pageLimit, setPageLimit, pageCursor, setPageCursor, fetchNextPage } =
-    useSearch();
+  const {
+    pageLimit,
+    setPageLimit,
+    pageCursor,
+    setPageCursor,
+    fetchNextPage,
+    result,
+  } = useSearch();
 
   const handlePageLimitChange = useCallback(
     (newPageLimit: number) => {
@@ -204,8 +214,14 @@ export const SearchPagination = (props: SearchPaginationProps) => {
     [setPageLimit, setPageCursor],
   );
 
+  const contextTotal =
+    result.value?.numberOfResults && result.value.numberOfResults > 0
+      ? result.value.numberOfResults
+      : undefined;
+
   return (
     <SearchPaginationBase
+      total={contextTotal}
       {...props}
       hasNextPage={!!fetchNextPage}
       limit={pageLimit}

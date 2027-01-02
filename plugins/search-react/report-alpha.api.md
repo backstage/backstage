@@ -97,6 +97,7 @@ export const searchReactTranslationRef: import('@backstage/frontend-plugin-api')
     readonly 'searchFilter.allOptionTitle': 'All';
     readonly 'searchPagination.limitLabel': 'Results per page:';
     readonly 'searchPagination.limitText': 'of {{num}}';
+    readonly 'searchPagination.limitTextWithRange': '{{from}}-{{to}} of {{num}}';
     readonly 'searchResultGroup.addFilterButtonTitle': 'Add filter';
     readonly 'searchResultGroup.linkTitle': 'See All';
     readonly 'searchResultPager.next': 'Next';
