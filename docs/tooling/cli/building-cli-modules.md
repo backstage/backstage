@@ -325,8 +325,10 @@ are treated the same way. For Jest this is `['-i', '--runInBand', '-w']`.
 
 If the command reads shared files outside of the packages, such as a setup file
 referenced from the root configuration, list them in `sharedFiles`, resolved
-against the repository root. They are part of the `--success-cache` keys of
-every package, and editing them re-runs every package in `--watch` mode.
+against the root of the Backstage installation, which is the repository root
+unless the installation is in a subdirectory of a pnpm workspace. They are part
+of the `--success-cache` keys of every package, and editing them re-runs every
+package in `--watch` mode.
 
 If a command depends on an inherited environment variable that is normally
 excluded from the success cache as volatile, list its name in `env`. The cache

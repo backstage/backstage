@@ -214,6 +214,7 @@ nav:
           - Linking in Local Packages: 'tooling/local-dev/linking-local-packages.md'
           - Debugging Backstage: 'tooling/local-dev/debugging.md'
           - Profiling Backstage: 'tooling/local-dev/profiling.md'
+      - Package Managers: 'tooling/package-managers.md'
       - Package Metadata: 'tooling/package-metadata.md'
       - Codemods: 'tooling/codemods.md'
   - Designing for Backstage:
