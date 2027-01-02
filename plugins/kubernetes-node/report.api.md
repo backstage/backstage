@@ -190,6 +190,25 @@ export type KubernetesObjectTypes =
   | 'persistentvolumeclaims';
 
 // @public
+export type KubernetesProxyFilter = {
+  key: string;
+  values?: string[];
+};
+
+// @public
+export const kubernetesProxyPermissionResourceRef: import('@backstage/plugin-permission-node').PermissionResourceRef<
+  KubernetesProxyRequest,
+  KubernetesProxyFilter,
+  'kubernetes-proxy-request',
+  'kubernetes'
+>;
+
+// @public
+export interface KubernetesProxyRequest {
+  cluster: string;
+}
+
+// @public
 export const kubernetesRouterExtensionPoint: import('@backstage/backend-plugin-api').ExtensionPoint<KubernetesRouterExtensionPoint>;
 
 // @public
