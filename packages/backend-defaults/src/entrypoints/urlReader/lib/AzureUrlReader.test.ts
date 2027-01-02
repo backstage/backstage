@@ -560,6 +560,28 @@ describe('AzureUrlReader', () => {
       );
     });
 
+    it('returns correct urls for paths with special characters', async () => {
+      const readTree = jest.spyOn(processor, 'readTree').mockResolvedValueOnce({
+        etag: '123abc2',
+        files: async () =>
+          ['my docs/index.md', 'a%2Db/50% #1?/index.md'].map(filePath => ({
+            path: filePath,
+            content: async () => Buffer.from('# Test\n'),
+          })),
+        archive: jest.fn(),
+        dir: jest.fn(),
+      });
+
+      const result = await processor.search(
+        'https://dev.azure.com/org-name/project-name/_git/repo-name?path=%2F**%2Findex.*&version=GBmaster',
+      );
+      expect(
+        result.files.map(file => new URL(file.url).searchParams.get('path')),
+      ).toEqual(['/my docs/index.md', '/a%2Db/50% #1?/index.md']);
+
+      readTree.mockRestore();
+    });
+
     it('throws NotModifiedError when same etag', async () => {
       await expect(
         processor.search(
