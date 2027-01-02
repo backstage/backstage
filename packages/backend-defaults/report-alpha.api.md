@@ -25,6 +25,13 @@ export const connectionsServiceFactory: import('@backstage/backend-plugin-api').
 >;
 
 // @alpha
+export const diagnosticsServiceFactory: import('@backstage/backend-plugin-api').ServiceFactory<
+  import('@backstage/backend-plugin-api/alpha').DiagnosticsService,
+  'plugin',
+  'singleton'
+>;
+
+// @alpha
 export const metricsServiceFactory: import('@backstage/backend-plugin-api').ServiceFactory<
   import('@backstage/backend-plugin-api/alpha').MetricsService,
   'plugin',

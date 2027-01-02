@@ -82,3 +82,8 @@ export const tracingServiceRef = createServiceRef<
 >({
   id: 'alpha.core.tracing',
 });
+
+/** Plugin-scoped diagnostics service. @alpha */
+export const diagnosticsServiceRef = createServiceRef<
+  import('./DiagnosticsService').DiagnosticsService
+>({ id: 'alpha.core.diagnostics' });

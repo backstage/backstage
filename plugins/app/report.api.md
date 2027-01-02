@@ -240,6 +240,31 @@ const appPlugin: import('@backstage/frontend-plugin-api').OverridableFrontendPlu
         import('@backstage/frontend-plugin-api').ApiFactory
       >;
     }>;
+    'api:app/diagnostics': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
+      kind: 'api';
+      name: 'diagnostics';
+      config: {};
+      configInput: {};
+      output: import('@backstage/frontend-plugin-api').ExtensionDataRef<
+        import('@backstage/frontend-plugin-api').ApiFactory,
+        'core.api.factory',
+        {}
+      >;
+      inputs: {};
+      params: <
+        TApi,
+        TImpl extends TApi,
+        TDeps extends { [name in string]: unknown },
+      >(
+        params: import('@backstage/frontend-plugin-api').ApiFactory<
+          TApi,
+          TImpl,
+          TDeps
+        >,
+      ) => import('@backstage/frontend-plugin-api').ExtensionBlueprintParams<
+        import('@backstage/frontend-plugin-api').ApiFactory
+      >;
+    }>;
     'api:app/dialog': import('@backstage/frontend-plugin-api').OverridableExtensionDefinition<{
       kind: 'api';
       name: 'dialog';

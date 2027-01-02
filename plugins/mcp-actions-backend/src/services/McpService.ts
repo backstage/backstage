@@ -15,7 +15,6 @@
  */
 import {
   BackstageCredentials,
-  LoggerService,
   AuditorService,
 } from '@backstage/backend-plugin-api';
 import type { Request } from 'express';
@@ -28,6 +27,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { JsonObject } from '@backstage/types';
 import {
+  DiagnosticsService,
   ActionsService,
   ActionsServiceAction,
   MetricsServiceHistogram,
@@ -83,25 +83,24 @@ function baggageAttributes(
 
 export class McpService {
   private readonly actions: ActionsService;
-  private readonly logger: LoggerService | undefined;
+  private readonly diagnostics: DiagnosticsService;
   private readonly auditor: AuditorService;
   private readonly namespacedToolNames: boolean;
   private readonly tracingService: TracingService;
   private readonly captureToolPayloads: boolean;
   private readonly operationDuration: MetricsServiceHistogram<McpServerOperationAttributes>;
-  private readonly warnedSkippedActionIds = new Set<string>();
 
   constructor(
     actions: ActionsService,
     metrics: MetricsService,
     tracingService: TracingService,
-    logger: LoggerService | undefined,
+    diagnostics: DiagnosticsService,
     auditor: AuditorService,
     namespacedToolNames?: boolean,
     captureToolPayloads?: boolean,
   ) {
     this.actions = actions;
-    this.logger = logger;
+    this.diagnostics = diagnostics;
     this.auditor = auditor;
     this.namespacedToolNames = namespacedToolNames ?? true;
     this.tracingService = tracingService;
@@ -121,7 +120,7 @@ export class McpService {
     actions,
     metrics,
     tracingService,
-    logger,
+    diagnostics,
     auditor,
     namespacedToolNames,
     captureToolPayloads,
@@ -129,7 +128,7 @@ export class McpService {
     actions: ActionsService;
     metrics: MetricsService;
     tracingService: TracingService;
-    logger?: LoggerService;
+    diagnostics: DiagnosticsService;
     auditor: AuditorService;
     namespacedToolNames?: boolean;
     captureToolPayloads?: boolean;
@@ -138,7 +137,7 @@ export class McpService {
       actions,
       metrics,
       tracingService,
-      logger,
+      diagnostics,
       auditor,
       namespacedToolNames,
       captureToolPayloads,
@@ -207,12 +206,14 @@ export class McpService {
           // object at the root) doesn't poison the whole tools/list response.
           const parsed = ToolSchema.safeParse(tool);
           if (!parsed.success) {
-            if (!this.warnedSkippedActionIds.has(action.id)) {
-              this.warnedSkippedActionIds.add(action.id);
-              this.logger?.warn(
-                `Skipping MCP tool for action "${action.id}": ${parsed.error.message}`,
-              );
-            }
+            this.diagnostics.report({
+              code: 'unsupported-action-schema',
+              key: action.id,
+              impact: 'unavailable',
+              message: `Skipping MCP tool for action "${action.id}": ${parsed.error.message}`,
+              remediation:
+                'Update the action definition to satisfy the MCP Tool schema.',
+            });
             continue;
           }
 

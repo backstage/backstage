@@ -45,6 +45,10 @@ import { resolveRouteBindings } from '../routing/resolveRouteBindings';
 import { collectRouteIds } from '../routing/collectRouteIds';
 import { getBasePath } from '../routing/getBasePath';
 import { Root } from '../extensions/Root';
+import {
+  diagnosticsApiRef,
+  type FrontendDiagnosticReport,
+} from '@backstage/frontend-plugin-api/alpha';
 import { resolveAppTree } from '../tree/resolveAppTree';
 import { resolveAppNodeSpecs } from '../tree/resolveAppNodeSpecs';
 import { readAppExtensionsConfig } from '../tree/readAppExtensionsConfig';
@@ -295,6 +299,7 @@ export function prepareSpecializedApp(
 
   const collector = createErrorCollector();
 
+  const pendingDiagnostics: FrontendDiagnosticReport[] = [];
   const tree = resolveAppTree(
     'root',
     resolveAppNodeSpecs({
@@ -307,6 +312,7 @@ export function prepareSpecializedApp(
       collector,
     }),
     collector,
+    report => pendingDiagnostics.push(report),
   );
 
   const appBasePath = getBasePath(config);
@@ -468,6 +474,7 @@ export function prepareSpecializedApp(
       providedApis,
       features,
       appApiRegistry,
+      pendingDiagnostics,
       bootstrapClassification,
       bootstrapApiFactoryEntries,
       bootstrapMissingApiAccesses,
@@ -647,6 +654,7 @@ export function prepareSpecializedApp(
 function finalizeFromSessionState(options: {
   finalized?: FinalizedSpecializedApp;
   finalizedSessionState: SpecializedAppSessionState;
+  pendingDiagnostics: FrontendDiagnosticReport[];
   tree: AppTree;
   collector: ErrorCollector;
   phase: ReturnType<typeof createPhaseApis>;
@@ -689,6 +697,18 @@ function finalizeFromSessionState(options: {
       bootstrapMissingApiAccesses: options.bootstrapMissingApiAccesses,
       predicateContext: sessionStateData.predicateContext,
     });
+  }
+
+  if (options.pendingDiagnostics.length) {
+    try {
+      const diagnostics = options.phase.apis.get(diagnosticsApiRef);
+      for (const report of options.pendingDiagnostics)
+        diagnostics?.report(report);
+    } catch {
+      // A diagnostics provider must not prevent app initialization.
+    } finally {
+      options.pendingDiagnostics.length = 0;
+    }
   }
 
   prepareFinalizedTree({

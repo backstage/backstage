@@ -37,6 +37,7 @@ import {
   VMwareCloudAuth,
   OpenShiftAuth,
 } from '../../../packages/core-app-api/src/apis/implementations';
+import { diagnosticsApiRef } from '@backstage/frontend-plugin-api/alpha';
 import { ToastApiForwarder, toastApiForwarderRef } from './apis';
 
 import {
@@ -82,6 +83,35 @@ import { DefaultIconsApi } from './apis/DefaultIconsApi';
 import { analyticsApi } from './extensions/AnalyticsApi';
 
 export const apis = [
+  ApiBlueprint.make({
+    name: 'diagnostics',
+    params: defineParams =>
+      defineParams({
+        api: diagnosticsApiRef,
+        deps: {},
+        factory: () => {
+          const seen = new Set<string>();
+          return {
+            report({ node, plugin, source, message, ...finding }) {
+              const namespace =
+                source ??
+                `frontend.plugin.${
+                  node?.spec.plugin.pluginId ?? plugin!.pluginId
+                }`;
+              const id = JSON.stringify([namespace, finding.code, finding.key]);
+              if (seen.has(id)) return;
+              seen.add(id);
+              try {
+                // eslint-disable-next-line no-console
+                console.warn(message, { ...finding, source: namespace });
+              } catch {
+                // A console implementation can be supplied by the host.
+              }
+            },
+          };
+        },
+      }),
+  }),
   ApiBlueprint.make({
     name: 'legacy-dialog',
     params: defineParams =>

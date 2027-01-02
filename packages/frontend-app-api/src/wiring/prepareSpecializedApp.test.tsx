@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { diagnosticsApiRef } from '@backstage/frontend-plugin-api/alpha';
 import {
   appLifecycleApiRef,
   AppTreeApi,
@@ -787,8 +788,27 @@ describe('specialized app', () => {
   it('should support multiple attachment points', async () => {
     let appTreeApi: AppTreeApi | undefined = undefined;
 
-    finalizeSpecializedApp({
+    const report = jest.fn();
+    const options: PrepareSpecializedAppOptions = {
       features: [
+        createFrontendPlugin({
+          pluginId: 'app',
+          extensions: [
+            ApiBlueprint.make({
+              name: 'diagnostics',
+              params: define =>
+                define({
+                  api: diagnosticsApiRef,
+                  deps: {},
+                  factory: () => ({ report }),
+                }),
+            }).override({
+              if: {
+                $not: { featureFlags: { $contains: 'disabled-reporter' } },
+              },
+            }),
+          ],
+        }),
         createFrontendPlugin({
           pluginId: 'test',
           extensions: [
@@ -841,10 +861,33 @@ describe('specialized app', () => {
           ],
         }),
       ],
-    });
-
+    };
+    const prepared = prepareSpecializedApp(options);
+    const lifecycle = prepared.getBootstrapApp().apis.get(appLifecycleApiRef)!;
+    const atFinalization = jest.fn(() => report.mock.calls.length);
+    lifecycle.subscribe(atFinalization);
+    expect(
+      prepared.getBootstrapApp().apis.get(diagnosticsApiRef),
+    ).toBeUndefined();
+    expect(report).not.toHaveBeenCalled();
+    prepared.finalize();
+    expect(atFinalization).toHaveReturnedWith(1);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'test/cloned',
+        node: expect.objectContaining({
+          spec: expect.objectContaining({ id: 'test/cloned' }),
+        }),
+        observedAt: expect.any(String),
+        source: 'frontend.framework.wiring',
+      }),
+    );
     expect(String(appTreeApi!.getTree().tree.root)).toMatchInlineSnapshot(`
       "<root out=[core.reactElement]>
+        apis [
+          <api:app/diagnostics out=[core.api.factory] />
+        ]
         app [
           <test/root out=[core.reactElement]>
             children [
@@ -863,6 +906,18 @@ describe('specialized app', () => {
         ]
       </root>"
     `);
+
+    // A specialized app without a reporter can still finalize the same tree.
+    const warn = jest.spyOn(console, 'warn');
+    try {
+      finalizeSpecializedApp({ features: options.features?.slice(1) });
+      expect(warn.mock.calls.flat().join(' ')).not.toContain(
+        'multiple attachment points',
+      );
+      expect(report).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('should apply multiple middlewares in order', () => {

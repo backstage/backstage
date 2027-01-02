@@ -16,6 +16,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./alpha": "./src/alpha.ts",
     "./routing": "./src/routingIntegration.ts",
     "./package.json": "./package.json"
   },
@@ -23,6 +24,9 @@
   "types": "src/index.ts",
   "typesVersions": {
     "*": {
+      "alpha": [
+        "src/alpha.ts"
+      ],
       "routing": [
         "src/routingIntegration.ts"
       ],

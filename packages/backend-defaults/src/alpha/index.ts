@@ -19,3 +19,5 @@ export { actionsServiceFactory } from './entrypoints/actions';
 export { metricsServiceFactory } from './entrypoints/metrics';
 export { tracingServiceFactory } from './entrypoints/tracing';
 export { connectionsServiceFactory } from './entrypoints/connections/connectionsServiceFactory';
+
+export { diagnosticsServiceFactory } from './diagnostics';

@@ -40,6 +40,7 @@ import { eventsServiceFactory } from '@backstage/plugin-events-node';
 import {
   actionsRegistryServiceFactory,
   actionsServiceFactory,
+  diagnosticsServiceFactory,
   metricsServiceFactory,
   tracingServiceFactory,
   connectionsServiceFactory,
@@ -71,6 +72,7 @@ export const defaultServiceFactories: ServiceFactory[] = [
   eventsServiceFactory,
 
   // alpha services
+  diagnosticsServiceFactory,
   actionsRegistryServiceFactory,
   actionsServiceFactory,
   metricsServiceFactory,
