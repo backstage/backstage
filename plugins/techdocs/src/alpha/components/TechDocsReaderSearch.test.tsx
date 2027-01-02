@@ -19,6 +19,12 @@ import userEvent from '@testing-library/user-event';
 import { searchApiRef, MockSearchApi } from '@backstage/plugin-search-react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 
+const navigate = jest.fn();
+jest.mock('react-router-dom', () => ({
+  ...jest.requireActual('react-router-dom'),
+  useNavigate: () => navigate,
+}));
+
 import { TechDocsReaderSearch } from './TechDocsReaderSearch';
 
 const entityId = {
@@ -69,5 +75,52 @@ describe('<TechDocsReaderSearch />', () => {
     expect(
       screen.getByText('This guide helps you get started.'),
     ).toBeInTheDocument();
+  });
+
+  it('should navigate to the result location, remapped when a mapper is given', async () => {
+    const user = userEvent.setup();
+
+    const { unmount } = await renderInTestApp(
+      <TestApiProvider apis={[[searchApiRef, mockSearchApi]]}>
+        <TechDocsReaderSearch entityId={entityId} />
+      </TestApiProvider>,
+    );
+
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Search docs' }),
+      'getting',
+    );
+    await user.click(await screen.findByText('Getting Started'));
+
+    expect(navigate).toHaveBeenCalledWith(
+      '/docs/default/component/test-component/getting-started',
+    );
+
+    navigate.mockClear();
+    unmount();
+
+    await renderInTestApp(
+      <TestApiProvider apis={[[searchApiRef, mockSearchApi]]}>
+        <TechDocsReaderSearch
+          entityId={entityId}
+          searchResultUrlMapper={url =>
+            url.replace(
+              '/docs/default/component/test-component',
+              '/catalog/default/component/test-component/docs',
+            )
+          }
+        />
+      </TestApiProvider>,
+    );
+
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Search docs' }),
+      'getting',
+    );
+    await user.click(await screen.findByText('Getting Started'));
+
+    expect(navigate).toHaveBeenCalledWith(
+      '/catalog/default/component/test-component/docs/getting-started',
+    );
   });
 });
