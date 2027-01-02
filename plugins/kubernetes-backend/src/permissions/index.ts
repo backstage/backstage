@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+export { parseKubernetesPath } from './parseKubernetesPath';
+export type { ParsedKubernetesRequest } from './parseKubernetesPath';
 export { kubernetesProxyPermissionRules, isCluster } from './rules';
 export {
   kubernetesConditions,
