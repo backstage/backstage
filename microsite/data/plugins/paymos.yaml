@@ -1,0 +1,11 @@
+---
+title: Paymos
+author: Paymos
+authorUrl: https://paymos.io
+category: Infrastructure
+description: Inspect Paymos crypto payment invoices, merchant balances, and webhook deliveries for Backstage catalog entities with signed backend proxying.
+documentation: https://paymos.io/docs/overview
+iconUrl: /img/paymos.svg
+npmPackageName: '@paymos/backstage-plugin'
+addedDate: '2026-12-08'
+status: active
